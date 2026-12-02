@@ -28,7 +28,8 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     if (!isFinite(v)) return blank(n);
     const dec = cur === "TND" ? 3 : 2;
     const s = v.toLocaleString("fr-FR", { minimumFractionDigits: Number.isInteger(v) ? 0 : dec, maximumFractionDigits: dec });
-    return `${s} ${cur === "€" || cur === "EUR" ? "€" : cur}`;
+    // espaces insécables (fr-FR) -> espace normal : la police du PDF ne les affiche pas
+    return `${s.replace(/[\u202f\u00a0]/g, " ")} ${cur === "€" || cur === "EUR" ? "€" : cur}`;
   };
   const feeParts = (d) => {
     const amount = Number(String(d.fee_amount || "").replace(/\s/g, "").replace(",", ".")) || 0;
@@ -219,7 +220,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
   }
 
   // **gras** -> segments
-  const rich = (s) => String(s).split(/(\*\*[^*]+\*\*)/).filter(Boolean).map((t) => t.startsWith("**") ? { text: t.slice(2, -2), bold: true } : t);
+  const rich = (s) => String(s).replace(/[\u202f\u00a0]/g, " ").split(/(\*\*[^*]+\*\*)/).filter(Boolean).map((t) => t.startsWith("**") ? { text: t.slice(2, -2), bold: true } : t);
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const richHtml = (s) => esc(s).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
 
