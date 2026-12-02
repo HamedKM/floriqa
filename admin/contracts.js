@@ -12,8 +12,6 @@ const BILL_FIELDS = [
   ["residence_country", "Country of residence"], ["billing_line", "Billing on promo material (e.g. Vulum (Kolok - Steyoyoke))"],
   ["bank_holder", "Account holder"], ["bank_name", "Bank"], ["bank_branch", "Branch"], ["rib", "RIB"], ["iban", "IBAN"], ["bic", "BIC / SWIFT"],
 ];
-const BILL_NUM = [["guests", "Guest list (people)"], ["passes", "Team passes"], ["arrival_minutes", "Arrive before the set (minutes)"],
-  ["drink_tickets", "Drink tickets"], ["deposit_pct", "Deposit (%)"], ["cancel_days", "Cancellation notice (days)"]];
 
 async function getBilling(artistId) {
   if (!artistId) return null;
@@ -31,17 +29,13 @@ async function mountBilling(box, a) {
     ${missing ? `<p style="color:#ffd27a;margin-bottom:.6rem">⚠️ Fill in at least the real name and the RIB or IBAN before preparing a contract.</p>` : ""}
     <form id="blForm">
       <div class="row2">${BILL_FIELDS.map(([k, l]) => `<label class="field"><span>${l}</span><input type="text" name="${k}" value="${esc(b[k] ?? (k === "billing_line" ? `${a.name}${a.tagline ? ` (${a.tagline})` : ""}` : ""))}"></label>`).join("")}</div>
-      <h4 style="margin:.6rem 0 .4rem">Contract defaults (the manager can change them for each contract)</h4>
-      <div class="row2">${BILL_NUM.map(([k, l]) => `<label class="field"><span>${l}</span><input type="number" min="0" name="${k}" value="${esc(b[k] ?? "")}"></label>`).join("")}
-        <label class="field"><span>Meal buyout if no meal</span><input type="text" name="meal_buyout" value="${esc(b.meal_buyout ?? "40 TND")}"></label></div>
       <label class="field"><span>Technical rider (article 12)</span><textarea name="rider" style="min-height:150px" placeholder="${esc(FloriqaContract.DEFAULT_RIDER)}">${esc(b.rider || "")}</textarea></label>
       <button class="btn primary" type="submit">Save billing &amp; contract settings</button>
     </form>`;
   $("#blForm", box).onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target), row = { artist_id: a.id, updated_at: new Date().toISOString() };
-    [...BILL_FIELDS.map((x) => x[0]), "meal_buyout", "rider"].forEach((k) => row[k] = String(fd.get(k) || "").trim() || null);
-    BILL_NUM.forEach(([k]) => row[k] = fd.get(k) === "" ? null : Number(fd.get(k)));
+    [...BILL_FIELDS.map((x) => x[0]), "rider"].forEach((k) => row[k] = String(fd.get(k) || "").trim() || null);
     const { error } = await sb.from("floriqa_artist_billing").upsert(row);
     if (error) return toast("Error: " + error.message, "err");
     toast("Billing saved."); mountBilling(box, a);
@@ -71,10 +65,10 @@ function prefill(b, a, bill) {
   return {
     event: b.event, capacity: b.capacity || "", venue: b.venue, event_dates: b.dates, lineup: b.lineup || "", city: b.city, country: b.country,
     performances: parsePerformances(b), perf_type: "DJ Set",
-    arrival_minutes: bill.arrival_minutes ?? 60, loge: "",
-    ...parseFee(b.fee), deposit_pct: bill.deposit_pct ?? 50, balance_method: "le jour de la performance, avant le début de celle-ci",
-    guests: bill.guests ?? 5, passes: bill.passes ?? 2, drink_tickets: bill.drink_tickets ?? 10, meal_buyout: bill.meal_buyout || "40 TND",
-    cancel_days: bill.cancel_days ?? 30,
+    arrival_minutes: 60, loge: "",
+    ...parseFee(b.fee), deposit_pct: 50, balance_method: "le jour de la performance, avant le début de celle-ci",
+    // réglés au cas par cas dans chaque contrat (valeurs proposées par défaut)
+    guests: 5, passes: 2, drink_tickets: 10, meal_buyout: "40 TND", cancel_days: 30,
     transport: { by: b.transport ? "promoter" : "artist", details: b.transport_details || "" },
     accommodation: { by: b.accommodation ? "promoter" : "artist", details: b.accommodation_details || "" },
     hospitality: b.hospitality ? (b.hospitality_details || "") : "",
