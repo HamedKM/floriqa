@@ -69,7 +69,7 @@ function parsePerformances(b) {
 function prefill(b, a, bill) {
   bill = bill || {};
   return {
-    event: b.event, venue: b.venue, event_dates: b.dates, lineup: b.lineup || "", city: b.city, country: b.country,
+    event: b.event, capacity: b.capacity || "", venue: b.venue, event_dates: b.dates, lineup: b.lineup || "", city: b.city, country: b.country,
     performances: parsePerformances(b), perf_type: "DJ Set",
     arrival_minutes: bill.arrival_minutes ?? 60, loge: "",
     ...parseFee(b.fee), deposit_pct: bill.deposit_pct ?? 50, balance_method: "le jour de la performance, avant le début de celle-ci",
@@ -154,7 +154,8 @@ function openContractForm(b, a, c, d, bill, done) {
     <form id="ctForm">
       <p class="muted" style="margin-bottom:.8rem">Pre-filled from the booking request. The promoter will add their company or personal details and the contact person on the day.</p>
       <h4>Event</h4>
-      <div class="row2">${inp("event", "Event")}${inp("venue", "Venue")}</div>
+      <div class="row2">${inp("event", "Event")}${inp("capacity", "Capacity")}</div>
+      ${inp("venue", "Venue")}
       <div class="row2">${inp("event_dates", "Event date(s)")}${inp("lineup", "Line-up")}</div>
       <div class="row2">${inp("city", "City")}${inp("country", "Country")}</div>
       <h4>Performance(s)</h4>
@@ -189,7 +190,7 @@ function openContractForm(b, a, c, d, bill, done) {
   $("#ctPerfAdd", m).onclick = () => { $("#ctPerfs", m).insertAdjacentHTML("beforeend", perfRow()); bindPerf(); };
   const read = () => {
     const fd = new FormData(form), o = { ...d };
-    ["event", "venue", "event_dates", "lineup", "city", "country", "perf_type", "loge", "fee_amount", "fee_currency", "balance_method", "offer_extra", "meal_buyout", "hospitality", "billing_line", "rider", "extra"]
+    ["event", "capacity", "venue", "event_dates", "lineup", "city", "country", "perf_type", "loge", "fee_amount", "fee_currency", "balance_method", "offer_extra", "meal_buyout", "hospitality", "billing_line", "rider", "extra"]
       .forEach((k) => o[k] = String(fd.get(k) ?? "").trim());
     ["arrival_minutes", "deposit_pct", "guests", "passes", "drink_tickets", "cancel_days"].forEach((k) => o[k] = fd.get(k) === "" ? null : Number(fd.get(k)));
     o.fee_amount = o.fee_amount.replace(/\s/g, "").replace(",", ".");

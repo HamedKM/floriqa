@@ -45,7 +45,7 @@
     .time-pop .tcol button.on { background: var(--navy); color: #fff; font-weight: 600; }
     .time-pop .tdone { display: block; width: 100%; margin-top: .4rem; border: 0; border-radius: 6px; padding: .45rem 1.2rem; font: inherit; font-weight: 700; color: #fff; background: var(--navy); cursor: pointer; }
   </style>
-  <link rel="stylesheet" href="assets/floriqa.css?v=1796243848" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1796244052" />
 </head>
 <body>
   <main class="page">
@@ -65,6 +65,7 @@
 
       <h3>EVENT DETAILS</h3>
       <input type="text" name="event" placeholder="Event" required maxlength="200" />
+      <input type="text" name="capacity" inputmode="numeric" placeholder="Capacity (expected attendance)" required maxlength="20" />
       <div class="row2">
         <div class="tpick"><div class="time-field" id="countryField" tabindex="0" role="button" aria-label="Country"></div>
           <input type="hidden" name="country" required /></div>
@@ -111,8 +112,8 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1796243848"></script>
-  <script src="assets/common.js?v=1796243848"></script>
+  <script src="assets/config.js?v=1796244052"></script>
+  <script src="assets/common.js?v=1796244052"></script>
   <script>
     const { sb, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Affair" });
@@ -310,6 +311,7 @@
     const CUR = inTunisia ? "TND" : "€";
     document.getElementById("feeCur").textContent = CUR;
     form.fee.placeholder = `Net fee offer in ${CUR}`;
+    form.capacity.addEventListener("input", () => { form.capacity.value = form.capacity.value.replace(/[^0-9 .,+-]/g, ""); });
     form.fee.addEventListener("input", () => { form.fee.value = form.fee.value.replace(/[^0-9.,\s]/g, ""); });
 
     const socialOk = (u) => !u || /^(https?:\/\/)?(www\.|m\.)?(instagram\.com|facebook\.com|fb\.com)\/\S+$/i.test(u.trim());
@@ -345,7 +347,7 @@
         id: crypto.randomUUID(),
         artist_id: select.selectedOptions[0]?.dataset.id || null,
         artist_name: v("artist_name"), organization: v("organization"), promoter: v("promoter"), phone: v("phone"), email: v("email"),
-        event: v("event"), venue: v("venue"), dates: v("dates"), lineup: v("lineup"), country: v("country"), city: v("city"),
+        event: v("event"), capacity: v("capacity"), venue: v("venue"), dates: v("dates"), lineup: v("lineup"), country: v("country"), city: v("city"),
         social_link: v("social_link"), b2b: v("b2b"), duration: v("duration"), perf_time: v("perf_time"), fee: v("fee") ? `${v("fee").replace(/\s+/g, " ")} ${CUR}` : null,
         transport: t("transport"), transport_details: t("transport") ? v("transport_details") : null,
         accommodation: t("accommodation"), accommodation_details: t("accommodation") ? v("accommodation_details") : null,

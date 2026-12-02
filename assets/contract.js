@@ -62,7 +62,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     // Événement
     h("ÉVÉNEMENT");
     const kv = [
-      ["Événement", d.event], ["Établissement", d.venue], ["Date(s) de l'événement", d.event_dates], ["Line-up", d.lineup],
+      ["Événement", d.event], ["Capacité", d.capacity], ["Établissement", d.venue], ["Date(s) de l'événement", d.event_dates], ["Line-up", d.lineup],
       ["Ville", d.city], ["Pays", d.country], ["Type de performance", d.perf_type || "DJ Set"],
     ];
     if (perfs.length <= 1) {
