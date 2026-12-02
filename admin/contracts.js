@@ -29,6 +29,8 @@ async function mountBilling(box, a) {
     ${missing ? `<p style="color:#ffd27a;margin-bottom:.6rem">⚠️ Fill in at least the real name and the RIB or IBAN before preparing a contract.</p>` : ""}
     <form id="blForm">
       <div class="row2">${BILL_FIELDS.map(([k, l]) => `<label class="field"><span>${l}</span><input type="text" name="${k}" value="${esc(b[k] ?? (k === "billing_line" ? `${a.name}${a.tagline ? ` (${a.tagline})` : ""}` : ""))}"></label>`).join("")}</div>
+      <label class="field" style="max-width:320px"><span>Currency the artist is paid in (fee shown in this currency)</span>
+        <select name="currency">${["TND", "€", "$", "£"].map((c) => `<option ${((b.currency || "TND") === c) ? "selected" : ""}>${c}</option>`).join("")}</select></label>
       <label class="field"><span>Technical rider (article 12)</span><textarea name="rider" style="min-height:150px" placeholder="${esc(FloriqaContract.DEFAULT_RIDER)}">${esc(b.rider || "")}</textarea></label>
       <button class="btn primary" type="submit">Save billing &amp; contract settings</button>
     </form>`;
@@ -36,6 +38,7 @@ async function mountBilling(box, a) {
     e.preventDefault();
     const fd = new FormData(e.target), row = { artist_id: a.id, updated_at: new Date().toISOString() };
     [...BILL_FIELDS.map((x) => x[0]), "rider"].forEach((k) => row[k] = String(fd.get(k) || "").trim() || null);
+    row.currency = fd.get("currency") || "TND";
     const { error } = await sb.from("floriqa_artist_billing").upsert(row);
     if (error) return toast("Error: " + error.message, "err");
     toast("Billing saved."); mountBilling(box, a);
@@ -43,10 +46,19 @@ async function mountBilling(box, a) {
 }
 
 // ---------- booking -> données du contrat ----------
-function parseFee(fee) {
+function parseFee(fee, artistCur = "TND") {
   const s = String(fee || "").trim();
-  const cur = /TND/i.test(s) ? "TND" : "€";
-  return { fee_amount: s.replace(/[^0-9.,]/g, "").replace(",", "."), fee_currency: cur };
+  const offerCur = /TND/i.test(s) ? "TND" : "€";
+  const amount = s.replace(/[^0-9.,]/g, "").replace(",", ".");
+  // le cachet du contrat est toujours dans la devise de l'artiste ; l'offre d'origine est gardée pour la conversion
+  return { fee_amount: offerCur === artistCur ? amount : "", fee_currency: artistCur, offer_amount: amount, offer_currency: offerCur,
+    show_eur: artistCur !== "€" };
+}
+// taux du jour : combien de [devise] pour 1 €
+async function eurRate(cur) {
+  const code = { "€": "EUR", "$": "USD", "£": "GBP" }[cur] || cur;
+  if (code === "EUR") return 1;
+  try { const j = await (await fetch("https://open.er-api.com/v6/latest/EUR")).json(); return j.rates?.[code] || null; } catch { return null; }
 }
 function parsePerformances(b) {
   const split = (v) => String(v || "").split(/;\s*/).filter(Boolean);
@@ -66,7 +78,7 @@ function prefill(b, a, bill) {
     event: b.event, capacity: b.capacity || "", venue: b.venue, event_dates: b.dates, lineup: b.lineup || "", city: b.city, country: b.country,
     performances: parsePerformances(b), perf_type: "DJ Set",
     arrival_minutes: 60, loge: "",
-    ...parseFee(b.fee), deposit_pct: 50, balance_method: "le jour de la performance, avant le début de celle-ci",
+    ...parseFee(b.fee, bill.currency || "TND"), deposit_pct: 50, balance_method: "le jour de la performance, avant le début de celle-ci",
     // réglés au cas par cas dans chaque contrat (valeurs proposées par défaut)
     guests: 5, passes: 2, drink_tickets: 10, meal_buyout: "40 TND", cancel_days: 30,
     transport: { by: b.transport ? "promoter" : "artist", details: b.transport_details || "" },
@@ -159,7 +171,11 @@ function openContractForm(b, a, c, d, bill, done) {
       ${inp("loge", "Dressing room (loge)")}
       <h4>Offer</h4>
       <div class="row2">${inp("fee_amount", "Net fee", "text", 'inputmode="decimal" required')}
-        <label class="field"><span>Currency</span><select name="fee_currency"><option ${d.fee_currency === "TND" ? "selected" : ""}>TND</option><option value="€" ${d.fee_currency !== "TND" ? "selected" : ""}>€</option></select></label></div>
+        <label class="field"><span>Currency (the artist's)</span><select name="fee_currency">${["TND", "€", "$", "£"].map((x) => `<option ${(d.fee_currency || "TND") === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
+      <p class="muted" id="ctOffer" style="margin:-.3rem 0 .6rem"></p>
+      <div class="row2" style="align-items:end">
+        <label class="field" style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="show_eur" ${d.show_eur ? "checked" : ""} style="width:auto"> <span style="margin:0">Show the € equivalent (informative only)</span></label>
+        ${inp("eur_rate", "Rate: 1 € = … (artist's currency)", "text", 'inputmode="decimal"')}</div>
       <div class="row2">${inp("deposit_pct", "Deposit (%) — booking confirmed only once paid", "number", 'min="0" max="100"')}${inp("balance_method", "Balance paid")}</div>
       <p class="muted" id="ctMoney" style="margin:-.3rem 0 .8rem"></p>
       ${inp("offer_extra", "Extras on top of the fee (optional, e.g. + transport)")}
@@ -188,6 +204,9 @@ function openContractForm(b, a, c, d, bill, done) {
       .forEach((k) => o[k] = String(fd.get(k) ?? "").trim());
     ["arrival_minutes", "deposit_pct", "guests", "passes", "drink_tickets", "cancel_days"].forEach((k) => o[k] = fd.get(k) === "" ? null : Number(fd.get(k)));
     o.fee_amount = o.fee_amount.replace(/\s/g, "").replace(",", ".");
+    o.show_eur = !!fd.get("show_eur");
+    o.eur_rate = String(fd.get("eur_rate") || "").replace(",", ".").trim();
+    if (o.eur_rate !== d.eur_rate) o.rate_date = new Date().toLocaleDateString("fr-FR");
     o.transport = { by: fd.get("transport_by"), details: String(fd.get("transport_details") || "").trim() };
     o.accommodation = { by: fd.get("accommodation_by"), details: String(fd.get("accommodation_details") || "").trim() };
     o.performances = $$(".ct-perf", m).map((r) => Object.fromEntries($$("[data-p]", r).map((i) => [i.dataset.p, i.value.trim()]))).filter((p) => p.date || p.time);
@@ -195,6 +214,22 @@ function openContractForm(b, a, c, d, bill, done) {
   };
   const money = () => { const f = FloriqaContract.feeParts(read()); $("#ctMoney", m).textContent = f.amount ? `Deposit ${FloriqaContract.money(f.dep, f.cur)} · balance ${FloriqaContract.money(f.rest, f.cur)} · Floriqa commission 15% = ${FloriqaContract.money(Math.round(f.amount * 15) / 100, f.cur)} (separate invoice)` : ""; };
   form.addEventListener("input", money); money();
+  // taux du jour + conversion de l'offre du promoteur dans la devise de l'artiste
+  const offerNote = () => {
+    const cur = form.fee_currency.value, rate = Number(String(form.eur_rate.value).replace(",", "."));
+    if (!d.offer_amount || d.offer_currency === cur) return $("#ctOffer", m).textContent = "";
+    $("#ctOffer", m).textContent = `The promoter offered ${FloriqaContract.money(d.offer_amount, d.offer_currency)}` +
+      (rate && d.offer_currency === "€" ? ` ≈ ${FloriqaContract.money(Math.round(d.offer_amount * rate), cur)} at today's rate. Check the net fee in ${cur}.` : `. Enter the net fee in ${cur}.`);
+  };
+  const refreshRate = async () => {
+    const cur = form.fee_currency.value;
+    const r = await eurRate(cur);
+    if (r && !form.eur_rate.value) { form.eur_rate.value = Math.round(r * 10000) / 10000; d.rate_date = new Date().toLocaleDateString("fr-FR"); }
+    if (r && !form.fee_amount.value && d.offer_amount && d.offer_currency === "€" && cur !== "€") form.fee_amount.value = Math.round(d.offer_amount * r);
+    offerNote(); money();
+  };
+  form.fee_currency.addEventListener("change", () => { form.eur_rate.value = ""; form.show_eur.checked = form.fee_currency.value !== "€"; refreshRate(); });
+  refreshRate();
   $("[data-cancel]", m).onclick = () => m.remove();
   $("#ctPreview", m).onclick = () => previewContract({ number: c?.number || "(draft)", data: read(), billing: bill, promoter: c?.promoter || {}, artist: a?.name || b.artist_name });
   let mode = "draft";

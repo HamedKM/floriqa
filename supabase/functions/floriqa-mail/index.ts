@@ -168,7 +168,7 @@ Deno.serve(async (req) => {
     if (!ctx) return json({ error: "not found" }, 404);
     const { b, managers } = ctx;
     const link = `${SITE}/contract.html?k=${token}`;
-    const amount = Number(c.data?.fee_amount) || 0, pct = Number(c.data?.deposit_pct ?? 50), cur = c.data?.fee_currency === "TND" ? "TND" : "€";
+    const amount = Number(c.data?.fee_amount) || 0, pct = Number(c.data?.deposit_pct ?? 50), cur = c.data?.fee_currency || "TND";
     const dep = Math.round(amount * pct) / 100;
     const mgmt = `management@${DOMAIN}`;
     const toPromoter = await send(b.email, `Your contract — ${b.artist_name} (n° ${c.number})`,

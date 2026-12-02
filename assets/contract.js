@@ -31,6 +31,12 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     // espaces insécables (fr-FR) -> espace normal : la police du PDF ne les affiche pas
     return `${s.replace(/[\u202f\u00a0]/g, " ")} ${cur === "€" || cur === "EUR" ? "€" : cur}`;
   };
+  // équivalent en € donné à titre indicatif (taux enregistré dans le contrat)
+  const eurEq = (n, d) => {
+    const rate = Number(d.eur_rate), cur = d.fee_currency || "TND";
+    if (!d.show_eur || !rate || cur === "€") return "";
+    return ` (≈ ${money(Math.round((Number(n) || 0) / rate), "€")})`;
+  };
   const feeParts = (d) => {
     const amount = Number(String(d.fee_amount || "").replace(/\s/g, "").replace(",", ".")) || 0;
     const cur = d.fee_currency || "TND";
@@ -79,7 +85,8 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     }
 
     h("DÉTAILS DE L'OFFRE");
-    par(`Offre acceptée : **${money(f.amount, f.cur)} net**${d.offer_extra ? ` + ${d.offer_extra}` : ""}`);
+    par(`Offre acceptée : **${money(f.amount, f.cur)} net**${eurEq(f.amount, d)}${d.offer_extra ? ` + ${d.offer_extra}` : ""}`);
+    if (eurEq(f.amount, d)) par(`L'équivalent en euros est donné à titre purement informatif, au taux du ${d.rate_date || "jour de l'établissement du contrat"}. **Le montant dû est celui exprimé en ${f.cur}**, devise dans laquelle l'Artiste est payé.`);
 
     h("MODALITÉS DU CONTRAT");
     h("Article 1 : Général");
@@ -99,14 +106,14 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
 
     h("Article 2 : Honoraires de l'Artiste et modalités de paiement");
     ol([
-      `En contrepartie du droit de la performance de l'Artiste dans les conditions indiquées dans le présent contrat, le Promoteur verse à l'Artiste la somme globale, forfaitaire et définitive de **${money(f.amount, f.cur)} net**. Cette somme est nette de toute déduction de taxes et impositions, qui restent à la charge du Promoteur.`,
+      `En contrepartie du droit de la performance de l'Artiste dans les conditions indiquées dans le présent contrat, le Promoteur verse à l'Artiste la somme globale, forfaitaire et définitive de **${money(f.amount, f.cur)} net**${eurEq(f.amount, d)}, payable en ${f.cur}. Cette somme est nette de toute déduction de taxes et impositions, qui restent à la charge du Promoteur.`,
       "Si le pays dans lequel se déroule l'événement impose une retenue à la source au-delà du cachet net, le Promoteur doit fournir deux copies de la retenue à la source à l'Artiste : la première est conservée par l'Artiste, la seconde sert de décharge au Promoteur, signée par l'Artiste avec la mention « Reçu ».",
       "Le cachet ne dépend ni du succès de l'événement ni du succès de la vente. Aucune déduction ne peut être faite par le Promoteur. Tous les frais supplémentaires, tels que les frais bancaires liés aux virements, sont à la charge du Promoteur.",
     ]);
     par("Le règlement des honoraires de l'Artiste est effectué comme suit :");
     ul([
-      `**${f.pct} % (${money(f.dep, f.cur)})** : avance à la signature du contrat, **sans laquelle le booking n'est pas considéré comme confirmé** ;`,
-      `**${100 - f.pct} % (${money(f.rest, f.cur)})** : ${d.balance_method || "le jour de la performance, avant le début de celle-ci"}.`,
+      `**${f.pct} % (${money(f.dep, f.cur)}${eurEq(f.dep, d).replace(/^ \(/, ", ").replace(/\)$/, "")})** : avance à la signature du contrat, **sans laquelle le booking n'est pas considéré comme confirmé** ;`,
+      `**${100 - f.pct} % (${money(f.rest, f.cur)}${eurEq(f.rest, d).replace(/^ \(/, ", ").replace(/\)$/, "")})** : ${d.balance_method || "le jour de la performance, avant le début de celle-ci"}.`,
     ]);
     par("Le règlement de l'avance est effectué par virement bancaire sur le compte de l'Artiste :");
     B.push({ kv: [["Titulaire du compte", b.bank_holder || b.legal_name], ["Banque", b.bank_name], ["Agence", b.bank_branch], ["RIB", b.rib], ["IBAN", b.iban], ["BIC / SWIFT", b.bic]].filter((x) => x[1]) });
