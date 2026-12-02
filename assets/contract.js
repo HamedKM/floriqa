@@ -156,7 +156,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
         `**${100 - f.pct}% (${money(f.rest, f.cur)}${eqIn(f.rest)})**: ${d.balance_method_en || "on the day of the performance, before it starts"}.`),
     ]);
     par(T("Virement sur le compte de l'Artiste :", "Bank transfer to the Artist's account:"));
-    B.push({ kv: [[T("Titulaire", "Account holder"), b.bank_holder || b.legal_name], [T("Banque", "Bank"), b.bank_name], [T("Agence", "Branch"), b.bank_branch], ["RIB", b.rib], ["IBAN", b.iban], ["BIC / SWIFT", b.bic]].filter((x) => x[1]) });
+    B.push({ kv: [[T("Titulaire", "Account holder"), b.bank_holder || b.legal_name], [T("Banque", "Bank"), b.bank_name], [T("Agence", "Branch"), b.bank_branch], ["RIB", b.rib], ["IBAN", b.iban], ["BIC / SWIFT", b.bic]].filter((x, i) => x[1] || i === 0 || x[0] === "RIB") });
 
     // ===== Changements, annulation =====
     article("Changements, annulation, maladie et force majeure", "Changes, cancellation, illness and force majeure");
@@ -327,6 +327,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       if (x.p) return `<p>${richHtml(x.p)}</p>`;
       if (x.ol) return `<ol>${x.ol.map((i) => `<li>${richHtml(i)}</li>`).join("")}</ol>`;
       if (x.ul) return `<ul>${x.ul.map((i) => `<li>${richHtml(i)}</li>`).join("")}</ul>`;
+      if (x.kv && !x.kv.length) return "";
       if (x.kv) return `<table class="ct-kv">${x.kv.map(([k, v]) => `<tr><td>${esc(k)}</td><td><b>${esc(blank(v))}</b></td></tr>`).join("")}</table>`;
       if (x.rider) return `<pre class="ct-rider">${esc(x.rider)}</pre>`;
       if (x.pagebreak) return `<hr class="ct-break">`;
@@ -357,6 +358,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       else if (x.p) content.push({ text: rich(x.p), margin: [0, 0, 0, 6], alignment: "justify" });
       else if (x.ol) content.push({ ol: x.ol.map((i) => ({ text: rich(i), margin: [0, 0, 0, 3], alignment: "justify" })), margin: [0, 0, 0, 6] });
       else if (x.ul) content.push({ ul: x.ul.map((i) => ({ text: rich(i), margin: [0, 0, 0, 3] })), margin: [0, 0, 0, 6] });
+      else if (x.kv && !x.kv.length) continue;
       else if (x.kv) content.push({ table: { widths: [170, "*"], body: x.kv.map(([k, v]) => [{ text: clean(k), color: "#444" }, { text: clean(blank(v)), bold: true }]) }, layout: "noBorders", margin: [0, 0, 0, 8] });
       else if (x.rider) content.push({ text: clean(x.rider), fontSize: 9, margin: [8, 0, 0, 8] });
       else if (x.pagebreak) content.push({ text: "", pageBreak: "after" });
