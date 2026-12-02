@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Press kit – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1795652702" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1796241616" />
   <style>
     .pk-sec { margin-top: 1.5rem; padding: 1.2rem; }
     .pk-sec h2 { font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 1rem; }
@@ -25,8 +25,8 @@
 <body>
   <main class="page" id="content"><div class="glass soon">Loading…</div></main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1795652702"></script>
-  <script src="assets/common.js?v=1795652702"></script>
+  <script src="assets/config.js?v=1796241616"></script>
+  <script src="assets/common.js?v=1796241616"></script>
   <script>
     const { esc, media, buildChrome, fmtSize, cfg } = Floriqa;
     buildChrome({});
@@ -47,7 +47,24 @@
         .select("*, floriqa_tracks(title,audio_url,sort), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort)")
         .eq("id", pk.artist_id).maybeSingle();
       if (!a) return fail();
-      const { data: files } = await sb.from("floriqa_presskit_files").select("*").eq("artist_id", a.id).order("category").order("sort");
+      const [{ data: allFiles }, { data: folders }] = await Promise.all([
+        sb.from("floriqa_presskit_files").select("*").eq("artist_id", a.id).order("category").order("sort"),
+        sb.from("floriqa_presskit_folders").select("*").eq("artist_id", a.id).order("sort").order("name"),
+      ]);
+      const files = (allFiles || []).filter((f) => !f.folder_id);
+      const isImg = (f) => f.category === "photo" || /\.(jpe?g|png|webp|gif)$/i.test(f.name);
+      const isVid = (f) => f.category === "video" || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
+      const folderHtml = (folders || []).map((fo) => {
+        const list = (allFiles || []).filter((f) => f.folder_id === fo.id).sort((x, y) => x.sort - y.sort);
+        if (!list.length) return "";
+        const im = list.filter(isImg), vi = list.filter(isVid), ot = list.filter((f) => !isImg(f) && !isVid(f));
+        return `<div class="glass pk-sec"><h2>${esc(fo.name)}</h2>
+          ${im.length ? `<div class="gallery">${im.map((f) => `<a href="#" data-photo="${esc(f.storage_path)}" data-name="${esc(f.name)}"><img loading="lazy" alt="${esc(f.name)}"><span>↓ HD</span></a>`).join("")}</div>` : ""}
+          ${vi.map((f) => `<div class="dl-row" style="flex-wrap:wrap"><span>${esc(f.name)} <span class="muted">· ${fmtSize(f.size_bytes)}</span></span><button data-dl="${esc(f.storage_path)}" data-name="${esc(f.name)}">Download</button>
+            <video controls preload="none" playsinline style="width:100%;border-radius:10px" data-vsrc="${esc(f.storage_path)}"></video></div>`).join("")}
+          ${ot.map((f) => `<div class="dl-row"><span>${esc(f.name)} <span class="muted">· ${fmtSize(f.size_bytes)}</span></span><button data-dl="${esc(f.storage_path)}" data-name="${esc(f.name)}">Download</button></div>`).join("")}
+        </div>`;
+      }).join("");
       document.title = `${a.name} – Press kit – Floriqa`;
 
       const by = (x, y) => x.sort - y.sort;
@@ -85,16 +102,18 @@
         ${vids.length ? `<div class="glass pk-sec"><h2>Videos</h2>${vids.map((v) => `
           <div class="${v.vertical ? "video-v" : "video-h"}" style="${v.vertical ? "max-width:320px" : ""}"><video controls preload="metadata" playsinline src="${esc(media(v.video_url))}"></video></div>`).join("")}</div>` : ""}
 
+        ${folderHtml}
         ${Object.entries(groups).map(([c, list]) => `<div class="glass pk-sec"><h2>${CAT[c]}</h2>${list.map((f) => `
           <div class="dl-row"><span>${esc(f.name)} <span class="muted">· ${fmtSize(f.size_bytes)}</span></span><button data-dl="${esc(f.storage_path)}" data-name="${esc(f.name)}">Download</button></div>`).join("")}</div>`).join("")}
       `;
 
-      // photos privées : aperçu + téléchargement par lien temporaire
-      for (const aEl of el.querySelectorAll("[data-photo]")) {
-        const { data } = await sb.storage.from("floriqa-presskit").createSignedUrl(aEl.dataset.photo, 3600);
-        if (data) aEl.querySelector("img").src = data.signedUrl;
-        aEl.addEventListener("click", async (e) => { e.preventDefault(); await download(aEl.dataset.photo, aEl.dataset.name); });
+      // photos et vidéos privées : aperçu par liens temporaires (demandés en une fois), téléchargement HD
+      const signEls = [...el.querySelectorAll("[data-photo], [data-vsrc]")];
+      if (signEls.length) {
+        const { data } = await sb.storage.from("floriqa-presskit").createSignedUrls(signEls.map((x) => x.dataset.photo || x.dataset.vsrc), 3600);
+        (data || []).forEach((d, i) => { if (!d.signedUrl) return; const x = signEls[i]; if (x.dataset.vsrc) x.src = d.signedUrl; else x.querySelector("img").src = d.signedUrl; });
       }
+      el.querySelectorAll("[data-photo]").forEach((aEl) => aEl.addEventListener("click", async (e) => { e.preventDefault(); await download(aEl.dataset.photo, aEl.dataset.name); }));
       el.querySelectorAll("[data-dl]").forEach((b) => b.addEventListener("click", () => download(b.dataset.dl, b.dataset.name)));
       el.addEventListener("play", (e) => el.querySelectorAll("audio,video").forEach((m) => m !== e.target && m.pause()), true);
     })();

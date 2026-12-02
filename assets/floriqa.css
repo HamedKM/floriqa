@@ -193,3 +193,23 @@ hr.sep { border: 0; border-top: 1px solid rgba(255,255,255,.1); margin: 1.2rem 0
 .confirm-preview { white-space: pre-wrap; max-height: 30vh; overflow: auto; padding: .7rem .9rem; border-radius: 12px; background: rgba(255,255,255,.06); font-size: .9rem; }
 
 select.locked { pointer-events: none; background-image: none; cursor: default; -webkit-appearance: none; appearance: none; font-weight: 600; }
+
+/* press kit privé : dossiers */
+.pk-folder { margin-bottom: .8rem; border-radius: var(--radius); background: rgba(0,0,0,.22); padding: .4rem .8rem .8rem; }
+.pk-folder > summary { display: flex; align-items: center; gap: .4rem; cursor: pointer; padding: .5rem 0; list-style: none; }
+.pk-folder > summary::-webkit-details-marker { display: none; }
+.pk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .6rem; margin: .4rem 0 .7rem; }
+.pk-tile { background: rgba(255,255,255,.06); border-radius: 10px; padding: .4rem; display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
+.pk-prev { aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: rgba(255,255,255,.06); display: flex; align-items: center; justify-content: center; font-size: 2rem; }
+.pk-prev img { width: 100%; height: 100%; object-fit: cover; }
+.pk-name { font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pk-size { font-size: .75rem; }
+.pk-act { display: flex; gap: .25rem; align-items: center; }
+.pk-act select { flex: 1; min-width: 0; padding: .2rem .3rem; font-size: .78rem; }
+.pk-act .btn { padding: .2rem .5rem; }
+.pk-drop { display: block; text-align: center; padding: 1rem; border: 1.5px dashed rgba(255,255,255,.35); border-radius: 10px; cursor: pointer; font-size: .9rem; opacity: .85; }
+.pk-drop.over { background: rgba(255,255,255,.12); opacity: 1; }
+.pk-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: .5rem; }
+.pk-pick button { aspect-ratio: 1; padding: 0; border: 3px solid transparent; border-radius: 10px; overflow: hidden; background: rgba(255,255,255,.06); cursor: pointer; }
+.pk-pick button img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pk-pick button.on { border-color: #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.5); }
