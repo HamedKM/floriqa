@@ -232,3 +232,45 @@ select.locked { pointer-events: none; background-image: none; cursor: default; -
 .ct-paper .ct-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1.6rem; font-size: .85rem; }
 .ct-paper .ct-sigbox { height: 70px; border-bottom: 1px solid #999; margin-top: .4rem; }
 @media (max-width: 640px) { .ct-paper { padding: 1.3rem 1.1rem; } .ct-paper .ct-head { flex-direction: column; } .ct-paper .ct-agency { text-align: left; } }
+
+/* ===== Admin : thème clair ===== */
+body.app.light { --text: #1a1f29; --muted: rgba(26,31,41,.62); --line: rgba(26,31,41,.15); color: var(--text); }
+html:has(body.app.light) { background: #f4f6f9; }
+.video-bg.light { background: #f4f6f9; }
+.video-bg.light .video-shade { background: rgba(244,246,249,.68); }
+body.app.light .navbar a, body.app.light .logo-phrase { color: var(--navy); }
+body.app.light .nav-links a.active { border-bottom-color: var(--navy); }
+body.app.light .burger span { background: var(--navy); }
+body.app.light .mobile-menu { background: rgba(255,255,255,.85); }
+body.app.light .mobile-menu a { color: var(--navy); }
+body.app.light .card { background: rgba(255,255,255,.72); box-shadow: 0 4px 24px rgba(20,30,50,.08); }
+body.app.light .list-item, body.app.light .file-row, body.app.light .stat, body.app.light .comment { background: rgba(255,255,255,.75); }
+body.app.light .list-item:hover, body.app.light .list-item.sel { border-color: rgba(34,58,92,.35); background: #fff; }
+body.app.light .modal, body.app.light .confirm-box { background: rgba(255,255,255,.94); color: var(--text); }
+body.app.light .confirm-overlay { background: rgba(20,30,50,.25); }
+body.app.light .confirm-preview { background: #f1f3f7; }
+body.app.light input[type=text], body.app.light input[type=email], body.app.light input[type=password], body.app.light input[type=number],
+body.app.light input[type=url], body.app.light input[type=tel], body.app.light select, body.app.light textarea { background: #fff; color: var(--text); border: 1px solid rgba(26,31,41,.16); }
+body.app.light input::placeholder, body.app.light textarea::placeholder { color: rgba(26,31,41,.4); }
+body.app.light .btn { border-color: rgba(26,31,41,.18); background: rgba(255,255,255,.8); color: var(--text); }
+body.app.light .btn:hover { background: #fff; border-color: rgba(26,31,41,.3); }
+body.app.light .btn.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+body.app.light .btn.primary:hover { background: #1a2e4a; }
+body.app.light .btn.danger { border-color: rgba(179,40,58,.4); color: #b3283a; }
+body.app.light .tab { border-color: rgba(26,31,41,.18); color: var(--text); background: rgba(255,255,255,.6); }
+body.app.light .tab.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+body.app.light .badge { background: rgba(26,31,41,.08); }
+body.app.light .badge.archived { background: rgba(26,31,41,.1); color: #444; }
+body.app.light hr.sep { border-top-color: rgba(26,31,41,.12); }
+body.app.light .progress { background: rgba(26,31,41,.1); }
+body.app.light .thumb { background: rgba(26,31,41,.06); }
+body.app.light .pk-folder { background: rgba(255,255,255,.6); }
+body.app.light .pk-tile, body.app.light .pk-prev, body.app.light .pk-pick button { background: rgba(26,31,41,.05); }
+body.app.light .pk-drop { border-color: rgba(26,31,41,.3); }
+body.app.light .pk-drop.over { background: rgba(34,58,92,.08); }
+body.app.light .pk-pick button.on { border-color: var(--navy); }
+body.app.light .switch .slider { background: #c9cfd8; }
+body.app.light [style*="#ffb3ba"] { color: #b3283a !important; }
+body.app.light [style*="#ffd27a"] { color: #8a5a00 !important; }
+body.app.light [style*="rgba(255,255,255,.12)"] { border-color: rgba(26,31,41,.15) !important; }
+body.app.light .toast { background: rgba(26,31,41,.88); color: #fff; }
