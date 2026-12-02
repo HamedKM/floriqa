@@ -252,7 +252,8 @@ async function mountContract(box, b, a) {
   if (!b.artist_id) { box.innerHTML = `<h3>Contract</h3><p class="muted">Link this request to an artist first.</p>`; return; }
   const { data: c } = await sb.from("floriqa_contracts").select("*").eq("booking_id", b.id).maybeSingle();
   const link = c ? `${SITE}contract.html?k=${c.token}` : "";
-  const full = c ? { ...c, artist: a?.name || b.artist_name } : null;
+  const bkInfo = { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email };
+  const full = c ? { ...c, booking: bkInfo, artist: a?.name || b.artist_name } : null;
   const blocked = b.deal?.dress?.mode === "refused";
   const today = new Date(new Date().toDateString());
   const overdue = c && c.status === "completed" && c.deposit_due && new Date(c.deposit_due) < today;
@@ -458,7 +459,7 @@ function openContractForm(b, a, c, d, bill, done) {
   form.addEventListener("input", sync); form.addEventListener("change", sync); sync();
   form.fee_currency.addEventListener("change", async () => { const r = await eurRate(form.fee_currency.value); form.eur_rate.value = r ? Math.round(r * 10000) / 10000 : ""; form.show_eur.checked = form.fee_currency.value !== "€"; sync(); });
   $("[data-cancel]", m).onclick = () => m.remove();
-  const asContract = () => { const o = read(); return { number: c?.number || "(draft)", lang: o.lang, data: o, billing: bill, promoter: c?.promoter || {}, agency_sign: c?.agency_sign, artist: a?.name || b.artist_name }; };
+  const asContract = () => { const o = read(); return { number: c?.number || "(draft)", lang: o.lang, data: o, billing: bill, promoter: c?.promoter || {}, booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, agency_sign: c?.agency_sign, artist: a?.name || b.artist_name }; };
   $("#ctPreview", m).onclick = () => previewContract(asContract());
   let mode = "draft";
   $$("button[type=submit]", m).forEach((x) => x.addEventListener("click", () => mode = x.dataset.mode));
@@ -473,7 +474,8 @@ function openContractForm(b, a, c, d, bill, done) {
     if (c) ({ error } = await sb.from("floriqa_contracts").update({ data, billing: bill, status, lang: lg, agency_sign, updated_at: new Date().toISOString() }).eq("id", c.id));
     else {
       const { data: num } = await sb.rpc("floriqa_contract_number");
-      ({ error } = await sb.from("floriqa_contracts").insert({ booking_id: b.id, artist_id: b.artist_id, number: num, data, billing: bill, status, lang: lg, agency_sign, created_by: user.id }));
+      ({ error } = await sb.from("floriqa_contracts").insert({ booking_id: b.id, artist_id: b.artist_id, number: num, data, billing: bill, status, lang: lg, agency_sign, created_by: user.id,
+        promoter: { kind: "company", company: b.organization || "", rep_name: b.promoter || "", contact_name: b.promoter || "", contact_phone: b.phone || "" } }));
     }
     if (error) return toast("Error: " + error.message, "err");
     m.remove(); toast(status === "sent" ? "Signed by the agency. Copy the link or insert it in your reply." : "Draft saved."); done();

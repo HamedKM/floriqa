@@ -45,7 +45,13 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     const L = c.lang === "en" ? "en" : "fr";
     const T = (fr, en) => (L === "en" ? en : fr);
     const nTxt = (n) => { n = +n || 0; const w = (L === "en" ? NUM_EN : NUM_FR)[n]; return w ? `${w} (${n})` : String(n); };
-    const d = c.data || {}, b = c.billing || {}, p = c.promoter || {}, deal = d.deal || {};
+    const d = c.data || {}, b = c.billing || {}, deal = d.deal || {};
+    // infos du promoteur : ce qu'il a saisi, sinon ce qu'on sait déjà de sa demande de booking
+    const bk = c.booking || {}, p0 = c.promoter || {};
+    const keep = (k, v) => (p0[k] !== undefined && String(p0[k]).trim() !== "" ? p0[k] : v);
+    const p = { ...p0, kind: p0.kind || "company",
+      company: keep("company", bk.organization), full_name: keep("full_name", bk.promoter), rep_name: keep("rep_name", bk.promoter),
+      contact_name: keep("contact_name", bk.promoter), contact_phone: keep("contact_phone", bk.phone) };
     const artist = c.artist || d.artist || T("l'Artiste", "the Artist");
     const f = feeParts(d);
     const perfs = (d.performances || []).filter((x) => x && (x.date || x.time));
