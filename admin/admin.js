@@ -118,7 +118,7 @@ async function showBooking(id) {
 
   $("#bkDetail").innerHTML = `
     <div class="toolbar"><h3 class="grow">${esc(b.artist_name)} · ${esc(b.event)}</h3><span class="badge ${SCLASS[b.status]}">${STATUS[b.status]}</span></div>
-    <details><summary class="muted" style="cursor:pointer;margin-bottom:.6rem">Request details</summary><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></details>
+    <details open><summary class="muted" style="cursor:pointer;margin-bottom:.6rem">Request details</summary><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></details>
     <hr class="sep">
     <h3 style="margin-bottom:.6rem">Conversation</h3>
     <div class="comment"><div class="meta"><span><b>${esc(b.promoter)}</b> · Promoter · booking request</span><span>${fmtDate(b.created_at)}</span></div>
