@@ -279,5 +279,5 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     if (open) p.open(); else p.download(name);
   }
 
-  window.FloriqaContract = { build, html, pdf, feeParts, money, AGENCY, DEFAULT_RIDER };
+  window.FloriqaContract = { build, html, pdf, feeParts, money, AGENCY, DEFAULT_RIDER, preload: () => loadPdf().catch(() => {}) };
 })();

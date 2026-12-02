@@ -93,7 +93,7 @@ async function mountContract(box, b, a) {
         <button class="btn small" id="ctCopy">Copy</button><a class="btn small" target="_blank" href="${esc(link)}">Open ↗</a>
         <button class="btn small" id="ctInsert">Insert in my reply</button></div>` : ""}
       <div class="toolbar">
-        <button class="btn small" id="ctPdf">Download PDF</button>
+        <button class="btn small" id="ctPdf">View / download PDF</button>
         ${["draft", "sent"].includes(c.status) ? `<button class="btn small" id="ctEdit">Edit</button>` : ""}
         ${c.status === "draft" ? `<button class="btn small primary" id="ctSend">Get the link for the promoter</button>` : ""}
         ${c.status === "completed" ? `<button class="btn small" id="ctReopen">Reopen for the promoter</button><button class="btn small primary" id="ctSigned">Signed copy + deposit received</button>` : ""}
@@ -107,7 +107,7 @@ async function mountContract(box, b, a) {
     }
     openContractForm(b, a, null, prefill(b, a, bill), bill || {}, reload);
   };
-  $("#ctPdf", box).onclick = () => FloriqaContract.pdf(full);
+  $("#ctPdf", box).onclick = () => previewContract(full);
   if ($("#ctEdit", box)) $("#ctEdit", box).onclick = async () => openContractForm(b, a, c, c.data, (await getBilling(b.artist_id)) || c.billing, reload);
   if ($("#ctSend", box)) $("#ctSend", box).onclick = async () => { await sb.from("floriqa_contracts").update({ status: "sent", updated_at: new Date().toISOString() }).eq("id", c.id); toast("The link is ready. Send it to the promoter."); reload(); };
   if ($("#ctCopy", box)) $("#ctCopy", box).onclick = () => Floriqa.copyText(link);
@@ -196,7 +196,7 @@ function openContractForm(b, a, c, d, bill, done) {
   const money = () => { const f = FloriqaContract.feeParts(read()); $("#ctMoney", m).textContent = f.amount ? `Deposit ${FloriqaContract.money(f.dep, f.cur)} · balance ${FloriqaContract.money(f.rest, f.cur)} · Floriqa commission 15% = ${FloriqaContract.money(Math.round(f.amount * 15) / 100, f.cur)} (separate invoice)` : ""; };
   form.addEventListener("input", money); money();
   $("[data-cancel]", m).onclick = () => m.remove();
-  $("#ctPreview", m).onclick = () => FloriqaContract.pdf({ number: c?.number || "(draft)", data: read(), billing: bill, promoter: c?.promoter || {}, artist: a?.name || b.artist_name });
+  $("#ctPreview", m).onclick = () => previewContract({ number: c?.number || "(draft)", data: read(), billing: bill, promoter: c?.promoter || {}, artist: a?.name || b.artist_name });
   let mode = "draft";
   $$("button[type=submit]", m).forEach((x) => x.addEventListener("click", () => mode = x.dataset.mode));
   form.onsubmit = async (e) => {
@@ -212,5 +212,25 @@ function openContractForm(b, a, c, d, bill, done) {
     }
     if (error) return toast("Error: " + error.message, "err");
     m.remove(); toast(status === "sent" ? "Saved. Copy the link or insert it in your reply to the promoter." : "Draft saved."); done();
+  };
+}
+
+// aperçu du contrat dans la page (sans téléchargement), avec bouton PDF
+function previewContract(c) {
+  const w = document.createElement("div");
+  w.className = "confirm-overlay";
+  w.style.alignItems = "flex-start"; w.style.overflow = "auto"; w.style.zIndex = "500";
+  w.innerHTML = `<div style="width:min(860px,100%);margin:2rem auto">
+      <div class="toolbar" style="justify-content:flex-end;margin-bottom:.6rem;gap:.5rem;display:flex">
+        <button class="btn" data-close>Close</button><button class="btn primary" data-pdf>Download PDF</button></div>
+      <div class="ct-paper">${FloriqaContract.html(c)}</div></div>`;
+  document.body.appendChild(w);
+  FloriqaContract.preload(); // charge l'outil PDF pendant la lecture
+  w.querySelector("[data-close]").onclick = () => w.remove();
+  w.addEventListener("click", (e) => { if (e.target === w) w.remove(); });
+  w.querySelector("[data-pdf]").onclick = async (e) => {
+    const btn = e.currentTarget; btn.disabled = true; btn.textContent = "Preparing…";
+    try { await FloriqaContract.pdf(c); } catch (err) { toast("PDF failed: " + (err?.message || err), "err"); }
+    btn.disabled = false; btn.textContent = "Download PDF";
   };
 }
