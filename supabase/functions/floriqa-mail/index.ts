@@ -1,7 +1,8 @@
 // Floriqa — e-mails des conversations de booking
 //  - type "booking" : nouvelle demande -> confirmation au promoteur + alerte au manager
 //  - type "message" : réponse du manager -> e-mail au promoteur ; note interne (artiste/management) -> e-mail aux managers
-//  - type "inbound" : réponse e-mail du promoteur (reçue par Cloudflare) -> ajoutée au fil + alerte manager
+//  - type "contract" : contrat complété par le promoteur -> e-mail avec le lien + alerte aux managers
+//  - type "email.received" : réponse du promoteur (fil booking+…) ou e-mail reçu sur une adresse manager (renvoyé)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -22,13 +23,13 @@ const cors = {
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 
-async function send(to: string, subject: string, text: string, replyTo: string, fromName: string) {
+async function send(to: string, subject: string, text: string, replyTo: string, fromName: string, extra: Record<string, unknown> = {}) {
   if (!RESEND) return { ok: false, error: "no_key" };
-  const html = `<div style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#1a1f29;white-space:pre-wrap">${esc(text)}</div>`;
+  const html = `<div style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#1a1f29;white-space:pre-wrap">${esc(text).replace(/(https:\/\/[^\s<]+)/g, '<a href="$1">$1</a>')}</div>`;
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: `${fromName} <booking@${DOMAIN}>`, to: [to], reply_to: replyTo, subject, text, html }),
+    body: JSON.stringify({ from: `${fromName} <booking@${DOMAIN}>`, to: [to], reply_to: replyTo, subject, text, html, ...extra }),
   });
   if (!r.ok) return { ok: false, error: (await r.text()).slice(0, 300) };
   return { ok: true };
@@ -75,6 +76,38 @@ async function alertAll(list: string[], subject: string, text: string) {
 
 async function setStatus(id: string, r: { ok: boolean; error?: string }) {
   await db.from("floriqa_messages").update({ email_status: r.ok ? "sent" : r.error === "no_key" ? "pending" : "failed", email_error: r.ok ? null : r.error }).eq("id", id);
+}
+
+// e-mail reçu sur une adresse manager (ex. management@floriqa.xyz) : renvoyé, pièces jointes comprises, vers son e-mail de renvoi
+async function forwardToManager(d: any, toList: string) {
+  const addrs = (toList.toLowerCase().match(/[a-z0-9._+-]+@floriqa\.xyz/g) || []);
+  if (!addrs.length) return json({ ok: true, ignored: "no floriqa address" });
+  const { data: ms } = await db.from("floriqa_managers").select("email, forward_email").in("email", addrs).not("forward_email", "is", null);
+  if (!ms?.length) return json({ ok: true, ignored: "no forwarding" });
+  let full: any = {};
+  if (RESEND && d.email_id) {
+    const r = await fetch(`https://api.resend.com/emails/receiving/${d.email_id}`, { headers: { Authorization: `Bearer ${RESEND}` } });
+    if (r.ok) full = await r.json();
+  }
+  const attachments: any[] = [];
+  for (const a of (full.attachments || d.attachments || []).slice(0, 10)) {
+    if (!a?.id) continue;
+    const r = await fetch(`https://api.resend.com/emails/receiving/${d.email_id}/attachments/${a.id}`, { headers: { Authorization: `Bearer ${RESEND}` } });
+    if (!r.ok) continue;
+    const meta = await r.json();
+    if (meta.download_url) attachments.push({ filename: meta.filename || a.filename || "attachment", path: meta.download_url });
+  }
+  const from = String(d.from || full.from || "");
+  const sender = from.match(/<([^>]+)>/)?.[1] || from;
+  const text = String(full.text || "").trim() || String(full.html || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").trim();
+  const subject = String(d.subject || full.subject || "(no subject)");
+  const results = [];
+  for (const m of ms) {
+    results.push(await send(m.forward_email, `[${m.email}] ${subject}`,
+      `Received on ${m.email} from ${from}\nReply to this e-mail to answer the sender directly.\n\n${text || "(no text)"}${attachments.length ? `\n\n${attachments.length} attachment(s) included.` : ""}`,
+      sender || `no-reply@${DOMAIN}`, "Floriqa mail", attachments.length ? { attachments } : {}));
+  }
+  return json({ ok: true, forwarded: results.filter((r) => r.ok).length });
 }
 
 Deno.serve(async (req) => {
@@ -124,6 +157,28 @@ Deno.serve(async (req) => {
     return json({ ok: r.ok, error: r.error });
   }
 
+  // ---------- contrat complété par le promoteur : e-mail avec le lien + alerte aux managers ----------
+  if (body.type === "contract") {
+    const token = String(body.token || "");
+    if (!/^[a-f0-9]{64}$/.test(token)) return json({ error: "bad token" }, 400);
+    const { data: c } = await db.from("floriqa_contracts").select("*").eq("token", token).maybeSingle();
+    if (!c || c.status !== "completed" || c.emailed_at) return json({ ok: true, skipped: true });
+    await db.from("floriqa_contracts").update({ emailed_at: new Date().toISOString() }).eq("id", c.id);
+    const ctx = await loadBooking(c.booking_id);
+    if (!ctx) return json({ error: "not found" }, 404);
+    const { b, managers } = ctx;
+    const link = `${SITE}/contract.html?k=${token}`;
+    const amount = Number(c.data?.fee_amount) || 0, pct = Number(c.data?.deposit_pct ?? 50), cur = c.data?.fee_currency === "TND" ? "TND" : "€";
+    const dep = Math.round(amount * pct) / 100;
+    const mgmt = `management@${DOMAIN}`;
+    const toPromoter = await send(b.email, `Your contract — ${b.artist_name} (n° ${c.number})`,
+      `Hello ${b.promoter},\n\nThank you for completing the contract for ${b.artist_name}.\n\nYou can download it anytime here:\n${link}\n\nTo confirm the booking:\n1. Download the contract and print it.\n2. Sign it (write "Lu et approuvé", the place and the date).\n3. Send it back to ${mgmt} together with the proof of payment of the deposit (${pct}% = ${dep} ${cur}).\n\nThe booking is confirmed once we receive both.\n\n— Floriqa Booking`,
+      mgmt, "Floriqa Booking");
+    await alertAll(managers, `[Contract completed] ${b.artist_name} — n° ${c.number}`,
+      `The promoter (${b.promoter}, ${b.email}) completed the contract n° ${c.number}.\nWaiting for the signed copy and the deposit (${dep} ${cur}).\n\nBooking: ${SITE}/admin/?b=${b.id}\nContract: ${link}`);
+    return json({ ok: toPromoter.ok });
+  }
+
   // ---------- réponse e-mail du promoteur (webhook Resend "email.received") ----------
   if (body.type === "email.received") {
     const s = new URL(req.url).searchParams.get("s");
@@ -132,7 +187,7 @@ Deno.serve(async (req) => {
     const d = body.data || {};
     const toList = [].concat(d.to || []).join(" ");
     const token = toList.match(/booking\+([a-f0-9]{32})@/i)?.[1];
-    if (!token) return json({ ok: true, ignored: "no thread address" });
+    if (!token) return await forwardToManager(d, toList);
     const { data: b } = await db.from("floriqa_bookings").select("id,email").eq("reply_token", token.toLowerCase()).maybeSingle();
     if (!b) return json({ ok: true, ignored: "unknown thread" });
     // contenu complet du message

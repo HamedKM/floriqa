@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Contract – Floriqa</title>
+  <link rel="icon" href="images/favicon.ico" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1796243848" />
+  <style>
+    .ct-wrap { max-width: 860px; margin: 0 auto; }
+    .ct-box { padding: 1.3rem 1.4rem; margin-bottom: 1.2rem; }
+    .ct-box h2 { font-size: 1.05rem; letter-spacing: 2px; text-transform: uppercase; margin-bottom: .8rem; }
+    .ct-box p { line-height: 1.5; }
+    .ct-form input, .ct-form select { width: 100%; padding: .6rem .7rem; border: 0; border-radius: 6px; font: inherit; font-size: .95rem; color: var(--navy); background: #fff; margin-bottom: .9rem; }
+    .ct-form .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .8rem; }
+    @media (max-width: 640px) { .ct-form .row2 { grid-template-columns: 1fr; } }
+    .ct-form .seg { display: flex; gap: .5rem; margin-bottom: .9rem; }
+    .ct-form .seg label { flex: 1; text-align: center; padding: .55rem; border-radius: 6px; background: rgba(255,255,255,.18); cursor: pointer; font-weight: 600; }
+    .ct-form .seg input { display: none; }
+    .ct-form .seg label:has(input:checked) { background: #fff; color: var(--navy); }
+    .ct-form .lbl { font-size: .8rem; opacity: .85; margin: 0 0 .3rem; }
+    .ct-form .check { display: flex; gap: .6rem; align-items: flex-start; margin: .3rem 0 1rem; font-size: .92rem; }
+    .ct-form .check input { width: auto; margin: .2rem 0 0; }
+    .btn-w { background: #fff; color: var(--navy); border: 0; border-radius: 6px; padding: .7rem 1.3rem; font-weight: 700; font-size: .95rem; cursor: pointer; }
+    .btn-w:disabled { opacity: .5; cursor: default; }
+    .btn-o { background: transparent; color: #fff; border: 1.5px solid #fff; border-radius: 6px; padding: .65rem 1.2rem; font-weight: 700; cursor: pointer; }
+    .steps { margin: .6rem 0 1rem 1.2rem; line-height: 1.7; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="page"><div class="ct-wrap" id="content"><div class="glass soon">Loading…</div></div></main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/config.js?v=1796243848"></script>
+  <script src="assets/common.js?v=1796243848"></script>
+  <script src="assets/contract.js?v=1796243848"></script>
+  <script>
+    const { esc, buildChrome, cfg, toast } = Floriqa;
+    buildChrome({});
+    const key = new URLSearchParams(location.search).get("k") || "";
+    const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: false } });
+    const el = document.getElementById("content");
+    const MAIL = FloriqaContract.AGENCY.mail;
+    let C = null;
+
+    const fail = () => { el.innerHTML = `<div class="glass soon">This contract link is invalid or no longer active. Please contact the Floriqa team at ${MAIL}.</div>`; };
+    const full = () => ({ ...C, artist: C.artist });
+    const deposit = () => { const f = FloriqaContract.feeParts(C.data); return FloriqaContract.money(f.dep, f.cur); };
+
+    async function load() {
+      if (!/^[a-f0-9]{64}$/.test(key)) return fail();
+      const { data, error } = await sb.rpc("floriqa_contract_get", { p_token: key });
+      if (error || !data) return fail();
+      C = data;
+      document.title = `Contract ${C.number} – ${C.artist} – Floriqa`;
+      C.status === "sent" ? renderForm() : renderDone(false);
+    }
+
+    function nextSteps() {
+      return `<ol class="steps">
+        <li><b>Download</b> the contract (PDF).</li>
+        <li><b>Print and sign it</b> (write « Lu et approuvé », the place and the date, then sign).</li>
+        <li><b>Send it back to <a href="mailto:${MAIL}?subject=${encodeURIComponent(`Contrat ${C.number} – ${C.artist}`)}" style="color:#fff">${MAIL}</a></b>, together with the <b>proof of payment of the deposit</b> (${deposit()}).</li>
+      </ol>
+      <p>The booking is confirmed once we receive the signed contract and the deposit.</p>`;
+    }
+
+    function renderDone(justDone) {
+      el.innerHTML = `
+        <div class="glass ct-box">
+          <h2>Contract n° ${esc(C.number)} · ${esc(C.artist)}</h2>
+          ${C.status === "signed" ? `<p>✓ This contract is signed and the booking is confirmed. You can download a copy below.</p>` : `<p>Your details are saved. Next steps:</p>${nextSteps()}`}
+          <div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="btn-w" id="dl">Download the contract (PDF)</button></div>
+        </div>
+        <div class="ct-paper">${FloriqaContract.html(full())}</div>`;
+      document.getElementById("dl").onclick = () => FloriqaContract.pdf(full());
+      if (justDone) popup();
+    }
+
+    function popup() {
+      const w = document.createElement("div");
+      w.className = "confirm-overlay";
+      w.innerHTML = `<div class="card confirm-box" role="dialog" aria-modal="true" style="color:#fff">
+        <h3>✓ Contract ready</h3>
+        <p style="margin:.7rem 0">Thank you! One last step to confirm the booking of <b>${esc(C.artist)}</b>:</p>
+        ${nextSteps()}
+        <p class="muted" style="font-size:.85rem">We have also sent you this link by e-mail, so you can come back to it anytime.</p>
+        <div class="toolbar" style="justify-content:flex-end;margin-top:1rem;gap:.5rem;display:flex">
+          <button class="btn-o" data-close>Close</button><button class="btn-w" data-dl>Download the contract</button></div></div>`;
+      document.body.appendChild(w);
+      w.querySelector("[data-dl]").onclick = () => FloriqaContract.pdf(full());
+      w.querySelector("[data-close]").onclick = () => w.remove();
+    }
+
+    function renderForm() {
+      const p = C.promoter || {}, bk = C.booking || {};
+      const v = (k, d = "") => esc(p[k] ?? d);
+      el.innerHTML = `
+        <div class="glass ct-box">
+          <h2>Contract n° ${esc(C.number)} · ${esc(C.artist)}</h2>
+          <p>Hello ${esc(bk.promoter || "")}! The contract below is already filled in with your booking request. Please complete your details, then download it to sign it.</p>
+        </div>
+        <form class="glass ct-box ct-form" id="pf">
+          <h2>Your details</h2>
+          <div class="seg">
+            <label><input type="radio" name="kind" value="company" ${p.kind !== "person" ? "checked" : ""}>A company</label>
+            <label><input type="radio" name="kind" value="person" ${p.kind === "person" ? "checked" : ""}>An individual</label>
+          </div>
+          <div data-for="company">
+            <input name="company" placeholder="Company name" value="${v("company", bk.organization)}">
+            <input name="address" placeholder="Company address" value="${v("address")}">
+            <input name="tax_id" placeholder="Tax ID (matricule fiscal)" value="${v("tax_id")}">
+            <div class="row2"><input name="rep_name" placeholder="Signed by (full name)" value="${v("rep_name", bk.promoter)}">
+              <input name="rep_role" placeholder="Role (e.g. Manager / Gérant)" value="${v("rep_role", "Gérant(e)")}"></div>
+          </div>
+          <div data-for="person" class="hidden">
+            <input name="full_name" placeholder="Full name" value="${v("full_name", bk.promoter)}">
+            <div class="row2"><select name="id_type"><option ${p.id_type === "CIN" ? "selected" : ""}>CIN</option><option ${p.id_type !== "CIN" ? "selected" : ""}>passeport</option></select>
+              <input name="id_number" placeholder="ID / passport number" value="${v("id_number")}"></div>
+            <input name="p_address" placeholder="Address" value="${v("address")}">
+          </div>
+          <p class="lbl">Who takes care of the artist on the day?</p>
+          <div class="row2"><input name="contact_name" placeholder="Contact person's name" value="${v("contact_name", bk.promoter)}">
+            <input name="contact_phone" type="tel" placeholder="Contact person's phone" value="${v("contact_phone", bk.phone)}"></div>
+          <label class="check"><input type="checkbox" id="agree"> <span>I have read the contract below and I agree to its terms.</span></label>
+          <button class="btn-w" type="submit" id="go" disabled>Complete the contract</button>
+        </form>
+        <div class="ct-paper" id="preview"></div>`;
+      const f = document.getElementById("pf");
+      const read = () => {
+        const g = (k) => String(f[k]?.value || "").trim();
+        const kind = f.kind.value;
+        return kind === "person"
+          ? { kind, full_name: g("full_name"), id_type: g("id_type"), id_number: g("id_number"), address: g("p_address"), contact_name: g("contact_name"), contact_phone: g("contact_phone") }
+          : { kind, company: g("company"), address: g("address"), tax_id: g("tax_id"), rep_name: g("rep_name"), rep_role: g("rep_role"), contact_name: g("contact_name"), contact_phone: g("contact_phone") };
+      };
+      const sync = () => {
+        f.querySelector('[data-for="company"]').classList.toggle("hidden", f.kind.value !== "company");
+        f.querySelector('[data-for="person"]').classList.toggle("hidden", f.kind.value !== "person");
+        document.getElementById("preview").innerHTML = FloriqaContract.html({ ...C, promoter: read() });
+        document.getElementById("go").disabled = !document.getElementById("agree").checked;
+      };
+      f.addEventListener("input", sync); f.addEventListener("change", sync); sync();
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const data = read();
+        const need = data.kind === "person" ? ["full_name", "id_number", "address"] : ["company", "address", "tax_id", "rep_name"];
+        need.push("contact_name", "contact_phone");
+        const miss = need.find((k) => !data[k]);
+        if (miss) { const i = f[miss === "address" && data.kind === "person" ? "p_address" : miss]; i?.focus(); return toast("Please fill in all the fields.", "err"); }
+        const btn = document.getElementById("go"); btn.disabled = true; btn.textContent = "Saving…";
+        const { data: res, error } = await sb.rpc("floriqa_contract_complete", { p_token: key, p_promoter: data });
+        if (error || !res) { btn.disabled = false; btn.textContent = "Complete the contract"; return toast("Could not save. Please try again.", "err"); }
+        C = res;
+        Floriqa.mail({ type: "contract", token: key });
+        renderDone(true);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      };
+    }
+    load();
+  </script>
+</body>
+</html>

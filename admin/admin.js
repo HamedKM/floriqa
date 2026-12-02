@@ -141,6 +141,8 @@ async function showBooking(id) {
       ${nego ? "" : `<p class="muted">${b.artist_id ? `Only this artist's managers answer the promoter${me.is_super ? ` (add <b>${MGMT}</b> to the artist to negotiate yourself)` : ""}.` : "Link an artist below to answer the promoter."} You can leave internal notes.</p>`}
     </form>
     <hr class="sep">
+    <div id="ctBox"></div>
+    <hr class="sep">
     <div class="row2">
       <label class="field"><span>Status</span>
         <select id="bkStatus">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${k === b.status ? "selected" : ""}>${l}</option>`).join("")}</select></label>
@@ -150,6 +152,7 @@ async function showBooking(id) {
     </div>
     <div class="toolbar"><button class="btn" id="bkSave">Save</button><span class="grow"></span>${me.is_super ? `<button class="btn danger" id="bkDel">Delete</button>` : ""}</div>`;
 
+  mountContract($("#ctBox"), b, artist);
   const ta = $("#msgForm textarea");
   if (nego && pkLink) $("#insertPk").onclick = () => {
     ta.value = (ta.value ? ta.value + "\n\n" : "") + `Press kit ${b.artist_name}: ${pkLink}`; ta.focus();
@@ -278,6 +281,8 @@ function artistForm(a) {
       ${managers.length ? `<button class="btn small" id="mgSave" style="margin-top:.6rem">Save managers</button>` : ""}`
     : `<p>${managersOf(a.id).map(esc).join(", ") || "—"}</p>`}
     <hr class="sep">
+    <div id="blBox"></div>
+    <hr class="sep">
     <h3>Contacts — Artists panel access</h3>
     <p class="muted" style="margin:.3rem 0 .8rem">They sign in at <b>${esc(SITE)}panel/</b> with this e-mail. <b>Artists</b> (the members of the project) see bookings, the artist page and rooms. <b>Team</b> sees bookings and the artist page only — never rooms.</p>
     <h4 style="margin-bottom:.4rem">Artists / members</h4>
@@ -360,6 +365,7 @@ function artistForm(a) {
     : `<button class="btn primary" id="pkCreate">Create private link</button>`}
     `}`;
 
+  if (!isNew) mountBilling($("#blBox"), a);
   const form = $("#arForm");
   form.name.addEventListener("input", () => { if (isNew) form.slug.value = slugify(form.name.value); });
   form.addEventListener("submit", async (e) => {
