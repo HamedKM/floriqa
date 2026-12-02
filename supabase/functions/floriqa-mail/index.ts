@@ -2,6 +2,7 @@
 //  - type "booking" : nouvelle demande -> confirmation au promoteur + alerte au manager
 //  - type "message" : réponse du manager -> e-mail au promoteur ; note interne (artiste/management) -> e-mail aux managers
 //  - type "contract" : contrat complété par le promoteur -> e-mail avec le lien + alerte aux managers
+//  - types "contract_signed" / "contract_proof" : alertes ; "deposit_reminder" (admin) / "reminders" (tâche planifiée) : relances d'avance
 //  - type "email.received" : réponse du promoteur (fil booking+…) ou e-mail reçu sur une adresse manager (renvoyé)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -110,6 +111,36 @@ async function forwardToManager(d: any, toList: string) {
   return json({ ok: true, forwarded: results.filter((r) => r.ok).length });
 }
 
+
+const fmtMoney = (n: number, cur: string) => `${n.toLocaleString("fr-FR", { maximumFractionDigits: cur === "TND" ? 3 : 2 }).replace(/[  ]/g, " ")} ${cur === "EUR" ? "€" : cur}`;
+// relance de l'avance : "soon" (2 jours avant), "late" (échéance passée), "overdue" (3 jours après : alerte aux managers), "manual"
+async function remind(c: any, step: string) {
+  const ctx = await loadBooking(c.booking_id);
+  if (!ctx) return { ok: false, error: "not found" };
+  const { b, managers } = ctx;
+  const amount = Number(c.data?.fee_amount) || 0, pct = Number(c.data?.deposit_pct ?? 50), cur = c.data?.fee_currency || "TND";
+  const dep = fmtMoney(Math.round(amount * pct) / 100, cur);
+  const link = `${SITE}/contract.html?k=${c.token}`, mgmt = `management@${DOMAIN}`;
+  const fr = c.lang !== "en";
+  const due = c.deposit_due ? new Date(c.deposit_due + "T12:00:00").toLocaleDateString(fr ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
+  let r: any = { ok: true };
+  if (step !== "overdue") {
+    const late = step === "late" || (step === "manual" && c.deposit_due && new Date(c.deposit_due) < new Date());
+    const text = fr
+      ? `Bonjour ${b.promoter},\n\n${late ? `Sauf erreur de notre part, nous n'avons pas encore reçu l'avance de ${dep} pour ${b.artist_name}, attendue le ${due}.` : `Petit rappel : l'avance de ${dep} pour ${b.artist_name} est à régler${due ? ` avant le ${due}` : ""}.`}\nLe booking n'est confirmé qu'à réception de l'avance${late ? " ; sans elle, la date pourra être libérée" : ""}.\n\nVous trouverez le contrat, les coordonnées bancaires et l'espace pour déposer la preuve de paiement ici :\n${link}\n\nSi c'est déjà fait, merci d'ignorer ce message ou de déposer la preuve sur la page.\n\n— Floriqa Booking`
+      : `Hello ${b.promoter},\n\n${late ? `Unless we missed it, we haven't received the deposit of ${dep} for ${b.artist_name}, due on ${due}.` : `Friendly reminder: the deposit of ${dep} for ${b.artist_name} is due${due ? ` by ${due}` : ""}.`}\nThe booking is confirmed only once the deposit is received${late ? "; without it, the date may be released" : ""}.\n\nThe contract, the bank details and the place to upload the proof of payment are here:\n${link}\n\nIf you already paid, please ignore this message or upload the proof on the page.\n\n— Floriqa Booking`;
+    r = await send(b.email, fr ? `Avance — ${b.artist_name} (contrat n° ${c.number})` : `Deposit — ${b.artist_name} (contract n° ${c.number})`, text, mgmt, "Floriqa Booking");
+  } else {
+    r = await alertAll(managers, `[Deposit overdue] ${b.artist_name} — n° ${c.number}`,
+      `The deposit of ${dep} (due ${c.deposit_due}) has still not been received for ${b.event} — ${b.promoter} (${b.email}), after 2 reminders.\nYou may call the promoter or release the date.\n\nBooking: ${SITE}/admin/?b=${b.id}`);
+  }
+  if (r.ok) {
+    await db.from("floriqa_contracts").update({ reminders: (c.reminders || 0) + (step === "manual" ? 0 : 1) }).eq("id", c.id);
+    await db.from("floriqa_bookings").update({ deposit_reminded_at: new Date().toISOString() }).eq("id", b.id);
+  }
+  return r;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   let body: any = {};
@@ -172,11 +203,70 @@ Deno.serve(async (req) => {
     const dep = Math.round(amount * pct) / 100;
     const mgmt = `management@${DOMAIN}`;
     const toPromoter = await send(b.email, `Your contract — ${b.artist_name} (n° ${c.number})`,
-      `Hello ${b.promoter},\n\nThank you for completing the contract for ${b.artist_name}.\n\nYou can download it anytime here:\n${link}\n\nTo confirm the booking:\n1. Download the contract and print it.\n2. Sign it (write "Lu et approuvé", the place and the date).\n3. Send it back to ${mgmt} together with the proof of payment of the deposit (${pct}% = ${dep} ${cur}).\n\nThe booking is confirmed once we receive both.\n\n— Floriqa Booking`,
+      `Hello ${b.promoter},\n\nThank you for completing the contract for ${b.artist_name}.\n\nYour contract page (keep this link):\n${link}\n\nTo confirm the booking:\n1. Sign the contract online on that page (or print, sign and send it to ${mgmt}).\n2. Pay the deposit (${pct}% = ${fmtMoney(dep, cur)}) within ${c.data?.deposit_days ?? 7} days and upload the proof of payment on the same page.\n\nThe booking is confirmed once the contract is signed and the deposit received.\n\n— Floriqa Booking`,
       mgmt, "Floriqa Booking");
     await alertAll(managers, `[Contract completed] ${b.artist_name} — n° ${c.number}`,
-      `The promoter (${b.promoter}, ${b.email}) completed the contract n° ${c.number}.\nWaiting for the signed copy and the deposit (${dep} ${cur}).\n\nBooking: ${SITE}/admin/?b=${b.id}\nContract: ${link}`);
+      `The promoter (${b.promoter}, ${b.email}) completed the contract n° ${c.number}.\nWaiting for the signature and the deposit (${fmtMoney(dep, cur)}).\n\nBooking: ${SITE}/admin/?b=${b.id}\nContract: ${link}`);
     return json({ ok: toPromoter.ok });
+  }
+
+  // ---------- contrat signé en ligne / preuve d'avance déposée : alerte aux managers ----------
+  if (body.type === "contract_signed" || body.type === "contract_proof") {
+    const token = String(body.token || "");
+    if (!/^[a-f0-9]{64}$/.test(token)) return json({ error: "bad token" }, 400);
+    const { data: c } = await db.from("floriqa_contracts").select("*").eq("token", token).maybeSingle();
+    if (!c) return json({ ok: true, skipped: true });
+    const ctx = await loadBooking(c.booking_id);
+    if (!ctx) return json({ error: "not found" }, 404);
+    const { b, managers } = ctx;
+    const link = `${SITE}/admin/?b=${b.id}`;
+    if (body.type === "contract_signed") {
+      const ps = c.promoter_sign;
+      if (!ps || ps.notified || Date.now() - new Date(ps.at).getTime() > 15 * 60 * 1000) return json({ ok: true, skipped: true });
+      await db.from("floriqa_contracts").update({ promoter_sign: { ...ps, notified: true } }).eq("id", c.id);
+      const r = await alertAll(managers, `[Contract signed] ${b.artist_name} — n° ${c.number}`,
+        `${ps.name} signed the contract n° ${c.number} online (${b.promoter}, ${b.email}).\nDeposit due by ${c.deposit_due || "—"}.${(c.proof || []).length ? "" : " No proof of payment yet."}\n\nBooking: ${link}`);
+      return json({ ok: r.ok });
+    }
+    const proofs = c.proof || [], last = proofs[proofs.length - 1];
+    if (!last || last.notified) return json({ ok: true, skipped: true });
+    proofs[proofs.length - 1] = { ...last, notified: true };
+    await db.from("floriqa_contracts").update({ proof: proofs }).eq("id", c.id);
+    const r = await alertAll(managers, `[Deposit proof] ${b.artist_name} — n° ${c.number}`,
+      `${b.promoter} uploaded a proof of the deposit payment: ${last.name}.\nCheck that the money arrived on the artist's account, then click "Signed + deposit received" to confirm the booking.\n\nBooking: ${link}`);
+    return json({ ok: r.ok });
+  }
+
+  // ---------- relance de l'avance (bouton dans l'admin) ----------
+  if (body.type === "deposit_reminder") {
+    const jwt = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+    const { data: u } = await db.auth.getUser(jwt);
+    if (!u?.user) return json({ error: "auth" }, 401);
+    const { data: c } = await db.from("floriqa_contracts").select("*").eq("id", body.id).maybeSingle();
+    if (!c) return json({ error: "not found" }, 404);
+    const { data: mg } = await db.from("floriqa_managers").select("email, is_super").eq("user_id", u.user.id).maybeSingle();
+    const assigned = mg && (await db.from("floriqa_artist_managers").select("artist_id").eq("artist_id", c.artist_id).eq("manager_email", mg.email).maybeSingle()).data;
+    if (!mg || !(mg.is_super || assigned)) return json({ error: "not allowed" }, 403);
+    const r = await remind(c, "manual");
+    return json(r);
+  }
+
+  // ---------- relances automatiques (tâche planifiée) ----------
+  if (body.type === "reminders") {
+    const secret = (await db.from("floriqa_settings").select("value").eq("key", "cron_secret").maybeSingle()).data?.value;
+    if (!secret || body.secret !== secret) return json({ error: "forbidden" }, 403);
+    const today = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Tunis" }));
+    const day = (d: string) => Math.round((new Date(d + "T12:00:00").getTime() - today.getTime()) / 86400000);
+    const { data: list } = await db.from("floriqa_contracts").select("*").eq("status", "completed").not("deposit_due", "is", null);
+    const done: string[] = [];
+    for (const c of list || []) {
+      if ((c.proof || []).length) continue;
+      const left = day(c.deposit_due), n = c.reminders || 0;
+      const step = n === 0 && left <= 2 ? "soon" : n === 1 && left < 0 ? "late" : n === 2 && left <= -3 ? "overdue" : null;
+      if (!step) continue;
+      await remind(c, step); done.push(`${c.number}:${step}`);
+    }
+    return json({ ok: true, done });
   }
 
   // ---------- réponse e-mail du promoteur (webhook Resend "email.received") ----------

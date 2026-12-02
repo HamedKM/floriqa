@@ -45,7 +45,7 @@
     .time-pop .tcol button.on { background: var(--navy); color: #fff; font-weight: 600; }
     .time-pop .tdone { display: block; width: 100%; margin-top: .4rem; border: 0; border-radius: 6px; padding: .45rem 1.2rem; font: inherit; font-weight: 700; color: #fff; background: var(--navy); cursor: pointer; }
   </style>
-  <link rel="stylesheet" href="assets/floriqa.css?v=1796247349" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1796248280" />
 </head>
 <body>
   <main class="page">
@@ -112,8 +112,8 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1796247349"></script>
-  <script src="assets/common.js?v=1796247349"></script>
+  <script src="assets/config.js?v=1796248280"></script>
+  <script src="assets/common.js?v=1796248280"></script>
   <script>
     const { sb, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Affair" });
@@ -179,7 +179,7 @@
         q.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); box.querySelector("button")?.click(); } });
         box.addEventListener("click", (e) => {
           const b = e.target.closest("button"); if (!b) return;
-          cur = list.find(x => x.c === b.dataset.c); hidden.value = cur.n; paint(); closePop();
+          cur = list.find(x => x.c === b.dataset.c); hidden.value = cur.n; hidden.dataset.code = cur.c; paint(); closePop();
         });
         q.focus();
         box.querySelector(".on")?.scrollIntoView({ block: "center" });
@@ -330,6 +330,7 @@
       rows.sort((a, b) => a.d.localeCompare(b.d));
       const multi = rows.length > 1;
       form.dates.value = [...new Set(rows.map(r => r.day))].join(", ");
+      const eventDays = [...new Set(rows.map(r => r.d))];
       form.perf_time.value = rows.map(r => multi ? `${r.day}: ${r.time}` : r.time).join("; ");
       form.duration.value = rows.map(r => multi ? `${r.day}: ${r.dur}` : r.dur).join("; ");
       form.b2b.value = rows.filter(r => r.b2b).map(r => multi ? `${r.day}: ${r.b2b}` : r.b2b).join("; ");
@@ -347,7 +348,7 @@
         id: crypto.randomUUID(),
         artist_id: select.selectedOptions[0]?.dataset.id || null,
         artist_name: v("artist_name"), organization: v("organization"), promoter: v("promoter"), phone: v("phone"), email: v("email"),
-        event: v("event"), capacity: v("capacity"), venue: v("venue"), dates: v("dates"), lineup: v("lineup"), country: v("country"), city: v("city"),
+        event: v("event"), capacity: v("capacity"), venue: v("venue"), dates: v("dates"), lineup: v("lineup"), country: v("country"), country_code: form.country.dataset.code || null, event_days: eventDays, city: v("city"),
         social_link: v("social_link"), b2b: v("b2b"), duration: v("duration"), perf_time: v("perf_time"), fee: v("fee") ? `${v("fee").replace(/\s+/g, " ")} ${CUR}` : null,
         transport: t("transport"), transport_details: t("transport") ? v("transport_details") : null,
         accommodation: t("accommodation"), accommodation_details: t("accommodation") ? v("accommodation_details") : null,

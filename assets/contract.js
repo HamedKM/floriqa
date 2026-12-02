@@ -1,5 +1,5 @@
-// Floriqa — modèle du contrat de performance (texte, aperçu HTML, PDF)
-// Utilisé par l'admin (manager) et par contract.html (promoteur).
+// Floriqa — modèle du contrat de performance (texte conditionnel FR/EN, aperçu HTML, PDF)
+// Les clauses n'apparaissent que si elles s'appliquent au booking (pays, visa, enregistrement, dress code, B2B…).
 (function () {
   const AGENCY = {
     brand: "FLORIQA",
@@ -9,8 +9,8 @@
       "Banque : STB · Titulaire : STE MINEBEAT", "RIB : 10508051106374678865", "IBAN : TN5910508051106374678865 · BIC : STBKTNTT"],
     address: "Rue des Martyrs, Imm Ben Hassine, 5ème étage, Sousse 4000, Tunisie",
     taxId: "1673584/L/A/M/000",
-    rep: "M. Hamed Khalil Maaref",
-    repRole: "Gérant",
+    rep: "Hamed Khalil Maaref",
+    repRole: { fr: "Gérant", en: "Managing Director" },
     mail: "management@floriqa.xyz",
   };
 
@@ -20,8 +20,8 @@
 Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
 - 1 x Pioneer CDJ 2000 Nexus LINKED OU CDJ 2000 Nexus (2) LINKED OU CDJ 3000 LINKED`;
 
-  const NUM = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf", "vingt"];
-  const nTxt = (n) => { n = +n || 0; const w = NUM[n] ? NUM[n].replace(/^./, (c) => c.toUpperCase()) : ""; return w ? `${w} (${n})` : String(n); };
+  const NUM_FR = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf", "vingt"];
+  const NUM_EN = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
   const blank = (v, w = "………………") => (v === undefined || v === null || String(v).trim() === "" ? w : String(v).trim());
   const money = (n, cur) => {
     const v = Number(String(n).replace(/\s/g, "").replace(",", "."));
@@ -29,13 +29,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     const dec = cur === "TND" ? 3 : 2;
     const s = v.toLocaleString("fr-FR", { minimumFractionDigits: Number.isInteger(v) ? 0 : dec, maximumFractionDigits: dec });
     // espaces insécables (fr-FR) -> espace normal : la police du PDF ne les affiche pas
-    return `${s.replace(/[\u202f\u00a0]/g, " ")} ${cur === "€" || cur === "EUR" ? "€" : cur}`;
-  };
-  // équivalent en € donné à titre indicatif (taux enregistré dans le contrat)
-  const eurEq = (n, d) => {
-    const rate = Number(d.eur_rate), cur = d.fee_currency || "TND";
-    if (!d.show_eur || !rate || cur === "€") return "";
-    return ` (≈ ${money(Math.round((Number(n) || 0) / rate), "€")})`;
+    return `${s.replace(/[  ]/g, " ")} ${cur === "EUR" ? "€" : cur}`;
   };
   const feeParts = (d) => {
     const amount = Number(String(d.fee_amount || "").replace(/\s/g, "").replace(",", ".")) || 0;
@@ -44,190 +38,281 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     const dep = Math.round(amount * pct) / 100;
     return { amount, cur, pct, dep, rest: Math.round((amount - dep) * 1000) / 1000 };
   };
+  const fmtStamp = (ts, lang) => ts ? new Date(ts).toLocaleString(lang === "en" ? "en-GB" : "fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" }) : "";
 
-  // ---------- contenu (blocs neutres : h, p, ol, ul, kv, rider, sign) ----------
+  // ---------- contenu (blocs neutres : title, h, p, ol, ul, kv, rider, sign, pagebreak) ----------
   function build(c) {
-    const d = c.data || {}, b = c.billing || {}, p = c.promoter || {};
-    const artist = c.artist || d.artist || "l'Artiste";
+    const L = c.lang === "en" ? "en" : "fr";
+    const T = (fr, en) => (L === "en" ? en : fr);
+    const nTxt = (n) => { n = +n || 0; const w = (L === "en" ? NUM_EN : NUM_FR)[n]; return w ? `${w} (${n})` : String(n); };
+    const d = c.data || {}, b = c.billing || {}, p = c.promoter || {}, deal = d.deal || {};
+    const artist = c.artist || d.artist || T("l'Artiste", "the Artist");
     const f = feeParts(d);
     const perfs = (d.performances || []).filter((x) => x && (x.date || x.time));
+    const intl = !!d.international;
+    const eq = (n) => {
+      const rate = Number(d.eur_rate);
+      if (!d.show_eur || !rate || f.cur === "€") return "";
+      return ` (≈ ${money(Math.round((Number(n) || 0) / rate), "€")})`;
+    };
+    const eqIn = (n) => eq(n).replace(/^ \(/, ", ").replace(/\)$/, "");
     const B = [];
-    const h = (t) => B.push({ h: t }), par = (t) => B.push({ p: t }), ol = (items) => B.push({ ol: items }), ul = (items) => B.push({ ul: items });
+    let art = 0;
+    const h = (t) => B.push({ h: t }), par = (t) => B.push({ p: t }), ol = (items) => B.push({ ol: items.filter(Boolean) }), ul = (items) => B.push({ ul: items.filter(Boolean) });
+    const article = (fr, en) => { art += 1; h(`Article ${art}${T(" : ", ": ")}${T(fr, en)}`); return art; };
+    const promoterName = p.kind === "person" ? blank(p.full_name) : blank(p.company);
+    const depDays = d.deposit_days ?? 7;
 
-    // Parties
-    B.push({ title: "CONTRAT DE PERFORMANCE", number: c.number });
-    h("ENTRE LES SOUSSIGNÉS :");
-    const idTxt = b.id_number ? `, titulaire de la CIN / du passeport n° ${b.id_number}${b.id_date ? ` délivré(e) le ${b.id_date}` : ""}` : "";
-    const minTxt = b.ministry_no ? `, inscrit(e) au Ministère des Affaires Culturelles en Tunisie en tant que ${b.profession || "DJ / Producteur"} professionnel(le) sous le numéro ${b.ministry_no}${b.ministry_date ? ` délivré le ${b.ministry_date}` : ""}` : "";
-    par(`**${AGENCY.name}**, exerçant l'activité d'agence de booking sous le nom **Floriqa**, sise ${AGENCY.address}, titulaire du matricule fiscal n° ${AGENCY.taxId}, représentée aux fins des présentes par ${AGENCY.rep} en sa qualité de ${AGENCY.repRole}, agissant en qualité d'agence de représentation de **${blank(b.legal_name)}**${idTxt}, connu(e) sous le nom de scène **${artist}**${minTxt}, ci-après dénommé(e) « **l'Artiste** ».`);
-    par("Ci-après dénommée « **l'Agence de représentation de l'Artiste** », d'une part,");
-    par("**Et :**");
-    if (p.kind === "person") par(`**${blank(p.full_name)}**, titulaire du ${blank(p.id_type, "passeport / CIN")} n° ${blank(p.id_number)}, demeurant ${blank(p.address)}, en sa qualité de Promoteur.`);
-    else par(`**${blank(p.company)}**, sise ${blank(p.address)}, titulaire du matricule fiscal n° ${blank(p.tax_id)}, représentée aux fins des présentes par **${blank(p.rep_name)}**, en sa qualité de ${blank(p.rep_role, "Gérant(e)")}.`);
-    par("Ci-après dénommé(e) « **le Promoteur** », d'autre part.");
+    // ===== Titre =====
+    B.push({ title: T("CONTRAT DE PERFORMANCE", "PERFORMANCE AGREEMENT"), number: c.number, label: T("NUMÉRO DE CONTRAT", "CONTRACT NUMBER") });
 
-    // Événement
-    h("ÉVÉNEMENT");
+    // ===== Récapitulatif =====
+    h(T("RÉCAPITULATIF", "SUMMARY"));
+    B.push({ kv: [
+      [T("Artiste", "Artist"), artist],
+      [T("Promoteur", "Promoter"), promoterName],
+      [T("Événement", "Event"), [d.event, d.venue, [d.city, d.country].filter(Boolean).join(", ")].filter(Boolean).join(" — ")],
+      [T("Performance(s)", "Performance(s)"), perfs.map((x) => `${blank(x.date)} · ${blank(x.time)}${x.b2b ? ` · B2B ${x.b2b}` : ""}`).join(" / ") || d.event_dates],
+      [T("Cachet net", "Net fee"), `${money(f.amount, f.cur)}${eq(f.amount)}`],
+      [T("Avance", "Deposit"), `${f.pct} % — ${money(f.dep, f.cur)}${eq(f.dep)} ${T(`sous ${depDays} jours après signature`, `within ${depDays} days of signature`)}`],
+      [T("Solde", "Balance"), `${money(f.rest, f.cur)}${eq(f.rest)} — ${T(d.balance_method || "le jour de la performance, avant le début de celle-ci", d.balance_method_en || "on the day of the performance, before it starts")}`],
+      [T("Voyage et hébergement", "Travel & accommodation"), intl
+        ? (d.travel?.by === "artist" ? T("Vols à la charge de l'Artiste", "Flights paid by the Artist") : T("Vols, transferts et hébergement à la charge du Promoteur", "Flights, transfers and accommodation paid by the Promoter"))
+        : [d.transport?.by === "promoter" ? T("Transport : Promoteur", "Transport: Promoter") : T("Transport : Artiste", "Transport: Artist"), d.accommodation?.by === "promoter" ? T("Hébergement : Promoteur", "Accommodation: Promoter") : T("Hébergement : Artiste", "Accommodation: Artist")].join(" · ")],
+    ] });
+    if (eq(f.amount)) par(T(`Les montants en euros sont donnés à titre purement informatif, au taux du ${d.rate_date || "jour de l'établissement du contrat"}. **Seul le montant en ${f.cur}, devise dans laquelle l'Artiste est payé, est dû.**`,
+      `Euro amounts are given for information only, at the rate of ${d.rate_date || "the date of this contract"}. **Only the amount in ${f.cur}, the currency in which the Artist is paid, is due.**`));
+
+    // ===== Parties =====
+    h(T("ENTRE LES SOUSSIGNÉS :", "BETWEEN:"));
+    const idTxt = b.id_number ? T(`, titulaire de la CIN / du passeport n° ${b.id_number}${b.id_date ? ` délivré(e) le ${b.id_date}` : ""}`, `, holder of ID / passport no. ${b.id_number}${b.id_date ? ` issued on ${b.id_date}` : ""}`) : "";
+    const minTxt = b.ministry_no ? T(`, inscrit(e) au Ministère des Affaires Culturelles en Tunisie en tant que ${b.profession || "DJ / Producteur"} professionnel(le) sous le numéro ${b.ministry_no}${b.ministry_date ? ` délivré le ${b.ministry_date}` : ""}`,
+      `, registered with the Tunisian Ministry of Cultural Affairs as a professional ${b.profession || "DJ / Producer"} under no. ${b.ministry_no}${b.ministry_date ? ` issued on ${b.ministry_date}` : ""}`) : "";
+    par(T(`**${AGENCY.name}**, exerçant l'activité d'agence de booking sous le nom **Floriqa**, sise ${AGENCY.address}, titulaire du matricule fiscal n° ${AGENCY.taxId}, représentée par M. ${AGENCY.rep} en sa qualité de ${AGENCY.repRole.fr}, agissant en qualité d'agence de représentation de **${blank(b.legal_name)}**${idTxt}, connu(e) sous le nom de scène **${artist}**${minTxt}, ci-après dénommé(e) « **l'Artiste** ».`,
+      `**${AGENCY.name}**, operating as a booking agency under the name **Floriqa**, located at ${AGENCY.address}, tax ID ${AGENCY.taxId}, represented by Mr ${AGENCY.rep}, ${AGENCY.repRole.en}, acting as the booking agency of **${blank(b.legal_name)}**${idTxt}, known under the stage name **${artist}**${minTxt}, hereinafter "**the Artist**".`));
+    par(T("Ci-après dénommée « **l'Agence** », d'une part,", "Hereinafter \"**the Agency**\", on the one hand,"));
+    par(T("**Et :**", "**And:**"));
+    if (p.kind === "person") par(T(`**${blank(p.full_name)}**, titulaire du ${blank(p.id_type, "passeport / CIN")} n° ${blank(p.id_number)}, demeurant ${blank(p.address)}, en sa qualité de Promoteur.`,
+      `**${blank(p.full_name)}**, holder of ${blank(p.id_type, "passport / ID")} no. ${blank(p.id_number)}, residing at ${blank(p.address)}, acting as Promoter.`));
+    else par(T(`**${blank(p.company)}**, sise ${blank(p.address)}, titulaire du matricule fiscal n° ${blank(p.tax_id)}, représentée par **${blank(p.rep_name)}**, en sa qualité de ${blank(p.rep_role, "Gérant(e)")}.`,
+      `**${blank(p.company)}**, located at ${blank(p.address)}, tax ID ${blank(p.tax_id)}, represented by **${blank(p.rep_name)}**, ${blank(p.rep_role, "Manager")}.`));
+    par(T("Ci-après dénommé(e) « **le Promoteur** », d'autre part.", "Hereinafter \"**the Promoter**\", on the other hand."));
+
+    // ===== Événement =====
+    h(T("ÉVÉNEMENT", "EVENT"));
     const kv = [
-      ["Événement", d.event], ["Capacité", d.capacity], ["Établissement", d.venue], ["Date(s) de l'événement", d.event_dates], ["Line-up", d.lineup],
-      ["Ville", d.city], ["Pays", d.country], ["Type de performance", d.perf_type || "DJ Set"],
+      [T("Événement", "Event"), d.event], [T("Capacité", "Capacity"), d.capacity], [T("Établissement", "Venue"), d.venue],
+      [T("Date(s) de l'événement", "Event date(s)"), d.event_dates], [T("Line-up", "Line-up"), d.lineup],
+      [T("Ville", "City"), d.city], [T("Pays", "Country"), d.country], [T("Type de performance", "Type of performance"), d.perf_type || "DJ Set"],
     ];
     if (perfs.length <= 1) {
       const x = perfs[0] || {};
-      kv.push(["Date de la performance de l'Artiste", x.date], ["B2B", x.b2b || "Non"], ["Horaires de la performance", x.time], ["Durée de la performance", x.duration]);
+      kv.push([T("Date de la performance", "Performance date"), x.date], [T("Horaires", "Set time"), x.time], [T("Durée", "Duration"), x.duration], ["B2B", x.b2b || T("Non", "No")]);
     }
-    kv.push(["Présence de l'Artiste avant la performance", d.arrival_minutes ? `au moins ${d.arrival_minutes} minutes` : ""],
-      ["Loge", d.loge], ["Responsable de l'Artiste le jour de la performance", [p.contact_name, p.contact_phone].filter(Boolean).join(" — ")]);
+    if (deal.soundcheck) kv.push(["Soundcheck", deal.soundcheck]);
+    if (deal.curfew) kv.push([T("Heure de fin imposée", "Curfew"), deal.curfew]);
+    kv.push([T("Présence avant la performance", "Arrival before the set"), d.arrival_minutes ? T(`au moins ${d.arrival_minutes} minutes`, `at least ${d.arrival_minutes} minutes`) : ""],
+      [T("Responsable de l'Artiste le jour J", "Artist liaison on the day"), [p.contact_name, p.contact_phone].filter(Boolean).join(" — ")]);
     B.push({ kv });
     if (perfs.length > 1) {
-      par("**Performances de l'Artiste :**");
-      ul(perfs.map((x, i) => `Performance ${i + 1} : ${blank(x.date)} — ${blank(x.time)} (${blank(x.duration)})${x.b2b ? ` — B2B avec ${x.b2b}` : ""}`));
+      par(T("**Performances de l'Artiste :**", "**Artist's performances:**"));
+      ul(perfs.map((x, i) => `Performance ${i + 1} : ${blank(x.date)} — ${blank(x.time)} (${blank(x.duration)})${x.b2b ? ` — B2B ${T("avec", "with")} ${x.b2b}` : ""}`));
+    }
+    par(T(`Offre acceptée : **${money(f.amount, f.cur)} net**${eq(f.amount)}${d.offer_extra ? ` + ${d.offer_extra}` : ""}`, `Accepted offer: **${money(f.amount, f.cur)} net**${eq(f.amount)}${d.offer_extra ? ` + ${d.offer_extra}` : ""}`));
+
+    // ===== Général =====
+    const artGeneral = article("Général", "General");
+    const drives = !intl && d.transport?.by !== "promoter";
+    const g = [
+      T("La personne qui signe au nom du Promoteur garantit qu'elle a la capacité juridique et le droit de signer au nom de l'événement cité.", "The person signing on behalf of the Promoter warrants that they have the legal capacity and authority to sign on behalf of the event."),
+      T("Une fois le contrat signé par les deux parties, l'Artiste et le Promoteur sont tenus d'en respecter les termes.", "Once signed by both parties, the Artist and the Promoter are bound by the terms of this agreement."),
+      T("Le Promoteur fournit une sécurité et une assurance couvrant l'Artiste et ses biens personnels sur les sites liés à l'événement.", "The Promoter provides security and insurance covering the Artist and their personal belongings on all event sites."),
+      T("Toute offre de future réservation de l'Artiste par le Promoteur passe par l'Agence, jamais directement par l'Artiste ou un autre représentant.", "Any offer for future bookings of the Artist by the Promoter must go through the Agency, never directly to the Artist or any other representative."),
+      T("Le Promoteur a engagé l'Artiste en connaissant son style. Il ne peut pas tenter d'orienter ou de modifier sa performance. L'Artiste n'est tenu que par les termes du contrat.", "The Promoter has booked the Artist knowing their style and may not try to direct or change the performance. The Artist is bound only by the terms of this agreement."),
+      T("Le Promoteur fournit le matériel technique décrit en Annexe 1. S'il n'est pas conforme, l'Artiste a le droit de ne pas se produire ; l'avance reste acquise et le Promoteur doit payer le solde du cachet.", "The Promoter provides the technical equipment described in Appendix 1. If it is not compliant, the Artist may refuse to perform; the deposit is kept and the Promoter must pay the balance of the fee."),
+      T("L'Artiste se présente aux horaires prévus. En cas de décalage, le Promoteur prévient l'Artiste au plus vite et une solution amiable est recherchée. Si l'Artiste ne peut pas se produire aux nouveaux horaires, il peut quitter l'événement ; l'avance reste acquise et le Promoteur doit payer le solde.", "The Artist shows up at the scheduled time. If times change, the Promoter informs the Artist as soon as possible and an amicable solution is sought. If the Artist cannot perform at the new time, they may leave the event; the deposit is kept and the Promoter must pay the balance."),
+      T("Le Promoteur ou le responsable désigné accueille l'Artiste, le guide sur le site et reste joignable par téléphone pendant toute sa présence.", "The Promoter or the designated liaison welcomes the Artist, guides them on site and stays reachable by phone during the Artist's whole presence."),
+      drives ? T("Si l'Artiste vient avec son propre véhicule, le Promoteur lui réserve une place de parking gratuite, sécurisée et proche de la loge, où il est accueilli.", "If the Artist comes with their own vehicle, the Promoter provides a free, secure parking space close to the dressing room, where the Artist is welcomed.") : null,
+      "GUESTS",
+      T("Le Promoteur remet à l'Artiste, dès son arrivée, un badge ARTISTE donnant accès sans restriction à toutes les zones qui lui sont accessibles, sans être dérangé par la sécurité.", "On arrival, the Promoter gives the Artist an ARTIST badge granting unrestricted access to all areas available to them, without interference from security."),
+    ].filter(Boolean);
+    const guestIdx = g.indexOf("GUESTS");
+    g[guestIdx] = T(`L'Artiste reçoit une liste d'invités de ${nTxt(d.guests ?? 5)} personnes au minimum.`, `The Artist receives a guest list of at least ${nTxt(d.guests ?? 5)} people.`);
+    const guestPoint = guestIdx + 1;
+    ol(g);
+
+    // ===== Honoraires =====
+    article("Honoraires et paiement", "Fee and payment");
+    ol([
+      T(`En contrepartie de la performance, le Promoteur verse à l'Artiste la somme globale, forfaitaire et définitive de **${money(f.amount, f.cur)} net**${eq(f.amount)}, payable en ${f.cur}. Cette somme est nette de toutes taxes et impositions, qui restent à la charge du Promoteur.`,
+        `In consideration of the performance, the Promoter pays the Artist the global, fixed and final amount of **${money(f.amount, f.cur)} net**${eq(f.amount)}, payable in ${f.cur}. This amount is net of all taxes and duties, which are borne by the Promoter.`),
+      T("Si le pays de l'événement impose une retenue à la source, elle s'ajoute au cachet net ; le Promoteur remet à l'Artiste deux copies du certificat de retenue.", "If the country of the event requires withholding tax, it comes on top of the net fee; the Promoter gives the Artist two copies of the withholding certificate."),
+      T("Le cachet ne dépend pas du succès de l'événement. Aucune déduction n'est possible. Les frais bancaires et de change sont à la charge du Promoteur.", "The fee does not depend on the success of the event. No deduction is allowed. Bank and exchange fees are borne by the Promoter."),
+    ]);
+    ul([
+      T(`**${f.pct} % (${money(f.dep, f.cur)}${eqIn(f.dep)})** : avance, **à verser dans les ${depDays} jours suivant la signature**. Le booking n'est confirmé qu'à réception de l'avance ; sans paiement dans ce délai, l'Agence peut considérer le contrat comme annulé par le Promoteur et libérer la date.`,
+        `**${f.pct}% (${money(f.dep, f.cur)}${eqIn(f.dep)})**: deposit, **to be paid within ${depDays} days of signature**. The booking is confirmed only once the deposit is received; without payment within this period, the Agency may consider the contract cancelled by the Promoter and release the date.`),
+      T(`**${100 - f.pct} % (${money(f.rest, f.cur)}${eqIn(f.rest)})** : ${d.balance_method || "le jour de la performance, avant le début de celle-ci"}.`,
+        `**${100 - f.pct}% (${money(f.rest, f.cur)}${eqIn(f.rest)})**: ${d.balance_method_en || "on the day of the performance, before it starts"}.`),
+    ]);
+    par(T("Virement sur le compte de l'Artiste :", "Bank transfer to the Artist's account:"));
+    B.push({ kv: [[T("Titulaire", "Account holder"), b.bank_holder || b.legal_name], [T("Banque", "Bank"), b.bank_name], [T("Agence", "Branch"), b.bank_branch], ["RIB", b.rib], ["IBAN", b.iban], ["BIC / SWIFT", b.bic]].filter((x) => x[1]) });
+
+    // ===== Changements, annulation =====
+    article("Changements, annulation, maladie et force majeure", "Changes, cancellation, illness and force majeure");
+    par(T("**Changements**", "**Changes**"));
+    ol([
+      T("Tout changement fait l'objet d'un accord écrit signé par les deux parties (« Mise à jour du contrat n° »), établi par l'Agence. À défaut d'accord, les conditions du présent contrat s'appliquent ou le contrat peut être résilié selon les conditions d'annulation. Aucune entente orale n'est valable.", "Any change requires a written amendment signed by both parties (\"Contract update no.\"), prepared by the Agency. Without agreement, the terms of this contract apply or it may be terminated under the cancellation terms. No oral agreement is valid."),
+      T("La résiliation du contrat n'entraîne jamais le remboursement de l'avance.", "Termination never entails a refund of the deposit."),
+    ]);
+    par(T("**Annulation par le Promoteur**", "**Cancellation by the Promoter**"));
+    ol([
+      T(`Plus de ${nTxt(d.cancel_days ?? 30)} jours avant la performance : l'avance est conservée par l'Artiste ; une nouvelle date peut être convenue aux mêmes conditions.`, `More than ${nTxt(d.cancel_days ?? 30)} days before the performance: the deposit is kept by the Artist; a new date may be agreed on the same terms.`),
+      T(`Moins de ${nTxt(d.cancel_days ?? 30)} jours avant la performance : l'avance est conservée et l'Agence peut exiger le paiement total du cachet.`, `Less than ${nTxt(d.cancel_days ?? 30)} days before the performance: the deposit is kept and the Agency may claim the full fee.`),
+    ]);
+    par(T("**Maladie de l'Artiste**", "**Artist's illness**"));
+    ol([
+      T("L'Artiste prévient le Promoteur au plus vite. L'avance est remboursée intégralement sous 14 jours, sans pénalité, sauf si une nouvelle date est convenue aux mêmes conditions (avec une « Mise à jour du contrat »), auquel cas elle est conservée pour cette date.", "The Artist informs the Promoter as soon as possible. The deposit is fully refunded within 14 days, without penalty, unless a new date is agreed on the same terms (by a \"Contract update\"), in which case it is kept for that date."),
+    ]);
+    par(T("**Force majeure**", "**Force majeure**"));
+    ol([
+      T("Si l'Artiste ne peut pas se produire pour une raison indépendante de sa volonté (catastrophe naturelle, grève, défaillance des transports, etc.), il prévient le Promoteur au plus vite. L'avance est conservée et les parties conviennent d'une nouvelle date aux mêmes conditions. Si aucune date n'est trouvée, l'avance reste acquise. Aucune pénalité n'est due par l'Artiste ou l'Agence.", "If the Artist cannot perform for reasons beyond their control (natural disaster, strike, transport failure, etc.), they inform the Promoter as soon as possible. The deposit is kept and the parties agree on a new date on the same terms. If no date is found, the deposit remains acquired. No penalty is due by the Artist or the Agency."),
+      T("Si l'événement est annulé pour une raison indépendante de la volonté du Promoteur, celui-ci prévient l'Agence au plus vite et les parties conviennent d'une nouvelle date aux mêmes conditions, dans un esprit de solution commune.", "If the event is cancelled for reasons beyond the Promoter's control, the Promoter informs the Agency as soon as possible and the parties agree on a new date on the same terms, seeking a fair common solution."),
+    ]);
+
+    // ===== Enregistrement =====
+    const rec = deal.recording || {};
+    article("Enregistrement et diffusion", "Recording and broadcasting");
+    if (!rec.mode || rec.mode === "none") ol([
+      T("Il est strictement interdit d'enregistrer ou de diffuser, en direct ou en différé, la performance de l'Artiste sans l'autorisation écrite préalable de l'Agence.", "Recording or broadcasting the Artist's performance, live or delayed, is strictly forbidden without the Agency's prior written consent."),
+      T("Toute demande fait l'objet d'un avenant précisant les conditions d'enregistrement, de diffusion et d'exploitation.", "Any request requires an amendment setting out the terms of recording, broadcasting and use."),
+    ]);
+    else {
+      const mode = { audio: T("un enregistrement audio", "an audio recording"), video: T("un enregistrement vidéo", "a video recording"), live: T("une diffusion en direct (live stream)", "a live stream") }[rec.mode] || rec.mode;
+      ol([
+        T(`L'Agence autorise ${mode} de la performance, aux conditions suivantes : ${blank(rec.terms, "usage promotionnel de l'événement uniquement")}.`, `The Agency authorises ${mode} of the performance, on the following terms: ${blank(rec.terms, "promotion of the event only")}.`),
+        rec.fee ? T(`Cette autorisation donne lieu à un supplément de ${rec.fee}, payé avec le solde.`, `This authorisation is subject to an additional fee of ${rec.fee}, paid with the balance.`) : null,
+        T("Tout autre usage, enregistrement ou diffusion reste interdit sans accord écrit de l'Agence. L'Artiste et l'Agence reçoivent une copie de l'enregistrement.", "Any other use, recording or broadcast remains forbidden without the Agency's written consent. The Artist and the Agency receive a copy of the recording."),
+      ]);
     }
 
-    h("DÉTAILS DE L'OFFRE");
-    par(`Offre acceptée : **${money(f.amount, f.cur)} net**${eurEq(f.amount, d)}${d.offer_extra ? ` + ${d.offer_extra}` : ""}`);
-    if (eurEq(f.amount, d)) par(`L'équivalent en euros est donné à titre purement informatif, au taux du ${d.rate_date || "jour de l'établissement du contrat"}. **Le montant dû est celui exprimé en ${f.cur}**, devise dans laquelle l'Artiste est payé.`);
-
-    h("MODALITÉS DU CONTRAT");
-    h("Article 1 : Général");
+    // ===== Promotion =====
+    article("Promotion, image et médias sociaux", "Promotion, image and social media");
+    const dress = deal.dress || {};
+    const billing = blank(d.billing_line || b.billing_line || artist);
     ol([
-      "La personne qui signe le contrat au nom du Promoteur garantit par sa signature qu'elle a la capacité juridique et le droit de signer les contrats au nom de l'événement cité.",
-      "Une fois ce contrat signé et retourné à l'Agence de représentation de l'Artiste, l'Artiste et le Promoteur sont dans l'obligation légale de se conformer aux termes de cet accord.",
-      "Le Promoteur doit fournir une sécurité et une assurance à l'Artiste et à ses biens personnels sur les sites liés à l'événement.",
-      "Toutes les offres concernant les futures réservations de l'Artiste par le Promoteur doivent être adressées à l'Agence de représentation de l'Artiste ; en aucun cas de telles offres ne doivent être faites directement à l'Artiste ou à un autre représentant.",
-      "Le Promoteur a engagé l'Artiste en connaissant son style et ses manières. Le Promoteur ne peut pas tenter d'orienter ou de modifier la performance de l'Artiste. L'Artiste n'est tenu que par les termes du contrat.",
-      "Le Promoteur est dans l'obligation de fournir la fiche technique demandée par l'Artiste et décrite à l'article 12 du présent contrat. La non-conformité de la fiche technique donne plein droit à l'Artiste de s'abstenir de se produire. Cette décision n'implique en aucun cas un remboursement des frais de booking : l'avance est conservée et le Promoteur est dans l'obligation de payer le reste du cachet.",
-      "L'Artiste est dans l'obligation de se présenter sur le site de l'événement aux horaires indiqués. En cas de décalage des horaires de performance, le Promoteur est tenu d'en informer l'Artiste dans les plus brefs délais ; une solution à l'amiable peut alors être recherchée. Si l'Artiste n'est pas en mesure de se produire aux nouveaux horaires, il est en plein droit de quitter l'événement. Cette décision n'implique en aucun cas un remboursement des frais de booking : l'avance est conservée et le Promoteur est dans l'obligation de payer le reste du cachet.",
-      "Le Promoteur ou le responsable de l'Artiste désigné ci-dessus doit accueillir l'Artiste et le guider à l'intérieur de l'événement. Ce responsable doit être joignable par téléphone pour toute aide, assistance ou demande d'information pendant toute la présence de l'Artiste sur le site de l'événement.",
-      "Si l'Artiste se présente par son propre moyen de transport, le Promoteur doit lui fournir une place de parking gratuite, sécurisée et la plus proche possible de la chambre ou de la loge de l'Artiste. L'Artiste doit être accueilli au parking par le Promoteur ou par le responsable de l'Artiste désigné ci-dessus.",
-      `L'Artiste doit recevoir une liste d'invités de ${nTxt(d.guests ?? 5)} personnes au minimum, ainsi que ${nTxt(d.passes ?? 2)} laissez-passer supplémentaires donnant accès à tout espace accessible à l'Artiste, réservés uniquement aux accompagnateurs définis à l'article 11.`,
-      "Le Promoteur s'engage à remettre à l'Artiste, dès son arrivée, un badge ARTISTE lui permettant de circuler librement et sans restriction dans toutes les zones qui lui sont accessibles. Le Promoteur garantit qu'avec ce badge, l'Artiste ne risque pas d'être dérangé par la sécurité.",
+      T("Après signature du contrat et paiement de l'avance, l'Agence fournit au Promoteur un dossier de presse (photos, vidéos, biographie).", "After signature and payment of the deposit, the Agency provides the Promoter with a press kit (photos, videos, biography)."),
+      T("**Le Promoteur ne peut annoncer la présence de l'Artiste qu'après la signature du contrat et le paiement de l'avance.**", "**The Promoter may only announce the Artist after the contract is signed and the deposit is paid.**"),
+      T(`**L'Artiste est présenté sur tous les supports ainsi : ${billing}**${deal.billing_position ? `, en position : ${deal.billing_position}` : ""}.`, `**The Artist is billed on all material as: ${billing}**${deal.billing_position ? `, billed as: ${deal.billing_position}` : ""}.`),
+      T("Seuls les éléments du dossier de presse officiel peuvent être utilisés. Toute autre utilisation de l'image de l'Artiste et tout visuel promotionnel doivent être validés par l'Agence avant publication.", "Only material from the official press kit may be used. Any other use of the Artist's image and any promotional visual must be approved by the Agency before publication."),
+      deal.promoter_media === false
+        ? T("Le Promoteur ne peut pas photographier ni filmer l'Artiste à des fins promotionnelles sans accord écrit de l'Agence.", "The Promoter may not photograph or film the Artist for promotion without the Agency's written consent.")
+        : T("Le Promoteur peut photographier et filmer l'Artiste pendant la performance pour la promotion de l'événement uniquement ; il transmet ces contenus à l'Agence.", "The Promoter may photograph and film the Artist during the performance for the promotion of the event only, and shares this content with the Agency."),
+      deal.sponsor?.allowed
+        ? T(`L'Artiste accepte d'être associé aux marques suivantes dans le cadre de l'événement : ${blank(deal.sponsor.details)}. Toute autre association requiert l'accord écrit de l'Agence.`, `The Artist agrees to be associated with the following brands for the event: ${blank(deal.sponsor.details)}. Any other association requires the Agency's written consent.`)
+        : T("Le nom et l'image de l'Artiste ne peuvent être associés à aucune marque, sponsor ou produit (alcool, tabac, etc.) sans l'accord écrit de l'Agence.", "The Artist's name and image may not be associated with any brand, sponsor or product (alcohol, tobacco, etc.) without the Agency's written consent."),
+      T("L'Artiste n'a aucune obligation de promouvoir l'événement ni de participer à des activités promotionnelles (affiches, interviews, séances photo, vidéos, apparitions médias), qu'il peut accepter ou refuser. Les frais de toute opération de communication demandée par le Promoteur (transport, hébergement, repas, accompagnateur) sont à sa charge, à l'avance.", "The Artist has no obligation to promote the event or take part in promotional activities (posters, interviews, photo shoots, videos, media appearances), which they may accept or refuse. The costs of any promotional activity requested by the Promoter (travel, accommodation, meals, team member) are borne by the Promoter, in advance."),
+      dress.mode === "accepted"
+        ? T(`L'Artiste accepte de respecter le dress code de l'événement : ${blank(dress.desc)}.`, `The Artist agrees to follow the event dress code: ${blank(dress.desc)}.`)
+        : T("Si l'événement est à thème ou impose un dress code (soirée tout en blanc, soirée déguisée ou toute autre tenue imposée), l'Artiste n'est pas tenu de le respecter.", "If the event has a theme or a dress code (all-white party, costume party or any required outfit), the Artist is not required to follow it."),
     ]);
 
-    h("Article 2 : Honoraires de l'Artiste et modalités de paiement");
+    // ===== Voyage et hébergement =====
+    if (intl) {
+      const tr = d.travel || {};
+      article("Voyage et hébergement", "Travel and accommodation");
+      ol(tr.by === "artist" ? [
+        T("Les vols de l'Artiste sont à sa charge.", "The Artist's flights are borne by the Artist."),
+        d.accommodation?.by === "promoter" ? T(`L'hébergement est à la charge du Promoteur${d.accommodation.details ? ` : ${d.accommodation.details}` : ""}.`, `Accommodation is paid by the Promoter${d.accommodation.details ? `: ${d.accommodation.details}` : ""}.`) : T("L'hébergement est à la charge de l'Artiste.", "Accommodation is borne by the Artist."),
+      ] : [
+        T(`Le Promoteur prend en charge les billets d'avion aller-retour pour ${nTxt(tr.travelers ?? 1)} personne(s), en classe ${blank(tr.class, "économique")}, avec ${blank(tr.baggage, "un bagage en soute par personne pour le matériel")}. Les billets sont réservés en accord avec l'Agence et envoyés au moins 14 jours avant le départ.`,
+          `The Promoter pays return flights for ${nTxt(tr.travelers ?? 1)} person(s), in ${blank(tr.class, "economy")} class, with ${blank(tr.baggage, "one checked bag per person for equipment")}. Tickets are booked in agreement with the Agency and sent at least 14 days before departure.`),
+        T("Le Promoteur prend en charge tous les transferts (aéroport, hôtel, lieu de l'événement) avec un chauffeur, à l'arrivée comme au départ.", "The Promoter provides all transfers (airport, hotel, venue) with a driver, on arrival and departure."),
+        T(`Le Promoteur prend en charge l'hébergement${d.accommodation?.details ? ` : ${d.accommodation.details}` : " dans un hôtel de bon standing (chambre individuelle par voyageur), pour toute la durée du séjour"}.`, `The Promoter pays for accommodation${d.accommodation?.details ? `: ${d.accommodation.details}` : " in a good standard hotel (single room per traveller), for the whole stay"}.`),
+      ]);
+    } else {
+      article("Transport et hébergement", "Transport and accommodation");
+      const ch = (x, fr, en) => x?.by === "promoter" ? T(`${fr} est à la charge du Promoteur${x.details ? ` : ${x.details}` : ""}.`, `${en} is paid by the Promoter${x.details ? `: ${x.details}` : ""}.`) : T(`${fr} est à la charge de l'Artiste.`, `${en} is borne by the Artist.`);
+      ol([ch(d.transport, "Le transport", "Transport"), ch(d.accommodation, "L'hébergement", "Accommodation")]);
+    }
+
+    // ===== Hospitalité =====
+    article("Hospitalité", "Hospitality");
     ol([
-      `En contrepartie du droit de la performance de l'Artiste dans les conditions indiquées dans le présent contrat, le Promoteur verse à l'Artiste la somme globale, forfaitaire et définitive de **${money(f.amount, f.cur)} net**${eurEq(f.amount, d)}, payable en ${f.cur}. Cette somme est nette de toute déduction de taxes et impositions, qui restent à la charge du Promoteur.`,
-      "Si le pays dans lequel se déroule l'événement impose une retenue à la source au-delà du cachet net, le Promoteur doit fournir deux copies de la retenue à la source à l'Artiste : la première est conservée par l'Artiste, la seconde sert de décharge au Promoteur, signée par l'Artiste avec la mention « Reçu ».",
-      "Le cachet ne dépend ni du succès de l'événement ni du succès de la vente. Aucune déduction ne peut être faite par le Promoteur. Tous les frais supplémentaires, tels que les frais bancaires liés aux virements, sont à la charge du Promoteur.",
+      T(`Le Promoteur fournit ${nTxt(d.drink_tickets ?? 10)} tickets de boissons et au moins un repas chaud dès l'arrivée de l'Artiste.${d.hospitality ? ` Précisions : ${d.hospitality}` : ""}`, `The Promoter provides ${nTxt(d.drink_tickets ?? 10)} drink tickets and at least one hot meal from the Artist's arrival.${d.hospitality ? ` Details: ${d.hospitality}` : ""}`),
+      T("Cette clause relève uniquement du Promoteur, et non de la direction de l'établissement. L'Artiste est libre d'utiliser ou de distribuer tickets et repas.", "This clause is the sole responsibility of the Promoter, not of the venue management. The Artist may use or give away tickets and meals freely."),
+      T(`À défaut de repas, le Promoteur verse à l'Artiste un dédommagement de ${blank(d.meal_buyout, "40 TND")}.`, `If no meal is provided, the Promoter pays the Artist a buyout of ${blank(d.meal_buyout, "40 TND")}.`),
     ]);
-    par("Le règlement des honoraires de l'Artiste est effectué comme suit :");
-    ul([
-      `**${f.pct} % (${money(f.dep, f.cur)}${eurEq(f.dep, d).replace(/^ \(/, ", ").replace(/\)$/, "")})** : avance à la signature du contrat, **sans laquelle le booking n'est pas considéré comme confirmé** ;`,
-      `**${100 - f.pct} % (${money(f.rest, f.cur)}${eurEq(f.rest, d).replace(/^ \(/, ", ").replace(/\)$/, "")})** : ${d.balance_method || "le jour de la performance, avant le début de celle-ci"}.`,
-    ]);
-    par("Le règlement de l'avance est effectué par virement bancaire sur le compte de l'Artiste :");
-    B.push({ kv: [["Titulaire du compte", b.bank_holder || b.legal_name], ["Banque", b.bank_name], ["Agence", b.bank_branch], ["RIB", b.rib], ["IBAN", b.iban], ["BIC / SWIFT", b.bic]].filter((x) => x[1]) });
 
-    h("Article 3 : Changements, résiliations, annulations, maladie et force majeure");
-    par("**Changements et résiliations**");
+    // ===== Autorisations, visa, taxes =====
+    if (intl) {
+      article("Visa, autorisations et taxes", "Visa, permits and taxes");
+      ol([
+        T("Le Promoteur obtient et prend en charge toutes les autorisations nécessaires au séjour et à la performance de l'Artiste et de ses accompagnateurs (visas, permis de travail, autorisations locales).", "The Promoter obtains and pays for all permits needed for the stay and performance of the Artist and their team (visas, work permits, local authorisations)."),
+        d.visa_needed ? T(`Un visa est nécessaire pour l'Artiste${d.visa_note ? ` (${d.visa_note})` : ""}. Le Promoteur envoie la lettre d'invitation et tous les documents demandés au plus tard ${d.visa_days ?? 45} jours avant la performance. Si le visa est refusé ou délivré trop tard à cause d'un retard ou d'un document manquant du Promoteur, l'avance reste acquise et le solde est dû. S'il est refusé malgré un dossier complet envoyé à temps, la clause de force majeure s'applique.`,
+          `A visa is required for the Artist${d.visa_note ? ` (${d.visa_note})` : ""}. The Promoter sends the invitation letter and all required documents no later than ${d.visa_days ?? 45} days before the performance. If the visa is refused or issued too late because of a delay or a missing document from the Promoter, the deposit is kept and the balance is due. If it is refused despite a complete application sent in time, the force majeure clause applies.`) : null,
+        T(`L'impôt des non-résidents, les taxes locales sur les artistes, la TVA, les cotisations sociales et les assurances sont à la charge du Promoteur, l'Artiste résidant en ${blank(b.residence_country, "Tunisie")}.`, `Non-resident tax, local artist taxes, VAT, social contributions and insurance are borne by the Promoter, the Artist being resident in ${blank(b.residence_country, "Tunisia")}.`),
+      ]);
+    } else {
+      article("Autorisations et taxes", "Permits and taxes");
+      ol([T("Le Promoteur obtient et prend en charge les autorisations nécessaires à l'événement, ainsi que les taxes locales, la TVA et les assurances.", "The Promoter obtains and pays for all permits needed for the event, as well as local taxes, VAT and insurance.")]);
+    }
+
+    // ===== Accompagnateurs =====
+    article("Accompagnateurs", "Team members");
+    par(T("Est accompagnateur un membre de l'équipe de l'Artiste occupant l'une des fonctions suivantes : manager, agent, booker, tour manager, photographe personnel.", "A team member is a member of the Artist's team acting as manager, agent, booker, tour manager or personal photographer."));
     ol([
-      "En cas de changements, le Promoteur et l'Agence de représentation de l'Artiste doivent trouver un accord à l'amiable et établir un document complémentaire signé par les deux parties, intitulé « Mise à jour du contrat n° », qui reprend les changements acceptés. Ce document est établi par l'Agence de représentation de l'Artiste.",
-      "S'il n'est pas possible de se mettre d'accord sur les changements, les conditions de départ énoncées par le présent contrat s'appliquent. Si cela n'est pas possible, l'accord peut être résilié selon les conditions d'annulation ci-dessous.",
-      "La résiliation du contrat n'implique en aucun cas le remboursement de l'avance.",
-      "Aucune entente orale ne peut être conclue.",
+      T(`L'Artiste reçoit ${nTxt(d.passes ?? 2)} laissez-passer accompagnateurs (entrée gratuite et accès à tous les espaces accessibles à l'Artiste), en plus des invités prévus au point ${guestPoint} de l'article ${artGeneral}, avec un badge ARTISTE TEAM (ou équivalent).`, `The Artist receives ${nTxt(d.passes ?? 2)} team passes (free entry and access to all areas available to the Artist), in addition to the guests set out in point ${guestPoint} of article ${artGeneral}, with an ARTIST TEAM badge (or equivalent).`),
+      T("Aucune restriction d'accès ne peut séparer les accompagnateurs de l'Artiste (loge, backstage, scène, restaurant, espace VIP…).", "No access restriction may separate team members from the Artist (dressing room, backstage, stage, restaurant, VIP area…)."),
+      T("Le photographe personnel de l'Artiste travaille librement et uniquement pour l'Artiste ; il ne peut pas être sollicité pour le compte du Promoteur.", "The Artist's personal photographer works freely and only for the Artist, and may not be asked to work for the Promoter."),
     ]);
-    par("**Annulation**");
+
+    // ===== Exclusivité =====
+    const ex = deal.exclusivity || {};
+    if (ex.km || ex.days) {
+      article("Exclusivité", "Exclusivity");
+      ol([T(`L'Agence s'engage à ce que l'Artiste ne se produise pas dans un rayon de ${blank(ex.km)} km autour du lieu de l'événement pendant ${blank(ex.days)} jours avant et après la performance, sauf accord écrit du Promoteur.`, `The Agency undertakes that the Artist will not perform within ${blank(ex.km)} km of the venue for ${blank(ex.days)} days before and after the performance, unless agreed in writing by the Promoter.`)]);
+    }
+
+    // ===== Technique =====
+    article("Fiche technique et hospitalité sur scène", "Technical rider and stage hospitality");
+    par(T("Le Promoteur fournit le matériel et respecte la disposition décrits en Annexe 1, ainsi que l'hospitalité sur scène décrite en Annexe 2.", "The Promoter provides the equipment and set-up described in Appendix 1, and the stage hospitality described in Appendix 2."));
+
+    if (d.extra) { article("Conditions particulières", "Special conditions"); par(d.extra); }
+
+    // ===== Droit applicable =====
+    article("Droit applicable et litiges", "Governing law and disputes");
     ol([
-      `Si l'événement est annulé ou le contrat résilié par le Promoteur plus de ${nTxt(d.cancel_days ?? 30)} jours avant la date de la performance, l'avance est conservée par l'Artiste ; une nouvelle date peut être convenue à l'amiable, avec le même cachet et les mêmes conditions que le présent contrat.`,
-      `Si l'événement est annulé ou le contrat résilié par le Promoteur moins de ${nTxt(d.cancel_days ?? 30)} jours avant la date de la performance, l'avance est conservée par l'Artiste et l'Agence de représentation de l'Artiste peut demander le paiement total du cachet.`,
-    ]);
-    par("**Maladie**");
-    ol([
-      "En cas d'absence de l'Artiste pour cause de maladie ou de blessure, l'Artiste en informe le Promoteur dans les plus brefs délais. Toute avance versée à l'Artiste est remboursée intégralement dans les 14 jours suivant l'annonce de son incapacité à se produire. Aucune pénalité n'est due par l'Artiste ou par son Agence de représentation.",
-      "Si le Promoteur souhaite convenir d'une nouvelle date avec l'Agence de représentation de l'Artiste, l'avance peut être conservée. Les conditions du présent contrat sont maintenues, avec un ajustement de la date par écrit dans un document « Mise à jour du contrat n° » établi par l'Agence de représentation de l'Artiste.",
-      "Si le Promoteur et l'Agence de représentation de l'Artiste ne parviennent pas à fixer une nouvelle date, l'avance versée à l'Artiste est remboursée intégralement dans les 14 jours suivant la date prévue.",
-      "Aucune entente orale ne peut être conclue.",
-    ]);
-    par("**Force majeure**");
-    ol([
-      "Si l'Artiste n'est pas en mesure de se produire à la date convenue en raison de circonstances indépendantes de sa volonté (catastrophe naturelle, grève, défaillance des transports en commun, etc.), il en informe le Promoteur dans les plus brefs délais. L'avance est conservée par l'Artiste. Le Promoteur et l'Agence de représentation de l'Artiste conviennent d'une nouvelle date à laquelle l'Artiste se produira pour le même cachet et aux mêmes conditions.",
-      "Si, dans ce cas, le Promoteur et l'Agence de représentation de l'Artiste ne parviennent pas à fixer une nouvelle date, l'avance versée à l'Artiste est conservée.",
-      "Aucune pénalité n'est due par l'Artiste ou par son Agence de représentation lorsque l'Artiste ne peut pas se produire pour cause de force majeure.",
-      "Si l'événement est annulé en raison de circonstances indépendantes de la volonté du Promoteur (catastrophe naturelle, grève, etc.), le Promoteur en informe l'Agence de représentation de l'Artiste dans les plus brefs délais.",
-      "Le Promoteur et l'Agence de représentation de l'Artiste conviennent alors d'une nouvelle date à laquelle l'Artiste se produira pour le même cachet et aux mêmes conditions. Les deux parties rechercheront une solution commune qui ne nuise à aucune d'elles.",
-      "Aucune entente orale ne peut être conclue.",
+      T("Les parties s'engagent à résoudre à l'amiable tout litige lié à l'interprétation ou à l'exécution du présent contrat. À défaut, les tribunaux de Tunis sont compétents, selon la législation tunisienne.", "The parties undertake to settle amicably any dispute about the interpretation or performance of this contract. Failing that, the courts of Tunis have jurisdiction, under Tunisian law."),
+      T("Le présent contrat entre en vigueur à sa signature par les deux parties. La signature électronique sur la plateforme Floriqa a la même valeur qu'une signature manuscrite.", "This contract enters into force once signed by both parties. Electronic signature on the Floriqa platform has the same value as a handwritten signature."),
+      L === "en" ? "This contract is drawn up in English, which is the binding language." : null,
     ]);
 
-    h("Article 4 : Enregistrement et radiodiffusion");
-    ol([
-      "Il est strictement interdit d'enregistrer ou de diffuser, en direct ou en différé, la performance de l'Artiste sans l'autorisation écrite préalable de l'Agence de représentation de l'Artiste.",
-      "L'enregistrement ou la diffusion de la performance nécessite une demande spéciale du Promoteur, qui fait l'objet d'un complément de contrat fixant les conditions d'enregistrement, de diffusion et d'exploitation.",
-    ]);
-
-    h("Article 5 : Promotion et médias sociaux");
-    ol([
-      "Une fois ce contrat signé et l'avance payée, l'Artiste s'engage à fournir au Promoteur un dossier de presse complet (photos, vidéos, biographie et articles nécessaires à la communication).",
-      "Toute promotion de l'événement, y compris sur les médias sociaux, les entrevues, les relations publiques, la publicité et toute autre forme de promotion existante ou future, relève de la seule responsabilité du Promoteur.",
-      "Pour éviter toute ambiguïté, l'Artiste n'est pas tenu de participer aux activités promotionnelles. **L'Artiste n'a aucune obligation de promouvoir l'événement.**",
-      "L'Artiste se réserve le droit d'accepter ou de refuser de participer aux supports de promotion et de communication : affiches, notices, extraits de presse, séances photo, interviews, films et contenus vidéo liés à l'événement, apparitions médiatiques.",
-      "**Le Promoteur ne peut communiquer sur la présence de l'Artiste à l'événement qu'à partir de la signature du présent contrat et du paiement de l'avance.**",
-      `**L'Artiste doit être présenté sur les supports de communication de la manière suivante : ${blank(d.billing_line || b.billing_line || artist)}**`,
-      "Tous les coûts liés à une opération de communication organisée par le Promoteur et impliquant l'Artiste (séance photo, session vidéo, presse, etc.) sont financés entièrement et à l'avance par le Promoteur, y compris le transport, l'hébergement et l'hospitalité (petit-déjeuner, déjeuner, pause café, dîner).",
-      "L'Artiste peut demander la présence et la prise en charge d'un accompagnateur (défini à l'article 11) lors de ces opérations de communication.",
-      "Si l'événement est à thème ou impose un dress code (par exemple une soirée tout en blanc, une soirée déguisée ou toute autre tenue imposée), l'Artiste n'est pas tenu de respecter ce thème ni ce dress code ; il est libre de s'y conformer ou non.",
-    ]);
-
-    h("Article 6 : Cession de droit à l'image");
-    ol([
-      "Toutes les créations promotionnelles doivent être approuvées par l'Agence de représentation de l'Artiste avant publication. **Seuls les éléments du dossier de presse officiel ou issus d'une opération de communication organisée par le Promoteur de l'événement peuvent être utilisés.**",
-      "Toute utilisation de l'image de l'Artiste ou de son projet artistique ne figurant pas dans le dossier de presse officiel doit être validée par l'Agence de représentation de l'Artiste.",
-    ]);
-
-    const charge = (x, what) => x && x.by === "promoter"
-      ? `${what} est à la charge du Promoteur${x.details ? ` : ${x.details}` : "."}`.replace(/\.?$/, ".")
-      : `${what} est à la charge de l'Artiste.`;
-    h("Article 7 : Hébergement");
-    par(charge(d.accommodation, "L'hébergement"));
-    h("Article 8 : Transport et déplacement");
-    par(charge(d.transport, "Le transport"));
-
-    h("Article 9 : Hospitalité");
-    ol([
-      `${nTxt(d.drink_tickets ?? 10)} tickets de boissons non limités et au moins un repas chaud doivent être fournis par le Promoteur dès l'arrivée de l'Artiste sur le site de l'événement.${d.hospitality ? ` Précisions : ${d.hospitality}` : ""}`,
-      "Cette clause relève exclusivement de la responsabilité du Promoteur ou de son contact direct, et en aucun cas de la décision du propriétaire de l'établissement ; les relations et accords entre le Promoteur et la direction de l'établissement ne peuvent pas affecter cette clause.",
-      "L'Artiste est libre d'utiliser, de ne pas utiliser ou de distribuer les tickets ou les repas à qui bon lui semble.",
-      `Si le Promoteur n'est pas en mesure de fournir les repas nécessaires à l'Artiste, il s'engage à lui verser un dédommagement supplémentaire de ${blank(d.meal_buyout, "40 TND")}.`,
-    ]);
-
-    h("Article 10 : Visa et taxes nationales supplémentaires");
-    ol([
-      "Le Promoteur prend à sa charge les frais et autorisations nécessaires au séjour et à la performance de l'Artiste.",
-      `Le Promoteur est responsable du paiement de l'impôt des non-résidents si l'Artiste ne se produit pas dans son pays de résidence (${blank(b.residence_country, "Tunisie")}).`,
-      "Les taxes locales sur les artistes, la TVA, les frais de visa, les cotisations sociales et les assurances sont à la charge du Promoteur.",
-    ]);
-
-    h("Article 11 : Accompagnateurs");
-    par("Est défini comme accompagnateur de l'Artiste un membre de son équipe occupant strictement l'une des fonctions suivantes : manager, agent, booker, tour manager, photographe personnel.");
-    ol([
-      `L'Artiste doit recevoir ${nTxt(d.passes ?? 2)} laissez-passer accompagnateurs garantissant l'entrée gratuite à l'événement et l'accès à tout espace accessible à l'Artiste.`,
-      `Ces laissez-passer accompagnateurs ne sont pas inclus dans la liste des ${nTxt(d.guests ?? 5)} invités de l'Artiste mentionnée au point 10 de l'article 1.`,
-      "Le Promoteur s'engage à fournir à chaque accompagnateur un badge ARTISTE TEAM (ou équivalent) afin qu'il ne soit séparé de l'Artiste dans aucune zone de l'événement.",
-      "Aucune restriction d'accès ne peut séparer les accompagnateurs de l'Artiste (chambre, loge, backstage, scène, restaurant, espace VIP, etc.).",
-      "Si l'un des accompagnateurs est un photographe personnel, le Promoteur accepte expressément qu'il puisse exercer son travail librement et dans de bonnes conditions. Sa mission porte exclusivement sur la couverture du travail de l'Artiste ; il ne peut en aucun cas être sollicité pour photographier ou filmer quoi que ce soit d'autre pour le compte du Promoteur, de son équipe ou des participants à l'événement.",
-    ]);
-
-    h("Article 12 : Fiche technique et hospitalité durant la performance");
-    par("Le Promoteur est tenu de respecter la disposition et le matériel demandés ci-dessous.");
-    B.push({ rider: (d.rider || b.rider || DEFAULT_RIDER).trim() });
-    par("**Hospitalité sur scène** — l'Artiste apprécierait énormément d'avoir à disposition :");
-    ol(["des toilettes privées dans les coulisses ;",
-      "une table pour les boissons à proximité de la régie, d'une hauteur inférieure à celle de la régie. Il est préférable de ne pas poser de boissons aux abords de la régie, du début à la fin de la prestation, afin d'éviter tout accident pouvant interrompre la performance de l'Artiste."]);
-
-    if (d.extra) { h("Conditions particulières"); par(d.extra); }
-
-    h("Article 13 : Droit applicable et litiges");
-    par("Les parties s'engagent à résoudre à l'amiable tous les litiges auxquels le présent contrat pourrait donner lieu, notamment au sujet de son interprétation ou de son exécution. Le présent contrat entre en vigueur dès sa signature par les deux parties. À défaut d'accord amiable, les litiges seront portés devant les tribunaux de Tunis, conformément à la législation tunisienne en vigueur.");
-    par("Fait en deux exemplaires originaux.");
-
+    // ===== Signatures =====
+    const ag = c.agency_sign, ps = c.promoter_sign;
     B.push({ sign: [
-      { title: "Pour le Promoteur", lines: [p.kind === "person" ? blank(p.full_name, "") : blank(p.company, ""), p.kind === "person" ? "" : blank(p.rep_name, ""), "Fait à ……………… le ………………", "« Lu et approuvé » + signature"] },
-      { title: "Pour l'Agence de représentation de l'Artiste", lines: [`${AGENCY.name} (Floriqa)`, `${AGENCY.rep.replace("M. ", "")}, ${AGENCY.repRole}`, `Fait à Sousse le ${new Date().toLocaleDateString("fr-FR")}`, "Signature et cachet"] },
+      { title: T("Pour le Promoteur", "For the Promoter"), signed: !!ps, lines: [promoterName, p.kind === "person" ? "" : blank(p.rep_name, ""),
+        ps ? T(`Signé électroniquement par ${ps.name} le ${fmtStamp(ps.at, L)}${ps.ip ? ` (IP ${ps.ip})` : ""}`, `Electronically signed by ${ps.name} on ${fmtStamp(ps.at, L)}${ps.ip ? ` (IP ${ps.ip})` : ""}`) : T("« Lu et approuvé », lieu, date et signature", "\"Read and approved\", place, date and signature")] },
+      { title: T("Pour l'Agence", "For the Agency"), signed: !!ag, lines: [`${AGENCY.name} (Floriqa)`, `${AGENCY.rep}, ${AGENCY.repRole[L]}`,
+        ag ? T(`Signé électroniquement par ${ag.name} le ${fmtStamp(ag.at, L)}`, `Electronically signed by ${ag.name} on ${fmtStamp(ag.at, L)}`) : T("Signature et cachet", "Signature and stamp")] },
     ] });
+
+    // ===== Annexes =====
+    B.push({ pagebreak: true });
+    h(T("ANNEXE 1 — FICHE TECHNIQUE", "APPENDIX 1 — TECHNICAL RIDER"));
+    const hasB2B = perfs.some((x) => x.b2b);
+    let rider = (d.rider || b.rider || DEFAULT_RIDER).trim();
+    if (!hasB2B) rider = rider.split(/\n(?=Si la prestation est en B2B|If the set is B2B)/i)[0].trim();
+    B.push({ rider });
+    h(T("ANNEXE 2 — HOSPITALITÉ SUR SCÈNE", "APPENDIX 2 — STAGE HOSPITALITY"));
+    ul([T("des toilettes privées dans les coulisses ;", "private toilets backstage;"),
+      T("une table pour les boissons près de la régie, plus basse que celle-ci ; aucune boisson posée sur la régie pendant la performance.", "a drinks table next to the DJ booth, lower than the booth; no drinks on the booth during the performance.")]);
     return B;
   }
 
   // **gras** -> segments
-  const rich = (s) => String(s).replace(/[\u202f\u00a0]/g, " ").split(/(\*\*[^*]+\*\*)/).filter(Boolean).map((t) => t.startsWith("**") ? { text: t.slice(2, -2), bold: true } : t);
+  const clean = (s) => String(s).replace(/[  ]/g, " ");
+  const rich = (s) => clean(s).split(/(\*\*[^*]+\*\*)/).filter(Boolean).map((t) => t.startsWith("**") ? { text: t.slice(2, -2), bold: true } : t);
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const richHtml = (s) => esc(s).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
 
@@ -237,14 +322,15 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     const head = `<div class="ct-head"><div><div class="ct-brand">${AGENCY.brand}</div><div class="ct-sub">${AGENCY.brandSub}</div></div>
       <div class="ct-agency"><b>${AGENCY.name}</b><br>${AGENCY.lines.map(esc).join("<br>")}</div></div>`;
     return head + B.map((x) => {
-      if (x.title) return `<h1 class="ct-title">${x.title}</h1><p class="ct-num"><b>NUMÉRO DE CONTRAT :</b> ${esc(x.number || "")}</p>`;
+      if (x.title) return `<h1 class="ct-title">${x.title}</h1><p class="ct-num"><b>${x.label} :</b> ${esc(x.number || "")}</p>`;
       if (x.h) return `<h3>${esc(x.h)}</h3>`;
       if (x.p) return `<p>${richHtml(x.p)}</p>`;
       if (x.ol) return `<ol>${x.ol.map((i) => `<li>${richHtml(i)}</li>`).join("")}</ol>`;
       if (x.ul) return `<ul>${x.ul.map((i) => `<li>${richHtml(i)}</li>`).join("")}</ul>`;
       if (x.kv) return `<table class="ct-kv">${x.kv.map(([k, v]) => `<tr><td>${esc(k)}</td><td><b>${esc(blank(v))}</b></td></tr>`).join("")}</table>`;
       if (x.rider) return `<pre class="ct-rider">${esc(x.rider)}</pre>`;
-      if (x.sign) return `<div class="ct-sign">${x.sign.map((s) => `<div><b>${esc(s.title)}</b>${s.lines.filter(Boolean).map((l) => `<div>${esc(l)}</div>`).join("")}<div class="ct-sigbox"></div></div>`).join("")}</div>`;
+      if (x.pagebreak) return `<hr class="ct-break">`;
+      if (x.sign) return `<div class="ct-sign">${x.sign.map((s) => `<div><b>${esc(s.title)}</b>${s.lines.filter(Boolean).map((l) => `<div>${esc(l)}</div>`).join("")}${s.signed ? `<div class="ct-signed">✓</div>` : `<div class="ct-sigbox"></div>`}</div>`).join("")}</div>`;
       return "";
     }).join("");
   }
@@ -255,7 +341,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     const s1 = document.createElement("script");
     s1.src = "https://cdn.jsdelivr.net/npm/pdfmake@0.2.10/build/pdfmake.min.js";
     s1.onload = () => { const s2 = document.createElement("script"); s2.src = "https://cdn.jsdelivr.net/npm/pdfmake@0.2.10/build/vfs_fonts.js"; s2.onload = res; s2.onerror = rej; document.head.appendChild(s2); };
-    s1.onerror = rej; document.head.appendChild(s1);
+    s1.onerror = () => { lib = null; rej(new Error("PDF tool could not load")); }; document.head.appendChild(s1);
   });
   async function pdf(c, { open = false } = {}) {
     await loadPdf();
@@ -266,22 +352,23 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     ], margin: [0, 0, 0, 14] });
     content.push({ canvas: [{ type: "line", x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.8, lineColor: "#223a5c" }], margin: [0, 0, 0, 12] });
     for (const x of B) {
-      if (x.title) { content.push({ text: x.title, fontSize: 18, bold: true, margin: [0, 0, 0, 4] }, { text: [{ text: "NUMÉRO DE CONTRAT : ", bold: true }, x.number || ""], margin: [0, 0, 0, 10] }); }
-      else if (x.h) content.push({ text: x.h, bold: true, fontSize: 11, margin: [0, 10, 0, 4] });
+      if (x.title) content.push({ text: x.title, fontSize: 18, bold: true, margin: [0, 0, 0, 4] }, { text: [{ text: `${x.label} : `, bold: true }, x.number || ""], margin: [0, 0, 0, 10] });
+      else if (x.h) content.push({ text: clean(x.h), bold: true, fontSize: 11, margin: [0, 10, 0, 4] });
       else if (x.p) content.push({ text: rich(x.p), margin: [0, 0, 0, 6], alignment: "justify" });
       else if (x.ol) content.push({ ol: x.ol.map((i) => ({ text: rich(i), margin: [0, 0, 0, 3], alignment: "justify" })), margin: [0, 0, 0, 6] });
       else if (x.ul) content.push({ ul: x.ul.map((i) => ({ text: rich(i), margin: [0, 0, 0, 3] })), margin: [0, 0, 0, 6] });
-      else if (x.kv) content.push({ table: { widths: [170, "*"], body: x.kv.map(([k, v]) => [{ text: k, color: "#444" }, { text: blank(v), bold: true }]) }, layout: "noBorders", margin: [0, 0, 0, 8] });
-      else if (x.rider) content.push({ text: x.rider, fontSize: 9, margin: [8, 0, 0, 8] });
-      else if (x.sign) content.push({ columns: x.sign.map((s) => ({ stack: [{ text: s.title, bold: true, margin: [0, 0, 0, 4] }, ...s.lines.filter(Boolean).map((l) => ({ text: l, fontSize: 9 })), { text: " ", margin: [0, 50, 0, 0] }] })), margin: [0, 24, 0, 0], unbreakable: true });
+      else if (x.kv) content.push({ table: { widths: [170, "*"], body: x.kv.map(([k, v]) => [{ text: clean(k), color: "#444" }, { text: clean(blank(v)), bold: true }]) }, layout: "noBorders", margin: [0, 0, 0, 8] });
+      else if (x.rider) content.push({ text: clean(x.rider), fontSize: 9, margin: [8, 0, 0, 8] });
+      else if (x.pagebreak) content.push({ text: "", pageBreak: "after" });
+      else if (x.sign) content.push({ columns: x.sign.map((s) => ({ stack: [{ text: clean(s.title), bold: true, margin: [0, 0, 0, 4] }, ...s.lines.filter(Boolean).map((l) => ({ text: clean(l), fontSize: 9, color: s.signed && /lectroni/.test(l) ? "#1d6b3a" : "#000" })), { text: " ", margin: [0, s.signed ? 10 : 50, 0, 0] }] })), margin: [0, 24, 0, 0], unbreakable: true });
     }
     const doc = {
       pageSize: "A4", pageMargins: [40, 40, 40, 50], content,
       defaultStyle: { fontSize: 10, lineHeight: 1.25 },
-      footer: (cur, total) => ({ columns: [{ text: `Contrat n° ${c.number || ""} — ${c.artist || ""}`, fontSize: 7, color: "#888" }, { text: `${cur} / ${total}`, alignment: "right", fontSize: 7, color: "#888" }], margin: [40, 10, 40, 0] }),
+      footer: (cur, total) => ({ columns: [{ text: `${c.lang === "en" ? "Contract" : "Contrat"} n° ${c.number || ""} — ${c.artist || ""}`, fontSize: 7, color: "#888" }, { text: `${cur} / ${total}`, alignment: "right", fontSize: 7, color: "#888" }], margin: [40, 10, 40, 0] }),
       info: { title: `Contrat ${c.number || ""} ${c.artist || ""}` },
     };
-    const name = `Contrat-${c.number || "Floriqa"}-${String(c.artist || "").replace(/[^A-Za-z0-9]+/g, "_")}.pdf`;
+    const name = `${c.lang === "en" ? "Contract" : "Contrat"}-${c.number || "Floriqa"}-${String(c.artist || "").replace(/[^A-Za-z0-9]+/g, "_")}.pdf`;
     const p = window.pdfMake.createPdf(doc);
     if (open) p.open(); else p.download(name);
   }

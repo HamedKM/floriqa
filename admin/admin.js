@@ -83,6 +83,7 @@ function renderBookings() {
 }
 $("#bkFilter").addEventListener("change", renderBookings);
 $("#bkSearch").addEventListener("input", renderBookings);
+$("#bkCal").addEventListener("click", () => { bkSel = null; renderBookings(); renderCalendar($("#bkDetail"), bookings); });
 $("#bkRefresh").addEventListener("click", async () => { await loadBookings(); if (bkSel) showBooking(bkSel); });
 
 const KIND = {
@@ -118,6 +119,7 @@ async function showBooking(id) {
 
   $("#bkDetail").innerHTML = `
     <div class="toolbar"><h3 class="grow">${esc(b.artist_name)} · ${esc(b.event)}</h3><span class="badge ${SCLASS[b.status]}">${STATUS[b.status]}</span></div>
+    <div id="alBox"></div>
     <details open><summary class="muted" style="cursor:pointer;margin-bottom:.6rem">Request details</summary><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></details>
     <hr class="sep">
     <h3 style="margin-bottom:.6rem">Conversation</h3>
@@ -141,6 +143,7 @@ async function showBooking(id) {
       ${nego ? "" : `<p class="muted">${b.artist_id ? `Only this artist's managers answer the promoter${me.is_super ? ` (add <b>${MGMT}</b> to the artist to negotiate yourself)` : ""}.` : "Link an artist below to answer the promoter."} You can leave internal notes.</p>`}
     </form>
     <hr class="sep">
+    ${b.artist_id && nego ? `<div id="dlBox"></div><hr class="sep">` : ""}
     <div id="ctBox"></div>
     <hr class="sep">
     <div class="row2">
@@ -153,6 +156,8 @@ async function showBooking(id) {
     <div class="toolbar"><button class="btn" id="bkSave">Save</button><span class="grow"></span>${me.is_super ? `<button class="btn danger" id="bkDel">Delete</button>` : ""}</div>`;
 
   mountContract($("#ctBox"), b, artist);
+  mountAlerts($("#alBox"), b);
+  if ($("#dlBox")) mountDeal($("#dlBox"), b, async () => { await loadBookings(); showBooking(b.id); });
   const ta = $("#msgForm textarea");
   if (nego && pkLink) $("#insertPk").onclick = () => {
     ta.value = (ta.value ? ta.value + "\n\n" : "") + `Press kit ${b.artist_name}: ${pkLink}`; ta.focus();

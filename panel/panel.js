@@ -103,6 +103,20 @@ function renderBookings() {
       <span class="badge ${SCLASS[b.status]}">${SLABEL[b.status]}</span></div>`).join("") : `<p class="muted">Nothing here.</p>`;
   $$("#bkList .list-item").forEach((el) => el.onclick = () => openBooking(el.dataset.id));
 }
+// feuille de route : infos logistiques du jour J (promoteur + manager), visible une fois le booking confirmé
+const RM_LBL = { arrival: "Arrival / pick-up plan", pickup: "Driver", hotel: "Hotel", soundcheck: "Soundcheck", set: "Set time", loge: "Dressing room", liaison: "Liaison on site", guests: "Guest list", notes: "Notes" };
+async function showRoadmap(b) {
+  const { data } = await sb.rpc("floriqa_my_roadmaps", { p_artist: b.artist_id });
+  const r = (data || []).find((x) => x.booking_id === b.id);
+  if (!r || !$("#rmView")) return;
+  const all = { ...(r.roadmap?.promoter || {}), ...(r.roadmap?.manager || {}) };
+  const perfs = (r.data?.performances || []).map((p) => `${esc(p.date)} · ${esc(p.time)}${p.b2b ? ` · B2B ${esc(p.b2b)}` : ""}`).join("<br>");
+  $("#rmView").innerHTML = `<hr class="sep"><h3 style="margin-bottom:.6rem">Roadmap</h3><dl class="kv">
+    ${perfs ? `<dt>Performance(s)</dt><dd>${perfs}</dd>` : ""}
+    ${Object.entries(RM_LBL).filter(([k]) => all[k]).map(([k, l]) => `<dt>${l}</dt><dd>${esc(all[k])}</dd>`).join("")}
+    </dl>${Object.keys(all).length ? "" : `<p class="muted">The day-of details will appear here as soon as the promoter or your manager fills them in.</p>`}`;
+}
+
 async function openBooking(id) {
   bkSel = id; renderBookings();
   const b = bookings.find((x) => x.id === id);
@@ -123,6 +137,7 @@ async function openBooking(id) {
         <dt>Accommodation</dt><dd>${yn(b.accommodation, b.accommodation_details)}</dd>
         <dt>Hospitality</dt><dd>${yn(b.hospitality, b.hospitality_details)}</dd>
       </dl></details>
+    <div id="rmView"></div>
     <hr class="sep">
     ${(msgs || []).map((m) => `
       <div class="comment ${m.author_kind === "artist" ? "note-me" : m.author_kind === "manager" ? "note-mgr" : m.author_kind === "note" ? "note-int" : ""}">
@@ -133,6 +148,7 @@ async function openBooking(id) {
         <textarea name="body" required placeholder="e.g. OK for the date, but I'd rather play after midnight…"></textarea></label>
       <button class="btn primary" type="submit">Send to my manager</button>
     </form>`;
+  if (b.status === "confirmed" || b.status === "completed") showRoadmap(b);
   $("#noteForm").onsubmit = async (e) => {
     e.preventDefault();
     const body = e.target.body.value.trim(); if (!body) return;
