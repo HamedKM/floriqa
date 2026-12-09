@@ -4,6 +4,8 @@
 //  - type "contract" : contrat complété par le promoteur -> e-mail avec le lien + alerte aux managers
 //  - types "contract_signed" / "contract_proof" : alertes ; "deposit_reminder" (admin) / "reminders" (tâche planifiée) : relances d'avance
 //  - type "join" : un artiste prospecté se dit intéressé (page privée welcome) -> alerte à la direction
+//  - type "prospect" : e-mail de prospection envoyé depuis l'onglet Database (suivi d'ouverture + réponses prospect+…)
+//  - GET ?o=<jeton> : pixel d'ouverture des e-mails de prospection
 //  - type "email.received" : réponse du promoteur (fil booking+…) ou e-mail reçu sur une adresse manager (renvoyé)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -142,8 +144,74 @@ async function remind(c: any, step: string) {
   return r;
 }
 
+// ---------- prospection ----------
+const PIXEL = Uint8Array.from(atob("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"), (c) => c.charCodeAt(0));
+async function staffOf(userId: string) {
+  const { data: mg } = await db.from("floriqa_managers").select("email, display_name, is_super").eq("user_id", userId).maybeSingle();
+  if (mg) return { name: mg.display_name || mg.email.split("@")[0], email: mg.email };
+  const { data: mb } = await db.from("floriqa_members").select("display_name, email").eq("user_id", userId).eq("role", "admin").maybeSingle();
+  return mb ? { name: mb.display_name || "Floriqa", email: mb.email } : null;
+}
+async function superInboxes() {
+  const { data: sup } = await db.from("floriqa_managers").select("forward_email").eq("is_super", true).not("forward_email", "is", null);
+  let list = (sup || []).map((x: any) => String(x.forward_email).toLowerCase());
+  if (!list.length && FALLBACK_MANAGER) list = [FALLBACK_MANAGER];
+  return [...new Set(list)];
+}
+const DAILY_LIMIT = 40; // au-delà, risque de passer en spam
+
+// réponse d'un prospect (adresse prospect+<jeton>) : enregistrée dans l'historique + renvoyée à la direction
+async function prospectReply(d: any, token: string) {
+  const { data: em } = await db.from("floriqa_prospect_emails").select("id, outreach_id, subject").eq("token", token).maybeSingle();
+  if (!em) return json({ ok: true, ignored: "unknown prospect thread" });
+  let full: any = {};
+  if (RESEND && d.email_id) {
+    const r = await fetch(`https://api.resend.com/emails/receiving/${d.email_id}`, { headers: { Authorization: `Bearer ${RESEND}` } });
+    if (r.ok) full = await r.json();
+  }
+  const raw = String(full.text || "") || String(full.html || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "");
+  const lines = raw.split(/\r?\n/);
+  const cut = lines.findIndex((l) => /^\s*>/.test(l) || /^(On|Le) .+(wrote|écrit)\s*:?\s*$/i.test(l.trim()) || /^-{2,}\s*Original Message/i.test(l));
+  const text = (cut > 0 ? lines.slice(0, cut) : lines).join("\n").slice(0, 20000).trim() || "(empty message)";
+  const from = String(d.from || full.from || "");
+  const now = new Date().toISOString();
+  const { data: o } = await db.from("floriqa_outreach").select("id, status, prospect_id, floriqa_prospects(name), floriqa_artists(name)").eq("id", em.outreach_id).maybeSingle();
+  await db.from("floriqa_outreach_events").insert({ outreach_id: em.outreach_id, kind: "reply", detail: text.slice(0, 4000), by_name: from.slice(0, 200) });
+  if (o) {
+    const patch: Record<string, unknown> = { replied_at: now, updated_at: now };
+    if (!["positive", "negative", "booked"].includes(o.status)) patch.status = "replied";
+    await db.from("floriqa_outreach").update(patch).eq("id", o.id);
+  }
+  const sender = from.match(/<([^>]+)>/)?.[1] || from;
+  const who = `${(o as any)?.floriqa_prospects?.name || "A prospect"}${(o as any)?.floriqa_artists?.name ? ` (about ${(o as any).floriqa_artists.name})` : ""}`;
+  const list = await superInboxes();
+  await Promise.all(list.map((to) => send(to, `[Prospect reply] ${who} — ${em.subject}`,
+    `${who} replied (${from}).\nMark it positive or negative in the admin: ${SITE}/admin/?p=${o?.prospect_id || ""}\nReply to this e-mail to answer them directly.\n\n${text}`,
+    sender || `no-reply@${DOMAIN}`, "Floriqa prospects")));
+  return json({ ok: true });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+
+  // ---------- pixel d'ouverture ----------
+  if (req.method === "GET") {
+    const o = new URL(req.url).searchParams.get("o") || "";
+    if (/^[a-f0-9]{32}$/.test(o)) {
+      const { data: e } = await db.from("floriqa_prospect_emails").select("id, outreach_id, sent_at, opened_at, open_count").eq("token", o).maybeSingle();
+      // on ignore les ouvertures dans la minute qui suit l'envoi (antivirus et filtres qui pré-chargent les images)
+      if (e && e.sent_at && Date.now() - new Date(e.sent_at).getTime() > 60 * 1000) {
+        const now = new Date().toISOString();
+        await db.from("floriqa_prospect_emails").update({ opened_at: e.opened_at || now, open_count: (e.open_count || 0) + 1, last_open_at: now }).eq("id", e.id);
+        if (!e.opened_at) {
+          await db.from("floriqa_outreach_events").insert({ outreach_id: e.outreach_id, kind: "opened" });
+          await db.from("floriqa_outreach").update({ opened_at: now }).eq("id", e.outreach_id).is("opened_at", null);
+        }
+      }
+    }
+    return new Response(PIXEL, { headers: { "Content-Type": "image/gif", "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0" } });
+  }
+
   let body: any = {};
   try { body = await req.json(); } catch { return json({ error: "bad json" }, 400); }
 
@@ -270,6 +338,49 @@ Deno.serve(async (req) => {
     return json({ ok: true, done });
   }
 
+  // ---------- e-mail de prospection (onglet Database) ----------
+  if (body.type === "prospect") {
+    const jwt = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+    const { data: u } = await db.auth.getUser(jwt);
+    if (!u?.user) return json({ error: "auth" }, 401);
+    const me = await staffOf(u.user.id);
+    if (!me) return json({ error: "not allowed" }, 403);
+    const to = String(body.to || "").trim().toLowerCase();
+    const subject = String(body.subject || "").trim().slice(0, 200);
+    const text = String(body.body || "").trim().slice(0, 8000);
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to) || !subject || !text) return json({ error: "Missing e-mail, subject or message." }, 400);
+    const { data: o } = await db.from("floriqa_outreach").select("*, floriqa_prospects(do_not_contact, name)").eq("id", body.outreach_id).maybeSingle();
+    if (!o) return json({ error: "not found" }, 404);
+    if (o.floriqa_prospects?.do_not_contact) return json({ error: "This prospect asked not to be contacted." }, 400);
+    const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    const { count } = await db.from("floriqa_prospect_emails").select("id", { count: "exact", head: true }).gte("sent_at", since);
+    if ((count || 0) >= DAILY_LIMIT) return json({ error: `Daily limit reached (${DAILY_LIMIT} prospecting e-mails in 24 h) to protect the domain from spam filters. Try again tomorrow.` }, 429);
+    const { data: em, error: e1 } = await db.from("floriqa_prospect_emails").insert({ outreach_id: o.id, to_email: to, subject, body: text, sent_by: u.user.id }).select().single();
+    if (e1 || !em) return json({ error: "could not save" }, 500);
+    const pixel = `${URL_}/functions/v1/floriqa-mail?o=${em.token}`;
+    const html = `<div style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#1a1f29;white-space:pre-wrap">${esc(text).replace(/(https:\/\/[^\s<]+)/g, '<a href="$1">$1</a>')}</div><img src="${pixel}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0">`;
+    if (!RESEND) return json({ error: "no_key" }, 500);
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: `${me.name} · Floriqa <booking@${DOMAIN}>`, to: [to], reply_to: `prospect+${em.token}@${DOMAIN}`, subject, text, html }),
+    });
+    if (!r.ok) {
+      const err = (await r.text()).slice(0, 300);
+      await db.from("floriqa_prospect_emails").update({ status: "failed", error: err }).eq("id", em.id);
+      return json({ error: err }, 502);
+    }
+    const now = new Date().toISOString();
+    await db.from("floriqa_prospect_emails").update({ status: "sent", sent_at: now }).eq("id", em.id);
+    const keep = ["replied", "positive", "negative", "booked"].includes(o.status);
+    await db.from("floriqa_outreach").update({
+      status: keep ? o.status : "contacted", channel: "email", attempts: (o.attempts || 0) + 1,
+      first_contact_at: o.first_contact_at || now, last_contact_at: now, next_at: null, updated_at: now,
+    }).eq("id", o.id);
+    await db.from("floriqa_outreach_events").insert({ outreach_id: o.id, kind: "sent", detail: subject, by_name: me.name });
+    return json({ ok: true });
+  }
+
   // ---------- artiste prospecté intéressé (page privée welcome) : alerte à la direction ----------
   if (body.type === "join") {
     const { data: j } = await db.from("floriqa_join_requests").select("*").eq("id", body.id).maybeSingle();
@@ -290,6 +401,8 @@ Deno.serve(async (req) => {
     if (!secret || s !== secret) return json({ error: "auth" }, 401);
     const d = body.data || {};
     const toList = [].concat(d.to || []).join(" ");
+    const pTok = toList.match(/prospect\+([a-f0-9]{32})@/i)?.[1];
+    if (pTok) return await prospectReply(d, pTok.toLowerCase());
     const token = toList.match(/booking\+([a-f0-9]{32})@/i)?.[1];
     if (!token) return await forwardToManager(d, toList);
     const { data: b } = await db.from("floriqa_bookings").select("id,email").eq("reply_token", token.toLowerCase()).maybeSingle();

@@ -74,7 +74,13 @@
   async function mail(payload) {
     try {
       const { data, error } = await sb.functions.invoke("floriqa-mail", { body: payload });
-      return error ? { ok: false, error: error.message } : data;
+      if (error) {
+        // message d'erreur précis renvoyé par la fonction (ex. limite d'envoi atteinte)
+        let msg = error.message;
+        try { const j = await error.context?.json(); if (j?.error) msg = j.error; } catch {}
+        return { ok: false, error: msg };
+      }
+      return data;
     } catch (e) { return { ok: false, error: String(e) }; }
   }
 

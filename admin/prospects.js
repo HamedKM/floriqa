@@ -1,0 +1,521 @@
+// Floriqa admin — onglet « Database » : base de prospection (lieux, festivals, promoteurs) et suivi par artiste.
+// Utilise les variables globales de admin.js (sb, esc, toast, $, $$, user, me, SITE, mail, fmtDate, artists, bookings).
+const PS = {
+  to_contact: ["To contact", "new"],
+  contacted: ["Contacted — waiting", "in_progress"],
+  replied: ["Replied — to classify", "new"],
+  positive: ["Positive", "accepted"],
+  negative: ["Negative", "declined"],
+  no_response: ["No response", "archived"],
+  booked: ["Booked", "accepted"],
+};
+const PKIND = { club: "Club", festival: "Festival", promoter: "Promoter", event: "Event / party", agency: "Agency", bar: "Bar / rooftop", other: "Other" };
+const PCHAN = { email: "E-mail", instagram: "Instagram", whatsapp: "WhatsApp", phone: "Phone", person: "In person", other: "Other" };
+const DAY = 86400000;
+let prospects = [], refArtists = [], pTemplates = [], pSel = null, pLoaded = false;
+
+const pNorm = (x) => String(x || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const daysSince = (d) => d ? Math.floor((Date.now() - new Date(d).getTime()) / DAY) : null;
+const addDays = (d, n) => new Date(new Date(d || Date.now()).getTime() + n * DAY);
+const isoDay = (d) => new Date(d).toISOString().slice(0, 10);
+const shortDay = (d) => d ? new Date(String(d).length === 10 ? d + "T12:00:00" : d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
+const artistById = (id) => (artists || []).find((a) => a.id === id);
+const refSet = () => new Set(refArtists.map(pNorm));
+
+// ---------- recommandation : quand relancer et quoi faire ----------
+function nextAction(o, p) {
+  if (p?.do_not_contact) return { label: "Do not contact", date: null };
+  if (o.next_at) return { label: "Planned follow-up", date: new Date(o.next_at + "T09:00:00"), manual: true };
+  const last = o.last_contact_at || o.updated_at;
+  switch (o.status) {
+    case "to_contact": return { label: "First contact", date: new Date() };
+    case "contacted":
+      if (o.opened_at) return { label: "Follow up — they opened your e-mail", date: addDays(last, 5) };
+      if ((o.attempts || 0) <= 1) return { label: "Follow up (1st reminder)", date: addDays(last, 7) };
+      if (o.attempts === 2) return { label: "Last follow-up", date: addDays(last, 10) };
+      return { label: "No answer after 3 tries: mark as « No response »", date: addDays(last, 14) };
+    case "replied": return { label: "They replied: answer and classify", date: new Date(o.replied_at || last) };
+    case "positive": return { label: "Push for a date (send the booking link)", date: addDays(last, 3) };
+    case "negative": return { label: "Try again next season, maybe with another artist", date: addDays(last, 120) };
+    case "no_response": return { label: "Try again (new season / other artist)", date: addDays(last, 60) };
+    case "booked": return { label: "Pitch another artist", date: addDays(last, 90) };
+  }
+  return { label: "", date: null };
+}
+const isDue = (a) => a.date && a.date.getTime() <= Date.now() + DAY / 2;
+
+// ---------- chances de travailler ensemble (indication, 0–100 %) ----------
+function pastBookings(p) {
+  const em = pNorm(p.email), nm = pNorm(p.name);
+  return (bookings || []).filter((b) => (em && pNorm(b.email) === em) || (nm && (pNorm(b.organization) === nm || pNorm(b.venue) === nm)));
+}
+function artistRate(artistId) {
+  let sent = 0, pos = 0;
+  prospects.forEach((p) => (p.floriqa_outreach || []).forEach((o) => {
+    if (o.artist_id !== artistId || o.status === "to_contact") return;
+    sent++; if (["positive", "booked"].includes(o.status)) pos++;
+  }));
+  return sent >= 3 ? pos / sent : null;
+}
+function chance(p, o, artistId) {
+  const refs = refSet();
+  const fit = (p.booked_refs || []).filter((r) => refs.has(pNorm(r))).length;
+  const past = pastBookings(p);
+  const why = [];
+  let s = 15;
+  if (fit) { s += Math.min(fit, 4) * 8; why.push(`books ${fit} reference artist${fit > 1 ? "s" : ""}`); }
+  if (past.some((b) => ["confirmed", "completed"].includes(b.status))) { s += 25; why.push("already booked with Floriqa"); }
+  else if (past.length) { s += 10; why.push("already sent us a request"); }
+  if ((p.floriqa_outreach || []).some((x) => x.artist_id !== artistId && ["positive", "booked"].includes(x.status))) { s += 8; why.push("positive with another of our artists"); }
+  const rate = artistRate(artistId);
+  if (rate !== null) { s += Math.round((rate - 0.15) * 30); why.push(`artist's success rate ${Math.round(rate * 100)}%`); }
+  if (p.capacity && p.capacity > 3000) { s -= 5; why.push("very big venue"); }
+  if (o) {
+    if (o.opened_at) { s += 10; why.push("opened our e-mail"); }
+    if (o.replied_at) { s += 15; why.push("replied"); }
+    if (o.status === "contacted" && !o.opened_at && o.attempts > 1) { s -= 4 * (o.attempts - 1); why.push("no reaction yet"); }
+    if (o.status === "no_response") { s -= 10; why.push("no response last time"); }
+    if (o.status === "positive") s = Math.max(s, 70);
+    if (o.status === "negative") { s = Math.min(s, 10); why.push("said no"); }
+    if (o.status === "booked") s = 95;
+  }
+  if (p.do_not_contact) s = 0;
+  s = Math.max(p.do_not_contact ? 0 : 3, Math.min(95, s));
+  return { score: s, label: s >= 60 ? "High" : s >= 35 ? "Medium" : "Low", why };
+}
+const chanceBadge = (c) => `<span class="badge ${c.score >= 60 ? "accepted" : c.score >= 35 ? "in_progress" : ""}" title="${esc(c.why.join(" · ") || "no data yet")}">${c.score}%</span>`;
+
+// ---------- chargement ----------
+async function loadProspects() {
+  const [p, r, t] = await Promise.all([
+    sb.from("floriqa_prospects").select("*, floriqa_outreach(*)").order("name"),
+    sb.from("floriqa_reference_artists").select("name").order("name"),
+    sb.from("floriqa_prospect_templates").select("*").order("sort"),
+  ]);
+  if (p.error) return toast("Could not load the database: " + p.error.message, "err");
+  prospects = p.data; refArtists = (r.data || []).map((x) => x.name); pTemplates = t.data || [];
+  // « contacté » 3 fois sans réponse depuis 14 jours → « pas de réponse » (pas de réponse, c'est une réponse)
+  const stale = [];
+  prospects.forEach((x) => (x.floriqa_outreach || []).forEach((o) => {
+    if (o.status === "contacted" && o.attempts >= 3 && !o.replied_at && daysSince(o.last_contact_at) >= 14) { o.status = "no_response"; stale.push(o.id); }
+  }));
+  if (stale.length) {
+    await sb.from("floriqa_outreach").update({ status: "no_response", updated_at: new Date().toISOString() }).in("id", stale);
+    await sb.from("floriqa_outreach_events").insert(stale.map((id) => ({ outreach_id: id, kind: "no_response", detail: "Automatic: 3 contacts without reply", by_name: "Floriqa" })));
+  }
+  pLoaded = true;
+  renderProspectStats(); renderProspects();
+  if (pSel) showProspect(pSel);
+}
+
+function allOutreach() { return prospects.flatMap((p) => (p.floriqa_outreach || []).map((o) => ({ o, p }))); }
+function renderProspectStats() {
+  const art = $("#psArtist").value;
+  const list = allOutreach().filter(({ o }) => !art || (art === "agency" ? !o.artist_id : o.artist_id === art));
+  const contacted = list.filter(({ o }) => o.status !== "to_contact");
+  const opened = contacted.filter(({ o }) => o.opened_at || o.replied_at).length;
+  const replied = contacted.filter(({ o }) => o.replied_at || ["positive", "negative", "booked"].includes(o.status)).length;
+  const due = list.filter(({ o, p }) => isDue(nextAction(o, p)) && !["booked"].includes(o.status) && !p.do_not_contact).length;
+  const pct = (a, b) => b ? Math.round(a / b * 100) + "%" : "—";
+  $("#psStats").innerHTML = [
+    [prospects.length, "Prospects"], [contacted.length, "Contacted"], [pct(opened, contacted.length), "Open rate"], [pct(replied, contacted.length), "Reply rate"],
+    [list.filter(({ o }) => o.status === "positive").length, "Positive"], [list.filter(({ o }) => o.status === "booked").length, "Booked"], [due, "To do today"],
+  ].map(([n, l]) => `<div class="stat"><b>${n}</b><span class="muted">${l}</span></div>`).join("");
+  $("#nDb").textContent = due || "";
+}
+
+function prospectRow(p) {
+  const art = $("#psArtist").value;
+  const os = (p.floriqa_outreach || []).filter((o) => !art || (art === "agency" ? !o.artist_id : o.artist_id === art));
+  const acts = os.map((o) => ({ o, a: nextAction(o, p) })).filter((x) => x.a.date).sort((x, y) => x.a.date - y.a.date);
+  const first = acts[0];
+  const best = art && art !== "agency" ? chance(p, os[0], art) : (artists || []).map((a) => chance(p, (p.floriqa_outreach || []).find((o) => o.artist_id === a.id), a.id)).sort((x, y) => y.score - x.score)[0];
+  const top = os.slice().sort((x, y) => ["booked", "positive", "replied", "contacted", "no_response", "negative", "to_contact"].indexOf(x.status) - ["booked", "positive", "replied", "contacted", "no_response", "negative", "to_contact"].indexOf(y.status))[0];
+  return { first, best, top };
+}
+
+function renderProspects() {
+  if (!pLoaded) return;
+  const q = pNorm($("#psSearch").value), st = $("#psStatus").value, art = $("#psArtist").value, kind = $("#psKind").value;
+  let list = prospects.filter((p) => {
+    if (kind && p.kind !== kind) return false;
+    if (q && !pNorm([p.name, p.city, p.country, p.contact_name, p.email, p.instagram, (p.booked_refs || []).join(" "), (p.tags || []).join(" ")].join(" ")).includes(q)) return false;
+    const os = (p.floriqa_outreach || []).filter((o) => !art || (art === "agency" ? !o.artist_id : o.artist_id === art));
+    if (st === "todo") return !p.do_not_contact && (os.some((o) => isDue(nextAction(o, p)) && o.status !== "booked") || (!os.length && !art));
+    if (st === "never") return !os.length || os.every((o) => o.status === "to_contact");
+    if (st) return os.some((o) => o.status === st);
+    return true;
+  });
+  const rows = list.map((p) => ({ p, ...prospectRow(p) }));
+  if (st === "todo") rows.sort((x, y) => (x.first?.a.date || 0) - (y.first?.a.date || 0));
+  $("#psList").innerHTML = rows.map(({ p, first, best, top }) => `
+    <div class="list-item ${p.id === pSel ? "sel" : ""}" data-pid="${p.id}">
+      <div style="min-width:0"><b>${esc(p.name)}</b>
+        <div class="muted" style="font-size:.85rem">${esc(PKIND[p.kind] || p.kind)}${p.city ? " · " + esc(p.city) : ""}${p.country ? ", " + esc(p.country) : ""}${p.do_not_contact ? " · ⛔ do not contact" : ""}</div>
+        ${first ? `<div style="font-size:.8rem;margin-top:.15rem;${isDue(first.a) ? "color:#c0392b;font-weight:600" : "opacity:.75"}">${isDue(first.a) ? "⏰ " : ""}${esc(first.a.label)} · ${shortDay(first.a.date)}</div>` : ""}
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:.25rem">
+        ${best ? chanceBadge(best) : ""}${top ? `<span class="badge ${PS[top.status][1]}" style="font-size:.7rem">${PS[top.status][0]}</span>` : ""}
+      </div>
+    </div>`).join("") || `<p class="muted">${prospects.length ? "Nothing matches these filters." : "No prospects yet. Add one or import your list."}</p>`;
+  $$("[data-pid]", $("#psList")).forEach((x) => x.onclick = () => showProspect(x.dataset.pid));
+}
+
+// ---------- fiche prospect ----------
+async function showProspect(id) {
+  pSel = id; renderProspects();
+  const p = prospects.find((x) => x.id === id);
+  const box = $("#psDetail");
+  if (!p) { box.innerHTML = `<p class="muted">Select a prospect.</p>`; return; }
+  const os = p.floriqa_outreach || [];
+  const ids = os.map((o) => o.id);
+  const [ev, em] = ids.length ? await Promise.all([
+    sb.from("floriqa_outreach_events").select("*").in("outreach_id", ids).order("at", { ascending: false }).limit(200),
+    sb.from("floriqa_prospect_emails").select("outreach_id, subject, sent_at, opened_at, open_count, status, to_email").in("outreach_id", ids).order("created_at", { ascending: false }),
+  ]) : [{ data: [] }, { data: [] }];
+  const refs = refSet();
+  const past = pastBookings(p);
+  const nameOf = (o) => o.artist_id ? (artistById(o.artist_id)?.name || "Artist") : "Floriqa (agency)";
+  const sorted = os.slice().sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  const free = (artists || []).filter((a) => !os.some((o) => o.artist_id === a.id))
+    .map((a) => ({ a, c: chance(p, null, a.id) })).sort((x, y) => y.c.score - x.c.score);
+  const link = (v, href) => v ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(v)}</a>` : "—";
+  box.innerHTML = `
+    <div class="toolbar"><h3 class="grow">${esc(p.name)}</h3>
+      <span class="muted">${esc(PKIND[p.kind] || p.kind)}</span>
+      <button class="btn small" id="psEdit">Edit</button></div>
+    ${p.do_not_contact ? `<p style="color:#c0392b;margin-bottom:.6rem">⛔ This prospect asked not to be contacted. No e-mail can be sent.</p>` : ""}
+    <dl class="kv">
+      <dt>Place</dt><dd>${esc([p.city, p.country].filter(Boolean).join(", ") || "—")}${p.capacity ? ` · capacity ${esc(p.capacity)}` : ""}</dd>
+      <dt>Contact</dt><dd>${esc(p.contact_name || "—")}</dd>
+      <dt>E-mail</dt><dd>${p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : "—"}</dd>
+      <dt>Phone / WhatsApp</dt><dd>${p.phone ? `${esc(p.phone)} · <a target="_blank" href="https://wa.me/${esc(p.phone.replace(/[^0-9]/g, ""))}">WhatsApp</a>` : "—"}</dd>
+      <dt>Instagram</dt><dd>${p.instagram ? link(p.instagram, p.instagram.startsWith("http") ? p.instagram : `https://instagram.com/${p.instagram.replace(/^@/, "")}`) : "—"}</dd>
+      <dt>Website / RA</dt><dd>${p.website ? link(p.website, p.website.startsWith("http") ? p.website : "https://" + p.website) : "—"}${p.resident_advisor ? " · " + link("Resident Advisor", p.resident_advisor) : ""}</dd>
+      <dt>Reference artists booked</dt><dd>${(p.booked_refs || []).map((r) => `<span class="badge ${refs.has(pNorm(r)) ? "accepted" : ""}" style="margin:0 .2rem .2rem 0">${esc(r)}</span>`).join("") || `<span class="muted">— (add them: it raises the chances)</span>`}</dd>
+      ${(p.tags || []).length ? `<dt>Tags</dt><dd>${p.tags.map((t) => `<span class="badge" style="margin-right:.2rem">${esc(t)}</span>`).join("")}</dd>` : ""}
+      <dt>With Floriqa</dt><dd>${past.length ? `${past.length} booking request(s) — ${past.filter((b) => ["confirmed", "completed"].includes(b.status)).length} confirmed` : "No booking yet"}</dd>
+      ${p.notes ? `<dt>Notes</dt><dd style="white-space:pre-wrap">${esc(p.notes)}</dd>` : ""}
+    </dl>
+    <hr class="sep">
+    <h3 style="margin-bottom:.5rem">Pitches by artist</h3>
+    ${sorted.length ? `<div style="display:grid;gap:.6rem">${sorted.map((o) => {
+      const a = nextAction(o, p), c = chance(p, o, o.artist_id), mails = (em.data || []).filter((m) => m.outreach_id === o.id);
+      const lastMail = mails[0];
+      return `<div class="card" style="padding:.8rem;margin:0" data-oid="${o.id}">
+        <div class="toolbar" style="margin:0 0 .4rem"><b class="grow">${esc(nameOf(o))}</b> ${chanceBadge(c)}
+          <select data-ost style="max-width:200px">${Object.entries(PS).map(([k, [l]]) => `<option value="${k}" ${o.status === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div class="muted" style="font-size:.85rem;line-height:1.6">
+          ${o.attempts ? `${o.attempts} contact${o.attempts > 1 ? "s" : ""} · last ${shortDay(o.last_contact_at)} (${PCHAN[o.channel] || o.channel || "—"})` : "Not contacted yet"}
+          ${lastMail ? ` · last e-mail ${lastMail.status === "failed" ? "❌ failed" : lastMail.opened_at ? `<b style="color:#1d6b3a">✓ opened${lastMail.open_count > 1 ? ` ${lastMail.open_count}×` : ""}</b>` : "not opened yet"}` : ""}
+          ${o.replied_at ? ` · replied ${shortDay(o.replied_at)}` : ""}
+        </div>
+        ${a.date ? `<div style="font-size:.88rem;margin:.35rem 0;${isDue(a) ? "color:#c0392b;font-weight:600" : ""}">${isDue(a) ? "⏰" : "→"} ${esc(a.label)} — ${shortDay(a.date)}${a.manual ? " (set by you)" : ""}</div>` : ""}
+        <div class="toolbar" style="margin:.4rem 0 0;gap:.4rem;flex-wrap:wrap">
+          <button class="btn small primary" data-omail ${p.do_not_contact ? "disabled" : ""}>✉ Send e-mail</button>
+          <button class="btn small" data-olog ${p.do_not_contact ? "disabled" : ""}>Log a contact</button>
+          <label class="muted" style="font-size:.8rem;display:flex;align-items:center;gap:.3rem">Follow-up on <input type="date" data-onext value="${esc(o.next_at || "")}" style="width:auto;padding:.2rem .4rem"></label>
+          <button class="btn small" data-onote>Note</button>
+          <button class="btn small danger" data-odel title="Remove this pitch">×</button>
+        </div>
+        ${c.why.length ? `<div class="muted" style="font-size:.75rem;margin-top:.3rem">Chances: ${esc(c.why.join(" · "))}</div>` : ""}
+      </div>`;
+    }).join("")}</div>` : `<p class="muted">No artist pitched to this prospect yet.</p>`}
+    <div class="toolbar" style="margin-top:.8rem">
+      <select id="psPitch" class="grow" style="max-width:420px">
+        <option value="">+ Pitch an artist (best chances first)…</option>
+        ${free.map(({ a, c }) => `<option value="${a.id}">${esc(a.name)} — ${c.score}% (${c.label})</option>`).join("")}
+        ${os.some((o) => !o.artist_id) ? "" : `<option value="agency">Floriqa (present the whole agency)</option>`}
+      </select>
+    </div>
+    <hr class="sep">
+    <h3 style="margin-bottom:.5rem">History</h3>
+    ${(ev.data || []).map((e) => {
+      const o = os.find((x) => x.id === e.outreach_id);
+      const icon = { sent: "✉", opened: "👁", reply: "↩", positive: "✅", negative: "✖", no_response: "…", booked: "🎉", note: "📝", contact: "📞", status: "•" }[e.kind] || "•";
+      const lbl = { sent: "E-mail sent", opened: "E-mail opened", reply: "Reply received", positive: "Marked positive", negative: "Marked negative", no_response: "No response", booked: "Booked", note: "Note", contact: "Contact", status: "Status changed" }[e.kind] || e.kind;
+      return `<div style="padding:.45rem 0;border-top:1px solid rgba(26,31,41,.08);font-size:.88rem">
+        <span>${icon} <b>${lbl}</b> · ${esc(o ? nameOf(o) : "")} · <span class="muted">${fmtDate(e.at)}${e.by_name ? " · " + esc(e.by_name) : ""}</span></span>
+        ${e.detail ? `<div style="white-space:pre-wrap;margin-top:.2rem;opacity:.85">${esc(e.detail.slice(0, 1500))}</div>` : ""}</div>`;
+    }).join("") || `<p class="muted">Nothing yet.</p>`}`;
+
+  $("#psEdit").onclick = () => editProspect(p);
+  $("#psPitch").onchange = async (e) => {
+    const v = e.target.value; if (!v) return;
+    const { error } = await sb.from("floriqa_outreach").insert({ prospect_id: p.id, artist_id: v === "agency" ? null : v });
+    if (error) return toast("Error: " + error.message, "err");
+    await loadProspects();
+  };
+  $$("[data-oid]", box).forEach((card) => {
+    const o = os.find((x) => x.id === card.dataset.oid);
+    $("[data-ost]", card).onchange = async (e) => {
+      const st = e.target.value, now = new Date().toISOString();
+      const patch = { status: st, next_at: null, updated_at: now };
+      if (st === "replied" && !o.replied_at) patch.replied_at = now;
+      if (["positive", "negative"].includes(st) && !o.replied_at) patch.replied_at = now;
+      await sb.from("floriqa_outreach").update(patch).eq("id", o.id);
+      await sb.from("floriqa_outreach_events").insert({ outreach_id: o.id, kind: ["positive", "negative", "no_response", "booked"].includes(st) ? st : "status", detail: PS[st][0], by_name: me.display_name });
+      toast("Status saved."); loadProspects();
+    };
+    $("[data-onext]", card).onchange = async (e) => {
+      await sb.from("floriqa_outreach").update({ next_at: e.target.value || null }).eq("id", o.id);
+      toast(e.target.value ? "Follow-up date saved." : "Back to the recommended date."); loadProspects();
+    };
+    $("[data-omail]", card).onclick = () => composeProspectMail(p, o);
+    $("[data-olog]", card).onclick = () => logContact(p, o);
+    $("[data-onote]", card).onclick = async () => {
+      const t = prompt("Note (internal):"); if (!t || !t.trim()) return;
+      await sb.from("floriqa_outreach_events").insert({ outreach_id: o.id, kind: "note", detail: t.trim(), by_name: me.display_name });
+      showProspect(p.id);
+    };
+    $("[data-odel]", card).onclick = async () => {
+      if (!(await Floriqa.confirmBox({ title: "Remove this pitch?", text: `The history of ${nameOf(o)} with ${p.name} will be deleted.`, ok: "Remove" }))) return;
+      await sb.from("floriqa_outreach").delete().eq("id", o.id); loadProspects();
+    };
+  });
+}
+
+// ---------- ajout / modification ----------
+function editProspect(p) {
+  p = p || { kind: "club", booked_refs: [], tags: [] };
+  const m = document.createElement("div");
+  m.className = "card modal";
+  const v = (k) => esc(p[k] ?? "");
+  const inp = (k, l, type = "text", extra = "") => `<label class="field"><span>${l}</span><input type="${type}" name="${k}" value="${v(k)}" ${extra}></label>`;
+  m.innerHTML = `
+    <div class="toolbar" style="margin:0 0 .6rem"><h3 class="grow">${p.id ? "Edit prospect" : "New prospect"}</h3><button class="btn" data-cancel>Cancel</button></div>
+    <form id="pfForm">
+      <div class="row2">${inp("name", "Name (club, festival, promoter…)", "text", "required")}
+        <label class="field"><span>Type</span><select name="kind">${Object.entries(PKIND).map(([k, l]) => `<option value="${k}" ${p.kind === k ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
+      <div class="row2">${inp("city", "City")}${inp("country", "Country")}</div>
+      <div class="row2">${inp("contact_name", "Booker / contact name")}${inp("email", "E-mail", "email")}</div>
+      <div class="row2">${inp("phone", "Phone / WhatsApp")}${inp("instagram", "Instagram (@ or link)")}</div>
+      <div class="row2">${inp("website", "Website")}${inp("resident_advisor", "Resident Advisor link")}</div>
+      <div class="row2">${inp("capacity", "Capacity", "number", 'min="0"')}${inp("tags", "Tags (comma separated)", "text", `value="${esc((p.tags || []).join(", "))}"`)}</div>
+      <datalist id="refList">${refArtists.map((r) => `<option value="${esc(r)}">`).join("")}</datalist>
+      <label class="field"><span>Reference artists they booked (comma separated) — the more, the better the fit</span>
+        <input type="text" name="booked_refs" list="refList" value="${esc((p.booked_refs || []).join(", "))}"></label>
+      <label class="field"><span>Notes</span><textarea name="notes" style="min-height:70px">${v("notes")}</textarea></label>
+      <label class="field" style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="dnc" ${p.do_not_contact ? "checked" : ""} style="width:auto"> <span style="margin:0">Asked not to be contacted (blocks e-mails)</span></label>
+      <div class="toolbar">${p.id ? `<button class="btn danger" type="button" id="pfDel">Delete prospect</button>` : ""}<span class="grow"></span><button class="btn primary" type="submit">Save</button></div>
+    </form>`;
+  document.body.appendChild(m);
+  m.querySelector("[name=tags]").value = (p.tags || []).join(", ");
+  $("[data-cancel]", m).onclick = () => m.remove();
+  if ($("#pfDel", m)) $("#pfDel", m).onclick = async () => {
+    if (!(await Floriqa.confirmBox({ title: "Delete this prospect?", text: `${p.name} and its whole history will be deleted. This cannot be undone.`, ok: "Delete" }))) return;
+    await sb.from("floriqa_prospects").delete().eq("id", p.id); m.remove(); pSel = null; loadProspects(); $("#psDetail").innerHTML = `<p class="muted">Select a prospect.</p>`;
+  };
+  $("#pfForm", m).onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target), g = (k) => String(fd.get(k) || "").trim() || null;
+    const list = (k) => String(fd.get(k) || "").split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
+    const row = { name: g("name"), kind: fd.get("kind"), city: g("city"), country: g("country"), contact_name: g("contact_name"), email: g("email")?.toLowerCase() || null,
+      phone: g("phone"), instagram: g("instagram"), website: g("website"), resident_advisor: g("resident_advisor"), capacity: fd.get("capacity") ? Number(fd.get("capacity")) : null,
+      tags: list("tags"), booked_refs: list("booked_refs"), notes: g("notes"), do_not_contact: !!fd.get("dnc"), updated_at: new Date().toISOString() };
+    if (!row.name) return toast("A name is required.", "err");
+    const dup = !p.id && prospects.find((x) => pNorm(x.name) === pNorm(row.name) && pNorm(x.city) === pNorm(row.city));
+    if (dup && !confirm(`${dup.name} (${dup.city || "—"}) already exists. Add it anyway?`)) return;
+    const res = p.id ? await sb.from("floriqa_prospects").update(row).eq("id", p.id).select().single() : await sb.from("floriqa_prospects").insert(row).select().single();
+    if (res.error) return toast("Error: " + res.error.message, "err");
+    m.remove(); pSel = res.data.id; toast("Saved."); loadProspects();
+  };
+}
+
+// ---------- e-mail de prospection ----------
+function fillTemplate(t, p, o) {
+  const a = o.artist_id ? artistById(o.artist_id) : null;
+  const fr = t.lang === "fr";
+  const map = {
+    contact: p.contact_name || (fr ? "l'équipe de " + p.name : p.name + " team"),
+    venue: p.name, me: me.display_name || "Floriqa",
+    artist: a ? a.name : "Floriqa", tagline: a?.tagline || (fr ? "un(e) artiste de notre agence" : "one of our artists"),
+    artist_link: a ? `${SITE}artist.html?a=${encodeURIComponent(a.slug)}` : `${SITE}artists.html`,
+    booking_link: a ? `${SITE}book/${encodeURIComponent(a.slug)}/` : `${SITE}affair.html`,
+  };
+  const f = (s) => s.replace(/\{(\w+)\}/g, (m0, k) => (k in map ? map[k] : m0));
+  return { subject: f(t.subject), body: f(t.body) };
+}
+async function composeProspectMail(p, o) {
+  if (!p.email) return toast("Add the prospect's e-mail first (Edit).", "err");
+  const m = document.createElement("div");
+  m.className = "card modal";
+  const prev = (o.attempts || 0) > 0;
+  const tpls = pTemplates.slice().sort((x, y) => (prev ? /relance|follow/i.test(y.name) - /relance|follow/i.test(x.name) : 0));
+  m.innerHTML = `
+    <div class="toolbar" style="margin:0 0 .6rem"><h3 class="grow">E-mail to ${esc(p.name)}</h3><button class="btn" data-cancel>Cancel</button></div>
+    <div class="row2">
+      <label class="field"><span>Template</span><select id="cmTpl">${tpls.map((t) => `<option value="${t.id}">${esc(t.name)} (${t.lang.toUpperCase()})</option>`).join("")}<option value="">— blank —</option></select></label>
+      <label class="field"><span>To</span><input type="email" id="cmTo" value="${esc(p.email)}"></label>
+    </div>
+    <label class="field"><span>Subject</span><input type="text" id="cmSub"></label>
+    <label class="field"><span>Message</span><textarea id="cmBody" style="min-height:260px"></textarea></label>
+    <p class="muted" style="font-size:.82rem;margin-bottom:.6rem">Sent from booking@floriqa.xyz with your name. Their reply is saved in the history and forwarded to management@floriqa.xyz. You'll see if the e-mail is opened (some mail apps hide it, so « not opened » is not 100% sure). Max 40 prospecting e-mails per day to keep the domain out of spam.</p>
+    <div class="toolbar"><span class="grow"></span><button class="btn primary" id="cmSend">Send</button></div>`;
+  document.body.appendChild(m);
+  const apply = () => {
+    const t = pTemplates.find((x) => x.id === $("#cmTpl", m).value);
+    const r = t ? fillTemplate(t, p, o) : { subject: "", body: "" };
+    $("#cmSub", m).value = r.subject; $("#cmBody", m).value = r.body;
+  };
+  $("#cmTpl", m).onchange = apply; apply();
+  $("[data-cancel]", m).onclick = () => m.remove();
+  $("#cmSend", m).onclick = async (e) => {
+    const to = $("#cmTo", m).value.trim(), subject = $("#cmSub", m).value.trim(), body = $("#cmBody", m).value.trim();
+    if (!to || !subject || !body) return toast("Fill in the address, subject and message.", "err");
+    if (/\{\w+\}/.test(subject + body)) return toast("A {placeholder} is still in the text. Replace it first.", "err");
+    if (!(await Floriqa.confirmBox({ title: "Send this e-mail?", text: `To ${to} — « ${subject} »` , ok: "Send" }))) return;
+    e.target.disabled = true; e.target.textContent = "Sending…";
+    const r = await mail({ type: "prospect", outreach_id: o.id, to, subject, body });
+    if (!r || r.error || r.ok === false) { e.target.disabled = false; e.target.textContent = "Send"; return toast("Not sent: " + (r?.error || "error"), "err"); }
+    m.remove(); toast("E-mail sent."); if (to.toLowerCase() !== (p.email || "").toLowerCase()) await sb.from("floriqa_prospects").update({ email: to.toLowerCase() }).eq("id", p.id);
+    loadProspects();
+  };
+}
+
+// contact par un autre canal (Instagram, WhatsApp, téléphone…)
+function logContact(p, o) {
+  const m = document.createElement("div");
+  m.className = "card modal";
+  m.innerHTML = `
+    <div class="toolbar" style="margin:0 0 .6rem"><h3 class="grow">Log a contact — ${esc(p.name)}</h3><button class="btn" data-cancel>Cancel</button></div>
+    <label class="field"><span>Channel</span><select id="lcCh">${Object.entries(PCHAN).filter(([k]) => k !== "email").map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}<option value="email">E-mail (sent outside the platform)</option></select></label>
+    <label class="field"><span>What happened (optional)</span><textarea id="lcNote" style="min-height:80px" placeholder="DM sent on Instagram, called the booker…"></textarea></label>
+    <div class="toolbar"><span class="grow"></span><button class="btn primary" id="lcSave">Save</button></div>`;
+  document.body.appendChild(m);
+  $("[data-cancel]", m).onclick = () => m.remove();
+  $("#lcSave", m).onclick = async () => {
+    const ch = $("#lcCh", m).value, note = $("#lcNote", m).value.trim(), now = new Date().toISOString();
+    const keep = ["replied", "positive", "negative", "booked"].includes(o.status);
+    await sb.from("floriqa_outreach").update({ status: keep ? o.status : "contacted", channel: ch, attempts: (o.attempts || 0) + 1,
+      first_contact_at: o.first_contact_at || now, last_contact_at: now, next_at: null, updated_at: now }).eq("id", o.id);
+    await sb.from("floriqa_outreach_events").insert({ outreach_id: o.id, kind: "contact", detail: `${PCHAN[ch]}${note ? " — " + note : ""}`, by_name: me.display_name });
+    m.remove(); toast("Contact saved."); loadProspects();
+  };
+}
+
+// ---------- import d'une liste (copier-coller depuis Excel / Google Sheets / CSV) ----------
+const IMPORT_COLS = [
+  ["name", /^(name|nom|club|venue|lieu|organi[sz]ation|festival|structure)/], ["kind", /^(type|kind|cat)/], ["city", /^(city|ville)/], ["country", /^(country|pays)/],
+  ["contact_name", /^(contact|booker|person|responsable|nom du contact)/], ["email", /(e-?mail|courriel|mail)/], ["phone", /^(phone|t[eé]l|whatsapp|num)/],
+  ["instagram", /^(insta|ig)/], ["website", /^(web|site|url)/], ["resident_advisor", /^(ra|resident)/], ["capacity", /^(capa)/],
+  ["booked_refs", /(artist|artiste|line|booked|book)/], ["notes", /^(note|comment)/], ["tags", /^(tag)/],
+];
+function parseTable(text) {
+  const lines = text.replace(/\r/g, "").split("\n").filter((l) => l.trim());
+  if (!lines.length) return [];
+  const sep = lines[0].includes("\t") ? "\t" : (lines[0].split(";").length > lines[0].split(",").length ? ";" : ",");
+  const split = (l) => { const out = []; let cur = "", q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === sep && !q) { out.push(cur); cur = ""; } else cur += ch; } out.push(cur); return out.map((x) => x.trim()); };
+  const head = split(lines[0]).map(pNorm);
+  const map = head.map((h) => (IMPORT_COLS.find(([, re]) => re.test(h)) || [null])[0]);
+  if (!map.includes("name")) map[0] = "name";
+  return lines.slice(1).map((l) => {
+    const cells = split(l), row = {};
+    map.forEach((k, i) => { if (k && cells[i]) row[k] = row[k] ? row[k] + ", " + cells[i] : cells[i]; });
+    return row;
+  }).filter((r) => r.name);
+}
+function importProspects() {
+  const m = document.createElement("div");
+  m.className = "card modal";
+  m.innerHTML = `
+    <div class="toolbar" style="margin:0 0 .6rem"><h3 class="grow">Import a list</h3><button class="btn" data-cancel>Cancel</button></div>
+    <p class="muted" style="margin-bottom:.6rem">Copy your table from Google Sheets or Excel (with the header row) and paste it here. Recognised columns: name, type, city, country, contact, e-mail, phone, Instagram, website, RA, capacity, artists booked, notes, tags. Duplicates (same name + city or same e-mail) are skipped.</p>
+    <textarea id="imTxt" style="min-height:220px;font-family:monospace;font-size:.8rem" placeholder="Name	City	Country	E-mail	Artists booked&#10;Club X	Paris	France	booking@clubx.com	Âme, Dixon"></textarea>
+    <p class="muted" id="imInfo" style="margin:.5rem 0"></p>
+    <div class="toolbar"><span class="grow"></span><button class="btn primary" id="imGo" disabled>Import</button></div>`;
+  document.body.appendChild(m);
+  let rows = [];
+  const kindOf = (t) => { const n = pNorm(t); return n.startsWith("fest") ? "festival" : n.startsWith("promo") ? "promoter" : n.startsWith("event") || n.startsWith("soir") ? "event" : n.startsWith("agen") ? "agency" : n.startsWith("bar") || n.startsWith("roof") ? "bar" : n ? (n.startsWith("club") ? "club" : "other") : "club"; };
+  $("#imTxt", m).oninput = () => {
+    rows = parseTable($("#imTxt", m).value);
+    const seen = new Set(prospects.flatMap((p) => [pNorm(p.name) + "|" + pNorm(p.city), p.email ? "@" + pNorm(p.email) : ""]));
+    rows.forEach((r) => r._dup = seen.has(pNorm(r.name) + "|" + pNorm(r.city)) || (r.email && seen.has("@" + pNorm(r.email))));
+    const fresh = rows.filter((r) => !r._dup);
+    $("#imInfo", m).textContent = rows.length ? `${rows.length} row(s) read · ${fresh.length} new · ${rows.length - fresh.length} already in the database` : "";
+    $("#imGo", m).disabled = !fresh.length;
+  };
+  $("[data-cancel]", m).onclick = () => m.remove();
+  $("#imGo", m).onclick = async () => {
+    const list = (v) => String(v || "").split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
+    const payload = rows.filter((r) => !r._dup).map((r) => ({ name: r.name.slice(0, 200), kind: kindOf(r.kind), city: r.city || null, country: r.country || null,
+      contact_name: r.contact_name || null, email: (r.email || "").toLowerCase().match(/[^\s,;<>]+@[^\s,;<>]+/)?.[0] || null, phone: r.phone || null, instagram: r.instagram || null,
+      website: r.website || null, resident_advisor: r.resident_advisor || null, capacity: parseInt(String(r.capacity || "").replace(/\D/g, "")) || null,
+      booked_refs: list(r.booked_refs), tags: list(r.tags), notes: r.notes || null }));
+    for (let i = 0; i < payload.length; i += 200) {
+      const { error } = await sb.from("floriqa_prospects").insert(payload.slice(i, i + 200));
+      if (error) return toast("Import stopped: " + error.message, "err");
+    }
+    m.remove(); toast(`${payload.length} prospect(s) imported.`); loadProspects();
+  };
+}
+
+// ---------- modèles d'e-mails ----------
+function editTemplates() {
+  const m = document.createElement("div");
+  m.className = "card modal";
+  const draw = () => {
+    m.innerHTML = `
+      <div class="toolbar" style="margin:0 0 .6rem"><h3 class="grow">E-mail templates</h3><button class="btn" data-cancel>Close</button></div>
+      <p class="muted" style="margin-bottom:.8rem">Words in braces are filled automatically: {contact} {venue} {artist} {tagline} {artist_link} {booking_link} {me}</p>
+      ${pTemplates.map((t) => `<form class="card" data-tid="${t.id}" style="padding:.8rem;margin-bottom:.8rem">
+        <div class="row2"><label class="field"><span>Name</span><input name="name" value="${esc(t.name)}"></label>
+          <label class="field"><span>Language</span><select name="lang"><option value="fr" ${t.lang === "fr" ? "selected" : ""}>Français</option><option value="en" ${t.lang === "en" ? "selected" : ""}>English</option></select></label></div>
+        <label class="field"><span>Subject</span><input name="subject" value="${esc(t.subject)}"></label>
+        <label class="field"><span>Message</span><textarea name="body" style="min-height:150px">${esc(t.body)}</textarea></label>
+        <div class="toolbar"><button class="btn small danger" type="button" data-tdel>Delete</button><span class="grow"></span><button class="btn small primary" type="submit">Save</button></div></form>`).join("")}
+      <button class="btn" id="tNew">+ New template</button>`;
+    $("[data-cancel]", m).onclick = () => m.remove();
+    $("#tNew", m).onclick = async () => {
+      const { data, error } = await sb.from("floriqa_prospect_templates").insert({ name: "New template", lang: "fr", subject: "{artist} — {venue}", body: "Bonjour {contact},\n\n\n\n{me} — Floriqa", sort: pTemplates.length + 1 }).select().single();
+      if (error) return toast("Error: " + error.message, "err");
+      pTemplates.push(data); draw();
+    };
+    $$("form[data-tid]", m).forEach((f) => {
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(f), row = { name: fd.get("name"), lang: fd.get("lang"), subject: fd.get("subject"), body: fd.get("body"), updated_at: new Date().toISOString() };
+        const { error } = await sb.from("floriqa_prospect_templates").update(row).eq("id", f.dataset.tid);
+        if (error) return toast("Error: " + error.message, "err");
+        Object.assign(pTemplates.find((t) => t.id === f.dataset.tid), row); toast("Template saved.");
+      };
+      $("[data-tdel]", f).onclick = async () => {
+        if (!confirm("Delete this template?")) return;
+        await sb.from("floriqa_prospect_templates").delete().eq("id", f.dataset.tid);
+        pTemplates = pTemplates.filter((t) => t.id !== f.dataset.tid); draw();
+      };
+    });
+  };
+  document.body.appendChild(m); draw();
+}
+
+// ---------- artistes de référence ----------
+function editReferences() {
+  const m = document.createElement("div");
+  m.className = "card modal";
+  m.innerHTML = `
+    <div class="toolbar" style="margin:0 0 .6rem"><h3 class="grow">Reference artists (${refArtists.length})</h3><button class="btn" data-cancel>Cancel</button></div>
+    <p class="muted" style="margin-bottom:.6rem">Artists with the same artistic direction as ours. A prospect that books them is a good fit: it raises its chances. One name per line or separated by commas.</p>
+    <textarea id="rfTxt" style="min-height:300px">${esc(refArtists.join("\n"))}</textarea>
+    <div class="toolbar"><span class="grow"></span><button class="btn primary" id="rfSave">Save</button></div>`;
+  document.body.appendChild(m);
+  $("[data-cancel]", m).onclick = () => m.remove();
+  $("#rfSave", m).onclick = async () => {
+    const names = [...new Set($("#rfTxt", m).value.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean))];
+    const gone = refArtists.filter((r) => !names.includes(r)), added = names.filter((n) => !refArtists.includes(n));
+    if (gone.length) await sb.from("floriqa_reference_artists").delete().in("name", gone);
+    if (added.length) await sb.from("floriqa_reference_artists").insert(added.map((name) => ({ name })));
+    m.remove(); toast(`Saved: ${added.length} added, ${gone.length} removed.`); loadProspects();
+  };
+}
+
+// ---------- branchement de l'onglet ----------
+function mountProspectsTab() {
+  $("#psArtist").innerHTML = `<option value="">All artists</option><option value="agency">Floriqa (agency)</option>` + (artists || []).map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
+  ["#psSearch", "#psStatus", "#psArtist", "#psKind"].forEach((s) => $(s).addEventListener("input", () => { renderProspectStats(); renderProspects(); }));
+  $("#psNew").onclick = () => editProspect(null);
+  $("#psImport").onclick = importProspects;
+  $("#psTpl").onclick = editTemplates;
+  $("#psRefs").onclick = editReferences;
+  $("#psRefresh").onclick = loadProspects;
+}

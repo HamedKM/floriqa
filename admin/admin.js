@@ -40,9 +40,11 @@ async function boot() {
   await loadBookings();
   loadRequests();
   if (m.is_super) loadAdmins();
+  mountProspectsTab(); loadProspects();
   accountSettings($("#account"), { name: m.name, email: user.email, redirect: location.origin + location.pathname, fixedEmail: m.is_manager });
-  const wanted = new URLSearchParams(location.search).get("b");
-  if (wanted) showBooking(wanted);
+  const qs = new URLSearchParams(location.search);
+  if (qs.get("b")) showBooking(qs.get("b"));
+  if (qs.get("p")) { $('.tab[data-tab="database"]').click(); pSel = qs.get("p"); }
 }
 
 let roomsUI = null;
