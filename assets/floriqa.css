@@ -282,3 +282,10 @@ body.app.light .toast { background: rgba(26,31,41,.88); color: #fff; }
 /* chiffres dans les onglets de l'admin (Bookings, Artists…) : même petit rond, lisible aussi sur l'onglet actif */
 .tab .badge:empty { display: none; }
 body.app.light .tab.active .badge { background: rgba(255,255,255,.22); color: #fff; }
+
+/* onglets de l'admin : pas d'anneau bleu du navigateur au clic (gardé au clavier, aux couleurs Floriqa) */
+.tab:focus { outline: none; }
+.tab:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+body.app.light .tab { border-color: rgba(34,58,92,.14); background: rgba(255,255,255,.55); }
+body.app.light .tab:hover { border-color: rgba(34,58,92,.35); }
+body.app.light .tab .badge { background: rgba(34,58,92,.1); color: var(--navy); }
