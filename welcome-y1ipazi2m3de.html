@@ -176,7 +176,7 @@
       $("#dots").innerHTML = L.steps.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("");
       $("#step").innerHTML = `<div class="jn-step">
         <div class="jn-kicker">${esc(s.k)}</div>
-        <h1>${esc(who && s.h.startsWith("{hi}") ? `${who}, ${s.h.slice(4, 5).toLowerCase()}${s.h.slice(5)}` : s.h.replace("{hi}", ""))}</h1>
+        <h1>${who && s.h.startsWith("{hi}") ? `Hello ${esc(who)},<br>` : ""}${esc(s.h.replace("{hi}", ""))}</h1>
         ${(s.p || []).map((t) => `<p>${esc(t)}</p>`).join("")}
         ${s.cases ? `<div class="jn-cases">${s.cases.map(([t, pc, d]) => `<div class="jn-case"><b class="pc">${esc(pc)}</b><div><div class="t">${esc(t)}</div><div class="d">${esc(d)}</div></div></div>`).join("")}</div>` : ""}
         ${s.list ? `<ul class="jn-list">${s.list.map((t, k) => `<li><span class="n">${k + 1}</span><span>${esc(t)}</span></li>`).join("")}</ul>` : ""}
