@@ -3,7 +3,7 @@
 //  - type "message" : réponse du manager -> e-mail au promoteur ; note interne (artiste/management) -> e-mail aux managers
 //  - type "contract" : contrat complété par le promoteur -> e-mail avec le lien + alerte aux managers
 //  - types "contract_signed" / "contract_proof" : alertes ; "deposit_reminder" (admin) / "reminders" (tâche planifiée) : relances d'avance
-//  - type "join" : un artiste prospecté se dit intéressé (join.html) -> alerte à la direction
+//  - type "join" : un artiste prospecté se dit intéressé (page privée welcome) -> alerte à la direction
 //  - type "email.received" : réponse du promoteur (fil booking+…) ou e-mail reçu sur une adresse manager (renvoyé)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -270,7 +270,7 @@ Deno.serve(async (req) => {
     return json({ ok: true, done });
   }
 
-  // ---------- artiste prospecté intéressé (page join.html) : alerte à la direction ----------
+  // ---------- artiste prospecté intéressé (page privée welcome) : alerte à la direction ----------
   if (body.type === "join") {
     const { data: j } = await db.from("floriqa_join_requests").select("*").eq("id", body.id).maybeSingle();
     if (!j || j.notified_at || Date.now() - new Date(j.created_at).getTime() > 15 * 60 * 1000) return json({ ok: true, skipped: true });
