@@ -3,6 +3,7 @@
 //  - type "message" : réponse du manager -> e-mail au promoteur ; note interne (artiste/management) -> e-mail aux managers
 //  - type "contract" : contrat complété par le promoteur -> e-mail avec le lien + alerte aux managers
 //  - types "contract_signed" / "contract_proof" : alertes ; "deposit_reminder" (admin) / "reminders" (tâche planifiée) : relances d'avance
+//  - type "join" : un artiste prospecté se dit intéressé (join.html) -> alerte à la direction
 //  - type "email.received" : réponse du promoteur (fil booking+…) ou e-mail reçu sur une adresse manager (renvoyé)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -267,6 +268,19 @@ Deno.serve(async (req) => {
       await remind(c, step); done.push(`${c.number}:${step}`);
     }
     return json({ ok: true, done });
+  }
+
+  // ---------- artiste prospecté intéressé (page join.html) : alerte à la direction ----------
+  if (body.type === "join") {
+    const { data: j } = await db.from("floriqa_join_requests").select("*").eq("id", body.id).maybeSingle();
+    if (!j || j.notified_at || Date.now() - new Date(j.created_at).getTime() > 15 * 60 * 1000) return json({ ok: true, skipped: true });
+    await db.from("floriqa_join_requests").update({ notified_at: new Date().toISOString() }).eq("id", j.id);
+    const { data: sup } = await db.from("floriqa_managers").select("forward_email").eq("is_super", true).not("forward_email", "is", null);
+    let list = (sup || []).map((x: any) => String(x.forward_email).toLowerCase());
+    if (!list.length && FALLBACK_MANAGER) list = [FALLBACK_MANAGER];
+    const r = await alertAll([...new Set(list)], `[Join Floriqa] ${j.name} is interested`,
+      `${j.name} wants to join Floriqa.\n\nContact: ${j.contact}\nLinks: ${j.links || "—"}\nMessage: ${j.message || "—"}\nLanguage: ${j.lang || "—"}`);
+    return json({ ok: r.ok });
   }
 
   // ---------- réponse e-mail du promoteur (webhook Resend "email.received") ----------
