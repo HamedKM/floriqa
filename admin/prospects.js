@@ -20,7 +20,8 @@ const addDays = (d, n) => new Date(new Date(d || Date.now()).getTime() + n * DAY
 const isoDay = (d) => new Date(d).toISOString().slice(0, 10);
 const shortDay = (d) => d ? new Date(String(d).length === 10 ? d + "T12:00:00" : d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
 const artistById = (id) => (artists || []).find((a) => a.id === id);
-const refSet = () => new Set(refArtists.map(pNorm));
+let _refSet = null, _rates = {}, pShown = 200;
+const refSet = () => (_refSet ||= new Set(refArtists.map(pNorm)));
 
 // ---------- recommandation : quand relancer et quoi faire ----------
 function nextAction(o, p) {
@@ -50,12 +51,13 @@ function pastBookings(p) {
   return (bookings || []).filter((b) => (em && pNorm(b.email) === em) || (nm && (pNorm(b.organization) === nm || pNorm(b.venue) === nm)));
 }
 function artistRate(artistId) {
+  if (artistId in _rates) return _rates[artistId];
   let sent = 0, pos = 0;
   prospects.forEach((p) => (p.floriqa_outreach || []).forEach((o) => {
     if (o.artist_id !== artistId || o.status === "to_contact") return;
     sent++; if (["positive", "booked"].includes(o.status)) pos++;
   }));
-  return sent >= 3 ? pos / sent : null;
+  return (_rates[artistId] = sent >= 3 ? pos / sent : null);
 }
 function chance(p, o, artistId) {
   const refs = refSet();
@@ -87,8 +89,18 @@ const chanceBadge = (c) => `<span class="badge ${c.score >= 60 ? "accepted" : c.
 
 // ---------- chargement ----------
 async function loadProspects() {
+  // la base renvoie 1000 lignes maximum par requête : on charge par pages
+  const fetchAll = async () => {
+    const all = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await sb.from("floriqa_prospects").select("*, floriqa_outreach(*)").order("name").order("id").range(from, from + 999);
+      if (error) return { error };
+      all.push(...data);
+      if (data.length < 1000) return { data: all };
+    }
+  };
   const [p, r, t] = await Promise.all([
-    sb.from("floriqa_prospects").select("*, floriqa_outreach(*)").order("name"),
+    fetchAll(),
     sb.from("floriqa_reference_artists").select("name").order("name"),
     sb.from("floriqa_prospect_templates").select("*").order("sort"),
   ]);
@@ -103,7 +115,7 @@ async function loadProspects() {
     await sb.from("floriqa_outreach").update({ status: "no_response", updated_at: new Date().toISOString() }).in("id", stale);
     await sb.from("floriqa_outreach_events").insert(stale.map((id) => ({ outreach_id: id, kind: "no_response", detail: "Automatic: 3 contacts without reply", by_name: "Floriqa" })));
   }
-  pLoaded = true;
+  pLoaded = true; _refSet = null; _rates = {};
   fillCities(); renderProspectStats(); renderProspects();
   if (pSel) showProspect(pSel);
 }
@@ -140,9 +152,10 @@ function renderProspects() {
   let list = prospects.filter((p) => {
     if (kind && p.kind !== kind) return false;
     if (city && !pNorm(p.city).includes(city) && pNorm(p.country) !== city) return false;
-    if (q && !pNorm([p.name, p.city, p.country, p.contact_name, p.email, p.instagram, (p.booked_refs || []).join(" "), (p.tags || []).join(" ")].join(" ")).includes(q)) return false;
+    if (q && !pNorm([p.name, p.city, p.country, p.contact_name, p.email, p.instagram, (p.booked_refs || []).join(" "), (p.tags || []).join(" "), p.list_notes].join(" ")).includes(q)) return false;
+    if (st === "removed") return !!p.removed_from_list_at;
     const os = (p.floriqa_outreach || []).filter((o) => !art || (art === "agency" ? !o.artist_id : o.artist_id === art));
-    if (st === "todo") return !p.do_not_contact && (os.some((o) => isDue(nextAction(o, p)) && o.status !== "booked") || (!os.length && !art));
+    if (st === "todo") return !p.do_not_contact && os.some((o) => isDue(nextAction(o, p)) && o.status !== "booked");
     if (st === "never") return !os.length || os.every((o) => o.status === "to_contact");
     if (st) return os.some((o) => o.status === st);
     return true;
@@ -151,17 +164,20 @@ function renderProspects() {
   if (st === "todo") rows.sort((x, y) => (x.first?.a.date || 0) - (y.first?.a.date || 0));
   else if (city) rows.sort((x, y) => (y.best?.score || 0) - (x.best?.score || 0));
   renderCityBanner(city, list, art);
-  $("#psList").innerHTML = rows.map(({ p, first, best, top }) => `
+  const more = rows.length - pShown;
+  $("#psList").innerHTML = `<p class="muted" style="font-size:.85rem;margin-bottom:.4rem">${rows.length} prospect${rows.length > 1 ? "s" : ""}</p>` + rows.slice(0, pShown).map(({ p, first, best, top }) => `
     <div class="list-item ${p.id === pSel ? "sel" : ""}" data-pid="${p.id}">
       <div style="min-width:0"><b>${esc(p.name)}</b>
-        <div class="muted" style="font-size:.85rem">${esc(PKIND[p.kind] || p.kind)}${p.city ? " · " + esc(p.city) : ""}${p.country ? ", " + esc(p.country) : ""}${p.do_not_contact ? " · ⛔ do not contact" : ""}</div>
+        <div class="muted" style="font-size:.85rem">${esc(PKIND[p.kind] || p.kind)}${p.city ? " · " + esc(p.city) : ""}${p.country ? ", " + esc(p.country) : ""}${p.do_not_contact ? " · ⛔ do not contact" : ""}${p.removed_from_list_at ? " · <b style='color:#b5651d'>removed from the list</b>" : ""}</div>
         ${first ? `<div style="font-size:.8rem;margin-top:.15rem;${isDue(first.a) ? "color:#c0392b;font-weight:600" : "opacity:.75"}">${isDue(first.a) ? "⏰ " : ""}${esc(first.a.label)} · ${shortDay(first.a.date)}</div>` : ""}
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:.25rem">
         ${best ? chanceBadge(best) : ""}${top ? `<span class="badge ${PS[top.status][1]}" style="font-size:.7rem">${PS[top.status][0]}</span>` : ""}
       </div>
-    </div>`).join("") || `<p class="muted">${prospects.length ? "Nothing matches these filters." : "No prospects yet. Add one or import your list."}</p>`;
+    </div>`).join("") + (more > 0 ? `<button class="btn" id="psMore" style="width:100%;justify-content:center">Show ${Math.min(more, 200)} more (${more} left)</button>` : "")
+    + (rows.length ? "" : `<p class="muted">${prospects.length ? "Nothing matches these filters." : "No prospects yet. Add one or import your list."}</p>`);
   $$("[data-pid]", $("#psList")).forEach((x) => x.onclick = () => showProspect(x.dataset.pid));
+  if ($("#psMore")) $("#psMore").onclick = () => { pShown += 200; renderProspects(); };
 }
 
 // ---------- fiche prospect ----------
@@ -188,6 +204,7 @@ async function showProspect(id) {
       <span class="muted">${esc(PKIND[p.kind] || p.kind)}</span>
       <button class="btn small" id="psEdit">Edit</button></div>
     ${p.do_not_contact ? `<p style="color:#c0392b;margin-bottom:.6rem">⛔ This prospect asked not to be contacted. No e-mail can be sent.</p>` : ""}
+    ${p.removed_from_list_at ? `<p style="color:#b5651d;margin-bottom:.6rem">This prospect was removed from the research list on ${shortDay(p.removed_from_list_at)}, but kept here because there is an ongoing pitch. Delete it yourself (Edit → Delete) if it's over.</p>` : ""}
     <dl class="kv">
       <dt>Place</dt><dd>${esc([p.city, p.country].filter(Boolean).join(", ") || "—")}${p.capacity ? ` · capacity ${esc(p.capacity)}` : ""}</dd>
       <dt>Contact</dt><dd>${esc(p.contact_name || "—")}</dd>
@@ -198,7 +215,8 @@ async function showProspect(id) {
       <dt>Reference artists booked</dt><dd>${(p.booked_refs || []).map((r) => `<span class="badge ${refs.has(pNorm(r)) ? "accepted" : ""}" style="margin:0 .2rem .2rem 0">${esc(r)}</span>`).join("") || `<span class="muted">— (add them: it raises the chances)</span>`}</dd>
       ${(p.tags || []).length ? `<dt>Tags</dt><dd>${p.tags.map((t) => `<span class="badge" style="margin-right:.2rem">${esc(t)}</span>`).join("")}</dd>` : ""}
       <dt>With Floriqa</dt><dd>${past.length ? `${past.length} booking request(s) — ${past.filter((b) => ["confirmed", "completed"].includes(b.status)).length} confirmed` : "No booking yet"}</dd>
-      ${p.notes ? `<dt>Notes</dt><dd style="white-space:pre-wrap">${esc(p.notes)}</dd>` : ""}
+      ${p.notes ? `<dt>Your notes</dt><dd style="white-space:pre-wrap">${esc(p.notes)}</dd>` : ""}
+      ${p.list_notes ? `<dt>Research notes</dt><dd style="white-space:pre-wrap;font-size:.85rem;opacity:.85">${esc(p.list_notes)}</dd>` : ""}
     </dl>
     <hr class="sep">
     <h3 style="margin-bottom:.5rem">Pitches by artist</h3>
@@ -547,7 +565,7 @@ function renderCityBanner(city, list, art) {
 // ---------- branchement de l'onglet ----------
 function mountProspectsTab() {
   $("#psArtist").innerHTML = `<option value="">All artists</option><option value="agency">Floriqa (agency)</option>` + (artists || []).map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
-  ["#psSearch", "#psStatus", "#psArtist", "#psKind", "#psCity"].forEach((s) => $(s).addEventListener("input", () => { renderProspectStats(); renderProspects(); }));
+  ["#psSearch", "#psStatus", "#psArtist", "#psKind", "#psCity"].forEach((s) => $(s).addEventListener("input", () => { pShown = 200; renderProspectStats(); renderProspects(); }));
   $("#psNew").onclick = () => editProspect(null);
   $("#psImport").onclick = importProspects;
   $("#psTpl").onclick = editTemplates;
