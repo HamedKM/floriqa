@@ -26,8 +26,11 @@
     .jn-case .d { font-size: .9rem; opacity: .85; line-height: 1.4; margin-top: .15rem; }
     .jn-progress { height: 3px; background: rgba(255,255,255,.2); border-radius: 3px; overflow: hidden; margin-bottom: 1.8rem; }
     .jn-progress span { display: block; height: 100%; background: #fff; transition: width .4s ease; }
-    .jn-step { flex: 1; animation: jnIn .45s ease; }
-    @keyframes jnIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    .jn-step { flex: 1; animation: jnIn .35s ease; }
+    @keyframes jnIn { from { opacity: 0; } to { opacity: 1; } }
+    .jn-card.glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(22, 34, 54, .78); transform: translateZ(0); }
+    .jn-case { -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .video-bg { transform: translateZ(0); }
     .jn-kicker { font-size: .75rem; letter-spacing: 3px; text-transform: uppercase; opacity: .75; margin-bottom: .6rem; }
     .jn-step h1 { font-size: clamp(1.5rem, 4.5vw, 2.1rem); line-height: 1.2; margin-bottom: 1rem; letter-spacing: 1px; }
     .jn-step p { line-height: 1.6; font-size: 1.02rem; opacity: .95; margin-bottom: .8rem; }
@@ -108,9 +111,9 @@
                    "Date confirmed: you get the day-of roadmap (times, transport, hotel, contact)."] },
           { k: "Your gigs, your choice", h: "Simple and transparent.",
             cases: [
-              ["You find the gig and handle it yourself", "0%", "No problem, you don't need us."],
-              ["You find the gig, we handle it", "10%", "of your fee, with all the agency's benefits."],
-              ["We find the gig for you", "15%", "of your fee. The promoter also pays us 15%."]] },
+              ["You find the gig yourself", "0%", "You're free to handle it without us. We take nothing."],
+              ["You find the gig and want us to handle it", "10%", "of the fee, and you get all the agency's benefits."],
+              ["We find the gig for you", "15%", "of the fee. We may also discuss some fees with the promoter."]] },
           { k: "No strings attached", h: "You're free, always.",
             p: ["Nothing is binding. Ask to leave at any time and we remove you right away.",
                 "If one day another agency can do more for your career, we'll encourage you to go."] },
@@ -143,9 +146,9 @@
                    "Date confirmée : tu reçois la feuille de route (horaires, transport, hôtel, contact)."] },
           { k: "Tes dates, ton choix", h: "Simple et transparent.",
             cases: [
-              ["Tu trouves la date et tu la gères toi-même", "0 %", "Aucun souci, tu n'as pas besoin de nous."],
-              ["Tu trouves la date, on la gère", "10 %", "de ton cachet, avec tous les avantages de l'agence."],
-              ["On trouve la date pour toi", "15 %", "de ton cachet. Le promoteur nous paie aussi 15 %."]] },
+              ["Tu trouves le gig par toi-même", "0 %", "Tu es libre de le gérer sans notre intervention. On ne touche rien."],
+              ["Tu trouves le gig et tu veux qu'on le gère", "10 %", "du cachet, et tu bénéficies de tous les avantages de l'agence."],
+              ["On trouve le gig pour toi", "15 %", "du cachet. Il est aussi possible qu'on discute certains frais avec le promoteur."]] },
           { k: "Aucun engagement", h: "Tu restes libre, toujours.",
             p: ["Rien n'est engageant. Demande à partir quand tu veux, on te retire tout de suite.",
                 "Si un jour une autre agence peut faire plus pour ta carrière, on t'encouragera à y aller."] },
