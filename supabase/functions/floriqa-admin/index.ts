@@ -66,13 +66,21 @@ Deno.serve(async (req) => {
   const email = String(b.email || "").trim().toLowerCase();
   const { data: m } = await db.from("floriqa_managers").select("*").eq("email", email).maybeSingle();
   if (!m) return json({ error: "Unknown address." }, 404);
-  const uid = m.user_id || (await findUser(email))?.id;
+  let uid = m.user_id || (await findUser(email))?.id;
 
   if (b.action === "update") {
     if (pw) {
-      if (!uid) return json({ error: "No account for this address." }, 400);
-      const { error } = await db.auth.admin.updateUserById(uid, { password: pw });
-      if (error) return json({ error: error.message }, 400);
+      if (!uid) {
+        // adresse créée sans compte (renvoi seul) : on crée le compte de connexion maintenant
+        const { data, error } = await db.auth.admin.createUser({ email, password: pw, email_confirm: true, user_metadata: { display_name: m.display_name || email.split("@")[0] } });
+        if (error) return json({ error: error.message }, 400);
+        uid = data.user!.id;
+        await db.from("floriqa_managers").update({ user_id: uid }).eq("email", email);
+        if (m.is_super) await db.from("floriqa_members").upsert({ user_id: uid, display_name: m.display_name || email.split("@")[0], email, role: "admin" }, { onConflict: "user_id" });
+      } else {
+        const { error } = await db.auth.admin.updateUserById(uid, { password: pw });
+        if (error) return json({ error: error.message }, 400);
+      }
       // révoque toutes les sessions ouvertes de l'ancien titulaire
       await db.rpc("floriqa_kill_sessions", { p_user: uid }).then(() => {}, () => {});
     }
