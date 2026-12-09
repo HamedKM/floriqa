@@ -278,3 +278,9 @@ body.app.light .toast { background: rgba(26,31,41,.88); color: #fff; }
 /* contrat : saut de page des annexes, signature électronique */
 .ct-paper .ct-break { border: 0; border-top: 1px dashed #b9c0cc; margin: 2rem 0 1.4rem; }
 .ct-paper .ct-signed { margin-top: .5rem; color: #1d6b3a; font-weight: 700; font-size: 1.3rem; }
+
+/* nombre d'artistes dans l'onglet de l'admin */
+.tab-count { display: inline-block; min-width: 1.4em; padding: 0 .4em; margin-left: .25rem; border-radius: 999px; font-size: .78em; line-height: 1.4em; text-align: center; background: rgba(255,255,255,.18); }
+.tab-count:empty { display: none; }
+body.app.light .tab .tab-count { background: rgba(34,58,92,.12); }
+body.app.light .tab.active .tab-count { background: rgba(255,255,255,.25); }

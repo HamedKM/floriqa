@@ -211,6 +211,7 @@ async function loadArtists() {
     .select("*, floriqa_tracks(*), floriqa_videos(*), floriqa_artist_photos(*), floriqa_presskits(*), floriqa_presskit_files(*), floriqa_presskit_folders(*), floriqa_contacts(*)").order("sort").order("name");
   if (error) return toast("Could not load artists.", "err");
   artists = data.filter((a) => myArtist(a.id)).map((a) => ({ ...a, floriqa_presskits: Array.isArray(a.floriqa_presskits) ? a.floriqa_presskits[0] : a.floriqa_presskits }));
+  $("#nArt").textContent = artists.length || "";
   $("#arList").innerHTML = artists.map((a) => `
     <div class="list-item ${a.id === arSel ? "sel" : ""}" data-id="${a.id}">
       <div style="display:flex;gap:.7rem;align-items:center">
