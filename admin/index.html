@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex" />
   <title>Admin – Floriqa</title>
   <link rel="icon" href="../images/favicon.ico" />
-  <link rel="stylesheet" href="../assets/floriqa.css?v=1796850848" />
+  <link rel="stylesheet" href="../assets/floriqa.css?v=1796851040" />
   <style>
     .diff td { padding: .4rem .5rem; vertical-align: top; border-bottom: 1px solid rgba(255,255,255,.08); font-size: .88rem; }
     .diff th { text-align: left; font-size: .78rem; color: var(--muted); padding: .3rem .5rem; }
@@ -88,6 +88,9 @@
             <option value="booked">Booked</option>
           </select>
           <select id="psArtist" style="max-width:190px"></select>
+          <input type="text" id="psCity" list="psCities" placeholder="City (artist in town?)" style="max-width:190px">
+          <datalist id="psCities"></datalist>
+          <input type="text" id="psWhen" placeholder="In town on… (e.g. 14–16 March)" style="max-width:200px" title="Used in the « In town » e-mail template as {dates}">
           <select id="psKind" style="max-width:150px">
             <option value="">All types</option><option value="club">Clubs</option><option value="festival">Festivals</option><option value="promoter">Promoters</option>
             <option value="event">Events</option><option value="agency">Agencies</option><option value="bar">Bars / rooftops</option><option value="other">Other</option>
@@ -100,6 +103,7 @@
           <button class="btn" id="psRefs">Reference artists</button>
           <button class="btn" id="psRefresh">Refresh</button>
         </div>
+        <div id="psCityBox"></div>
         <div class="split">
           <div id="psList"></div>
           <div id="psDetail" class="card"><p class="muted">Select a prospect.</p></div>
@@ -163,14 +167,14 @@
 
   <script>window.FLQ_BASE = "../";</script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="../assets/config.js?v=1796850848"></script>
-  <script src="../assets/common.js?v=1796850848"></script>
-  <script src="../assets/auth.js?v=1796850848"></script>
-  <script src="../assets/crop.js?v=1796850848"></script>
-  <script src="../assets/rooms.js?v=1796850848"></script>
-  <script src="../assets/contract.js?v=1796850848"></script>
-  <script src="contracts.js?v=1796850848"></script>
-  <script src="prospects.js?v=1796850848"></script>
-  <script src="admin.js?v=1796850848"></script>
+  <script src="../assets/config.js?v=1796851040"></script>
+  <script src="../assets/common.js?v=1796851040"></script>
+  <script src="../assets/auth.js?v=1796851040"></script>
+  <script src="../assets/crop.js?v=1796851040"></script>
+  <script src="../assets/rooms.js?v=1796851040"></script>
+  <script src="../assets/contract.js?v=1796851040"></script>
+  <script src="contracts.js?v=1796851040"></script>
+  <script src="prospects.js?v=1796851040"></script>
+  <script src="admin.js?v=1796851040"></script>
 </body>
 </html>

@@ -104,7 +104,7 @@ async function loadProspects() {
     await sb.from("floriqa_outreach_events").insert(stale.map((id) => ({ outreach_id: id, kind: "no_response", detail: "Automatic: 3 contacts without reply", by_name: "Floriqa" })));
   }
   pLoaded = true;
-  renderProspectStats(); renderProspects();
+  fillCities(); renderProspectStats(); renderProspects();
   if (pSel) showProspect(pSel);
 }
 
@@ -136,9 +136,10 @@ function prospectRow(p) {
 
 function renderProspects() {
   if (!pLoaded) return;
-  const q = pNorm($("#psSearch").value), st = $("#psStatus").value, art = $("#psArtist").value, kind = $("#psKind").value;
+  const q = pNorm($("#psSearch").value), st = $("#psStatus").value, art = $("#psArtist").value, kind = $("#psKind").value, city = pNorm($("#psCity").value);
   let list = prospects.filter((p) => {
     if (kind && p.kind !== kind) return false;
+    if (city && !pNorm(p.city).includes(city) && pNorm(p.country) !== city) return false;
     if (q && !pNorm([p.name, p.city, p.country, p.contact_name, p.email, p.instagram, (p.booked_refs || []).join(" "), (p.tags || []).join(" ")].join(" ")).includes(q)) return false;
     const os = (p.floriqa_outreach || []).filter((o) => !art || (art === "agency" ? !o.artist_id : o.artist_id === art));
     if (st === "todo") return !p.do_not_contact && (os.some((o) => isDue(nextAction(o, p)) && o.status !== "booked") || (!os.length && !art));
@@ -148,6 +149,8 @@ function renderProspects() {
   });
   const rows = list.map((p) => ({ p, ...prospectRow(p) }));
   if (st === "todo") rows.sort((x, y) => (x.first?.a.date || 0) - (y.first?.a.date || 0));
+  else if (city) rows.sort((x, y) => (y.best?.score || 0) - (x.best?.score || 0));
+  renderCityBanner(city, list, art);
   $("#psList").innerHTML = rows.map(({ p, first, best, top }) => `
     <div class="list-item ${p.id === pSel ? "sel" : ""}" data-pid="${p.id}">
       <div style="min-width:0"><b>${esc(p.name)}</b>
@@ -332,6 +335,8 @@ function fillTemplate(t, p, o) {
     artist: a ? a.name : "Floriqa", tagline: a?.tagline || (fr ? "un(e) artiste de notre agence" : "one of our artists"),
     artist_link: a ? `${SITE}artist.html?a=${encodeURIComponent(a.slug)}` : `${SITE}artists.html`,
     booking_link: a ? `${SITE}book/${encodeURIComponent(a.slug)}/` : `${SITE}affair.html`,
+    dates: $("#psWhen")?.value.trim() || (fr ? "bientôt" : "soon"),
+    city: p.city || $("#psCity")?.value.trim() || "",
   };
   const f = (s) => s.replace(/\{(\w+)\}/g, (m0, k) => (k in map ? map[k] : m0));
   return { subject: f(t.subject), body: f(t.body) };
@@ -341,7 +346,9 @@ async function composeProspectMail(p, o) {
   const m = document.createElement("div");
   m.className = "card modal";
   const prev = (o.attempts || 0) > 0;
-  const tpls = pTemplates.slice().sort((x, y) => (prev ? /relance|follow/i.test(y.name) - /relance|follow/i.test(x.name) : 0));
+  // ordre proposé : « de passage » si l'artiste est en ville, sinon « relance » si déjà contacté
+  const pref = $("#psWhen")?.value.trim() ? /passage|in town/i : prev ? /relance|follow/i : null;
+  const tpls = pTemplates.slice().sort((x, y) => (pref ? pref.test(y.name) - pref.test(x.name) : 0));
   m.innerHTML = `
     <div class="toolbar" style="margin:0 0 .6rem"><h3 class="grow">E-mail to ${esc(p.name)}</h3><button class="btn" data-cancel>Cancel</button></div>
     <div class="row2">
@@ -457,7 +464,7 @@ function editTemplates() {
   const draw = () => {
     m.innerHTML = `
       <div class="toolbar" style="margin:0 0 .6rem"><h3 class="grow">E-mail templates</h3><button class="btn" data-cancel>Close</button></div>
-      <p class="muted" style="margin-bottom:.8rem">Words in braces are filled automatically: {contact} {venue} {artist} {tagline} {artist_link} {booking_link} {me}</p>
+      <p class="muted" style="margin-bottom:.8rem">Words in braces are filled automatically: {contact} {venue} {artist} {tagline} {artist_link} {booking_link} {me} {city} {dates} ({dates} = the « In town on… » box of the Database tab)</p>
       ${pTemplates.map((t) => `<form class="card" data-tid="${t.id}" style="padding:.8rem;margin-bottom:.8rem">
         <div class="row2"><label class="field"><span>Name</span><input name="name" value="${esc(t.name)}"></label>
           <label class="field"><span>Language</span><select name="lang"><option value="fr" ${t.lang === "fr" ? "selected" : ""}>Français</option><option value="en" ${t.lang === "en" ? "selected" : ""}>English</option></select></label></div>
@@ -509,13 +516,46 @@ function editReferences() {
   };
 }
 
+// ---------- artiste de passage dans une ville ----------
+function renderCityBanner(city, list, art) {
+  const box = $("#psCityBox");
+  if (!city) { box.innerHTML = ""; return; }
+  const name = $("#psCity").value.trim();
+  const a = art && art !== "agency" ? artistById(art) : null;
+  const fresh = a ? list.filter((p) => !p.do_not_contact && !(p.floriqa_outreach || []).some((o) => o.artist_id === a.id)) : [];
+  const q = encodeURIComponent(name);
+  box.innerHTML = `<div class="card" style="margin:0 0 .8rem;padding:.8rem 1rem">
+    <b>${list.length} prospect${list.length > 1 ? "s" : ""} in ${esc(name)}</b>${a ? ` · sorted by ${esc(a.name)}'s chances` : " · choose an artist to sort by their chances"}
+    <div class="toolbar" style="margin:.5rem 0 0;gap:.4rem;flex-wrap:wrap">
+      ${a && fresh.length ? `<button class="btn small primary" id="psPitchCity">Pitch ${esc(a.name)} to the ${fresh.length} not yet contacted</button>` : ""}
+      <span class="muted" style="font-size:.85rem">Find more in ${esc(name)}:</span>
+      <a class="btn small" target="_blank" rel="noopener" href="https://ra.co/search?query=${q}">Resident Advisor</a>
+      <a class="btn small" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(`${name} club electronic music booking contact`)}">Google: clubs</a>
+      <a class="btn small" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(`${name} ${refArtists.slice(0, 6).join(" OR ")}`)}">Google: who books our references</a>
+      <a class="btn small" target="_blank" rel="noopener" href="https://www.instagram.com/explore/search/keyword/?q=${encodeURIComponent(name + " techno")}">Instagram</a>
+    </div>
+    <p class="muted" style="font-size:.8rem;margin-top:.4rem">Tip: fill « In town on… » and use the « De passage / In town » template: the dates are added to the e-mail.</p></div>`;
+  const b = $("#psPitchCity");
+  if (b) b.onclick = async () => {
+    if (!(await Floriqa.confirmBox({ title: `Pitch ${a.name} in ${name}?`, text: `${fresh.length} prospect(s) will get « ${a.name} » in their pitch list, ready to contact (no e-mail is sent now).`, ok: "Add" }))) return;
+    const { error } = await sb.from("floriqa_outreach").insert(fresh.map((p) => ({ prospect_id: p.id, artist_id: a.id })));
+    if (error) return toast("Error: " + error.message, "err");
+    toast(`${a.name} added to ${fresh.length} prospect(s). Open each one to send the e-mail.`); loadProspects();
+  };
+}
+
 // ---------- branchement de l'onglet ----------
 function mountProspectsTab() {
   $("#psArtist").innerHTML = `<option value="">All artists</option><option value="agency">Floriqa (agency)</option>` + (artists || []).map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
-  ["#psSearch", "#psStatus", "#psArtist", "#psKind"].forEach((s) => $(s).addEventListener("input", () => { renderProspectStats(); renderProspects(); }));
+  ["#psSearch", "#psStatus", "#psArtist", "#psKind", "#psCity"].forEach((s) => $(s).addEventListener("input", () => { renderProspectStats(); renderProspects(); }));
   $("#psNew").onclick = () => editProspect(null);
   $("#psImport").onclick = importProspects;
   $("#psTpl").onclick = editTemplates;
   $("#psRefs").onclick = editReferences;
   $("#psRefresh").onclick = loadProspects;
+}
+// villes connues pour la recherche
+function fillCities() {
+  const cities = [...new Set(prospects.map((p) => (p.city || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  $("#psCities").innerHTML = cities.map((c) => `<option value="${esc(c)}">`).join("");
 }
