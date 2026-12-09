@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Join Floriqa</title>
+  <meta property="og:title" content="Join Floriqa" />
+  <meta property="og:description" content="We'd like to represent you. A booking agency that looks for gigs for its artists." />
+  <meta property="og:image" content="https://floriqa.xyz/videos/garden-poster.jpg" />
+  <meta property="og:url" content="https://floriqa.xyz/join.html" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="images/favicon.ico" />
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1796248820" />
+  <style>
+    .jn { max-width: 640px; margin: 0 auto; }
+    .jn-lang { display: flex; justify-content: flex-end; gap: .3rem; margin-bottom: .8rem; }
+    .jn-lang button { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.5); border-radius: 20px; padding: .25rem .7rem; font: inherit; font-size: .8rem; cursor: pointer; opacity: .7; }
+    .jn-lang button.on { background: #fff; color: var(--navy); opacity: 1; }
+    .jn-card { padding: 2.2rem 2rem 1.6rem; min-height: 360px; display: flex; flex-direction: column; }
+    .jn-progress { height: 3px; background: rgba(255,255,255,.2); border-radius: 3px; overflow: hidden; margin-bottom: 1.8rem; }
+    .jn-progress span { display: block; height: 100%; background: #fff; transition: width .4s ease; }
+    .jn-step { flex: 1; animation: jnIn .45s ease; }
+    @keyframes jnIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    .jn-kicker { font-size: .75rem; letter-spacing: 3px; text-transform: uppercase; opacity: .75; margin-bottom: .6rem; }
+    .jn-step h1 { font-size: clamp(1.5rem, 4.5vw, 2.1rem); line-height: 1.2; margin-bottom: 1rem; letter-spacing: 1px; }
+    .jn-step p { line-height: 1.6; font-size: 1.02rem; opacity: .95; margin-bottom: .8rem; }
+    .jn-list { list-style: none; margin: .4rem 0 0; padding: 0; }
+    .jn-list li { display: flex; gap: .8rem; align-items: flex-start; padding: .55rem 0; line-height: 1.5; border-top: 1px solid rgba(255,255,255,.14); }
+    .jn-list li:first-child { border-top: 0; }
+    .jn-list .n { flex: 0 0 1.7rem; height: 1.7rem; border-radius: 50%; background: rgba(255,255,255,.9); color: var(--navy); font-weight: 700; font-size: .85rem; display: grid; place-items: center; margin-top: .05rem; }
+    .jn-nav { display: flex; align-items: center; gap: .6rem; margin-top: 1.6rem; }
+    .jn-nav .grow { flex: 1; }
+    .jn-btn { background: #fff; color: var(--navy); border: 0; border-radius: 6px; padding: .7rem 1.4rem; font-weight: 700; font-size: .95rem; cursor: pointer; text-decoration: none; display: inline-block; }
+    .jn-ghost { background: transparent; color: #fff; border: 1.5px solid rgba(255,255,255,.8); }
+    .jn-back { background: none; border: 0; color: #fff; opacity: .75; cursor: pointer; font: inherit; padding: .5rem 0; }
+    .jn-back[hidden] { display: none; }
+    .jn-dots { display: flex; gap: .4rem; }
+    .jn-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.35); }
+    .jn-dots i.on { background: #fff; }
+    .jn-cta { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.2rem; }
+    @media (max-width: 600px) { .jn-card { padding: 1.6rem 1.3rem 1.3rem; min-height: 420px; } }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="jn">
+      <div class="jn-lang"><button data-l="en">EN</button><button data-l="fr">FR</button></div>
+      <section class="glass jn-card">
+        <div class="jn-progress"><span id="bar"></span></div>
+        <div id="step"></div>
+        <div class="jn-nav">
+          <button class="jn-back" id="back"></button>
+          <span class="grow"></span>
+          <div class="jn-dots" id="dots"></div>
+          <span class="grow"></span>
+          <button class="jn-btn" id="next"></button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/config.js?v=1796248820"></script>
+  <script src="assets/common.js?v=1796248820"></script>
+  <script>
+    Floriqa.buildChrome({});
+    const MAIL = "management@floriqa.xyz";
+    const T = {
+      en: {
+        back: "Back", next: "Next", start: "Let's go",
+        steps: [
+          { k: "Floriqa", h: "We'd like to represent you.",
+            p: ["Floriqa is a booking agency. We work with a small selection of artists whose sound fits our artistic direction.", "We listened to your music, and we think you belong in it. Here's how it works, in a few steps."] },
+          { k: "The goal", h: "We look for gigs for you.",
+            p: ["Our job is prospecting: every week we reach out to clubs, festivals and promoters who already book artists in the same musical direction as ours.", "When you're on Floriqa, you're part of what we pitch to them."] },
+          { k: "Why it works", h: "Being on Floriqa makes you visible.",
+            list: ["Your own artist page on floriqa.xyz, with your music, photos and bio.", "A booking link with your name on it: promoters can send an offer in one minute.", "A private press kit we send to the right people for you."] },
+          { k: "We handle the rest", h: "You focus on the music.",
+            list: ["We negotiate the offers with the promoters.", "We prepare the contracts and follow up on the deposit before the date.", "You keep the final say on every booking."] },
+          { k: "Next step", h: "Interested? Let's talk.",
+            p: ["Reply to the message you received, or write to us. We'll have a quick chat to get to know each other, then set up your page together."],
+            cta: true },
+        ],
+        mail: "Write to us", artists: "See our artists", subject: "Joining Floriqa",
+      },
+      fr: {
+        back: "Retour", next: "Suivant", start: "C'est parti",
+        steps: [
+          { k: "Floriqa", h: "On aimerait te représenter.",
+            p: ["Floriqa est une agence de booking. On travaille avec une petite sélection d'artistes dont le son colle à notre direction artistique.", "On a écouté ta musique et on pense que tu en fais partie. Voici comment ça marche, en quelques étapes."] },
+          { k: "L'objectif", h: "On cherche des dates pour toi.",
+            p: ["Notre travail, c'est la prospection : chaque semaine, on contacte des clubs, des festivals et des promoteurs qui bookent déjà des artistes dans la même direction musicale que la nôtre.", "Quand tu es sur Floriqa, tu fais partie de ce qu'on leur propose."] },
+          { k: "Pourquoi ça marche", h: "Être sur Floriqa te rend visible.",
+            list: ["Ta propre page artiste sur floriqa.xyz, avec ta musique, tes photos et ta bio.", "Un lien de booking à ton nom : un promoteur peut t'envoyer une offre en une minute.", "Un presskit privé qu'on envoie pour toi aux bonnes personnes."] },
+          { k: "On s'occupe du reste", h: "Toi, tu te concentres sur la musique.",
+            list: ["On négocie les offres avec les promoteurs.", "On prépare les contrats et on suit le paiement de l'avance avant la date.", "Tu gardes le dernier mot sur chaque booking."] },
+          { k: "La suite", h: "Intéressé(e) ? Parlons-en.",
+            p: ["Réponds au message que tu as reçu, ou écris-nous. On fera un petit échange pour se connaître, puis on créera ta page ensemble."],
+            cta: true },
+        ],
+        mail: "Nous écrire", artists: "Voir nos artistes", subject: "Rejoindre Floriqa",
+      },
+    };
+    const q = new URLSearchParams(location.search);
+    let lang = q.get("lang") === "fr" ? "fr" : q.get("lang") === "en" ? "en" : (navigator.language || "").startsWith("fr") ? "fr" : "en";
+    let i = 0;
+    const $ = (s) => document.querySelector(s);
+    const esc = Floriqa.esc;
+
+    function render() {
+      const L = T[lang], s = L.steps[i], n = L.steps.length;
+      document.documentElement.lang = lang;
+      $$("[data-l]").forEach((b) => b.classList.toggle("on", b.dataset.l === lang));
+      $("#bar").style.width = `${((i + 1) / n) * 100}%`;
+      $("#dots").innerHTML = L.steps.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("");
+      $("#step").innerHTML = `<div class="jn-step">
+        <div class="jn-kicker">${esc(s.k)}</div>
+        <h1>${esc(s.h)}</h1>
+        ${(s.p || []).map((t) => `<p>${esc(t)}</p>`).join("")}
+        ${s.list ? `<ul class="jn-list">${s.list.map((t, k) => `<li><span class="n">${k + 1}</span><span>${esc(t)}</span></li>`).join("")}</ul>` : ""}
+        ${s.cta ? `<div class="jn-cta">
+          <a class="jn-btn" href="mailto:${MAIL}?subject=${encodeURIComponent(L.subject)}">${esc(L.mail)}</a>
+          <a class="jn-btn jn-ghost" href="artists.html">${esc(L.artists)}</a></div>` : ""}
+      </div>`;
+      $("#back").textContent = "← " + L.back;
+      $("#back").hidden = i === 0;
+      $("#next").textContent = i === 0 ? L.start + " →" : L.next + " →";
+      $("#next").style.visibility = i === n - 1 ? "hidden" : "visible";
+    }
+    const $$ = (s) => [...document.querySelectorAll(s)];
+    const go = (d) => { const n = T[lang].steps.length; const j = Math.max(0, Math.min(n - 1, i + d)); if (j !== i) { i = j; render(); } };
+    $("#next").onclick = () => go(1);
+    $("#back").onclick = () => go(-1);
+    $$("[data-l]").forEach((b) => b.onclick = () => { lang = b.dataset.l; render(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); });
+    let x0 = null;
+    $(".jn-card").addEventListener("touchstart", (e) => x0 = e.touches[0].clientX, { passive: true });
+    $(".jn-card").addEventListener("touchend", (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 60) go(dx < 0 ? 1 : -1); x0 = null; });
+    render();
+  </script>
+</body>
+</html>
