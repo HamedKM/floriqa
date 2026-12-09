@@ -49,7 +49,18 @@
     .jn-small { font-size: .82rem; opacity: .8; margin-top: .8rem; }
     .jn-small a { color: #fff; }
     .jn-cta { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.2rem; }
-    @media (max-width: 600px) { .jn-card { padding: 1.6rem 1.3rem 1.3rem; min-height: 420px; } }
+    .jn-btn, .jn-back { white-space: nowrap; }
+    @media (max-width: 600px) {
+      .page { padding-left: 1rem; padding-right: 1rem; }
+      .jn-card { padding: 1.5rem 1.2rem 1.2rem; min-height: 0; }
+      .jn-dots { display: none; }
+      .jn-step h1 { font-size: 1.5rem; }
+      .jn-step p, .jn-list li { font-size: .97rem; }
+      .jn-case { gap: .7rem; padding: .65rem .75rem; }
+      .jn-case .pc { flex-basis: 3rem; font-size: 1.15rem; }
+      .jn-cta .jn-btn { flex: 1 1 100%; text-align: center; }
+      .jn-form input, .jn-form textarea { font-size: 16px; }
+    }
   </style>
 </head>
 <body>
@@ -162,7 +173,7 @@
       $("#dots").innerHTML = L.steps.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("");
       $("#step").innerHTML = `<div class="jn-step">
         <div class="jn-kicker">${esc(s.k)}</div>
-        <h1>${esc(s.h.replace("{hi}", who ? (lang === "fr" ? `${who}, ` : `${who}, `) : ""))}</h1>
+        <h1>${esc(who && s.h.startsWith("{hi}") ? `${who}, ${s.h.slice(4, 5).toLowerCase()}${s.h.slice(5)}` : s.h.replace("{hi}", ""))}</h1>
         ${(s.p || []).map((t) => `<p>${esc(t)}</p>`).join("")}
         ${s.cases ? `<div class="jn-cases">${s.cases.map(([t, pc, d]) => `<div class="jn-case"><b class="pc">${esc(pc)}</b><div><div class="t">${esc(t)}</div><div class="d">${esc(d)}</div></div></div>`).join("")}</div>` : ""}
         ${s.list ? `<ul class="jn-list">${s.list.map((t, k) => `<li><span class="n">${k + 1}</span><span>${esc(t)}</span></li>`).join("")}</ul>` : ""}
