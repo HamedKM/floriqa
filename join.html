@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow" />
   <title>Join Floriqa</title>
   <meta property="og:title" content="Join Floriqa" />
-  <meta property="og:description" content="We'd like to represent you. A booking agency that looks for gigs for its artists." />
+  <meta property="og:description" content="We love what you do. A booking agency that looks for gigs for its artists — no strings attached." />
   <meta property="og:image" content="https://floriqa.xyz/videos/garden-poster.jpg" />
   <meta property="og:url" content="https://floriqa.xyz/join.html" />
   <meta property="og:type" content="website" />
@@ -18,7 +18,12 @@
     .jn-lang { display: flex; justify-content: flex-end; gap: .3rem; margin-bottom: .8rem; }
     .jn-lang button { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.5); border-radius: 20px; padding: .25rem .7rem; font: inherit; font-size: .8rem; cursor: pointer; opacity: .7; }
     .jn-lang button.on { background: #fff; color: var(--navy); opacity: 1; }
-    .jn-card { padding: 2.2rem 2rem 1.6rem; min-height: 360px; display: flex; flex-direction: column; }
+    .jn-card { padding: 2.2rem 2rem 1.6rem; min-height: 380px; display: flex; flex-direction: column; background: rgba(22, 34, 54, .62); text-shadow: 0 1px 2px rgba(0,0,0,.25); }
+    .jn-cases { display: grid; gap: .6rem; margin-top: .3rem; }
+    .jn-case { display: flex; gap: 1rem; align-items: center; padding: .75rem .9rem; border-radius: 10px; background: rgba(255,255,255,.08); }
+    .jn-case .pc { flex: 0 0 3.6rem; text-align: center; font-size: 1.35rem; }
+    .jn-case .t { font-weight: 700; line-height: 1.35; }
+    .jn-case .d { font-size: .9rem; opacity: .85; line-height: 1.4; margin-top: .15rem; }
     .jn-progress { height: 3px; background: rgba(255,255,255,.2); border-radius: 3px; overflow: hidden; margin-bottom: 1.8rem; }
     .jn-progress span { display: block; height: 100%; background: #fff; transition: width .4s ease; }
     .jn-step { flex: 1; animation: jnIn .45s ease; }
@@ -70,14 +75,25 @@
       en: {
         back: "Back", next: "Next", start: "Let's go",
         steps: [
-          { k: "Floriqa", h: "We'd like to represent you.",
-            p: ["Floriqa is a booking agency. We work with a small selection of artists whose sound fits our artistic direction.", "We listened to your music, and we think you belong in it. Here's how it works, in a few steps."] },
+          { k: "Floriqa", h: "We love what you do.",
+            p: ["Floriqa is a booking agency. We reach out to a small selection of artists whose sound matches our artistic direction — and yours does.",
+                "We won't hide it: we're a young agency. But we truly believe you can become an important name in this industry, and we'd love to be part of that journey."] },
           { k: "The goal", h: "We look for gigs for you.",
-            p: ["Our job is prospecting: every week we reach out to clubs, festivals and promoters who already book artists in the same musical direction as ours.", "When you're on Floriqa, you're part of what we pitch to them."] },
-          { k: "Why it works", h: "Being on Floriqa makes you visible.",
-            list: ["Your own artist page on floriqa.xyz, with your music, photos and bio.", "A booking link with your name on it: promoters can send an offer in one minute.", "A private press kit we send to the right people for you."] },
-          { k: "We handle the rest", h: "You focus on the music.",
-            list: ["We negotiate the offers with the promoters.", "We prepare the contracts and follow up on the deposit before the date.", "You keep the final say on every booking."] },
+            p: ["Our job is prospecting: we reach out to clubs, festivals and promoters who already book artists in the same musical direction as ours.",
+                "Being on Floriqa means we pitch you to them, with our contacts."] },
+          { k: "What you get", h: "Everything to get booked, nothing to manage.",
+            list: ["Your own artist page on floriqa.xyz, with your music, photos and bio.",
+                   "A booking link with your name: promoters send an offer in one minute.",
+                   "A private press kit we send to the right people.",
+                   "We negotiate, prepare the contracts and follow up on the deposit. You keep the final say on every date."] },
+          { k: "Your gigs, your choice", h: "Simple and transparent.",
+            cases: [
+              ["You find the gig and handle it yourself", "0%", "No problem at all, you don't need to go through us."],
+              ["You find the gig, we handle it for you", "10%", "of your fee. We deal with the promoter and you get all the agency's benefits."],
+              ["We find the gig through the agency's contacts", "15%", "of your fee, and the promoter pays a 15% agency fee too."]] },
+          { k: "No strings attached", h: "You're free, always.",
+            p: ["Nothing is binding. You can ask to leave Floriqa at any time, and we'll remove you right away.",
+                "And if one day you find an agency that can do more for your career, we'll honestly encourage you to go for it."] },
           { k: "Next step", h: "Interested? Let's talk.",
             p: ["Reply to the message you received, or write to us. We'll have a quick chat to get to know each other, then set up your page together."],
             cta: true },
@@ -87,14 +103,25 @@
       fr: {
         back: "Retour", next: "Suivant", start: "C'est parti",
         steps: [
-          { k: "Floriqa", h: "On aimerait te représenter.",
-            p: ["Floriqa est une agence de booking. On travaille avec une petite sélection d'artistes dont le son colle à notre direction artistique.", "On a écouté ta musique et on pense que tu en fais partie. Voici comment ça marche, en quelques étapes."] },
+          { k: "Floriqa", h: "On aime ce que tu fais.",
+            p: ["Floriqa est une agence de booking. On contacte une petite sélection d'artistes dont le son correspond à notre direction artistique, et c'est ton cas.",
+                "On ne va pas le cacher : on est une agence qui commence. Mais on croit sincèrement que tu peux devenir un nom important de l'industrie, et on aimerait faire partie de ce chemin."] },
           { k: "L'objectif", h: "On cherche des dates pour toi.",
-            p: ["Notre travail, c'est la prospection : chaque semaine, on contacte des clubs, des festivals et des promoteurs qui bookent déjà des artistes dans la même direction musicale que la nôtre.", "Quand tu es sur Floriqa, tu fais partie de ce qu'on leur propose."] },
-          { k: "Pourquoi ça marche", h: "Être sur Floriqa te rend visible.",
-            list: ["Ta propre page artiste sur floriqa.xyz, avec ta musique, tes photos et ta bio.", "Un lien de booking à ton nom : un promoteur peut t'envoyer une offre en une minute.", "Un presskit privé qu'on envoie pour toi aux bonnes personnes."] },
-          { k: "On s'occupe du reste", h: "Toi, tu te concentres sur la musique.",
-            list: ["On négocie les offres avec les promoteurs.", "On prépare les contrats et on suit le paiement de l'avance avant la date.", "Tu gardes le dernier mot sur chaque booking."] },
+            p: ["Notre travail, c'est la prospection : on contacte des clubs, des festivals et des promoteurs qui bookent déjà des artistes dans la même direction musicale que la nôtre.",
+                "Être sur Floriqa, c'est être proposé(e) à eux, avec nos contacts."] },
+          { k: "Ce que tu as", h: "Tout pour être booké(e), rien à gérer.",
+            list: ["Ta propre page artiste sur floriqa.xyz, avec ta musique, tes photos et ta bio.",
+                   "Un lien de booking à ton nom : un promoteur t'envoie une offre en une minute.",
+                   "Un presskit privé qu'on envoie aux bonnes personnes.",
+                   "On négocie, on prépare les contrats et on suit le paiement de l'avance. Tu gardes le dernier mot sur chaque date."] },
+          { k: "Tes dates, ton choix", h: "Simple et transparent.",
+            cases: [
+              ["Tu trouves la date et tu la gères toi-même", "0 %", "Aucun souci, tu n'as pas besoin de passer par nous."],
+              ["Tu trouves la date, on la gère pour toi", "10 %", "de ton cachet. On s'occupe du promoteur et tu profites de tous les avantages de l'agence."],
+              ["On trouve la date grâce aux contacts de l'agence", "15 %", "de ton cachet, et le promoteur paie aussi 15 % de frais d'agence."]] },
+          { k: "Aucun engagement", h: "Tu restes libre, toujours.",
+            p: ["Rien n'est engageant. Tu peux demander à quitter Floriqa à tout moment, et on te retire tout de suite.",
+                "Et si un jour tu trouves une agence qui peut faire plus pour ta carrière, on t'encouragera sincèrement à y aller."] },
           { k: "La suite", h: "Intéressé(e) ? Parlons-en.",
             p: ["Réponds au message que tu as reçu, ou écris-nous. On fera un petit échange pour se connaître, puis on créera ta page ensemble."],
             cta: true },
@@ -118,6 +145,7 @@
         <div class="jn-kicker">${esc(s.k)}</div>
         <h1>${esc(s.h)}</h1>
         ${(s.p || []).map((t) => `<p>${esc(t)}</p>`).join("")}
+        ${s.cases ? `<div class="jn-cases">${s.cases.map(([t, pc, d]) => `<div class="jn-case"><b class="pc">${esc(pc)}</b><div><div class="t">${esc(t)}</div><div class="d">${esc(d)}</div></div></div>`).join("")}</div>` : ""}
         ${s.list ? `<ul class="jn-list">${s.list.map((t, k) => `<li><span class="n">${k + 1}</span><span>${esc(t)}</span></li>`).join("")}</ul>` : ""}
         ${s.cta ? `<div class="jn-cta">
           <a class="jn-btn" href="mailto:${MAIL}?subject=${encodeURIComponent(L.subject)}">${esc(L.mail)}</a>
