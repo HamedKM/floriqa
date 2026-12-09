@@ -166,7 +166,8 @@ function renderProspects() {
   else if (sort === "next" || st === "todo") rows.sort((x, y) => (x.first?.a.date || Infinity) - (y.first?.a.date || Infinity));
   renderCityBanner(city, list, art);
   const more = rows.length - pShown;
-  $("#psList").innerHTML = `<p class="muted" style="font-size:.85rem;margin-bottom:.4rem">${rows.length} prospect${rows.length > 1 ? "s" : ""}</p>` + rows.slice(0, pShown).map(({ p, first, best, top }) => `
+  $("#psCount").textContent = `${rows.length} prospect${rows.length > 1 ? "s" : ""}`;
+  $("#psList").innerHTML = rows.slice(0, pShown).map(({ p, first, best, top }) => `
     <div class="list-item ${p.id === pSel ? "sel" : ""}" data-pid="${p.id}">
       <div style="min-width:0"><b>${esc(p.name)}</b>
         <div class="muted" style="font-size:.85rem">${esc(PKIND[p.kind] || p.kind)}${p.city ? " · " + esc(p.city) : ""}${p.country ? ", " + esc(p.country) : ""}${p.do_not_contact ? " · ⛔ do not contact" : ""}${p.removed_from_list_at ? " · <b style='color:#b5651d'>removed from the list</b>" : ""}</div>
@@ -184,6 +185,7 @@ function renderProspects() {
 // ---------- fiche prospect ----------
 async function showProspect(id) {
   pSel = id; renderProspects();
+  $("#psDetail").scrollTop = 0;
   const p = prospects.find((x) => x.id === id);
   const box = $("#psDetail");
   if (!p) { box.innerHTML = `<p class="muted">Select a prospect.</p>`; return; }

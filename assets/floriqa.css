@@ -293,3 +293,10 @@ body.app.light .tab .badge { background: rgba(34,58,92,.1); color: var(--navy); 
 /* admin / panel : la barre du haut a un fond givré, le contenu qui défile passe proprement dessous */
 body.app .navbar { background: rgba(16, 20, 28, .55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid rgba(255,255,255,.08); padding-top: .8rem; padding-bottom: .8rem; }
 body.app.light .navbar { background: rgba(244, 246, 249, .82); border-bottom: 1px solid rgba(34,58,92,.1); box-shadow: 0 4px 20px rgba(34,58,92,.06); }
+
+/* Database : la liste des prospects et la fiche défilent chacune dans leur colonne, la page reste en place */
+@media (min-width: 861px) {
+  .ps-split #psList, .ps-split #psDetail { position: sticky; top: 5.2rem; max-height: calc(100vh - 6.4rem); overflow-y: auto; overscroll-behavior: contain; }
+  .ps-split #psList { padding-right: .35rem; scrollbar-width: thin; }
+  .ps-split #psDetail { scrollbar-width: thin; }
+}
