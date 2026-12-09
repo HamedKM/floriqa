@@ -194,7 +194,7 @@
       $("#next").style.visibility = i === n - 1 ? "hidden" : "visible";
     }
     const $$ = (s) => [...document.querySelectorAll(s)];
-    const go = (d) => { const n = T[lang].steps.length; const j = Math.max(0, Math.min(n - 1, i + d)); if (j !== i) { i = j; render(); } };
+    const go = (d) => { const n = T[lang].steps.length; const j = Math.max(0, Math.min(n - 1, i + d)); if (j !== i) { i = j; render(); const c = $(".jn-card"); if (c.getBoundingClientRect().top < 0) c.scrollIntoView({ behavior: "smooth", block: "start" }); } };
     $("#next").onclick = () => go(1);
     $("#back").onclick = () => go(-1);
     $$("[data-l]").forEach((b) => b.onclick = () => { lang = b.dataset.l; render(); });
