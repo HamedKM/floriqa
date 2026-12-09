@@ -289,3 +289,7 @@ body.app.light .tab.active .badge { background: rgba(255,255,255,.22); color: #f
 body.app.light .tab { border-color: rgba(34,58,92,.14); background: rgba(255,255,255,.55); }
 body.app.light .tab:hover { border-color: rgba(34,58,92,.35); }
 body.app.light .tab .badge { background: rgba(34,58,92,.1); color: var(--navy); }
+
+/* admin / panel : la barre du haut a un fond givré, le contenu qui défile passe proprement dessous */
+body.app .navbar { background: rgba(16, 20, 28, .55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid rgba(255,255,255,.08); padding-top: .8rem; padding-bottom: .8rem; }
+body.app.light .navbar { background: rgba(244, 246, 249, .82); border-bottom: 1px solid rgba(34,58,92,.1); box-shadow: 0 4px 20px rgba(34,58,92,.06); }
