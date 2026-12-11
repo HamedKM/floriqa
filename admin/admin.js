@@ -223,6 +223,7 @@ async function loadArtists() {
       ${a.published ? "" : `<span class="badge">Hidden</span>`}
     </div>`).join("");
   $$("#arList .list-item").forEach((el) => el.addEventListener("click", () => showArtist(el.dataset.id)));
+  $("#arSearch").dispatchEvent(new Event("input"));
   if (arSel) showArtist(arSel);
   if (me.is_super) renderManagers();
 }
@@ -240,6 +241,7 @@ async function removePublic(url) {
   const marker = `/storage/v1/object/public/${PUB}/`;
   if (url && url.includes(marker)) await sb.storage.from(PUB).remove([decodeURIComponent(url.split(marker)[1])]);
 }
+$("#arSearch").addEventListener("input", (e) => { const q = e.target.value.trim().toLowerCase(); $$("#arList .list-item").forEach((el) => { el.style.display = !q || el.textContent.toLowerCase().includes(q) ? "" : "none"; }); });
 $("#arNew").addEventListener("click", () => { arSel = null; $$("#arList .list-item").forEach((x) => x.classList.remove("sel")); artistForm(null); });
 
 function artistForm(a) {
