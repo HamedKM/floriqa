@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex" />
   <title>Admin – Floriqa</title>
   <link rel="icon" href="../images/favicon.ico" />
-  <link rel="stylesheet" href="../assets/floriqa.css?v=1796852459" />
+  <link rel="stylesheet" href="../assets/floriqa.css?v=1797001277" />
   <style>
     .diff td { padding: .4rem .5rem; vertical-align: top; border-bottom: 1px solid rgba(255,255,255,.08); font-size: .88rem; }
     .diff th { text-align: left; font-size: .78rem; color: var(--muted); padding: .3rem .5rem; }
@@ -73,6 +73,13 @@
       </div>
 
       <div data-pane="database" class="hidden">
+        <div class="ps-cats" id="psCats">
+          <button class="ps-cat on" data-cat="">All</button>
+          <button class="ps-cat" data-cat="venues">Venues &amp; promoters</button>
+          <button class="ps-cat" data-cat="demo">Demo (labels)</button>
+          <button class="ps-cat" data-cat="podcasts">Podcasts</button>
+          <span class="muted grow" id="psSynced" style="text-align:right;font-size:.8rem"></span>
+        </div>
         <div class="stats" id="psStats"></div>
         <div class="toolbar" style="flex-wrap:wrap;gap:.5rem">
           <input type="text" id="psSearch" placeholder="Search (name, city, booker, artist booked…)" class="grow" style="max-width:340px">
@@ -91,14 +98,21 @@
           <select id="psArtist" style="max-width:190px"></select>
           <select id="psCountry" style="max-width:190px"><option value="">All countries</option></select>
           <select id="psCity" style="max-width:190px"><option value="">All cities</option></select>
+          <select id="psDemo" style="max-width:190px;display:none">
+            <option value="">All demo policies</option>
+            <option value="open">Demos open</option>
+            <option value="closed">Demos closed</option>
+            <option value="unknown">Demos unknown</option>
+          </select>
           <select id="psSort" style="max-width:210px">
+            <option value="list">Sort: research list order</option>
             <option value="name">Sort: A → Z</option>
             <option value="chance">Sort: highest chances</option>
             <option value="next">Sort: next action date</option>
           </select>
           <select id="psKind" style="max-width:150px">
             <option value="">All types</option><option value="club">Clubs</option><option value="festival">Festivals</option><option value="promoter">Promoters</option>
-            <option value="event">Events</option><option value="agency">Agencies</option><option value="bar">Bars / rooftops</option><option value="other">Other</option>
+            <option value="event">Events</option><option value="agency">Agencies</option><option value="bar">Bars / rooftops</option><option value="label">Labels</option><option value="podcast">Podcasts / mix series</option><option value="other">Other</option>
           </select>
         </div>
         <div class="toolbar" style="gap:.5rem;flex-wrap:wrap">
@@ -173,14 +187,14 @@
 
   <script>window.FLQ_BASE = "../";</script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="../assets/config.js?v=1796852459"></script>
-  <script src="../assets/common.js?v=1796852459"></script>
-  <script src="../assets/auth.js?v=1796852459"></script>
-  <script src="../assets/crop.js?v=1796852459"></script>
-  <script src="../assets/rooms.js?v=1796852459"></script>
-  <script src="../assets/contract.js?v=1796852459"></script>
-  <script src="contracts.js?v=1796852459"></script>
-  <script src="prospects.js?v=1796852459"></script>
-  <script src="admin.js?v=1796852459"></script>
+  <script src="../assets/config.js?v=1797001277"></script>
+  <script src="../assets/common.js?v=1797001277"></script>
+  <script src="../assets/auth.js?v=1797001277"></script>
+  <script src="../assets/crop.js?v=1797001277"></script>
+  <script src="../assets/rooms.js?v=1797001277"></script>
+  <script src="../assets/contract.js?v=1797001277"></script>
+  <script src="contracts.js?v=1797001277"></script>
+  <script src="prospects.js?v=1797001277"></script>
+  <script src="admin.js?v=1797001277"></script>
 </body>
 </html>

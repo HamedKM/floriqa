@@ -300,3 +300,11 @@ body.app.light .navbar { background: rgba(244, 246, 249, .82); border-bottom: 1p
   .ps-split #psList { padding-right: .35rem; scrollbar-width: thin; }
   .ps-split #psDetail { scrollbar-width: thin; }
 }
+
+/* Database : onglets de catégorie (Tous / Lieux / Demo / Podcasts) */
+.ps-cats { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; margin-bottom: .9rem; }
+.ps-cat { border: 1px solid rgba(34,58,92,.18); background: rgba(255,255,255,.6); color: var(--navy); border-radius: 999px; padding: .4rem .9rem; font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
+.ps-cat:hover { border-color: rgba(34,58,92,.4); }
+.ps-cat.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+.ps-cat:focus { outline: none; }
+.ps-cat:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }

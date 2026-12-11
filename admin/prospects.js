@@ -9,7 +9,9 @@ const PS = {
   no_response: ["No response", "archived"],
   booked: ["Booked", "accepted"],
 };
-const PKIND = { club: "Club", festival: "Festival", promoter: "Promoter", event: "Event / party", agency: "Agency", bar: "Bar / rooftop", other: "Other" };
+const PKIND = { club: "Club", festival: "Festival", promoter: "Promoter", event: "Event / party", agency: "Agency", bar: "Bar / rooftop", label: "Label", podcast: "Podcast / mix series", other: "Other" };
+const PDEMO = { open: ["Demos open", "accepted"], closed: ["Demos closed", "declined"], unknown: ["Demos unknown", ""] };
+let pCat = "";
 const PCHAN = { email: "E-mail", instagram: "Instagram", whatsapp: "WhatsApp", phone: "Phone", person: "In person", other: "Other" };
 const DAY = 86400000;
 let prospects = [], refArtists = [], pTemplates = [], pSel = null, pLoaded = false;
@@ -123,14 +125,17 @@ async function loadProspects() {
 function allOutreach() { return prospects.flatMap((p) => (p.floriqa_outreach || []).map((o) => ({ o, p }))); }
 function renderProspectStats() {
   const art = $("#psArtist").value;
-  const list = allOutreach().filter(({ o }) => !art || (art === "agency" ? !o.artist_id : o.artist_id === art));
+  const list = allOutreach().filter(({ o, p }) => (!pCat || (p.category || "venues") === pCat) && (!art || (art === "agency" ? !o.artist_id : o.artist_id === art)));
+  const inCat = prospects.filter((p) => !pCat || (p.category || "venues") === pCat);
+  const cnt = { "": prospects.length }; prospects.forEach((p) => cnt[p.category || "venues"] = (cnt[p.category || "venues"] || 0) + 1);
+  $$("#psCats .ps-cat").forEach((b) => { const base = b.textContent.replace(/ \(\d+\)$/, ""); b.textContent = `${base} (${cnt[b.dataset.cat] || 0})`; });
   const contacted = list.filter(({ o }) => o.status !== "to_contact");
   const opened = contacted.filter(({ o }) => o.opened_at || o.replied_at).length;
   const replied = contacted.filter(({ o }) => o.replied_at || ["positive", "negative", "booked"].includes(o.status)).length;
   const due = list.filter(({ o, p }) => isDue(nextAction(o, p)) && !["booked"].includes(o.status) && !p.do_not_contact).length;
   const pct = (a, b) => b ? Math.round(a / b * 100) + "%" : "—";
   $("#psStats").innerHTML = [
-    [prospects.length, "Prospects"], [contacted.length, "Contacted"], [pct(opened, contacted.length), "Open rate"], [pct(replied, contacted.length), "Reply rate"],
+    [inCat.length, pCat === "demo" ? "Labels" : pCat === "podcasts" ? "Podcasts" : "Prospects"], [contacted.length, "Contacted"], [pct(opened, contacted.length), "Open rate"], [pct(replied, contacted.length), "Reply rate"],
     [list.filter(({ o }) => o.status === "positive").length, "Positive"], [list.filter(({ o }) => o.status === "booked").length, "Booked"], [due, "To do today"],
   ].map(([n, l]) => `<div class="stat"><b>${n}</b><span class="muted">${l}</span></div>`).join("");
   $("#nDb").textContent = due || "";
@@ -148,8 +153,10 @@ function prospectRow(p) {
 
 function renderProspects() {
   if (!pLoaded) return;
-  const q = pNorm($("#psSearch").value), st = $("#psStatus").value, art = $("#psArtist").value, kind = $("#psKind").value, city = $("#psCity").value, country = $("#psCountry").value, sort = $("#psSort").value;
+  const q = pNorm($("#psSearch").value), st = $("#psStatus").value, art = $("#psArtist").value, kind = $("#psKind").value, city = $("#psCity").value, country = $("#psCountry").value, sort = $("#psSort").value, demo = $("#psDemo").value;
   let list = prospects.filter((p) => {
+    if (pCat && (p.category || "venues") !== pCat) return false;
+    if (pCat === "demo" && demo && (p.demo_status || "unknown") !== demo) return false;
     if (kind && p.kind !== kind) return false;
     if (country && (p.country || "").trim() !== country) return false;
     if (city && (p.city || "").trim() !== city) return false;
@@ -162,7 +169,9 @@ function renderProspects() {
     return true;
   });
   const rows = list.map((p) => ({ p, ...prospectRow(p) }));
-  if (sort === "chance") rows.sort((x, y) => (y.best?.score || 0) - (x.best?.score || 0) || x.p.name.localeCompare(y.p.name));
+  if (sort === "list") rows.sort((x, y) => (["venues", "demo", "podcasts"].indexOf(x.p.category) - ["venues", "demo", "podcasts"].indexOf(y.p.category)) || ((x.p.list_rank ?? 1e9) - (y.p.list_rank ?? 1e9)) || x.p.name.localeCompare(y.p.name));
+  else if (sort === "name") rows.sort((x, y) => x.p.name.localeCompare(y.p.name));
+  else if (sort === "chance") rows.sort((x, y) => (y.best?.score || 0) - (x.best?.score || 0) || x.p.name.localeCompare(y.p.name));
   else if (sort === "next" || st === "todo") rows.sort((x, y) => (x.first?.a.date || Infinity) - (y.first?.a.date || Infinity));
   renderCityBanner(city, list, art);
   const more = rows.length - pShown;
@@ -171,6 +180,7 @@ function renderProspects() {
     <div class="list-item ${p.id === pSel ? "sel" : ""}" data-pid="${p.id}">
       <div style="min-width:0"><b>${esc(p.name)}</b>
         <div class="muted" style="font-size:.85rem">${esc(PKIND[p.kind] || p.kind)}${p.city ? " · " + esc(p.city) : ""}${p.country ? ", " + esc(p.country) : ""}${p.do_not_contact ? " · ⛔ do not contact" : ""}${p.removed_from_list_at ? " · <b style='color:#b5651d'>removed from the list</b>" : ""}</div>
+        ${p.category === "demo" && p.demo_status ? `<span class="badge ${PDEMO[p.demo_status][1]}" style="font-size:.7rem;margin-top:.2rem">${PDEMO[p.demo_status][0]}</span>` : ""}
         ${first ? `<div style="font-size:.8rem;margin-top:.15rem;${isDue(first.a) ? "color:#c0392b;font-weight:600" : "opacity:.75"}">${isDue(first.a) ? "⏰ " : ""}${esc(first.a.label)} · ${shortDay(first.a.date)}</div>` : ""}
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:.25rem">
@@ -209,13 +219,14 @@ async function showProspect(id) {
     ${p.do_not_contact ? `<p style="color:#c0392b;margin-bottom:.6rem">⛔ This prospect asked not to be contacted. No e-mail can be sent.</p>` : ""}
     ${p.removed_from_list_at ? `<p style="color:#b5651d;margin-bottom:.6rem">This prospect was removed from the research list on ${shortDay(p.removed_from_list_at)}, but kept here because there is an ongoing pitch. Delete it yourself (Edit → Delete) if it's over.</p>` : ""}
     <dl class="kv">
-      <dt>Place</dt><dd>${esc([p.city, p.country].filter(Boolean).join(", ") || "—")}${p.capacity ? ` · capacity ${esc(p.capacity)}` : ""}</dd>
-      <dt>Contact</dt><dd>${esc(p.contact_name || "—")}</dd>
+      <dt>${p.category === "demo" || p.category === "podcasts" ? "Based in" : "Place"}</dt><dd>${esc([p.city, p.country].filter(Boolean).join(", ") || "—")}${p.capacity ? ` · capacity ${esc(p.capacity)}` : ""}</dd>
+      ${p.category === "demo" ? `<dt>Demo policy</dt><dd><span class="badge ${PDEMO[p.demo_status || "unknown"][1]}">${PDEMO[p.demo_status || "unknown"][0]}</span></dd>` : ""}
+      <dt>${p.category === "demo" ? "How to send a demo" : "Contact"}</dt><dd style="white-space:pre-wrap">${p.contact_method ? esc(p.contact_method).replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>') : esc(p.contact_name || "—")}${p.contact_method && p.contact_name ? "<br>" + esc(p.contact_name) : ""}</dd>
       <dt>E-mail</dt><dd>${p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : "—"}</dd>
       <dt>Phone / WhatsApp</dt><dd>${p.phone ? `${esc(p.phone)} · <a target="_blank" href="https://wa.me/${esc(p.phone.replace(/[^0-9]/g, ""))}">WhatsApp</a>` : "—"}</dd>
       <dt>Instagram</dt><dd>${p.instagram ? link(p.instagram, p.instagram.startsWith("http") ? p.instagram : `https://instagram.com/${p.instagram.replace(/^@/, "")}`) : "—"}</dd>
       <dt>Website / RA</dt><dd>${p.website ? link(p.website, p.website.startsWith("http") ? p.website : "https://" + p.website) : "—"}${p.resident_advisor ? " · " + link("Resident Advisor", p.resident_advisor) : ""}</dd>
-      <dt>Reference artists booked</dt><dd>${(p.booked_refs || []).map((r) => `<span class="badge ${refs.has(pNorm(r)) ? "accepted" : ""}" style="margin:0 .2rem .2rem 0">${esc(r)}</span>`).join("") || `<span class="muted">— (add them: it raises the chances)</span>`}</dd>
+      <dt>${p.category === "demo" ? "Reference artists released" : p.category === "podcasts" ? "Reference artists featured" : "Reference artists booked"}</dt><dd>${(p.booked_refs || []).map((r) => `<span class="badge ${refs.has(pNorm(r)) ? "accepted" : ""}" style="margin:0 .2rem .2rem 0">${esc(r)}</span>`).join("") || `<span class="muted">— (add them: it raises the chances)</span>`}</dd>
       ${(p.tags || []).length ? `<dt>Tags</dt><dd>${p.tags.map((t) => `<span class="badge" style="margin-right:.2rem">${esc(t)}</span>`).join("")}</dd>` : ""}
       <dt>With Floriqa</dt><dd>${past.length ? `${past.length} booking request(s) — ${past.filter((b) => ["confirmed", "completed"].includes(b.status)).length} confirmed` : "No booking yet"}</dd>
       ${p.notes ? `<dt>Your notes</dt><dd style="white-space:pre-wrap">${esc(p.notes)}</dd>` : ""}
@@ -337,6 +348,7 @@ function editProspect(p) {
     const row = { name: g("name"), kind: fd.get("kind"), city: g("city"), country: g("country"), contact_name: g("contact_name"), email: g("email")?.toLowerCase() || null,
       phone: g("phone"), instagram: g("instagram"), website: g("website"), resident_advisor: g("resident_advisor"), capacity: fd.get("capacity") ? Number(fd.get("capacity")) : null,
       tags: list("tags"), booked_refs: list("booked_refs"), notes: g("notes"), do_not_contact: !!fd.get("dnc"), updated_at: new Date().toISOString() };
+    row.category = row.kind === "label" ? "demo" : row.kind === "podcast" ? "podcasts" : "venues";
     if (!row.name) return toast("A name is required.", "err");
     const dup = !p.id && prospects.find((x) => pNorm(x.name) === pNorm(row.name) && pNorm(x.city) === pNorm(row.city));
     if (dup && !confirm(`${dup.name} (${dup.city || "—"}) already exists. Add it anyway?`)) return;
@@ -572,7 +584,16 @@ function renderCityBanner(city, list, art) {
 function mountProspectsTab() {
   $("#psArtist").innerHTML = `<option value="">All artists</option><option value="agency">Floriqa (agency)</option>` + (artists || []).map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
   $("#psCountry").addEventListener("change", fillCityList);
-  ["#psSearch", "#psStatus", "#psArtist", "#psKind", "#psCountry", "#psCity", "#psSort"].forEach((s) => $(s).addEventListener("input", () => { pShown = 200; renderProspectStats(); renderProspects(); }));
+  $$("#psCats .ps-cat").forEach((b) => b.onclick = () => {
+    pCat = b.dataset.cat; pShown = 200;
+    $$("#psCats .ps-cat").forEach((x) => x.classList.toggle("on", x === b));
+    $("#psDemo").style.display = pCat === "demo" ? "" : "none";
+    if (pCat !== "demo") $("#psDemo").value = "";
+    $("#psSort").value = pCat === "demo" ? "list" : $("#psSort").value;
+    renderProspectStats(); renderProspects();
+  });
+  sb.rpc("floriqa_list_synced_at").then(({ data }) => { if (data) $("#psSynced").textContent = `Synced with the research documents: ${new Date(data).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`; });
+  ["#psSearch", "#psStatus", "#psArtist", "#psKind", "#psCountry", "#psCity", "#psSort", "#psDemo"].forEach((s) => $(s).addEventListener("input", () => { pShown = 200; renderProspectStats(); renderProspects(); }));
   $("#psNew").onclick = () => editProspect(null);
   $("#psImport").onclick = importProspects;
   $("#psTpl").onclick = editTemplates;
