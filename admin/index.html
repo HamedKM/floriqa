@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex" />
   <title>Admin – Floriqa</title>
   <link rel="icon" href="../images/favicon.ico" />
-  <link rel="stylesheet" href="../assets/floriqa.css?v=1797002046" />
+  <link rel="stylesheet" href="../assets/floriqa.css?v=1797002111" />
   <style>
     .diff td { padding: .4rem .5rem; vertical-align: top; border-bottom: 1px solid rgba(255,255,255,.08); font-size: .88rem; }
     .diff th { text-align: left; font-size: .78rem; color: var(--muted); padding: .3rem .5rem; }
@@ -132,10 +132,10 @@
       </div>
 
       <div data-pane="requests" class="hidden">
-        <div class="toolbar"><select id="rqFilter" style="max-width:240px">
+        <div class="toolbar"><select id="rqFilter" style="width:auto;min-width:280px;max-width:none">
+          <option value="all">All</option>
           <option value="pending_admin">Waiting for my approval</option>
           <option value="awaiting_artists">Waiting for artist approval</option>
-          <option value="all">All</option>
         </select></div>
         <div class="split"><div id="rqList"></div><div id="rqDetail" class="card"><p class="muted">Select a request.</p></div></div>
       </div>
@@ -188,14 +188,14 @@
 
   <script>window.FLQ_BASE = "../";</script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="../assets/config.js?v=1797002046"></script>
-  <script src="../assets/common.js?v=1797002046"></script>
-  <script src="../assets/auth.js?v=1797002046"></script>
-  <script src="../assets/crop.js?v=1797002046"></script>
-  <script src="../assets/rooms.js?v=1797002046"></script>
-  <script src="../assets/contract.js?v=1797002046"></script>
-  <script src="contracts.js?v=1797002046"></script>
-  <script src="prospects.js?v=1797002046"></script>
-  <script src="admin.js?v=1797002046"></script>
+  <script src="../assets/config.js?v=1797002111"></script>
+  <script src="../assets/common.js?v=1797002111"></script>
+  <script src="../assets/auth.js?v=1797002111"></script>
+  <script src="../assets/crop.js?v=1797002111"></script>
+  <script src="../assets/rooms.js?v=1797002111"></script>
+  <script src="../assets/contract.js?v=1797002111"></script>
+  <script src="contracts.js?v=1797002111"></script>
+  <script src="prospects.js?v=1797002111"></script>
+  <script src="admin.js?v=1797002111"></script>
 </body>
 </html>
