@@ -126,7 +126,6 @@ async function mountAlerts(box, b) {
     const v = await visaCheck(bill.nationalities || [], dest);
     if (v) out.push([v.needed ? "err" : v.warn ? "info" : "ok", `🛂 ${flag(v.passport)} ${esc(countryName(v.passport))} passport → ${flag(dest)} ${esc(countryName(dest))}: <b>${esc(v.label)}</b>${v.needed ? " — visa needed (indication only: check with the embassy)" : ""}`]);
   } else if (!bill && b.artist_id) out.push(["info", "🛂 Add the artist's nationalities in Artists → Billing &amp; contract to get the visa check."]);
-  if (b.deal?.dress?.mode === "refused") out.push(["err", `👔 Dress code refused — no contract can be sent. <button class="btn small" data-insert="dress">Insert a polite decline</button>`]);
   const color = { err: "rgba(220,60,80,.12)", info: "rgba(34,58,92,.07)", ok: "rgba(40,160,90,.1)" };
   box.innerHTML = out.map(([k, t]) => `<div style="padding:.5rem .7rem;border-radius:8px;margin-bottom:.4rem;background:${color[k]};font-size:.88rem">${t}</div>`).join("");
   $$("[data-insert]", box).forEach((x) => x.onclick = () => {
@@ -275,7 +274,7 @@ async function mountDeal(box, b, reload) {
       <h4>Promotion, image &amp; rights</h4>
       <div class="row2">${sel("rec_mode", "Recording / broadcast", [["none", "Not allowed"], ["audio", "Audio recording"], ["video", "Video recording"], ["live", "Live stream"]], rec.mode)}${inp("rec_terms", "Recording terms (use, duration…)", rec.terms)}</div>
       <div class="row2">${inp("rec_fee", "Extra fee for the recording (optional)", rec.fee)}${sel("media", "Promoter may film / photograph the artist for promo", [["yes", "Yes"], ["no", "No"]], deal.promoter_media === false ? "no" : "yes")}</div>
-      <div class="row2">${sel("dress_mode", "Mandatory dress code / theme", [["none", "None (artist free)"], ["accepted", "Yes — accepted by the artist"], ["refused", "Yes — refused (blocks the contract)"]], dr.mode)}${inp("dress_desc", "Dress code description", dr.desc, "text", 'placeholder="all white, costume…"')}</div>
+      <div class="row2">${sel("dress_mode", "Mandatory dress code / theme", [["none", "None (artist free)"], ["accepted", "Yes"]], dr.mode === "accepted" ? "accepted" : "none")}${inp("dress_desc", "Dress code description", dr.desc, "text", 'placeholder="all white, costume…"')}</div>
       <div class="row2">${sel("sp_allowed", "Brand / sponsor association", [["no", "Not allowed"], ["yes", "Allowed"]], sp.allowed ? "yes" : "no")}${inp("sp_details", "Brands allowed", sp.details)}</div>
       <div class="row2">${inp("billing_line", "Artist billing on promo material", d.billing_line)}${inp("billing_position", "Billing position on the poster", deal.billing_position, "text", 'placeholder="headliner, co-headliner…"')}</div>
       <div class="row2">${inp("ex_km", "Exclusivity radius (km)", ex.km, "number", 'min="0"')}${inp("ex_days", "Exclusivity days before &amp; after", ex.days, "number", 'min="0"')}</div>
@@ -411,14 +410,12 @@ async function mountContract(box, b, a) {
   const link = c ? `${SITE}contract.html?k=${c.token}` : "";
   const bkInfo = { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email };
   const full = c ? { ...c, booking: bkInfo, artist: a?.name || b.artist_name } : null;
-  const blocked = b.deal?.dress?.mode === "refused";
   const today = new Date(new Date().toDateString());
   const overdue = c && c.status === "completed" && c.deposit_due && new Date(c.deposit_due) < today;
   const money = (n) => FloriqaContract.money(n, c?.data?.fee_currency);
   box.innerHTML = `
     <div class="toolbar"><h3 class="grow">Contract</h3>${c ? `<span class="badge ${CT_STATUS[c.status][1]}">${CT_STATUS[c.status][0]}</span>` : ""}</div>
-    ${!c ? (blocked ? `<p style="color:#c0392b">The dress code was refused in the deal terms: no contract can be prepared.</p>`
-      : `<p class="muted" style="margin:.3rem 0 .8rem">The contract is built from the Deal terms above and the artist's billing. Check the deal terms, then prepare the contract, sign it and send the link to the promoter.</p>
+    ${!c ? (`<p class="muted" style="margin:.3rem 0 .8rem">The contract is built from the Deal terms above and the artist's billing. Check the deal terms, then prepare the contract, sign it and send the link to the promoter.</p>
       <button class="btn primary" id="ctNew">Prepare the contract</button>`)
     : `<p class="muted" style="margin:.3rem 0 .6rem">N° <b>${esc(c.number)}</b> · ${c.lang === "en" ? "English" : "Français"} · fee ${esc(money(c.data.fee_amount))} · contract ${c.commission_pct}% — ${c.commission_pct === 15 ? `agency share paid by the promoter <b>${esc(money(Math.round((+c.data.fee_amount || 0) * 15) / 100))}</b>` : "commission paid by the artist (arranged directly)"}</p>
       <div style="font-size:.88rem;margin-bottom:.6rem;line-height:1.7">
