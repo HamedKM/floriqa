@@ -136,8 +136,8 @@ window.Floriqa.confirmBox = ({ title, text, ok = "Confirm", cancel = "Cancel" },
 });
 
 // ---------- devise d'un booking ----------
-// règle : si l'événement a lieu dans le pays de résidence de l'artiste, tout se négocie dans la devise de ce pays ; sinon en euros.
-// la commission de l'agence est en euros, sauf pour un événement en Tunisie (en TND).
+// règle : tout en TND seulement si tout le monde est en Tunisie (événement en Tunisie ET artiste résidant en Tunisie) ;
+// dès qu'un autre pays est impliqué, tout est en euros (cachet, avance, commission de l'agence).
 (() => {
   const EUR = ["AT","BE","CY","DE","EE","ES","FI","FR","GR","HR","IE","IT","LT","LU","LV","MT","NL","PT","SI","SK","MC","SM","VA","AD","ME","XK"];
   const CUR = { TN: "TND", MA: "MAD", DZ: "DZD", LY: "LYD", EG: "EGP", GB: "GBP", US: "USD", CA: "CAD", CH: "CHF", AE: "AED", SA: "SAR", QA: "QAR", KW: "KWD", BH: "BHD", OM: "OMR", JO: "JOD", LB: "LBP",
@@ -147,8 +147,8 @@ window.Floriqa.confirmBox = ({ title, text, ok = "Confirm", cancel = "Cancel" },
   EUR.forEach((c) => CUR[c] = "€");
   const up = (c) => String(c || "").toUpperCase();
   window.Floriqa.currencyOf = (code) => CUR[up(code)] || "€";
-  window.Floriqa.dealCurrency = (eventCode, residenceCode) => eventCode && up(eventCode) === up(residenceCode || "TN") ? window.Floriqa.currencyOf(eventCode) : "€";
-  window.Floriqa.agencyCurrency = (eventCode) => up(eventCode) === "TN" ? "TND" : "€";
+  window.Floriqa.dealCurrency = (eventCode, residenceCode) => up(eventCode) === "TN" && up(residenceCode || "TN") === "TN" ? "TND" : "€";
+  window.Floriqa.agencyCurrency = (eventCode, residenceCode) => window.Floriqa.dealCurrency(eventCode, residenceCode);
 })();
 
 // ---------- conversation d'un booking : à gauche les échanges avec le promoteur, à droite les notes internes ----------

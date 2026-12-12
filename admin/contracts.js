@@ -221,6 +221,7 @@ async function mountDeal(box, b, reload) {
       <label class="field"><span>B2B with</span><input type="text" data-p="b2b" value="${v(p.b2b)}"></label>
       <button type="button" class="btn small danger" data-prm title="Remove">×</button></div>`;
   const tr = d.travel || {};
+  const home = a?.residence_code || bill.residence_code || "TN";
   const locked = ct && ["completed", "signed"].includes(ct.status);
   box.innerHTML = `
     <details open><summary style="cursor:pointer"><h3 style="display:inline">Deal terms</h3> <span class="muted">— everything adjustable in the contract, pre-filled from the request. <span class="dl-legend">Filled</span></span></summary>
@@ -241,9 +242,8 @@ async function mountDeal(box, b, reload) {
 
       <h4>Fee &amp; payment</h4>
       <div class="row2">${inp("fee_amount", "Net fee", d.fee_amount, "text", 'inputmode="decimal"')}
-        ${sel("fee_currency", "Currency", [...new Set(["€", d.fee_currency || "€", "TND"])].map((x) => [x, x]), d.fee_currency || "€")}</div>
+        <label class="field"><span>Currency (automatic)</span><input type="text" name="fee_currency" value="${v(d.fee_currency)}" readonly class="dl-auto"></label></div>
       <p class="muted dl-hint" id="dlOffer"></p>
-      <div class="row2">${chk("show_eur", "Show the € equivalent (informative)", d.show_eur)}${inp("eur_rate", "Rate: 1 € = …", d.eur_rate, "text", 'inputmode="decimal"')}</div>
       <div class="row2">${inp("deposit_pct", "Deposit (%)", d.deposit_pct, "number", 'min="0" max="100"')}${inp("deposit_days", "Deposit paid within (days of signature)", d.deposit_days, "number", 'min="1"')}</div>
       ${inp("balance_method", "Balance paid", d.balance_method)}
       ${inp("offer_extra", "Extras on top of the fee (optional)", d.offer_extra)}
@@ -293,10 +293,10 @@ async function mountDeal(box, b, reload) {
     ["arrival_minutes", "deposit_pct", "deposit_days", "guests", "passes", "drink_tickets", "meals", "cancel_days", "visa_days"].forEach((k) => o[k] = n(k));
     o.fee_amount = g("fee_amount").replace(/\s/g, "").replace(",", ".");
     o.meal_buyout = o.meal_value;
-    ["show_eur", "international", "visa_needed"].forEach((k) => o[k] = !!fd.get(k));
-    const rate = g("eur_rate").replace(",", ".");
-    if (rate !== d.eur_rate) o.rate_date = new Date().toLocaleDateString("fr-FR");
-    o.eur_rate = rate;
+    ["international", "visa_needed"].forEach((k) => o[k] = !!fd.get(k));
+    // devise automatique : TND seulement si l'événement est en Tunisie et l'artiste réside en Tunisie, sinon €
+    o.fee_currency = Floriqa.dealCurrency(codeOf(o.country) || b.country_code, home);
+    o.show_eur = false; o.eur_rate = "";
     o.transport = { by: g("transport_by"), details: g("transport_details") };
     o.accommodation = { by: g("accommodation_by"), details: g("accommodation_details") };
     o.travel = { by: g("travel_by"), travelers: Number(g("travelers") || 1), class: g("travel_class"), baggage: g("baggage") };
@@ -317,12 +317,12 @@ async function mountDeal(box, b, reload) {
     $("#dlIntl", box).style.display = intl ? "" : "none";
     $("#dlDomestic", box).style.display = intl ? "none" : "";
     const c = read().deal.contract, f = FloriqaContract.feeParts(c);
+    form.fee_currency.value = c.fee_currency;
     $("#dlMoney", box).textContent = f.amount ? `Deposit ${FloriqaContract.money(f.dep, f.cur)} · balance ${FloriqaContract.money(f.rest, f.cur)}` : "";
     $("#dlOffer", box).textContent = d.offer_amount && d.offer_currency !== c.fee_currency ? `The promoter offered ${FloriqaContract.money(d.offer_amount, d.offer_currency)}.` : "";
     paint();
   };
   form.addEventListener("input", sync); form.addEventListener("change", sync); sync();
-  form.fee_currency.addEventListener("change", async () => { const r = await eurRate(form.fee_currency.value); form.eur_rate.value = r ? Math.round(r * 10000) / 10000 : ""; form.show_eur.checked = form.fee_currency.value !== "€"; sync(); });
   $("#dlPreview", box).onclick = () => {
     const { deal: dl } = read(), { contract, ...neg } = dl;
     previewContract({ number: "(draft)", lang: contract.lang, data: { ...contract, deal: neg }, billing: bill, promoter: {}, booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: a?.name || b.artist_name });
@@ -363,7 +363,7 @@ async function prefill(b, a, bill) {
     performances: parsePerformances(b), perf_type: "DJ Set", arrival_minutes: 60,
     fee_amount: conv == null ? "" : String(conv), fee_currency: cur,
     offer_amount: offer.amount, offer_currency: offer.cur,
-    show_eur: cur !== "€", eur_rate: rate ? String(Math.round(rate * 10000) / 10000) : "", rate_date: new Date().toLocaleDateString("fr-FR"),
+    show_eur: false, eur_rate: rate ? String(Math.round(rate * 10000) / 10000) : "", rate_date: new Date().toLocaleDateString("fr-FR"),
     deposit_pct: 50, deposit_days: 7, balance_method: "le jour de la performance, avant le début de celle-ci",
     guests: 2, passes: 2, drink_tickets: 4, meal_buyout: cur === "TND" ? "40 TND" : "", cancel_days: 30,
     international: intl, visa_needed: !!v?.needed, visa_note: v?.needed ? `${countryName(v.passport, "fr")} → ${countryName(dest, "fr")}` : "", visa_days: 45,
