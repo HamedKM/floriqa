@@ -48,12 +48,15 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     const trB = tr.by === "promoter" && tr.mode === "budget" ? num(tr.budget) : 0;
     const accB = acc.by === "promoter" && acc.mode === "budget" ? num(acc.details) : 0;
     const recF = rec.mode && rec.mode !== "none" ? num(rec.fee) : 0;
+    // budget repas (au lieu des repas) : réparti comme le cachet entre avance et solde
+    const mealB = d.meal_mode === "budget" ? Math.round(num(d.meal_value) * (d.meals ?? 1) * 100) / 100 : 0;
+    const mealDep = f.pct >= 100 ? mealB : Math.round(mealB * f.pct) / 100, mealRest = Math.round((mealB - mealDep) * 100) / 100;
     const artist = [[T("Cachet net de l'Artiste", "Artist's net fee"), f.amount], [T("Frais de visa", "Visa fees"), visa], [T("Budget transport", "Transport budget"), trB],
-      [T("Budget hébergement", "Accommodation budget"), accB], [T("Supplément enregistrement", "Recording fee"), recF]].filter((x, i) => i === 0 || x[1]);
-    const extrasAtSign = visa + trB + accB;
-    return { f, cur: f.cur, is15, ag, visa, trB, accB, recF, artist, artistTotal: artist.reduce((a, x) => a + x[1], 0),
+      [T("Budget hébergement", "Accommodation budget"), accB], [T("Budget repas", "Meal budget"), mealB], [T("Supplément enregistrement", "Recording fee"), recF]].filter((x, i) => i === 0 || x[1]);
+    const extrasAtSign = visa + trB + accB + mealDep;
+    return { f, cur: f.cur, is15, ag, visa, trB, accB, recF, mealB, mealDep, mealRest, artist, artistTotal: artist.reduce((a, x) => a + x[1], 0),
       agency: is15 ? [[T("Part de l'Agence (15 % du cachet)", "Agency share (15% of the fee)"), ag]] : [],
-      atSignArtist: f.dep + extrasAtSign + (f.pct >= 100 ? recF : 0), atSign: f.dep + extrasAtSign + ag + (f.pct >= 100 ? recF : 0), later: f.pct >= 100 ? 0 : f.rest + recF, full: f.pct >= 100 };
+      atSignArtist: f.dep + extrasAtSign + (f.pct >= 100 ? recF : 0), atSign: f.dep + extrasAtSign + ag + (f.pct >= 100 ? recF : 0), later: f.pct >= 100 ? 0 : f.rest + recF + mealRest, full: f.pct >= 100 };
   };
   const fmtStamp = (ts, lang) => ts ? new Date(ts).toLocaleString(lang === "en" ? "en-GB" : "fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" }) : "";
 
@@ -192,13 +195,15 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     const whenRest = T(balDays ? `au plus tard ${nTxt(balDays)} jours avant la date de la performance` : "le jour de la performance, avant le début de celle-ci",
       balDays ? `no later than ${nTxt(balDays)} days before the performance date` : "on the day of the performance, before it starts");
     par(T("**Échéancier de paiement et entrée en vigueur**", "**Payment schedule and entry into force**"));
-    const extras = [tot.visa && T("les frais de visa", "the visa fees"), tot.trB && T("le budget transport", "the transport budget"), tot.accB && T("le budget hébergement", "the accommodation budget"), full && tot.recF && T("le supplément d'enregistrement", "the recording fee")].filter(Boolean);
+    const extras = [tot.visa && T("les frais de visa", "the visa fees"), tot.trB && T("le budget transport", "the transport budget"), tot.accB && T("le budget hébergement", "the accommodation budget"), tot.mealDep && (full ? T("le budget repas", "the meal budget") : T(`${f.pct} % du budget repas`, `${f.pct}% of the meal budget`)), full && tot.recF && T("le supplément d'enregistrement", "the recording fee")].filter(Boolean);
     const artistSign = tot.atSignArtist;
+    const laterFr = [tot.mealRest && `le reste du budget repas (${money(tot.mealRest, f.cur)})`, tot.recF && `le supplément d'enregistrement (${money(tot.recF, f.cur)})`].filter(Boolean);
+    const laterEn = [tot.mealRest && `the rest of the meal budget (${money(tot.mealRest, f.cur)})`, tot.recF && `the recording fee (${money(tot.recF, f.cur)})`].filter(Boolean);
     ol([
       T(`**À la signature** : ${full ? "**100 % du cachet**" : `${f.pct} % du cachet`}, soit **${money(f.dep, f.cur)}**${eqIn(f.dep)}${extras.length ? `, plus ${extras.join(", ")} (${money(artistSign - f.dep, f.cur)}), soit **${money(artistSign, f.cur)}**` : ""}, versés directement à l'Artiste${is15 ? ` ; et, en plus, **la totalité de la part de l'Agence (15 % du cachet), soit ${money(agAmt, agCur)}**, versée à la Société MineBeat. Total à verser à la signature : **${money(tot.atSign, f.cur)}**` : ""}.`,
         `**At signature**: ${full ? "**100% of the fee**" : `${f.pct}% of the fee`}, i.e. **${money(f.dep, f.cur)}**${eqIn(f.dep)}${extras.length ? `, plus ${extras.join(", ")} (${money(artistSign - f.dep, f.cur)}), i.e. **${money(artistSign, f.cur)}**` : ""}, paid directly to the Artist${is15 ? `; and, on top, **the full Agency share (15% of the fee), i.e. ${money(agAmt, agCur)}**, paid to Société MineBeat. Total due at signature: **${money(tot.atSign, f.cur)}**` : ""}.`),
-      full ? null : T(`**${whenRest.charAt(0).toUpperCase() + whenRest.slice(1)}** : les ${100 - f.pct} % restants du cachet, soit **${money(f.rest, f.cur)}**${eqIn(f.rest)}${tot.recF ? `, plus le supplément d'enregistrement (${money(tot.recF, f.cur)}), soit **${money(tot.later, f.cur)}**` : ""}, versés directement à l'Artiste.`,
-        `**${whenRest.charAt(0).toUpperCase() + whenRest.slice(1)}**: the remaining ${100 - f.pct}% of the fee, i.e. **${money(f.rest, f.cur)}**${eqIn(f.rest)}${tot.recF ? `, plus the recording fee (${money(tot.recF, f.cur)}), i.e. **${money(tot.later, f.cur)}**` : ""}, paid directly to the Artist.`),
+      full ? null : T(`**${whenRest.charAt(0).toUpperCase() + whenRest.slice(1)}** : les ${100 - f.pct} % restants du cachet, soit **${money(f.rest, f.cur)}**${eqIn(f.rest)}${laterFr.length ? `, plus ${laterFr.join(", ")}, soit **${money(tot.later, f.cur)}**` : ""}, versés directement à l'Artiste.`,
+        `**${whenRest.charAt(0).toUpperCase() + whenRest.slice(1)}**: the remaining ${100 - f.pct}% of the fee, i.e. **${money(f.rest, f.cur)}**${eqIn(f.rest)}${laterEn.length ? `, plus ${laterEn.join(", ")}, i.e. **${money(tot.later, f.cur)}**` : ""}, paid directly to the Artist.`),
     ]);
     par(T(`**Entrée en vigueur.** Le Promoteur reçoit le présent contrat déjà signé par l'Agence. Le contrat n'entre en vigueur que lorsque le Promoteur le renvoie **signé, accompagné en pièce jointe des preuves de paiement** de tout ce qui est dû à la signature${is15 ? " (paiement à l'Artiste et part de l'Agence)" : ""}, **les deux ensemble, le même jour**. Le contrat signé sans preuve de paiement, ou un paiement sans contrat signé, n'active pas le contrat : la date n'est pas réservée et l'Agence peut la proposer à d'autres.`,
       `**Entry into force.** The Promoter receives this contract already signed by the Agency. The contract enters into force only when the Promoter returns it **signed, with the proofs of payment attached** for everything due at signature${is15 ? " (payment to the Artist and Agency share)" : ""}, **both together, on the same day**. A signed contract without proof of payment, or a payment without a signed contract, does not activate the contract: the date is not reserved and the Agency may offer it to others.`));
@@ -312,9 +317,20 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     // ===== Hospitalité =====
     article("Hospitalité", "Hospitality");
     ol([
-      T(`Le Promoteur fournit ${nTxt(d.drink_tickets ?? 10)} tickets de boissons et ${(d.meals ?? 1) > 1 ? `${nTxt(d.meals)} repas chauds` : "au moins un repas chaud"} dès l'arrivée de l'Artiste.${d.hospitality ? ` Précisions : ${d.hospitality}` : ""}`, `The Promoter provides ${nTxt(d.drink_tickets ?? 10)} drink tickets and ${(d.meals ?? 1) > 1 ? `${nTxt(d.meals)} hot meals` : "at least one hot meal"} from the Artist's arrival.${d.hospitality ? ` Details: ${d.hospitality}` : ""}`),
-      T("Cette clause relève uniquement du Promoteur, et non de la direction de l'établissement. L'Artiste est libre d'utiliser ou de distribuer tickets et repas.", "This clause is the sole responsibility of the Promoter, not of the venue management. The Artist may use or give away tickets and meals freely."),
-      T(`À défaut de repas, le Promoteur verse à l'Artiste un dédommagement de ${blank(d.meal_buyout || d.meal_value, "40 TND")} par repas non fourni.`, `If a meal is not provided, the Promoter pays the Artist a buyout of ${blank(d.meal_buyout || d.meal_value, "40 TND")} per meal.`),
+      ...(() => {
+        const mBud = d.meal_mode === "budget", nm = d.meals ?? 1, det = d.hospitality ? T(` Précisions : ${d.hospitality}`, ` Details: ${d.hospitality}`) : "";
+        const mealsFr = nm > 1 ? `${nTxt(nm)} repas chauds` : "un repas chaud", mealsEn = nm > 1 ? `${nTxt(nm)} hot meals` : "one hot meal";
+        if (mBud && tot.mealB) return [
+          T(`Le Promoteur fournit ${nTxt(d.drink_tickets ?? 10)} tickets de boissons dès l'arrivée de l'Artiste.${det}`, `The Promoter provides ${nTxt(d.drink_tickets ?? 10)} drink tickets from the Artist's arrival.${det}`),
+          T(`Comme convenu entre les parties, le Promoteur ne fournit pas de repas : à la place, il verse à l'Artiste un **budget repas** de ${money(num(d.meal_value), f.cur)} par repas pour ${mealsFr.replace(" chauds", "").replace(" chaud", "")}, soit **${money(tot.mealB, f.cur)}**, inclus dans les paiements (voir l'échéancier de paiement). L'Artiste est libre de se restaurer où il le souhaite.`,
+            `As agreed between the parties, the Promoter does not provide meals: instead, it pays the Artist a **meal budget** of ${money(num(d.meal_value), f.cur)} per meal for ${mealsEn.replace(" hot", "")}, i.e. **${money(tot.mealB, f.cur)}**, included in the payments (see the payment schedule). The Artist is free to eat wherever they wish.`),
+          T("Cette clause relève uniquement du Promoteur, et non de la direction de l'établissement. L'Artiste est libre d'utiliser ou de distribuer les tickets.", "This clause is the sole responsibility of the Promoter, not of the venue management. The Artist may use or give away the tickets freely."),
+        ];
+        return [
+          T(`Le Promoteur fournit ${nTxt(d.drink_tickets ?? 10)} tickets de boissons${nm > 0 ? ` et ${mealsFr}` : ""} dès l'arrivée de l'Artiste.${det}`, `The Promoter provides ${nTxt(d.drink_tickets ?? 10)} drink tickets${nm > 0 ? ` and ${mealsEn}` : ""} from the Artist's arrival.${det}`),
+          T(`Cette clause relève uniquement du Promoteur, et non de la direction de l'établissement. L'Artiste est libre d'utiliser ou de distribuer tickets${nm > 0 ? " et repas" : ""}.`, `This clause is the sole responsibility of the Promoter, not of the venue management. The Artist may use or give away tickets${nm > 0 ? " and meals" : ""} freely.`),
+        ];
+      })(),
       d.dressing?.mode === "private" ? T(`Le Promoteur met à la disposition de l'Artiste et de ses accompagnateurs une **loge privée**, réservée à leur seul usage, propre, éclairée, chauffée ou climatisée selon la saison, fermant à clé ou surveillée, à proximité de la scène, dès l'arrivée de l'Artiste et jusqu'à son départ${d.dressing.details ? ` ; elle comprend : ${d.dressing.details}` : ""}.`,
         `The Promoter provides the Artist and their team with a **private dressing room**, for their sole use, clean, lit, heated or air-conditioned as needed, lockable or guarded, close to the stage, from the Artist's arrival until departure${d.dressing.details ? `; it includes: ${d.dressing.details}` : ""}.`)
       : d.dressing?.mode === "shared" ? T(`Le Promoteur met à la disposition de l'Artiste et de ses accompagnateurs une **loge partagée** avec les autres artistes de l'événement, propre, éclairée et sécurisée, à proximité de la scène, avec un espace où l'Artiste peut laisser ses affaires en sécurité${d.dressing.details ? ` ; elle comprend : ${d.dressing.details}` : ""}.`,
@@ -375,7 +391,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       par(T(`**Versé à l'Agence — Société MineBeat** (facture séparée de la Société MineBeat)`, `**Paid to the Agency — Société MineBeat** (separate invoice from Société MineBeat)`));
       B.push({ kv: [...tot.agency.map(([k, v]) => [k, money(v, agCur)]), [T("TOTAL AGENCE", "AGENCY TOTAL"), money(agAmt, agCur)]] });
     }
-    if (num(d.meal_value) && (d.meals ?? 1) > 0) par(T(`En plus, si des repas ne sont pas fournis : ${money(num(d.meal_value), f.cur)} par repas non fourni, versés à l'Artiste.`, `In addition, if meals are not provided: ${money(num(d.meal_value), f.cur)} per meal not provided, paid to the Artist.`));
+    // (repas : soit fournis, soit budget repas inclus dans le total de l'Artiste)
 
     // ===== Signatures =====
     const ag = c.agency_sign, ps = c.promoter_sign;
