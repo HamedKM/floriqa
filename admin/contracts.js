@@ -130,8 +130,8 @@ async function mountAlerts(box, b) {
   const { data: hist } = await sb.rpc("floriqa_promoter_history", { p_email: b.email });
   if (hist) {
     const fl = hist.flag;
-    out.push([fl?.blacklisted ? "err" : "info", `👤 Promoter history: ${hist.total ?? 0} request(s), ${hist.confirmed ?? 0} confirmed, ${hist.cancelled ?? 0} cancelled/unsuccessful${hist.late_deposits ? `, ${hist.late_deposits} late deposit(s)` : ""}${fl?.blacklisted ? " — <b>BLACKLISTED</b>" : ""}${fl?.note ? ` — note: ${esc(fl.note)}` : ""}
-      <button class="btn small" data-flag>${fl ? "Edit note / blacklist" : "Add a note / blacklist"}</button>`]);
+    out.push([fl?.blacklisted ? "err" : "info", `👤 Promoter history: ${hist.total ?? 0} request(s), ${hist.confirmed ?? 0} confirmed, ${hist.cancelled ?? 0} cancelled/unsuccessful${hist.late_deposits ? `, ${hist.late_deposits} late deposit(s)` : ""}${fl?.blacklisted ? " — <b>BLACKLISTED</b>" : ""}${fl?.note ? ` — last note: ${esc(fl.note)}` : ""}
+      <button class="btn small" data-flag>Notes &amp; blacklist</button>`]);
   }
   const color = { err: "rgba(220,60,80,.12)", info: "rgba(34,58,92,.07)", ok: "rgba(40,160,90,.1)" };
   box.innerHTML = out.map(([k, t]) => `<div style="padding:.5rem .7rem;border-radius:8px;margin-bottom:.4rem;background:${color[k]};font-size:.88rem">${t}</div>`).join("");
@@ -143,13 +143,51 @@ async function mountAlerts(box, b) {
     t.focus(); t.scrollIntoView({ block: "center" });
   });
   const fb = $("[data-flag]", box);
-  if (fb) fb.onclick = async () => {
-    const note = prompt("Note about this promoter (visible to Floriqa Agents):", hist.flag?.note || "");
-    if (note === null) return;
-    const black = confirm("Blacklist this promoter?\n\nOK = blacklist · Cancel = just keep the note");
-    const { error } = await sb.from("floriqa_promoter_flags").upsert({ email: b.email.toLowerCase(), note: note.trim() || null, blacklisted: black, updated_by: user.id, updated_at: new Date().toISOString() });
-    if (error) return toast("Error: " + error.message, "err");
-    mountAlerts(box, b);
+  if (fb) fb.onclick = () => promoterBox(b, hist.flag, () => mountAlerts(box, b));
+}
+
+// ---------- fenêtre « Notes & blacklist » d'un promoteur ----------
+async function promoterBox(b, flag, done) {
+  const email = (b.email || "").toLowerCase();
+  const wrap = document.createElement("div");
+  wrap.className = "confirm-overlay";
+  wrap.innerHTML = `<div class="card confirm-box pr-box" role="dialog" aria-modal="true">
+    <h3>${esc(b.promoter || "Promoter")} <span class="muted" style="font-weight:400;font-size:.85rem">${esc(email)}</span></h3>
+    <div class="pr-radio">
+      <label><input type="radio" name="bl" value="0" ${flag?.blacklisted ? "" : "checked"}> <span>✅ Not blacklisted</span></label>
+      <label><input type="radio" name="bl" value="1" ${flag?.blacklisted ? "checked" : ""}> <span>⛔ Blacklisted</span></label>
+    </div>
+    <h4 style="margin:1rem 0 .4rem">Notes history <span class="muted" style="font-weight:400">(visible to Floriqa Agents)</span></h4>
+    <div class="pr-notes"><p class="muted">Loading…</p></div>
+    <label class="field" style="margin-top:.8rem"><span>Add a new note</span><textarea rows="3" placeholder="e.g. Paid the deposit late, very friendly on site…"></textarea></label>
+    <div class="toolbar" style="justify-content:flex-end;margin-top:1rem"><button class="btn" data-no>Close</button><button class="btn primary" data-yes>Save</button></div></div>`;
+  const close = () => { wrap.remove(); document.removeEventListener("keydown", key); };
+  const key = (e) => { if (e.key === "Escape") close(); };
+  wrap.onclick = (e) => { if (e.target === wrap) close(); };
+  $("[data-no]", wrap).onclick = close;
+  document.addEventListener("keydown", key);
+  document.body.appendChild(wrap);
+  const { data: notes } = await sb.from("floriqa_promoter_notes").select("*").eq("email", email).order("created_at", { ascending: false });
+  const label = { blacklist: "⛔ Blacklisted", unblacklist: "✅ Removed from blacklist" };
+  $(".pr-notes", wrap).innerHTML = (notes || []).map((n) => `<div class="pr-note ${n.kind !== "note" ? "pr-" + n.kind : ""}">
+      <div class="muted" style="font-size:.78rem">${new Date(n.created_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}${n.author_name ? " · " + esc(n.author_name) : ""}</div>
+      <div>${n.kind !== "note" ? `<b>${label[n.kind]}</b>${n.note && n.note !== label[n.kind] ? " — " : ""}` : ""}${n.note !== label[n.kind] ? esc(n.note).replace(/\n/g, "<br>") : ""}</div></div>`).join("") || `<p class="muted">No notes yet.</p>`;
+  $("textarea", wrap).focus();
+  $("[data-yes]", wrap).onclick = async () => {
+    const black = $("input[name=bl]:checked", wrap).value === "1";
+    const text = $("textarea", wrap).value.trim();
+    const changed = black !== !!flag?.blacklisted;
+    if (!changed && !text) return close();
+    const name = me?.display_name || user.email;
+    const rows = [];
+    if (changed) rows.push({ email, kind: black ? "blacklist" : "unblacklist", note: text || label[black ? "blacklist" : "unblacklist"], author: user.id, author_name: name });
+    else rows.push({ email, kind: "note", note: text, author: user.id, author_name: name });
+    const { error: e1 } = await sb.from("floriqa_promoter_notes").insert(rows);
+    if (e1) return toast("Error: " + e1.message, "err");
+    const { error: e2 } = await sb.from("floriqa_promoter_flags").upsert({ email, note: text || flag?.note || null, blacklisted: black, updated_by: user.id, updated_at: new Date().toISOString() });
+    if (e2) return toast("Error: " + e2.message, "err");
+    toast(changed ? (black ? "Promoter blacklisted." : "Promoter removed from the blacklist.") : "Note added.");
+    close(); done();
   };
 }
 

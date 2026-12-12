@@ -380,3 +380,13 @@ body.app .pg-stage .btn.primary { background: #fff; color: #1a1f29; }
 .pg-req-row { display: flex; align-items: center; gap: .6rem; padding: .55rem .8rem; border-radius: 10px; border: 1px solid var(--line); margin-bottom: .4rem; cursor: pointer; }
 .pg-req-row:hover { border-color: var(--navy, #243a5e); }
 .pg-req-row.sel { outline: 2px solid var(--navy, #243a5e); }
+
+/* fenêtre Notes & blacklist d'un promoteur */
+.pr-box { max-width: 560px; width: 92vw; max-height: 86vh; overflow: auto; }
+.pr-radio { display: flex; gap: .6rem; margin-top: .9rem; flex-wrap: wrap; }
+.pr-radio label { flex: 1; display: flex; align-items: center; gap: .5rem; padding: .6rem .8rem; border: 1px solid rgba(127,127,127,.35); border-radius: 10px; cursor: pointer; }
+.pr-radio label:has(input:checked) { border-color: currentColor; background: rgba(127,127,127,.12); font-weight: 600; }
+.pr-notes { display: flex; flex-direction: column; gap: .45rem; max-height: 260px; overflow: auto; }
+.pr-note { padding: .5rem .7rem; border-radius: 8px; background: rgba(127,127,127,.1); font-size: .9rem; }
+.pr-note.pr-blacklist { background: rgba(220,60,80,.14); }
+.pr-note.pr-unblacklist { background: rgba(40,160,90,.12); }
