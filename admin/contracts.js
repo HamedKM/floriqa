@@ -199,10 +199,10 @@ async function dealData(b) {
   const base = await prefill(b, a, bill || {});
   const saved = b.deal?.contract || {};
   const d = { ...base, ...saved };
-  ["event", "capacity", "venue", "lineup", "city", "country", "event_dates", "lang", "performances", "perf_type", "arrival_minutes"].forEach((k) => { if (base[k] != null) d[k] = base[k]; });
+  ["event", "capacity", "venue", "lineup", "city", "country", "event_dates", "lang", "international", "performances", "perf_type", "arrival_minutes"].forEach((k) => { if (base[k] != null) d[k] = base[k]; });
   if (d.meals == null) d.meals = 1;
   if (d.meal_value == null) d.meal_value = saved.meal_buyout ?? base.meal_buyout ?? "";
-  if (!d.lang) d.lang = d.international ? "en" : "fr";
+  d.lang = d.international ? "en" : "fr";
   return { d, a, bill: bill || {} };
 }
 async function mountDeal(box, b, reload) {
@@ -233,7 +233,7 @@ async function mountDeal(box, b, reload) {
       <div class="row2">${fix("venue", "Venue", d.venue)}${fix("lineup", "Line-up", d.lineup)}</div>
       <div class="row2">${fix("city", "City", d.city)}${fix("country", "Country", d.country)}</div>
       <div class="row2">${fix("event_dates", "Event date(s)", d.event_dates)}${inp("hold_until", "Hold this date until (option)", b.hold_until, "date")}</div>
-      <div class="row2"><label class="field"><span>Contract language 🔒</span><input type="hidden" name="lang" value="${v(d.lang)}"><input type="text" value="${d.lang === "en" ? "English" : "Français"}" readonly class="dl-fixed" tabindex="-1"></label>${chk("international", "Abroad (outside the artist's country of residence)", d.international)}</div>
+      <div class="row2"><label class="field"><span>Contract language 🔒</span><input type="hidden" name="lang" value="${v(d.lang)}"><input type="text" value="${d.lang === "en" ? "English" : "Français"}" readonly class="dl-fixed" tabindex="-1"></label><label class="field"><span>Abroad (event outside the artist's country of residence) 🔒</span><input type="hidden" name="international" value="${d.international ? "1" : ""}"><input type="text" value="${d.international ? "Yes — event abroad" : "No — event in the artist's country"}" readonly class="dl-fixed" tabindex="-1"></label></div>
 
       <h4>Performance(s)</h4>
       <div id="dlPerfs">${(d.performances?.length ? d.performances : [{}]).map(perfRow).join("")}</div>
@@ -325,7 +325,7 @@ async function mountDeal(box, b, reload) {
     return { deal: { ...negotiated, contract: o }, hold: g("hold_until") || null };
   };
   const sync = () => {
-    const intl = form.international.checked;
+    const intl = !!form.international.value;
     $("#dlIntl", box).style.display = intl ? "" : "none";
     $("#dlDomestic", box).style.display = intl ? "none" : "";
     const c = read().deal.contract, f = FloriqaContract.feeParts(c);
