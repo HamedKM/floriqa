@@ -273,8 +273,8 @@ async function mountDeal(box, b, reload) {
 
       <div id="dlIntl">
         <h4>Visa (event abroad)</h4>
-        <div class="row2">${chk("visa_needed", "Visa needed (adds the visa clause)", d.visa_needed)}${inp("visa_days", "Visa documents sent at least … days before", d.visa_days, "number", 'min="1"')}</div>
-        <div class="row2">${inp("visa_note", "Visa note (e.g. Tunisie → France)", d.visa_note)}<label class="field" id="dlVisaFee"><span>Visa fees paid by the promoter (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="visa_fee" value="${v(d.visa_fee)}" inputmode="decimal"></label></div>
+        <div class="row2">${inp("visa_note", "Route (e.g. Tunisie → France)", d.visa_note)}${chk("visa_needed", "Visa needed (adds the visa clause)", d.visa_needed)}</div>
+        <div class="row2">${inp("visa_days", "Visa documents sent at least … days before", d.visa_days, "number", 'min="1"')}<label class="field" id="dlVisaFee"><span>Visa fees paid by the promoter (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="visa_fee" value="${v(d.visa_fee)}" inputmode="decimal"></label></div>
         <p class="muted dl-hint" id="dlVisaHint">The contract adds: the promoter sends all documents needed for the visa; visa fees come on top of the fee and are paid together with the artist's deposit and the agency invoice.</p>
       </div>
 
@@ -362,7 +362,7 @@ async function mountDeal(box, b, reload) {
     form.agency_share.value = is15 && f.amount ? `15 % × ${FloriqaContract.money(f.amount, c.fee_currency)} = ${FloriqaContract.money(ag, c.fee_currency)}` : "";
     const vf = c.international && c.visa_needed ? +c.visa_fee || 0 : 0;
     form.sign_total.value = is15 && f.amount ? `${FloriqaContract.money(f.dep + ag + vf, c.fee_currency)} (deposit + agency share${vf ? " + visa fees" : ""})` : "";
-    ["visa_days", "visa_note", "visa_fee"].forEach((k) => { const el = form[k]; el.disabled = !c.visa_needed; el.closest(".field").classList.toggle("dl-off", !c.visa_needed); });
+    ["visa_days", "visa_fee"].forEach((k) => { const el = form[k]; el.disabled = !c.visa_needed; el.closest(".field").classList.toggle("dl-off", !c.visa_needed); });
     $("#dlVisaHint", box).style.display = c.visa_needed ? "" : "none";
     {
       const M = (n) => FloriqaContract.money(n, f.cur), i15 = c.commission_pct === 15, ag2 = i15 ? Math.round(f.amount * 15) / 100 : 0, vf2 = c.international && c.visa_needed ? +c.visa_fee || 0 : 0, bd = +c.balance_days || 0;
