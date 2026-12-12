@@ -65,7 +65,7 @@ async function mountBilling(box, a) {
   const nats = (b.nationalities || []).map((c) => countryName(c)).join(", ");
   box.innerHTML = `
     <h3>Billing &amp; contract</h3>
-    <p class="muted" style="margin:.3rem 0 .8rem">Private: only this artist's managers and full-access admins see it. Used in the contracts (the fee is paid to this account), for the fee invoice in the artist's real name, and for the visa check.</p>
+    <p class="muted" style="margin:.3rem 0 .8rem">Private: only this artist's Floriqa Agents and full-access admins see it. Used in the contracts (the fee is paid to this account), for the fee invoice in the artist's real name, and for the visa check.</p>
     ${missing ? `<p style="color:#b5651d;margin-bottom:.6rem">⚠️ Fill in at least the real name and the RIB or IBAN before preparing a contract.</p>` : ""}
     <datalist id="ctyList">${COUNTRIES.map((x) => `<option value="${esc(x.en)}">`).join("")}</datalist>
     <form id="blForm">
@@ -149,7 +149,7 @@ async function mountAlerts(box, b) {
   });
   const fb = $("[data-flag]", box);
   if (fb) fb.onclick = async () => {
-    const note = prompt("Note about this promoter (visible to managers):", hist.flag?.note || "");
+    const note = prompt("Note about this promoter (visible to Floriqa Agents):", hist.flag?.note || "");
     if (note === null) return;
     const black = confirm("Blacklist this promoter?\n\nOK = blacklist · Cancel = just keep the note");
     const { error } = await sb.from("floriqa_promoter_flags").upsert({ email: b.email.toLowerCase(), note: note.trim() || null, blacklisted: black, updated_by: user.id, updated_at: new Date().toISOString() });

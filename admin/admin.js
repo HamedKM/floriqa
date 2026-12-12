@@ -30,7 +30,7 @@ async function boot() {
   const { data: m } = await sb.rpc("floriqa_staff_me");
   if (!m || (!m.is_super && !m.is_manager)) return show("denied");
   me = { ...m, display_name: m.name, user_id: user.id };
-  $("#who").textContent = `${m.name}${m.is_super ? "" : " · manager"}`;
+  $("#who").textContent = `${m.name}${m.is_super ? "" : " · Floriqa Agent"}`;
   $("#adminUrl").textContent = SITE + "admin/";
   document.body.classList.toggle("is-super", m.is_super);
   $$("[data-super]").forEach((el) => el.classList.toggle("hidden", !m.is_super));
@@ -91,9 +91,9 @@ $("#bkRefresh").addEventListener("click", async () => { await loadBookings(); if
 
 const KIND = {
   promoter: ["Promoter", "", ""],
-  manager: ["Manager", "sent to the promoter", "border-left:3px solid #d3ecf7"],
+  manager: ["Floriqa Agent", "sent to the promoter", "border-left:3px solid #d3ecf7"],
   artist: ["Artist note", "the promoter never sees it", "border-left:3px solid #f9e6b3;background:rgba(249,230,179,.08)"],
-  note: ["Internal note", "artists, team and managers only", "border-left:3px solid #c9b6ff;background:rgba(201,182,255,.08)"],
+  note: ["Internal note", "artists, team and Floriqa Agents only", "border-left:3px solid #c9b6ff;background:rgba(201,182,255,.08)"],
 };
 const mailState = (m) => m.author_kind === "promoter" ? "received by e-mail" :
   m.email_status === "sent" ? "e-mail sent ✓" : m.email_status === "failed" ? "e-mail failed" : m.email_status === "pending" ? "e-mail pending" : "";
@@ -106,7 +106,7 @@ async function showBooking(id) {
   const yn = (v, d) => (v ? `Yes${d ? " — " + esc(d) : ""}` : "No");
   const rows = [
     ["Received", fmtDate(b.created_at)], ["Artist", esc(b.artist_name)],
-    ["Managers", managersOf(b.artist_id).length ? managersOf(b.artist_id).map(esc).join(", ") : `<span style="color:#ffb3ba">none — assign one in the artist's profile</span>`],
+    ["Floriqa Agents", managersOf(b.artist_id).length ? managersOf(b.artist_id).map(esc).join(", ") : `<span style="color:#ffb3ba">none — assign one in the artist's profile</span>`],
     ["Organisation", esc(b.organization)], ["Promoter", esc(b.promoter)],
     ["Phone", `<a href="tel:${esc(b.phone)}">${esc(b.phone)}</a>`], ["E-mail", esc(b.email)],
     ["Event", esc(b.event)], ["Capacity", esc(b.capacity || "—")], ["Venue", esc(b.venue)], ["Date(s)", esc(b.dates)], ["Line-up", esc(b.lineup)],
@@ -143,7 +143,7 @@ async function showBooking(id) {
         <span class="grow"></span>
         ${nego && pkLink ? `<button class="btn small" type="button" id="insertPk">Insert press-kit link</button>` : ""}
       </div>
-      ${nego ? "" : `<p class="muted">${b.artist_id ? `Only this artist's managers answer the promoter${me.is_super ? ` (add <b>${MGMT}</b> to the artist to negotiate yourself)` : ""}.` : "Link an artist below to answer the promoter."} You can leave internal notes.</p>`}
+      ${nego ? "" : `<p class="muted">${b.artist_id ? `Only this artist's Floriqa Agents answer the promoter${me.is_super ? ` (add <b>${MGMT}</b> to the artist to negotiate yourself)` : ""}.` : "Link an artist below to answer the promoter."} You can leave internal notes.</p>`}
     </form>
     <hr class="sep">
     ${b.artist_id && nego ? `<div id="dlBox"></div><hr class="sep">` : ""}
@@ -175,7 +175,7 @@ async function showBooking(id) {
       ok: "Send to the promoter",
     } : {
       title: "🔒 Private internal note",
-      text: "You are sending a private message only to the artist, their team and the managers. <b>The promoter will never see it.</b>",
+      text: "You are sending a private message only to the artist, their team and the Floriqa Agents. <b>The promoter will never see it.</b>",
       ok: "Add internal note",
     }, body);
     if (!ok) return;
@@ -219,7 +219,7 @@ async function loadArtists() {
     <div class="list-item ${a.id === arSel ? "sel" : ""}" data-id="${a.id}">
       <div style="display:flex;gap:.7rem;align-items:center">
         ${(a.card_url || a.photo_url) ? `<img class="thumb" src="${esc(media(a.card_url || a.photo_url))}" alt="">` : `<div class="thumb"></div>`}
-        <div><b>${esc(a.name)}</b><div class="muted">${esc(a.tagline || "")}${a.floriqa_contacts?.length ? "" : " · no contact"}${managersOf(a.id).length ? "" : " · no manager"}</div></div>
+        <div><b>${esc(a.name)}</b><div class="muted">${esc(a.tagline || "")}${a.floriqa_contacts?.length ? "" : " · no contact"}${managersOf(a.id).length ? "" : " · no Floriqa Agent"}</div></div>
       </div>
       ${a.published ? "" : `<span class="badge">Hidden</span>`}
     </div>`).join("");
@@ -284,12 +284,12 @@ function artistForm(a) {
     </form>
     ${isNew ? "" : `
     <hr class="sep">
-    <h3>Managers</h3>
+    <h3>Floriqa Agents</h3>
     <p class="muted" style="margin:.3rem 0 .8rem">They see this artist's bookings, answer the promoter, edit this page, approve page requests and get the e-mail alerts.</p>
     ${me.is_super ? `<div id="mgPick" style="display:flex;flex-wrap:wrap;gap:.4rem 1.2rem">${managers.map((m) => `
       <label style="display:flex;gap:.4rem;align-items:center"><input type="checkbox" value="${esc(m.email)}" ${managersOf(a.id).includes(m.email) ? "checked" : ""}>
-        <span>${esc(m.display_name || m.email)} <span class="muted">${esc(m.email)}</span></span></label>`).join("") || `<span class="muted">No manager address yet — create one in the Admins tab.</span>`}</div>
-      ${managers.length ? `<button class="btn small" id="mgSave" style="margin-top:.6rem">Save managers</button>` : ""}`
+        <span>${esc(m.display_name || m.email)} <span class="muted">${esc(m.email)}</span></span></label>`).join("") || `<span class="muted">No Floriqa Agent address yet — create one in the Admins tab.</span>`}</div>
+      ${managers.length ? `<button class="btn small" id="mgSave" style="margin-top:.6rem">Save Floriqa Agents</button>` : ""}`
     : `<p>${managersOf(a.id).map(esc).join(", ") || "—"}</p>`}
     <hr class="sep">
     <div id="blBox"></div>
@@ -400,7 +400,7 @@ function artistForm(a) {
     const add = want.filter((x) => !have.includes(x)), del = have.filter((x) => !want.includes(x));
     if (del.length) { const { error } = await sb.from("floriqa_artist_managers").delete().eq("artist_id", a.id).in("manager_email", del); if (error) return toast("Error: " + error.message, "err"); }
     if (add.length) { const { error } = await sb.from("floriqa_artist_managers").insert(add.map((m) => ({ artist_id: a.id, manager_email: m }))); if (error) return toast("Error: " + error.message, "err"); }
-    toast("Managers saved."); await loadManagers(); loadArtists();
+    toast("Floriqa Agents saved."); await loadManagers(); loadArtists();
   };
   $("#ctForm").onsubmit = async (e) => {
     e.preventDefault();
@@ -754,10 +754,10 @@ function renderManagers() {
           <label class="field"><span>New password (leave empty to keep it)</span><input type="password" name="pw" minlength="8" autocomplete="new-password"></label>
           <label class="field"><span>Confirm new password</span><input type="password" name="pw2" minlength="8" autocomplete="new-password"></label>
         </div>
-        <p class="muted" style="margin-bottom:.6rem">Changing the password signs out whoever is using this address. Give the new password to the new manager.</p>
+        <p class="muted" style="margin-bottom:.6rem">Changing the password signs out whoever is using this address. Give the new password to the new Floriqa Agent.</p>
         <button class="btn primary" type="submit">Save</button>
       </form>
-    </div>`).join("") || `<p class="muted">No manager address yet.</p>`;
+    </div>`).join("") || `<p class="muted">No Floriqa Agent address yet.</p>`;
   $$("#mgList [data-mg]").forEach((row) => {
     const email = row.dataset.mg, form = $("[data-form]", row);
     $("[data-edit]", row).onclick = () => form.classList.toggle("hidden");

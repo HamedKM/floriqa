@@ -352,7 +352,7 @@ async function loadSettings() {
     const chosen = a.edit_approval === "selected" ? (a.edit_approvers || []) : (members || []).map((m) => m.email);
     return `<div class="card" data-team="${a.id}">
       <h3 style="margin-bottom:.3rem">${esc(a.name)} — my team</h3>
-      <p class="muted" style="margin-bottom:.8rem">Your manager, assistant or anyone who works with you. They can follow your bookings and request changes to your page (with your confirmation if you choose so below). They don't get access to your rooms.</p>
+      <p class="muted" style="margin-bottom:.8rem">Your own manager, assistant or anyone from your personal team (not your Floriqa Agent, who is already with you). They can follow your bookings and request changes to your page (with your confirmation if you choose so below). They don't get access to your rooms.</p>
       ${team.map((c) => `<div class="file-row" data-tid="${c.id}" style="display:flex;align-items:center;gap:.6rem;padding:.55rem .8rem;margin-bottom:.4rem"><span class="grow"><b>${esc(c.name || c.email)}</b>${c.name ? ` <span class="muted">${esc(c.email)}</span>` : ""}</span><button type="button" class="btn small danger" data-tdel>Remove</button></div>`).join("") || `<p class="muted" style="margin-bottom:.6rem">No team member yet.</p>`}
       <form class="toolbar" data-tadd style="margin-top:.6rem;margin-bottom:0">
         <input type="text" name="name" placeholder="Name" maxlength="80" style="max-width:200px">

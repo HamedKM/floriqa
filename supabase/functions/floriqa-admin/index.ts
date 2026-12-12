@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
   const { data: me } = await db.auth.getUser(jwt);
   if (!me?.user) return json({ error: "Not signed in." }, 401);
   const { data: sup } = await db.from("floriqa_members").select("user_id").eq("user_id", me.user.id).eq("role", "admin").maybeSingle();
-  if (!sup) return json({ error: "Only full-access admins can manage manager addresses." }, 403);
+  if (!sup) return json({ error: "Only full-access admins can manage Floriqa Agent addresses." }, 403);
 
   let b: any = {};
   try { b = await req.json(); } catch { return json({ error: "bad json" }, 400); }
