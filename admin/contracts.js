@@ -237,7 +237,7 @@ async function mountDeal(box, b, reload) {
       <div id="dlPerfs">${(d.performances?.length ? d.performances : [{}]).map(perfRow).join("")}</div>
       <button type="button" class="btn small" id="dlPerfAdd">+ Add a performance</button>
       <div class="row2">${inp("perf_type", "Type of performance", d.perf_type)}${inp("arrival_minutes", "Artist present before the set (minutes)", d.arrival_minutes, "number", 'min="0"')}</div>
-      <div class="row2">${inp("soundcheck", "Soundcheck", deal.soundcheck)}${inp("curfew", "Curfew (forced end time)", deal.curfew)}</div>
+      ${inp("soundcheck", "Soundcheck", deal.soundcheck)}
 
       <h4>Fee &amp; payment</h4>
       <div class="row2">${inp("fee_amount", "Net fee", d.fee_amount, "text", 'inputmode="decimal"')}
@@ -306,7 +306,7 @@ async function mountDeal(box, b, reload) {
       promoter_media: g("media") !== "no",
       dress: { mode: g("dress_mode"), desc: g("dress_desc") },
       sponsor: { allowed: g("sp_allowed") === "yes", details: g("sp_details") },
-      billing_position: g("billing_position"), soundcheck: g("soundcheck"), curfew: g("curfew"),
+      billing_position: g("billing_position"), soundcheck: g("soundcheck"),
       exclusivity: { km: g("ex_km"), days: g("ex_days") },
     };
     delete o.deal;

@@ -116,7 +116,6 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       kv.push([T("Date de la performance", "Performance date"), x.date], [T("Horaires", "Set time"), x.time], [T("Durée", "Duration"), x.duration], ["B2B", x.b2b || T("Non", "No")]);
     }
     if (deal.soundcheck) kv.push(["Soundcheck", deal.soundcheck]);
-    if (deal.curfew) kv.push([T("Heure de fin imposée", "Curfew"), deal.curfew]);
     kv.push([T("Présence avant la performance", "Arrival before the set"), d.arrival_minutes ? T(`au moins ${d.arrival_minutes} minutes`, `at least ${d.arrival_minutes} minutes`) : ""],
       [T("Responsable de l'Artiste le jour J", "Artist liaison on the day"), [p.contact_name, p.contact_phone].filter(Boolean).join(" — ")]);
     B.push({ kv });
