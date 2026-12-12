@@ -431,7 +431,7 @@ body.app .pg-stage .btn.primary { background: #fff; color: #1a1f29; }
 @media (max-width: 760px) { .msg-addnote { opacity: 1; } .msg-thread { padding: 0; background: none; } }
 
 /* conversation d'un booking : promoteur (3/4) | trait | notes internes (1/4) */
-.cv-split { display: grid; grid-template-columns: 3fr 1fr; gap: 0; align-items: start; }
+.cv-split { display: grid; grid-template-columns: 2fr 1fr; gap: 0; align-items: start; }
 .cv-split h3 { margin: 0 0 .7rem; font-size: 1.05rem; }
 .cv-ext { padding-right: 1.2rem; display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
 .cv-int { padding-left: 1.2rem; border-left: 1px solid rgba(127,127,127,.35); display: flex; flex-direction: column; gap: .5rem; min-width: 0; align-self: stretch; }
