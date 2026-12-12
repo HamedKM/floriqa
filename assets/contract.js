@@ -89,7 +89,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       [T("Avance", "Deposit"), `${f.pct} % — ${money(f.dep, f.cur)}${eq(f.dep)} ${T(`sous ${depDays} jours après signature`, `within ${depDays} days of signature`)}`],
       [T("Solde", "Balance"), `${money(f.rest, f.cur)}${eq(f.rest)} — ${T(d.balance_method || "le jour de la performance, avant le début de celle-ci", d.balance_method_en || "on the day of the performance, before it starts")}`],
       [T("Voyage et hébergement", "Travel & accommodation"), intl
-        ? (d.travel?.by === "artist" ? T("Vols à la charge de l'Artiste", "Flights paid by the Artist") : T("Vols et transferts à la charge du Promoteur", "Flights and transfers paid by the Promoter")) + " · " + (d.accommodation?.by === "promoter" ? T("Hébergement : Promoteur", "Accommodation: Promoter") : T("Hébergement : Artiste", "Accommodation: Artist"))
+        ? (d.travel?.by === "artist" ? T("Vols à la charge de l'Artiste", "Flights paid by the Artist") : d.travel?.mode === "budget" ? T(`Budget vols versé par le Promoteur${d.travel.budget ? ` (${money(+d.travel.budget, f.cur)})` : ""}, transferts à sa charge`, `Flight budget paid by the Promoter${d.travel.budget ? ` (${money(+d.travel.budget, f.cur)})` : ""}, transfers paid by the Promoter`) : T("Billets d'avion et transferts à la charge du Promoteur", "Flight tickets and transfers paid by the Promoter")) + " · " + (d.accommodation?.by === "promoter" ? T("Hébergement : Promoteur", "Accommodation: Promoter") : T("Hébergement : Artiste", "Accommodation: Artist"))
         : [d.transport?.by === "promoter" ? T("Transport : Promoteur", "Transport: Promoter") : T("Transport : Artiste", "Transport: Artist"), d.accommodation?.by === "promoter" ? T("Hébergement : Promoteur", "Accommodation: Promoter") : T("Hébergement : Artiste", "Accommodation: Artist")].join(" · ")],
     ] });
     if (eq(f.amount)) par(T(`Les montants en euros sont donnés à titre purement informatif, au taux du ${d.rate_date || "jour de l'établissement du contrat"}. **Seul le montant en ${f.cur}, devise dans laquelle l'Artiste est payé, est dû.**`,
@@ -252,6 +252,11 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       article("Voyage et hébergement", "Travel and accommodation");
       ol(tr.by === "artist" ? [
         T("Les vols de l'Artiste sont à sa charge.", "The Artist's flights are borne by the Artist."),
+        accTxt(),
+      ] : tr.mode === "budget" ? [
+        T(`Le Promoteur verse à l'Artiste un budget vols de **${tr.budget ? money(+tr.budget, f.cur) : "____"}** pour ${nTxt(tr.travelers ?? 1)} personne(s), au plus tard avec le paiement dû à la signature. L'Artiste achète lui-même ses billets.`,
+          `The Promoter pays the Artist a flight budget of **${tr.budget ? money(+tr.budget, f.cur) : "____"}** for ${nTxt(tr.travelers ?? 1)} person(s), no later than with the payment due at signature. The Artist buys the tickets.`),
+        T("Le Promoteur prend en charge tous les transferts (aéroport, hôtel, lieu de l'événement) avec un chauffeur, à l'arrivée comme au départ.", "The Promoter provides all transfers (airport, hotel, venue) with a driver, on arrival and departure."),
         accTxt(),
       ] : [
         T(`Le Promoteur prend en charge les billets d'avion aller-retour pour ${nTxt(tr.travelers ?? 1)} personne(s), en classe ${blank(tr.class, "économique")}, avec ${blank(tr.baggage, "un bagage en soute par personne pour le matériel")}. Les billets sont réservés en accord avec l'Agence et envoyés au moins 14 jours avant le départ.`,

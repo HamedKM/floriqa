@@ -265,8 +265,9 @@ async function mountDeal(box, b, reload) {
 
       <div id="dlIntl">
         <h4>Abroad</h4>
-        <div class="row2">${sel("travel_by", "Flights paid by", [["promoter", "The promoter"], ["artist", "The artist"]], tr.by === "artist" ? "artist" : "promoter")}${inp("travelers", "Travellers", tr.travelers ?? 1, "number", 'min="1"')}</div>
-        <div class="row2">${inp("travel_class", "Class", tr.class || "économique")}${inp("baggage", "Baggage", tr.baggage, "text", 'placeholder="one checked bag per person for equipment"')}</div>
+        <div class="row2">${sel("travel_mode", "Flights", [["artist", "Paid by the artist"], ["budget", "Promoter — gives a budget, the artist buys the tickets"], ["tickets", "Promoter — buys the tickets and sends them"]], tr.by === "artist" ? "artist" : tr.mode === "budget" ? "budget" : "tickets")}
+          <label class="field"><span>Flight budget (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="travel_budget" value="${v(tr.budget)}" inputmode="decimal" placeholder="e.g. 400"></label></div>
+        <div class="row3">${inp("travelers", "Travellers", tr.travelers ?? 1, "number", 'min="1"')}${inp("travel_class", "Class", tr.class || "économique")}${inp("baggage", "Baggage", tr.baggage, "text", 'placeholder="one checked bag per person for equipment"')}</div>
         <div class="row2">${chk("visa_needed", "Visa needed (adds the visa clause)", d.visa_needed)}${inp("visa_days", "Visa documents sent at least … days before", d.visa_days, "number", 'min="1"')}</div>
         <div class="row2">${inp("visa_note", "Visa note (e.g. Tunisie → France)", d.visa_note)}<label class="field" id="dlVisaFee"><span>Visa fees paid by the promoter (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="visa_fee" value="${v(d.visa_fee)}" inputmode="decimal"></label></div>
         <p class="muted dl-hint" id="dlVisaHint">The contract adds: the promoter sends all documents needed for the visa; visa fees come on top of the fee and are paid together with the artist's deposit and the agency invoice.</p>
@@ -313,7 +314,9 @@ async function mountDeal(box, b, reload) {
     o.transport = { by: g("transport_by"), details: g("transport_details") };
     const am = g("acc_mode");
     o.accommodation = am === "artist" ? { by: "artist" } : { by: "promoter", mode: am, details: am === "budget" ? g("accommodation_details").replace(/[^\d.,]/g, "").replace(",", ".") : g("accommodation_details") };
-    o.travel = { by: g("travel_by"), travelers: Number(g("travelers") || 1), class: g("travel_class"), baggage: g("baggage") };
+    const tm = g("travel_mode");
+    o.travel = tm === "artist" ? { by: "artist" } : { by: "promoter", mode: tm, travelers: Number(g("travelers") || 1),
+      ...(tm === "budget" ? { budget: g("travel_budget").replace(/[^\d.,]/g, "").replace(",", ".") } : { class: g("travel_class"), baggage: g("baggage") }) };
     o.performances = $$(".ct-perf", form).map((r) => Object.fromEntries($$("[data-p]", r).map((i) => [i.dataset.p, i.value.trim()]))).filter((p) => p.date || p.time);
     const negotiated = {
       recording: { mode: g("rec_mode"), terms: g("rec_terms"), fee: g("rec_fee") },
@@ -339,6 +342,9 @@ async function mountDeal(box, b, reload) {
     lock(form.dress_desc, form.dress_mode.value === "none");
     lock(form.rec_terms, form.rec_mode.value === "none"); lock(form.rec_fee, form.rec_mode.value === "none");
     lock(form.sp_details, form.sp_allowed.value !== "yes");
+    const tm = form.travel_mode.value;
+    lock(form.travel_budget, tm !== "budget"); lock(form.travelers, tm === "artist");
+    lock(form.travel_class, tm !== "tickets"); lock(form.baggage, tm !== "tickets");
     const am = form.acc_mode.value;
     lock(form.accommodation_details, am === "artist");
     $("#dlAccLbl", box).innerHTML = am === "budget" ? `Accommodation budget (<b class="dl-cur">${esc(c.fee_currency)}</b>)` : am === "booking" ? "Request (hotel, rooms, nights…)" : "Accommodation details";
