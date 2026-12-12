@@ -514,3 +514,7 @@ body.app:not(.light) .dl-form input[type=date] { background: rgba(0,0,0,.35); co
 .dl-radio { align-items: center; }
 .dl-radio input { margin-top: 0; }
 #dlMoney { line-height: 1.6; }
+.dl-means-f { margin-bottom: .9rem; }
+.dl-means-f > span { display: block; font-size: .85rem; opacity: .8; margin-bottom: .35rem; }
+.dl-means { display: flex; flex-wrap: wrap; gap: .5rem; }
+.dl-means .dl-mean { margin: 0; padding: .45rem .75rem; }

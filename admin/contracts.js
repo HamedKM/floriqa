@@ -201,6 +201,9 @@ async function dealData(b) {
   const d = { ...base, ...saved };
   ["event", "capacity", "venue", "lineup", "city", "country", "event_dates", "lang", "international", "performances", "perf_type", "arrival_minutes"].forEach((k) => { if (base[k] != null) d[k] = base[k]; });
   if (d.meals == null) d.meals = 1;
+  if (!saved.travel) d.travel = d.international ? { by: "promoter", mode: "tickets", means: ["plane"], travelers: 1, class: "économique", baggage: "" }
+    : d.transport?.by === "promoter" ? { by: "promoter", mode: "tickets", means: ["car"], travelers: 1 } : { by: "artist" };
+  if (d.travel.by === "promoter" && !d.travel.means) d.travel.means = d.international ? ["plane"] : ["car"];
   if (d.meal_value == null) d.meal_value = saved.meal_buyout ?? base.meal_buyout ?? "";
   d.lang = d.international ? "en" : "fr";
   return { d, a, bill: bill || {} };
@@ -259,15 +262,17 @@ async function mountDeal(box, b, reload) {
       <div class="row3">${inp("guests", "Guest list (people)", d.guests, "number", 'min="0"')}${inp("passes", "Team passes", d.passes, "number", 'min="0"')}${inp("drink_tickets", "Free drink tokens", d.drink_tickets, "number", 'min="0"')}</div>
       <div class="row2">${inp("meals", "Number of meals", d.meals, "number", 'min="0"')}<label class="field"><span>Value of each meal if not provided (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="meal_value" value="${v(String(d.meal_value ?? "").replace(/[^\d.,]/g, ""))}" inputmode="decimal"></label></div>
       ${inp("hospitality", "Hospitality details (optional)", d.hospitality)}
-      <div id="dlDomestic" class="row2">${by("transport", "Transport", d.transport)}${inp("transport_details", "Transport details", d.transport?.details)}</div>
+
+      <h4>Travel &amp; accommodation</h4>
+      <div class="row2">${sel("travel_mode", "Transport", [["artist", "Paid by the artist"], ["budget", "Promoter — gives a budget, the artist books"], ["tickets", "Promoter — books and sends the tickets"]], tr.by === "artist" ? "artist" : tr.mode === "budget" ? "budget" : "tickets")}
+        <label class="field"><span>Transport budget (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="travel_budget" value="${v(tr.budget)}" inputmode="decimal" placeholder="e.g. 400"></label></div>
+      <div class="field dl-means-f"><span>Means of transport accepted</span><div class="dl-means">${[["plane", "✈️ Plane"], ["train", "🚆 Train"], ["car", "🚗 Car"], ["bus", "🚌 Bus"], ["boat", "⛴️ Boat"]].map(([k, t]) => `<label class="dl-chk dl-mean"><input type="checkbox" name="means" value="${k}" ${(tr.means || []).includes(k) ? "checked" : ""}> <span>${t}</span></label>`).join("")}</div></div>
+      <div class="row3">${inp("travelers", "Travellers", tr.travelers ?? 1, "number", 'min="1"')}${inp("travel_class", "Class (plane / train)", tr.class || "économique")}${inp("baggage", "Baggage (plane)", tr.baggage, "text", 'placeholder="one checked bag per person for equipment"')}</div>
       <div class="row2">${sel("acc_mode", "Accommodation", [["artist", "Paid by the artist"], ["budget", "Promoter — provides a budget"], ["booking", "Promoter — books a specific request"]], d.accommodation?.by !== "promoter" ? "artist" : d.accommodation?.mode === "budget" ? "budget" : "booking")}
         <label class="field"><span id="dlAccLbl">Accommodation details</span><input type="text" name="accommodation_details" value="${v(d.accommodation?.details)}"></label></div>
 
       <div id="dlIntl">
-        <h4>Abroad</h4>
-        <div class="row2">${sel("travel_mode", "Flights", [["artist", "Paid by the artist"], ["budget", "Promoter — gives a budget, the artist buys the tickets"], ["tickets", "Promoter — buys the tickets and sends them"]], tr.by === "artist" ? "artist" : tr.mode === "budget" ? "budget" : "tickets")}
-          <label class="field"><span>Flight budget (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="travel_budget" value="${v(tr.budget)}" inputmode="decimal" placeholder="e.g. 400"></label></div>
-        <div class="row3">${inp("travelers", "Travellers", tr.travelers ?? 1, "number", 'min="1"')}${inp("travel_class", "Class", tr.class || "économique")}${inp("baggage", "Baggage", tr.baggage, "text", 'placeholder="one checked bag per person for equipment"')}</div>
+        <h4>Visa (event abroad)</h4>
         <div class="row2">${chk("visa_needed", "Visa needed (adds the visa clause)", d.visa_needed)}${inp("visa_days", "Visa documents sent at least … days before", d.visa_days, "number", 'min="1"')}</div>
         <div class="row2">${inp("visa_note", "Visa note (e.g. Tunisie → France)", d.visa_note)}<label class="field" id="dlVisaFee"><span>Visa fees paid by the promoter (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="visa_fee" value="${v(d.visa_fee)}" inputmode="decimal"></label></div>
         <p class="muted dl-hint" id="dlVisaHint">The contract adds: the promoter sends all documents needed for the visa; visa fees come on top of the fee and are paid together with the artist's deposit and the agency invoice.</p>
@@ -311,12 +316,13 @@ async function mountDeal(box, b, reload) {
     const bd = +o.balance_days || 0;
     o.balance_method = bd ? `au plus tard ${bd} jour${bd > 1 ? "s" : ""} avant la date de la performance` : "le jour de la performance, avant le début de celle-ci";
     o.balance_method_en = bd ? `no later than ${bd} day${bd > 1 ? "s" : ""} before the performance date` : "on the day of the performance, before it starts";
-    o.transport = { by: g("transport_by"), details: g("transport_details") };
     const am = g("acc_mode");
     o.accommodation = am === "artist" ? { by: "artist" } : { by: "promoter", mode: am, details: am === "budget" ? g("accommodation_details").replace(/[^\d.,]/g, "").replace(",", ".") : g("accommodation_details") };
     const tm = g("travel_mode");
-    o.travel = tm === "artist" ? { by: "artist" } : { by: "promoter", mode: tm, travelers: Number(g("travelers") || 1),
-      ...(tm === "budget" ? { budget: g("travel_budget").replace(/[^\d.,]/g, "").replace(",", ".") } : { class: g("travel_class"), baggage: g("baggage") }) };
+    const means = fd.getAll("means");
+    o.travel = tm === "artist" ? { by: "artist" } : { by: "promoter", mode: tm, means, travelers: Number(g("travelers") || 1),
+      ...(tm === "budget" ? { budget: g("travel_budget").replace(/[^\d.,]/g, "").replace(",", ".") } : { class: g("travel_class"), baggage: means.includes("plane") ? g("baggage") : "" }) };
+    o.transport = { by: o.travel.by };
     o.performances = $$(".ct-perf", form).map((r) => Object.fromEntries($$("[data-p]", r).map((i) => [i.dataset.p, i.value.trim()]))).filter((p) => p.date || p.time);
     const negotiated = {
       recording: { mode: g("rec_mode"), terms: g("rec_terms"), fee: g("rec_fee") },
@@ -332,7 +338,6 @@ async function mountDeal(box, b, reload) {
   const sync = () => {
     const intl = !!form.international.value;
     $("#dlIntl", box).style.display = intl ? "" : "none";
-    $("#dlDomestic", box).style.display = intl ? "none" : "";
     const c = read().deal.contract, f = FloriqaContract.feeParts(c);
     form.fee_currency.value = c.fee_currency;
     $$(".dl-cur", form).forEach((x) => x.textContent = c.fee_currency);
@@ -344,7 +349,9 @@ async function mountDeal(box, b, reload) {
     lock(form.sp_details, form.sp_allowed.value !== "yes");
     const tm = form.travel_mode.value;
     lock(form.travel_budget, tm !== "budget"); lock(form.travelers, tm === "artist");
-    lock(form.travel_class, tm !== "tickets"); lock(form.baggage, tm !== "tickets");
+    const ms = $$("[name=means]:checked", form).map((x) => x.value);
+    lock(form.travel_class, tm !== "tickets" || !ms.some((m) => m === "plane" || m === "train")); lock(form.baggage, tm !== "tickets" || !ms.includes("plane"));
+    $$("[name=means]", form).forEach((x) => { x.disabled = tm === "artist"; x.closest(".dl-chk").classList.toggle("dl-off", tm === "artist"); });
     const am = form.acc_mode.value;
     lock(form.accommodation_details, am === "artist");
     $("#dlAccLbl", box).innerHTML = am === "budget" ? `Accommodation budget (<b class="dl-cur">${esc(c.fee_currency)}</b>)` : am === "booking" ? "Request (hotel, rooms, nights…)" : "Accommodation details";
@@ -355,7 +362,7 @@ async function mountDeal(box, b, reload) {
     form.agency_share.value = is15 && f.amount ? `15 % × ${FloriqaContract.money(f.amount, c.fee_currency)} = ${FloriqaContract.money(ag, c.fee_currency)}` : "";
     const vf = c.international && c.visa_needed ? +c.visa_fee || 0 : 0;
     form.sign_total.value = is15 && f.amount ? `${FloriqaContract.money(f.dep + ag + vf, c.fee_currency)} (deposit + agency share${vf ? " + visa fees" : ""})` : "";
-    $("#dlVisaFee", box).style.visibility = c.visa_needed ? "" : "hidden";
+    ["visa_days", "visa_note", "visa_fee"].forEach((k) => { const el = form[k]; el.disabled = !c.visa_needed; el.closest(".field").classList.toggle("dl-off", !c.visa_needed); });
     $("#dlVisaHint", box).style.display = c.visa_needed ? "" : "none";
     {
       const M = (n) => FloriqaContract.money(n, f.cur), i15 = c.commission_pct === 15, ag2 = i15 ? Math.round(f.amount * 15) / 100 : 0, vf2 = c.international && c.visa_needed ? +c.visa_fee || 0 : 0, bd = +c.balance_days || 0;
