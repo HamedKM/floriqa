@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Press kit – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797086811" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797086914" />
   <style>
     .pk-sec { margin-top: 1.5rem; padding: 1.2rem; }
     .pk-sec h2 { font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 1rem; }
@@ -31,8 +31,8 @@
 <body>
   <main class="page" id="content"><div class="glass soon">Loading…</div></main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797086811"></script>
-  <script src="assets/common.js?v=1797086811"></script>
+  <script src="assets/config.js?v=1797086914"></script>
+  <script src="assets/common.js?v=1797086914"></script>
   <script>
     const { esc, media, buildChrome, fmtSize, cfg } = Floriqa;
     buildChrome({});
@@ -47,11 +47,10 @@
 
     (async () => {
       if (!/^[a-f0-9]{64}$/.test(key)) return fail();
-      // un lien par booking : il ne marche que pendant le contrat ; ensuite -> page de booking de l'artiste
+      // un lien par booking : il ne marche que pendant le contrat ; ensuite -> page de tous les artistes
       const { data: pk } = await sb.rpc("floriqa_pk_open", { p_token: key });
       if (!pk || pk.state !== "active") {
-        const to = pk?.name ? `affair.html?artist=${encodeURIComponent(pk.name)}` : "artists.html";
-        location.replace(to); return;
+        location.replace("artists.html"); return;
       }
       const { data: a } = await sb.from("floriqa_artists")
         .select("*, floriqa_tracks(title,audio_url,sort), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort)")

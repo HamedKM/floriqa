@@ -466,7 +466,7 @@ function openPresskit(id) {
     <div class="toolbar"><h3 class="grow">${esc(a.name)} — press kit</h3></div>
     ${reqHtml}
     <h3 style="font-size:1rem">🔒 Promoters' links</h3>
-    <p class="muted" style="margin:.3rem 0 .8rem">Each promoter gets their own link, made from their booking (Bookings tab → “Insert press-kit link”). A link works only while the booking is valid and stops by itself the day after the event, at noon (Tunis time) — it follows date changes, and stops at once if the booking is cancelled. An expired link sends the visitor to the artist's booking form.</p>
+    <p class="muted" style="margin:.3rem 0 .8rem">Each promoter gets their own link, made from their booking (Bookings tab → “Insert press-kit link”). A link works only while the booking is valid and stops by itself the day after the event, at noon (Tunis time) — it follows date changes, and stops at once if the booking is cancelled. An expired link sends the visitor to the page of all Floriqa artists.</p>
     ${pk ? `
       <div id="pkLinks" style="margin-bottom:.8rem"><p class="muted">Loading links…</p></div>
       <div class="toolbar"><span class="badge ${pk.enabled ? "accepted" : "declined"}">${pk.enabled ? "Press kit on" : "Press kit off"}</span>
