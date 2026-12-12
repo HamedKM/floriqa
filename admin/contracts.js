@@ -431,7 +431,7 @@ async function prefill(b, a, bill) {
     offer_amount: offer.amount, offer_currency: offer.cur,
     show_eur: false, eur_rate: rate ? String(Math.round(rate * 10000) / 10000) : "", rate_date: new Date().toLocaleDateString("fr-FR"),
     deposit_pct: 50, deposit_days: 7, balance_method: "le jour de la performance, avant le début de celle-ci",
-    guests: 2, passes: 2, drink_tickets: 4, meal_buyout: cur === "TND" ? "40 TND" : "", cancel_days: 30,
+    guests: 2, passes: 2, drink_tickets: 4, meal_buyout: cur === "TND" ? "40 TND" : "", cancel_days: 10,
     international: intl, visa_needed: !!v?.needed, visa_note: v?.needed ? `${countryName(v.passport, "fr")} → ${countryName(dest, "fr")}` : "", visa_days: 45,
     travel: { by: "promoter", travelers: 1, class: "économique", baggage: "" },
     transport: { by: b.transport ? "promoter" : "artist", details: b.transport_details || "" },

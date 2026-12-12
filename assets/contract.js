@@ -90,6 +90,10 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     const article = (fr, en) => { art += 1; h(`Article ${art}${T(" : ", ": ")}${T(fr, en)}`); return art; };
     const promoterName = p.kind === "person" ? blank(p.full_name) : blank(p.company);
     const full = f.pct >= 100; // l'artiste demande 100 % à la signature : plus de deuxième tranche
+    // seuil d'annulation (jours) et délai de remboursement = moitié du seuil, 5 jours minimum
+    const cdays = full ? (d.cancel_days ?? 10) : (+d.balance_days || 0);
+    const rDays = Math.max(5, Math.ceil(cdays / 2));
+    const rFr = `sous ${nTxt(rDays)} jours`, rEn = `within ${nTxt(rDays)} days`;
     const DEP = full ? T("le paiement versé à la signature", "the payment made at signature") : T("l'avance", "the deposit");
     const Dep = DEP.charAt(0).toUpperCase() + DEP.slice(1);
 
@@ -216,12 +220,12 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     ol([
       // seuil d'annulation = échéance du solde (nombre de jours choisi pour le solde) ; avec 100 % d'avance : délai d'annulation choisi
       ...((() => {
-        const cd = full ? (d.cancel_days ?? 30) : (+d.balance_days || 0);
+        const cd = cdays;
         const before = cd ? T(`Plus de ${nTxt(cd)} jours avant la performance`, `More than ${nTxt(cd)} days before the performance`) : T("Avant le jour de la performance", "Before the day of the performance");
         const after = cd ? T(`${nTxt(cd).charAt(0).toUpperCase() + nTxt(cd).slice(1)} jours ou moins avant la performance`, `${nTxt(cd).charAt(0).toUpperCase() + nTxt(cd).slice(1)} days or less before the performance`) : T("Le jour de la performance", "On the day of the performance");
         return [
-          full ? T(`${before} : l'Artiste conserve 50 % du cachet${is15 ? " et l'Agence conserve sa part" : ""} ; les 50 % restants sont remboursés au Promoteur sous 14 jours. Une nouvelle date peut être convenue à l'amiable aux mêmes conditions.`,
-              `${before}: the Artist keeps 50% of the fee${is15 ? " and the Agency keeps its share" : ""}; the remaining 50% is refunded to the Promoter within 14 days. A new date may be agreed amicably on the same terms.`)
+          full ? T(`${before} : l'Artiste conserve 50 % du cachet${is15 ? " et l'Agence conserve sa part" : ""} ; les 50 % restants sont remboursés au Promoteur ${rFr}. Une nouvelle date peut être convenue à l'amiable aux mêmes conditions.`,
+              `${before}: the Artist keeps 50% of the fee${is15 ? " and the Agency keeps its share" : ""}; the remaining 50% is refunded to the Promoter ${rEn}. A new date may be agreed amicably on the same terms.`)
             : T(`${before} : l'avance (${f.pct} % du cachet) est conservée par l'Artiste${is15 ? " et l'Agence conserve sa part" : ""} ; une nouvelle date peut être convenue à l'amiable aux mêmes conditions.`, `${before}: the deposit (${f.pct}% of the fee) is kept by the Artist${is15 ? " and the Agency keeps its share" : ""}; a new date may be agreed amicably on the same terms.`),
           T(`${after} : le Promoteur est redevable de la totalité du cachet${is15 ? " et l'Agence conserve sa part" : ""} ; aucune somme versée n'est remboursée.`, `${after}: the Promoter owes the full fee${is15 ? " and the Agency keeps its share" : ""}; no sum paid is refunded.`),
         ];
@@ -229,7 +233,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     ]);
     par(T("**Maladie de l'Artiste**", "**Artist's illness**"));
     ol([
-      T(`L'Artiste prévient le Promoteur au plus vite. Toutes les sommes versées à la signature${is15 ? ", part de l'Agence comprise," : ""} sont remboursées intégralement sous 14 jours, sans pénalité, sauf si une nouvelle date est convenue aux mêmes conditions (avec une « Mise à jour du contrat »), auquel cas elles sont conservées pour cette date.`, `The Artist informs the Promoter as soon as possible. All sums paid at signature${is15 ? ", Agency share included," : ""} are fully refunded within 14 days, without penalty, unless a new date is agreed on the same terms (by a "Contract update"), in which case they are kept for that date.`),
+      T(`L'Artiste prévient le Promoteur au plus vite. Toutes les sommes versées à la signature${is15 ? ", part de l'Agence comprise," : ""} sont remboursées intégralement ${rFr}, sans pénalité, sauf si une nouvelle date est convenue aux mêmes conditions (avec une « Mise à jour du contrat »), auquel cas elles sont conservées pour cette date.`, `The Artist informs the Promoter as soon as possible. All sums paid at signature${is15 ? ", Agency share included," : ""} are fully refunded ${rEn}, without penalty, unless a new date is agreed on the same terms (by a "Contract update"), in which case they are kept for that date.`),
     ]);
     par(T("**Force majeure**", "**Force majeure**"));
     ol([
@@ -320,8 +324,8 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       article("Visa, autorisations et taxes", "Visa, permits and taxes");
       ol([
         T("Le Promoteur obtient et prend en charge toutes les autorisations nécessaires au séjour et à la performance de l'Artiste et de ses accompagnateurs (visas, permis de travail, autorisations locales).", "The Promoter obtains and pays for all permits needed for the stay and performance of the Artist and their team (visas, work permits, local authorisations)."),
-        d.visa_needed ? T(`Un visa est nécessaire pour l'Artiste${d.visa_note ? ` (${d.visa_note})` : ""}. Le Promoteur envoie la lettre d'invitation et tous les documents demandés au plus tard ${d.visa_days ?? 45} jours avant la performance. Si l'Artiste n'obtient pas son visa, **toutes les sommes versées à l'Artiste sont remboursées à 100 %** au Promoteur sous 14 jours.`,
-          `A visa is required for the Artist${d.visa_note ? ` (${d.visa_note})` : ""}. The Promoter sends the invitation letter and all required documents no later than ${d.visa_days ?? 45} days before the performance. If the Artist does not obtain the visa, **all sums paid to the Artist are refunded 100%** to the Promoter within 14 days.`) : null,
+        d.visa_needed ? T(`Un visa est nécessaire pour l'Artiste${d.visa_note ? ` (${d.visa_note})` : ""}. Le Promoteur envoie la lettre d'invitation et tous les documents demandés au plus tard ${d.visa_days ?? 45} jours avant la performance. Si l'Artiste n'obtient pas son visa, **toutes les sommes versées à l'Artiste sont remboursées à 100 %** au Promoteur ${rFr}.`,
+          `A visa is required for the Artist${d.visa_note ? ` (${d.visa_note})` : ""}. The Promoter sends the invitation letter and all required documents no later than ${d.visa_days ?? 45} days before the performance. If the Artist does not obtain the visa, **all sums paid to the Artist are refunded 100%** to the Promoter ${rEn}.`) : null,
         d.visa_needed ? T(`Les frais de visa${visaFee ? `, soit **${money(visaFee, f.cur)}**,` : ""} s'ajoutent au cachet et sont à la charge du Promoteur. Ils sont payés **à la signature, en même temps que ${full ? "le cachet" : "l'avance de l'Artiste"}${is15 ? " et la part de l'Agence" : ""}**.`,
           `Visa fees${visaFee ? `, i.e. **${money(visaFee, f.cur)}**,` : ""} come on top of the fee and are paid by the Promoter. They are paid **at signature, together with ${full ? "the fee" : "the Artist's deposit"}${is15 ? " and the Agency share" : ""}**.`) : null,
         T(`L'impôt des non-résidents, les taxes locales sur les artistes, la TVA, les cotisations sociales et les assurances sont à la charge du Promoteur, l'Artiste résidant en ${blank(b.residence_country, "Tunisie")}.`, `Non-resident tax, local artist taxes, VAT, social contributions and insurance are borne by the Promoter, the Artist being resident in ${blank(b.residence_country, "Tunisia")}.`),
