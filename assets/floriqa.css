@@ -309,3 +309,12 @@ body.app.light .navbar { background: rgba(244, 246, 249, .82); border-bottom: 1p
 .ps-cat:focus { outline: none; }
 .ps-cat:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 #account > .card + .card, #teamRules > .card { margin-top: 0; margin-bottom: 1.2rem; }
+
+.room-link { margin-top: .7rem; padding: .8rem 1rem; border-radius: 10px; background: rgba(0,0,0,.18); }
+body.app.light .room-link { background: rgba(255,255,255,.55); }
+.st-bar { height: 10px; border-radius: 6px; background: rgba(26,31,41,.1); overflow: hidden; margin: .4rem 0 .2rem; }
+.st-bar i { display: block; height: 100%; background: var(--navy, #243a5e); border-radius: 6px; }
+.st-bar.warn i { background: #d18a1a; } .st-bar.crit i { background: #c0392b; }
+.st-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.st-table td, .st-table th { padding: .35rem .4rem; border-bottom: 1px solid var(--line); text-align: left; }
+.st-table td:last-child, .st-table th:last-child { text-align: right; white-space: nowrap; }

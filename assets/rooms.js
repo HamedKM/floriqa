@@ -9,7 +9,7 @@
   const AUDIO = /\.(mp3|wav|aiff?|flac|m4a|ogg|aac)$/i;
   const DAW = /\.(als|alp|logicx|flp|ptx|rpp|cpr|song|bwproject|zip|rar|7z)$/i;
   const kindOf = (n) => (AUDIO.test(n) ? "audio" : DAW.test(n) ? "daw" : "other");
-  const KIND = { audio: "🎧 Audio", daw: "🎛️ Project", other: "📎 File" };
+  const KIND = { audio: "🎧 Audio", daw: "🎛️ Project", other: "📎 File", link: "🔗 Link" };
 
   // ctx: { user, myEmail(), myName(), defaultArtists() }
   window.Floriqa.mountRooms = function (ctx) {
@@ -76,10 +76,18 @@ async function openRoom(id) {
     <h3 style="margin-bottom:.6rem">Files</h3>
     <div class="drop" id="drop"><b>Drop files here</b> or click to choose<br><span class="muted">Audio, zipped DAW projects (Ableton, Logic, FL…), PDFs · 50 MB max per file</span>
       <input type="file" id="fileInput" multiple hidden><div class="progress hidden" id="prog"><i></i></div></div>
+    <div class="room-link">
+      <p class="muted" style="margin:0 0 .5rem">Bigger than 50 MB? Upload it for free on <a href="https://www.swisstransfer.com" target="_blank" rel="noopener">SwissTransfer</a> (up to 50 GB, link valid up to 30 days) and paste the link here.</p>
+      <form id="linkForm" class="toolbar" style="margin:0">
+        <input type="text" name="name" placeholder="Name (e.g. Track v3 stems)" required maxlength="160" style="max-width:260px">
+        <input type="url" name="url" placeholder="https://www.swisstransfer.com/d/…" required class="grow">
+        <button class="btn" type="submit">Add link</button>
+      </form>
+    </div>
     <div id="files" style="margin-top:.8rem">${(files || []).map((f) => `
       <div class="file-row" data-id="${f.id}">
-        <div><b>${esc(f.name)}</b> <span class="muted">· ${KIND[f.kind]} · ${fmtSize(f.size_bytes)} · ${esc(f.author_name || "")} · ${fmtDate(f.created_at)}</span></div>
-        <div class="actions"><button class="btn small" data-dl>Download</button>${f.uploaded_by === user.id || owner ? `<button class="btn small danger" data-del>×</button>` : ""}</div>
+        <div><b>${esc(f.name)}</b> <span class="muted">· ${KIND[f.kind] || KIND.other}${f.url ? "" : " · " + fmtSize(f.size_bytes)} · ${esc(f.author_name || "")} · ${fmtDate(f.created_at)}</span></div>
+        <div class="actions">${f.url ? `<a class="btn small" href="${esc(f.url)}" target="_blank" rel="noopener">Open link ↗</a>` : `<button class="btn small" data-dl>Download</button>`}${f.uploaded_by === user.id || owner ? `<button class="btn small danger" data-del>×</button>` : ""}</div>
         ${f.kind === "audio" ? `<audio controls preload="none" data-path="${esc(f.storage_path)}"></audio>` : ""}
       </div>`).join("") || `<p class="muted">No files yet.</p>`}</div>
     <hr class="sep">
@@ -97,7 +105,7 @@ async function openRoom(id) {
   if (owner) {
     $("#delRoom").onclick = async () => {
       if (!confirm(`Delete "${r.title}" with all its files and messages? This cannot be undone.`)) return;
-      const paths = (files || []).map((f) => f.storage_path);
+      const paths = (files || []).map((f) => f.storage_path).filter(Boolean);
       if (paths.length) await sb.storage.from(ROOM_BUCKET).remove(paths);
       const { error } = await sb.from("floriqa_rooms").delete().eq("id", id);
       if (error) return toast("Error: " + error.message, "err");
@@ -142,14 +150,14 @@ async function openRoom(id) {
   }));
   $$("#files .file-row").forEach((row) => {
     const f = files.find((x) => x.id === row.dataset.id);
-    $("[data-dl]", row).onclick = async () => {
+    if ($("[data-dl]", row)) $("[data-dl]", row).onclick = async () => {
       const { data } = await sb.storage.from(ROOM_BUCKET).createSignedUrl(f.storage_path, 600, { download: f.name });
       if (data) location.href = data.signedUrl;
     };
     const d = $("[data-del]", row);
     if (d) d.onclick = async () => {
       if (!confirm(`Delete "${f.name}"?`)) return;
-      await sb.storage.from(ROOM_BUCKET).remove([f.storage_path]);
+      if (f.storage_path) await sb.storage.from(ROOM_BUCKET).remove([f.storage_path]);
       await sb.from("floriqa_room_files").delete().eq("id", f.id); openRoom(id);
     };
   });
@@ -162,6 +170,14 @@ async function openRoom(id) {
     openRoom(id);
   };
 
+  $("#linkForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const url = e.target.url.value.trim();
+    if (!/^https?:\/\//i.test(url)) return toast("Paste a full link starting with https://", "err");
+    const { error } = await sb.from("floriqa_room_files").insert({ room_id: id, name: e.target.name.value.trim(), kind: "link", url, uploaded_by: user.id, author_name: myName() });
+    if (error) return toast("Error: " + error.message, "err");
+    toast("Link added."); openRoom(id);
+  };
   const drop = $("#drop"), input = $("#fileInput");
   drop.onclick = () => input.click();
   drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
@@ -169,7 +185,7 @@ async function openRoom(id) {
   drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); upload([...e.dataTransfer.files]); };
   input.onchange = () => upload([...input.files]);
   async function upload(list) {
-    const ok = list.filter((f) => f.size <= MAX || (toast(`"${f.name}" is larger than 50 MB.`, "err"), false));
+    const ok = list.filter((f) => f.size <= MAX || (toast(`"${f.name}" is larger than 50 MB — upload it on SwissTransfer and add the link below.`, "err"), false));
     if (!ok.length) return;
     $("#prog").classList.remove("hidden");
     let done = 0;

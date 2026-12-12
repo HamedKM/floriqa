@@ -42,6 +42,7 @@ async function boot() {
   if (m.is_super) loadAdmins();
   mountProspectsTab(); loadProspects();
   accountSettings($("#account"), { name: m.name, email: user.email, redirect: location.origin + location.pathname, fixedEmail: m.is_manager });
+  loadStorage();
   const qs = new URLSearchParams(location.search);
   if (qs.get("b")) showBooking(qs.get("b"));
   if (qs.get("p")) { $('.tab[data-tab="database"]').click(); pSel = qs.get("p"); }
@@ -819,3 +820,27 @@ async function loadAdmins() {
 }
 
 boot();
+
+
+// =============== STORAGE (Settings) ===============
+const BUCKET_LABEL = { "floriqa-public": "Floriqa · artist pages (photos, tracks, videos)", "floriqa-room": "Floriqa · rooms", "floriqa-presskit": "Floriqa · press kits", "floriqa-contracts": "Floriqa · contracts", "egoshot-sounds": "EgoShot · sounds", "theme-thumbnails": "Paradisme · images" };
+const mb = (b) => b >= 1073741824 ? (b / 1073741824).toFixed(2) + " GB" : (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + " MB";
+async function loadStorage() {
+  let box = $("#storageBox");
+  if (!box) { box = document.createElement("div"); box.id = "storageBox"; box.className = "card"; box.style.marginTop = "1.2rem"; $("#account").appendChild(box); }
+  box.innerHTML = `<h3>Storage</h3><p class="muted">Loading…</p>`;
+  const { data: u, error } = await sb.rpc("floriqa_storage_usage");
+  if (error) { box.innerHTML = `<h3>Storage</h3><p class="muted">Not available for this account.</p>`; return; }
+  const bar = (used, lim) => { const p = Math.min(100, used / lim * 100); return `<div class="st-bar ${p > 90 ? "crit" : p > 70 ? "warn" : ""}"><i style="width:${Math.max(p, 1)}%"></i></div>`; };
+  const pct = (a, b) => Math.round(a / b * 100);
+  box.innerHTML = `
+    <div class="toolbar" style="margin-bottom:.4rem"><h3 class="grow">Storage</h3><button class="btn small" id="stRefresh">Refresh</button></div>
+    <p class="muted" style="margin-bottom:1rem">Free Supabase plan, shared by Floriqa, EgoShot and Paradisme. Files above 50 MB can't be uploaded: use SwissTransfer links in rooms.</p>
+    <div style="margin-bottom:1rem"><b>Files</b> — ${mb(u.storage_bytes)} of ${mb(u.storage_limit)} (${pct(u.storage_bytes, u.storage_limit)} %) · ${mb(Math.max(0, u.storage_limit - u.storage_bytes))} left${bar(u.storage_bytes, u.storage_limit)}</div>
+    <div style="margin-bottom:1.2rem"><b>Database</b> — ${mb(u.db_bytes)} of ${mb(u.db_limit)} (${pct(u.db_bytes, u.db_limit)} %)${bar(u.db_bytes, u.db_limit)}</div>
+    <h4 style="margin-bottom:.4rem">By space</h4>
+    <table class="st-table"><tr><th>Space</th><th>Files</th><th>Size</th></tr>${(u.buckets || []).map((b) => `<tr><td>${esc(BUCKET_LABEL[b.bucket] || b.bucket)}</td><td>${b.files}</td><td>${mb(b.bytes)}</td></tr>`).join("")}</table>
+    ${(u.largest || []).length ? `<h4 style="margin:1.2rem 0 .4rem">Largest Floriqa files</h4>
+    <table class="st-table">${u.largest.map((f) => `<tr><td>${esc((f.name || "").split("/").pop().replace(/^[0-9a-f-]{36}-|^\d{10,}-/, ""))} <span class="muted">· ${esc(BUCKET_LABEL[f.bucket] || f.bucket)}</span></td><td>${mb(f.bytes || 0)}</td></tr>`).join("")}</table>` : ""}`;
+  $("#stRefresh").onclick = loadStorage;
+}
