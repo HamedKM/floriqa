@@ -169,7 +169,7 @@ async function openBooking(id) {
       </div>
       <form id="noteForm" class="msg-col msg-note">
         <label class="field"><span>🔒 Note to your Floriqa Agent <i class="muted">(the promoter never sees it)</i></span>
-          <div class="msg-about muted" id="noteAbout">General note — or click a message to add a note on it.</div>
+          <div class="msg-about muted" id="noteAbout" hidden></div>
           <textarea name="body" placeholder="e.g. OK for the date, but I'd rather play after midnight…"></textarea></label>
         <button class="btn primary" type="submit">Send note</button>
       </form>
@@ -188,7 +188,8 @@ async function openBooking(id) {
     $$(".msg-pick").forEach((x) => x.classList.toggle("picked", x === el && about !== el.dataset.mid));
     about = el && about !== el.dataset.mid ? el.dataset.mid : null;
     const m = about && (msgs || []).find((x) => x.id === about);
-    $("#noteAbout").innerHTML = m ? `Note on the message from <b>${esc(m.author_name || "")}</b>: <i>“${esc(m.body.slice(0, 90))}${m.body.length > 90 ? "…" : ""}”</i> <a href="#" id="aboutClear">× general note</a>` : "General note — or click a message to add a note on it.";
+    $("#noteAbout").innerHTML = m ? `Note on the message from <b>${esc(m.author_name || "")}</b>: <i>“${esc(m.body.slice(0, 90))}${m.body.length > 90 ? "…" : ""}”</i> <a href="#" id="aboutClear">× cancel</a>` : "";
+    $("#noteAbout").hidden = !m;
     if ($("#aboutClear")) $("#aboutClear").onclick = (ev) => { ev.preventDefault(); pick($(`.msg-pick[data-mid="${about}"]`)); };
     if (m) { const t = $("#noteForm textarea"); t.focus({ preventScroll: true }); if (innerWidth <= 760) $("#noteForm").scrollIntoView({ behavior: "smooth", block: "center" }); }
   };
