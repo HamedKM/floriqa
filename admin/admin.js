@@ -39,6 +39,7 @@ async function boot() {
   await loadArtists();
   await loadBookings();
   loadRequests();
+  loadPkRequests();
   if (m.is_super) loadAdmins();
   mountProspectsTab(); loadProspects();
   accountSettings($("#account"), { name: m.name, email: user.email, redirect: location.origin + location.pathname, fixedEmail: m.is_manager });
@@ -401,14 +402,22 @@ function artistForm(a) {
 
 
 // =============== PRESSKIT (onglet) ===============
-let pkSel = null;
+let pkSel = null, pkReqs = [];
+async function loadPkRequests() {
+  const { data } = await sb.from("floriqa_presskit_requests").select("*").order("created_at", { ascending: false }).limit(200);
+  pkReqs = data || [];
+  $("#nPk").textContent = pkReqs.filter((r) => r.status === "pending_admin").length || "";
+  renderPresskitList();
+  if (pkSel && $('[data-pane="presskit"]:not(.hidden)')) openPresskit(pkSel);
+}
 function renderPresskitList() {
   const q = ($("#pkSearch")?.value || "").trim().toLowerCase();
   $("#pkList").innerHTML = artists.filter((a) => !q || a.name.toLowerCase().includes(q)).map((a) => `
     <div class="list-item ${a.id === pkSel ? "sel" : ""}" data-id="${a.id}">
       <div style="display:flex;gap:.7rem;align-items:center">
         ${(a.card_url || a.photo_url) ? `<img class="thumb" src="${esc(media(a.card_url || a.photo_url))}" alt="">` : `<div class="thumb"></div>`}
-        <div><b>${esc(a.name)}</b><div class="muted">${(a.floriqa_presskit_files || []).length} file(s)${a.floriqa_presskits ? (a.floriqa_presskits.enabled === false ? " · link off" : " · link on") : " · no link yet"}</div></div></div></div>`).join("") || `<p class="muted">No artist.</p>`;
+        <div><b>${esc(a.name)}</b><div class="muted">${(a.floriqa_presskit_files || []).length} file(s)${a.floriqa_presskits ? (a.floriqa_presskits.enabled === false ? " · link off" : " · link on") : " · no link yet"}</div></div></div>
+      ${pkReqs.filter((r) => r.artist_id === a.id && r.status === "pending_admin").length ? `<span class="badge in_progress">${pkReqs.filter((r) => r.artist_id === a.id && r.status === "pending_admin").length}</span>` : ""}</div>`).join("") || `<p class="muted">No artist.</p>`;
   $$("#pkList .list-item").forEach((el) => el.onclick = () => openPresskit(el.dataset.id));
 }
 $("#pkSearch").addEventListener("input", renderPresskitList);
@@ -420,8 +429,39 @@ function openPresskit(id) {
   const pkFolders = (a.floriqa_presskit_folders || []).sort((x, y) => x.sort - y.sort || x.name.localeCompare(y.name));
   const pkLink = pk ? `${SITE}presskit.html?k=${pk.token}` : "";
   const pkRefresh = async () => { await loadArtists(); openPresskit(id); };
+  const wirePkRequests = () => {
+    signThumbs($("#pkDetail"));
+    $$("#pkDetail [data-pkdl]").forEach((b) => b.onclick = async () => { const { data } = await sb.storage.from(PK).createSignedUrl(b.dataset.pkdl, 600, { download: b.dataset.name }); if (data) location.href = data.signedUrl; });
+    $$("#pkDetail [data-pkr]").forEach((d) => {
+      const r = pkReqs.find((x) => x.id === d.dataset.pkr);
+      const decide = async (ok) => {
+        if (!ok && !confirm("Reject this request? The proposed files will be deleted.")) return;
+        const { data, error } = await sb.rpc("floriqa_pk_decide", { p_id: r.id, p_approve: ok, p_note: $("[data-pknote]", d).value.trim() || null });
+        if (error) return toast("Error: " + error.message, "err");
+        if (data?.length) await sb.storage.from(PK).remove(data);
+        toast(ok ? "Approved — the press kit is updated." : "Request rejected.");
+        await loadArtists(); await loadPkRequests(); openPresskit(id);
+      };
+      if ($("[data-pkok]", d)) { $("[data-pkok]", d).onclick = () => decide(true); $("[data-pkno]", d).onclick = () => decide(false); }
+    });
+  };
+  const myReqs = pkReqs.filter((r) => r.artist_id === id).slice(0, 8);
+  const reqHtml = `<h3 style="font-size:1rem;margin-bottom:.5rem">Change requests from the artist</h3>
+    ${myReqs.map((r) => `<details class="pk-folder" ${r.status === "pending_admin" ? "open" : ""} data-pkr="${r.id}">
+      <summary><span class="grow"><b>${r.add_files.length ? `+${r.add_files.length} file(s)` : ""}${r.add_files.length && r.removed.length ? " · " : ""}${r.removed.length ? `−${r.removed.length} file(s)` : ""}</b>
+        <span class="muted">· ${fmtDate(r.created_at)} · ${esc(r.requested_email || "")}</span></span><span class="badge ${RCLASS[r.status]}">${RSTATUS[r.status]}</span></summary>
+      ${r.note ? `<p style="margin:.2rem 0 .6rem">“${esc(r.note)}”</p>` : ""}
+      ${r.add_files.length ? `<div class="muted" style="font-size:.85rem">To add${r.add_files.some((x) => x.folder_id) ? "" : ""}:</div><div class="pk-grid">${r.add_files.map((x) => `<div class="pk-tile"><div class="pk-prev">${x.category === "photo" ? `<img loading="lazy" data-sign="${esc(x.storage_path)}" alt="">` : `<span>${isVid(x) ? "🎬" : x.category === "audio" ? "🎵" : "📄"}</span>`}</div>
+          <div class="pk-name" title="${esc(x.name)}">${esc(x.name)}</div><div class="muted pk-size">${fmtSize(x.size_bytes)} · ${esc((a.floriqa_presskit_folders || []).find((f) => f.id === x.folder_id)?.name || "no folder")}</div>
+          <div class="pk-act"><button class="btn small" type="button" data-pkdl="${esc(x.storage_path)}" data-name="${esc(x.name)}">↓</button></div></div>`).join("")}</div>` : ""}
+      ${r.removed.length ? `<div class="muted" style="font-size:.85rem">To remove:</div><div class="pk-grid">${r.removed.map((x) => `<div class="pk-tile" style="outline:2px solid #e57373"><div class="pk-prev">${x.category === "photo" ? `<img loading="lazy" data-sign="${esc(x.storage_path)}" alt="">` : `<span>📄</span>`}</div><div class="pk-name">${esc(x.name)}</div></div>`).join("")}</div>` : ""}
+      ${r.status === "pending_admin" ? `<div class="toolbar" style="margin:0"><input type="text" data-pknote placeholder="Note to the artist (optional)" class="grow" style="max-width:340px"><button class="btn primary small" data-pkok>Approve</button><button class="btn danger small" data-pkno>Reject</button></div>`
+        : r.admin_note ? `<p class="muted">Note: ${esc(r.admin_note)}</p>` : ""}
+    </details>`).join("") || `<p class="muted">No request from this artist.</p>`}
+    <hr class="sep">`;
   $("#pkDetail").innerHTML = `
     <div class="toolbar"><h3 class="grow">${esc(a.name)} — press kit</h3></div>
+    ${reqHtml}
     <h3 style="font-size:1rem">🔒 Private link for promoters</h3>
     <p class="muted" style="margin:.3rem 0 .8rem">Secret page: only people with the link can open it.</p>
     ${pk ? `
@@ -458,6 +498,7 @@ function openPresskit(id) {
       <div class="progress hidden" id="pkProg"><i></i></div>`
     : `<button class="btn primary" id="pkCreate">Create private link</button>`}
   `;
+  wirePkRequests();
   const newToken = () => crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
   if (!pk) {
     $("#pkCreate").onclick = async () => {
