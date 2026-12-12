@@ -150,3 +150,63 @@ window.Floriqa.confirmBox = ({ title, text, ok = "Confirm", cancel = "Cancel" },
   window.Floriqa.dealCurrency = (eventCode, residenceCode) => eventCode && up(eventCode) === up(residenceCode || "TN") ? window.Floriqa.currencyOf(eventCode) : "€";
   window.Floriqa.agencyCurrency = (eventCode) => up(eventCode) === "TN" ? "TND" : "€";
 })();
+
+// ---------- conversation d'un booking : à gauche les échanges avec le promoteur, à droite les notes internes ----------
+// une note peut porter sur un message du promoteur / de l'agent, ou sur une autre note (réponse en dessous).
+window.Floriqa.convo = (msgs, o) => {
+  const esc = window.Floriqa.esc, fmt = window.Floriqa.fmtDate;
+  const all = msgs || [], byId = Object.fromEntries(all.map((m) => [m.id, m]));
+  const isExt = (m) => m.author_kind === "promoter" || m.author_kind === "manager";
+  const ext = all.filter(isExt), int = all.filter((m) => !isExt(m));
+  const kids = {}; int.forEach((m) => { const p = byId[m.about]; if (p && !isExt(p)) (kids[p.id] ||= []).push(m); });
+  const roots = int.filter((m) => !(byId[m.about] && !isExt(byId[m.about])));
+  const onMsg = {}; int.forEach((m) => { const p = byId[m.about]; if (p && isExt(p)) onMsg[p.id] = (onMsg[p.id] || 0) + 1; });
+  const cut = (t, n = 80) => (t || "").length > n ? t.slice(0, n) + "…" : t || "";
+  const note = (m, depth) => `<div class="cv-note cv-pick ${depth ? "cv-reply" : ""}" data-mid="${m.id}" tabindex="0" style="${o.style ? o.style(m) : ""}">
+      ${!depth && byId[m.about] ? `<a href="#" class="cv-on" data-go="${m.about}">↳ on “${esc(cut(byId[m.about].body, 60))}”</a>` : ""}
+      <div class="meta"><span><b>${esc(m.author_name || "")}</b> · ${o.label(m)}</span><span>${fmt(m.created_at)}</span></div>
+      <div class="body">${esc(m.body)}</div>
+      ${(kids[m.id] || []).map((k) => note(k, depth + 1)).join("")}
+    </div>`;
+  return `<div class="cv-split">
+    <section class="cv-ext"><h3>Conversation with the promoter</h3>
+      ${ext.map((m) => `<div class="comment cv-pick" data-mid="${m.id}" tabindex="0" style="${o.style ? o.style(m) : ""}">
+        <div class="meta"><span><b>${esc(m.author_name || "")}</b> · ${o.label(m)}</span><span>${o.meta ? o.meta(m) : fmt(m.created_at)}</span></div>
+        <div class="body">${esc(m.body)}</div>${o.extra ? o.extra(m) : ""}
+        ${onMsg[m.id] ? `<div class="cv-count">📝 ${onMsg[m.id]} note${onMsg[m.id] > 1 ? "s" : ""}</div>` : ""}</div>`).join("") || `<p class="muted">No messages with the promoter yet.</p>`}
+      ${o.leftForm || ""}
+    </section>
+    <section class="cv-int"><h3>Internal notes</h3>
+      <div class="cv-notes">${roots.map((m) => note(m, 0)).join("") || `<p class="muted">No notes yet.</p>`}</div>
+      <div class="cv-form">
+        <div class="msg-about muted" id="noteAbout" hidden></div>
+        <textarea name="note" placeholder="${esc(o.notePlaceholder || "Artist, team and Floriqa Agents only…")}"></textarea>
+        <button class="btn" type="button" id="noteSend">${esc(o.noteButton || "Send note")}</button>
+      </div>
+    </section>
+  </div>`;
+};
+// rend les messages / notes cliquables pour écrire une note dessus ; root.dataset.about = message visé
+window.Floriqa.convoWire = (root, msgs) => {
+  const esc = window.Floriqa.esc, byId = Object.fromEntries((msgs || []).map((m) => [m.id, m]));
+  const about = root.querySelector("#noteAbout"), ta = root.querySelector(".cv-form textarea");
+  const set = (id) => {
+    root.dataset.about = id || "";
+    root.querySelectorAll(".cv-pick").forEach((x) => x.classList.toggle("picked", !!id && x.dataset.mid === id));
+    const m = id && byId[id];
+    about.hidden = !m;
+    about.innerHTML = m ? `Note on <b>${esc(m.author_name || "")}</b>: <i>“${esc(m.body.slice(0, 90))}${m.body.length > 90 ? "…" : ""}”</i> <a href="#" data-x>× cancel</a>` : "";
+    if (m) { about.querySelector("[data-x]").onclick = (e) => { e.preventDefault(); set(null); }; ta.focus({ preventScroll: true }); if (innerWidth <= 760) ta.scrollIntoView({ behavior: "smooth", block: "center" }); }
+  };
+  root.querySelectorAll(".cv-pick").forEach((el) => el.onclick = (e) => {
+    if (e.target.closest("a,button,textarea,input")) return;
+    e.stopPropagation();
+    set(root.dataset.about === el.dataset.mid ? null : el.dataset.mid);
+  });
+  root.querySelectorAll("[data-go]").forEach((a) => a.onclick = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const t = root.querySelector(`.cv-ext [data-mid="${a.dataset.go}"]`); if (!t) return;
+    t.scrollIntoView({ behavior: "smooth", block: "center" }); t.classList.add("flash"); setTimeout(() => t.classList.remove("flash"), 1400);
+  });
+  set(null);
+};

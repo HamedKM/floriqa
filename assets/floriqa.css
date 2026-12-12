@@ -429,3 +429,34 @@ body.app .pg-stage .btn.primary { background: #fff; color: #1a1f29; }
 .msg-about a { white-space: nowrap; }
 @media (min-width: 761px) { .msg-split > .msg-note#noteForm { position: sticky; top: 1rem; align-self: start; } }
 @media (max-width: 760px) { .msg-addnote { opacity: 1; } .msg-thread { padding: 0; background: none; } }
+
+/* conversation d'un booking : promoteur (3/4) | trait | notes internes (1/4) */
+.cv-split { display: grid; grid-template-columns: 3fr 1fr; gap: 0; align-items: start; }
+.cv-split h3 { margin: 0 0 .7rem; font-size: 1.05rem; }
+.cv-ext { padding-right: 1.2rem; display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.cv-int { padding-left: 1.2rem; border-left: 1px solid rgba(127,127,127,.35); display: flex; flex-direction: column; gap: .5rem; min-width: 0; align-self: stretch; }
+.cv-ext .comment, .cv-note { margin: 0; }
+.cv-notes { display: flex; flex-direction: column; gap: .5rem; }
+.cv-note { padding: .55rem .7rem; border-radius: 10px; font-size: .9rem; border-left: 3px solid #c9b6ff; background: rgba(201,182,255,.08); }
+.cv-note .meta { font-size: .76rem; display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; opacity: .8; margin-bottom: .2rem; }
+.cv-reply { margin: .5rem 0 0 .4rem; padding: .45rem .6rem; font-size: .88rem; background: rgba(127,127,127,.08); }
+.cv-on { display: block; font-size: .76rem; opacity: .75; margin-bottom: .25rem; text-decoration: none; color: inherit; font-style: italic; }
+.cv-on:hover { opacity: 1; text-decoration: underline; }
+.cv-count { margin-top: .35rem; font-size: .78rem; opacity: .75; }
+.cv-pick { cursor: pointer; outline: 2px solid transparent; outline-offset: 1px; transition: outline-color .15s, box-shadow .2s; }
+.cv-pick:hover { box-shadow: 0 0 0 1px rgba(201,182,255,.5); }
+.cv-pick.picked { outline-color: #c9b6ff; }
+.cv-pick.flash { box-shadow: 0 0 0 3px rgba(201,182,255,.9); }
+.cv-form { display: flex; flex-direction: column; gap: .55rem; margin-top: .6rem; }
+.cv-form textarea { min-height: 110px; resize: vertical; width: 100%; }
+.cv-form .btn { align-self: flex-start; }
+.cv-int .cv-form textarea { border-color: rgba(201,182,255,.7); background: rgba(201,182,255,.06); }
+@media (min-width: 761px) { .cv-int .cv-form { position: sticky; bottom: .5rem; } }
+@media (max-width: 760px) {
+  .cv-split { grid-template-columns: 1fr; }
+  .cv-ext { padding: 0 0 1.2rem; }
+  .cv-int { padding: 1.2rem 0 0; border-left: 0; border-top: 1px solid rgba(127,127,127,.35); }
+  .cv-form { padding: .8rem; border-radius: 12px; background: rgba(127,127,127,.08); }
+  .cv-int .cv-form { background: rgba(201,182,255,.1); }
+  .cv-form .btn { align-self: stretch; justify-content: center; text-align: center; padding: .75rem; }
+}

@@ -119,8 +119,6 @@ async function showBooking(id) {
   ];
   const { data: msgs } = await sb.from("floriqa_messages").select("*").eq("booking_id", id).order("created_at");
   const nego = canNegotiate(b.artist_id);
-  const notesOf = {}; (msgs || []).filter((m) => m.about).forEach((m) => (notesOf[m.about] ||= []).push(m));
-  const mainMsgs = (msgs || []).filter((m) => !m.about || !(msgs || []).some((x) => x.id === m.about));
   const pkLink = b.artist_id && artist?.floriqa_presskits?.enabled !== false ? true : null;
 
   $("#bkDetail").innerHTML = `
@@ -128,27 +126,16 @@ async function showBooking(id) {
     <div id="alBox"></div>
     <details open><summary class="muted" style="cursor:pointer;margin-bottom:.6rem">Request details</summary><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></details>
     <hr class="sep">
-    <h3 style="margin-bottom:.6rem">Conversation</h3>
-    ${(msgs || []).length ? "" : `<p class="muted">No messages yet.</p>`}
-    ${mainMsgs.map((m) => `
-      <div class="comment" style="${KIND[m.author_kind][2]}">
-        <div class="meta"><span><b>${esc(m.author_name || "")}</b> · ${KIND[m.author_kind][0]}${KIND[m.author_kind][1] ? ` <i>(${KIND[m.author_kind][1]})</i>` : ""}</span>
-          <span>${fmtDate(m.created_at)} · ${mailState(m)}</span></div>
-        <div class="body">${esc(m.body)}</div>
-        ${(notesOf[m.id] || []).map((n) => `<div class="msg-attached"><div class="meta"><span>📝 <b>${esc(n.author_name || "")}</b> · ${KIND[n.author_kind][0]}</span><span>${fmtDate(n.created_at)}</span></div><div class="body">${esc(n.body)}</div></div>`).join("")}
-        ${m.email_status === "failed" ? `<div class="muted" style="color:#ffb3ba">${esc(m.email_error || "")}</div>` : ""}
-      </div>`).join("")}
-    <form id="msgForm" class="msg-split">
-      <div class="msg-col">
-        <label class="field"><span>✉️ Message to the promoter</span>
-          ${nego ? `<textarea name="body" placeholder="Sent by e-mail to ${esc(b.promoter || "the promoter")}…"></textarea>` : `<p class="muted msg-off">${b.artist_id ? `Only this artist's Floriqa Agents answer the promoter${me.is_super ? ` (add <b>${MGMT}</b> to the artist to negotiate yourself)` : ""}.` : "Link an artist below to answer the promoter."}</p>`}</label>
-        ${nego ? `<button class="btn primary" type="button" data-send="promoter">Send to the promoter</button>` : ""}
-      </div>
-      <div class="msg-col msg-note">
-        <label class="field"><span>🔒 Internal note</span><textarea name="note" placeholder="Artist, team and Floriqa Agents only…"></textarea></label>
-        <button class="btn" type="button" data-send="note">Send note</button>
-      </div>
-    </form>
+    <div id="msgForm">${Floriqa.convo(msgs, {
+      label: (m) => `${KIND[m.author_kind][0]}${KIND[m.author_kind][1] && m.author_kind !== "note" ? ` <i>(${KIND[m.author_kind][1]})</i>` : ""}`,
+      style: (m) => KIND[m.author_kind][2],
+      meta: (m) => `${fmtDate(m.created_at)} · ${mailState(m)}`,
+      extra: (m) => m.email_status === "failed" ? `<div class="muted" style="color:#ffb3ba">${esc(m.email_error || "")}</div>` : "",
+      leftForm: `<div class="cv-form cv-reply-promoter">
+        ${nego ? `<textarea name="body" placeholder="Message to ${esc(b.promoter || "the promoter")} — sent by e-mail…"></textarea>
+          <button class="btn primary" type="button" data-send="promoter">Send to the promoter</button>`
+        : `<p class="muted msg-off">${b.artist_id ? `Only this artist's Floriqa Agents answer the promoter${me.is_super ? ` (add <b>${MGMT}</b> to the artist to negotiate yourself)` : ""}.` : "Link an artist below to answer the promoter."}</p>`}</div>`,
+    })}</div>
     <hr class="sep">
     ${b.artist_id && nego ? `<div id="dlBox"></div><hr class="sep">` : ""}
     <div id="ctBox"></div>
@@ -173,6 +160,8 @@ async function showBooking(id) {
     if (data.state === "no_date") toast("No event date found for this booking: the link won't open until a date is set.", "err");
     Floriqa.copyText(`${SITE}presskit.html?k=${data.token}`);
   };
+  Floriqa.convoWire($("#msgForm"), msgs);
+  $("#noteSend").dataset.send = "note";
   $$("#msgForm [data-send]").forEach((btn) => btn.onclick = async () => {
     const toPromoter = btn.dataset.send === "promoter";
     const ta = $(`#msgForm textarea[name=${toPromoter ? "body" : "note"}]`);
@@ -192,6 +181,7 @@ async function showBooking(id) {
     btn.textContent = "Sending…";
     const { data: m, error } = await sb.from("floriqa_messages").insert({
       booking_id: id, author_kind: toPromoter ? "manager" : "note", visibility: toPromoter ? "external" : "internal",
+      about: toPromoter ? null : ($("#msgForm").dataset.about || null),
       author: user.id, author_name: me.display_name, body,
     }).select().single();
     if (error) { toast("Error: " + error.message, "err"); return showBooking(id); }

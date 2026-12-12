@@ -125,10 +125,6 @@ async function openBooking(id) {
     sb.from("floriqa_messages").select("*").eq("booking_id", id).order("created_at"),
     sb.from("floriqa_artist_managers").select("manager_email").eq("artist_id", b.artist_id)]);
   const yn = (v, d) => (v ? `Yes${d ? " — " + esc(d) : ""}` : "No");
-  // les notes rattachées à un message s'affichent sous ce message
-  const notesOf = {}; (msgs || []).filter((m) => m.about).forEach((m) => (notesOf[m.about] ||= []).push(m));
-  const main = (msgs || []).filter((m) => !m.about || !(msgs || []).some((x) => x.id === m.about));
-  let about = null;
   const LBL = { promoter: "Promoter", manager: "Floriqa Agent", artist: "Internal note to your Floriqa Agent", note: "Internal note from Floriqa" };
   $("#bkView").innerHTML = `
     <div class="toolbar"><h3 class="grow">${esc(b.event)}</h3><span class="badge ${SCLASS[b.status]}">${SLABEL[b.status]}</span></div>
@@ -156,24 +152,11 @@ async function openBooking(id) {
       </dl></details>
     <div id="rmView"></div>
     <hr class="sep">
-    <div class="msg-split">
-      <div class="msg-col msg-thread">
-        <h3 style="margin:0">Conversation</h3>
-        ${main.map((m) => `
-          <div class="comment msg-pick ${m.author_kind === "artist" ? "note-me" : m.author_kind === "manager" ? "note-mgr" : m.author_kind === "note" ? "note-int" : ""}" data-mid="${m.id}" tabindex="0">
-            <div class="meta"><span><b>${esc(m.author_name || "")}</b> · ${LBL[m.author_kind]}</span><span>${fmtDate(m.created_at)}</span></div>
-            <div class="body">${esc(m.body)}</div>
-            ${(notesOf[m.id] || []).map((n) => `<div class="msg-attached"><div class="meta"><span>📝 <b>${esc(n.author_name || "")}</b></span><span>${fmtDate(n.created_at)}</span></div><div class="body">${esc(n.body)}</div></div>`).join("")}
-            <button class="btn small msg-addnote" type="button">📝 Add a note</button>
-          </div>`).join("") || `<p class="muted">No messages with the promoter yet.</p>`}
-      </div>
-      <form id="noteForm" class="msg-col msg-note">
-        <label class="field"><span>🔒 Note to your Floriqa Agent <i class="muted">(the promoter never sees it)</i></span>
-          <div class="msg-about muted" id="noteAbout" hidden></div>
-          <textarea name="body" placeholder="e.g. OK for the date, but I'd rather play after midnight…"></textarea></label>
-        <button class="btn primary" type="submit">Send note</button>
-      </form>
-    </div>
+    <div id="noteForm">${Floriqa.convo(msgs, {
+      label: (m) => LBL[m.author_kind],
+      style: (m) => ({ artist: "border-left:3px solid #f9e6b3;background:rgba(249,230,179,.08)", manager: "border-left:3px solid #d3ecf7", note: "border-left:3px solid #c9b6ff;background:rgba(201,182,255,.08)" })[m.author_kind] || "",
+      notePlaceholder: "Note to your Floriqa Agent — the promoter never sees it…",
+    })}</div>
     ${["negotiating", "confirmed"].includes(b.status) ? `<hr class="sep"><div class="pg-note"><b>Press kit link for this promoter</b> — personal to this booking, it stops working by itself once the event is over, or if the booking is cancelled.
       <div style="margin-top:.5rem"><button class="btn small" type="button" id="pkGet">Copy the press kit link</button></div></div>` : ""}`;
   if (b.status === "confirmed" || b.status === "completed") showRoadmap(b);
@@ -184,19 +167,10 @@ async function openBooking(id) {
     if (data.state === "no_date") toast("No event date found yet: the link will open once the date is set.", "err");
     Floriqa.copyText(`${location.origin}${location.pathname.replace(/panel\/.*$/, "")}presskit.html?k=${data.token}`);
   };
-  const pick = (el) => {
-    $$(".msg-pick").forEach((x) => x.classList.toggle("picked", x === el && about !== el.dataset.mid));
-    about = el && about !== el.dataset.mid ? el.dataset.mid : null;
-    const m = about && (msgs || []).find((x) => x.id === about);
-    $("#noteAbout").innerHTML = m ? `Note on the message from <b>${esc(m.author_name || "")}</b>: <i>“${esc(m.body.slice(0, 90))}${m.body.length > 90 ? "…" : ""}”</i> <a href="#" id="aboutClear">× cancel</a>` : "";
-    $("#noteAbout").hidden = !m;
-    if ($("#aboutClear")) $("#aboutClear").onclick = (ev) => { ev.preventDefault(); pick($(`.msg-pick[data-mid="${about}"]`)); };
-    if (m) { const t = $("#noteForm textarea"); t.focus({ preventScroll: true }); if (innerWidth <= 760) $("#noteForm").scrollIntoView({ behavior: "smooth", block: "center" }); }
-  };
-  $$(".msg-pick").forEach((el) => el.onclick = (ev) => { if (ev.target.closest("a")) return; pick(el); });
-  $("#noteForm").onsubmit = async (e) => {
-    e.preventDefault();
-    const body = e.target.body.value.trim(); if (!body) { e.target.body.focus(); return toast("Write a note first.", "err"); }
+  Floriqa.convoWire($("#noteForm"), msgs);
+  $("#noteSend").onclick = async () => {
+    const ta = $("#noteForm textarea"), about = $("#noteForm").dataset.about || null;
+    const body = ta.value.trim(); if (!body) { ta.focus(); return toast("Write a note first.", "err"); }
     const { data: m, error } = await sb.from("floriqa_messages").insert({
       booking_id: id, author_kind: "artist", visibility: "internal", author: user.id, about,
       author_name: `${artist.person}${artist.kind === "team" ? ` (${artist.name} team)` : ""}`, author_role: artist.kind, body,
