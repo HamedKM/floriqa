@@ -76,7 +76,6 @@ async function mountBilling(box, a) {
       </div>
       <div class="row2">
         <label class="field"><span>Currency the artist is paid in</span><select name="currency">${["TND", "€", "$", "£"].map((c) => `<option ${((b.currency || "TND") === c) ? "selected" : ""}>${c}</option>`).join("")}</select></label>
-        <label class="field"><span>Minimum fee (in that currency) — below it, you get a warning</span><input type="number" min="0" name="min_fee" value="${esc(b.min_fee ?? "")}"></label>
       </div>
       <label class="field"><span>Technical rider (appendix 1)</span><textarea name="rider" style="min-height:150px" placeholder="${esc(FloriqaContract.DEFAULT_RIDER)}">${esc(b.rider || "")}</textarea></label>
       <button class="btn primary" type="submit">Save billing &amp; contract settings</button>
@@ -86,7 +85,6 @@ async function mountBilling(box, a) {
     const fd = new FormData(e.target), row = { artist_id: a.id, updated_at: new Date().toISOString() };
     [...BILL_FIELDS.map((x) => x[0]), "rider"].forEach((k) => row[k] = String(fd.get(k) || "").trim() || null);
     row.currency = fd.get("currency") || "TND";
-    row.min_fee = fd.get("min_fee") === "" ? null : Number(fd.get("min_fee"));
     const natList = String(fd.get("nats") || "").split(/[,;]+/).map((x) => x.trim()).filter(Boolean);
     const codes = natList.map(codeOf);
     if (codes.some((x) => !x)) return toast(`Unknown country: ${natList[codes.indexOf(null)]}`, "err");
@@ -123,10 +121,6 @@ async function mountAlerts(box, b) {
     clash.forEach((x) => out.push(["err", `📅 ${x.status === "confirmed" ? "Already CONFIRMED" : "Other request"} on ${fmtDay(x.day)}: ${esc(x.event || "")} (${esc(x.city || "")})${x.hold_until ? ` — on hold until ${fmtDay(x.hold_until)}` : ""}`]));
   }
   if (b.hold_until) { const exp = new Date(b.hold_until) < today; out.push([exp ? "err" : "info", `⏳ Date on hold until ${fmtDay(b.hold_until)}${exp ? " — expired" : ""}`]); }
-  if (bill?.min_fee) {
-    const cur = bill.currency || "TND", v = await feeInArtistCur(b.fee, cur);
-    if (v !== null && v < bill.min_fee) out.push(["err", `💰 Offer below the artist's minimum fee: ${esc(b.fee)} ≈ ${FloriqaContract.money(v, cur)} &lt; ${FloriqaContract.money(bill.min_fee, cur)} <button class="btn small" data-insert="fee">Insert a polite decline</button>`]);
-  }
   const dest = b.country_code || codeOf(b.country);
   if (bill && dest && dest !== (bill.residence_code || "TN")) {
     const v = await visaCheck(bill.nationalities || [], dest);
