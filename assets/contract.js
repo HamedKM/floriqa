@@ -174,12 +174,8 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       T(`L'Artiste se présente aux horaires prévus. En cas de décalage, le Promoteur prévient l'Artiste au plus vite et une solution amiable est recherchée. Si l'Artiste ne peut pas se produire aux nouveaux horaires, il peut quitter l'événement. Il s'agit alors d'une faute du Promoteur : aucune somme versée n'est remboursée (ni le cachet${is15 ? ", ni la part de l'Agence" : ""}), et le Promoteur reste redevable de la totalité du cachet.`, `The Artist shows up at the scheduled time. If times change, the Promoter informs the Artist as soon as possible and an amicable solution is sought. If the Artist cannot perform at the new time, they may leave the event. This is then a fault of the Promoter: no sum paid is refunded (neither the fee${is15 ? " nor the Agency share" : ""}), and the Promoter remains liable for the full fee.`),
       T("Le Promoteur ou le responsable désigné accueille l'Artiste, le guide sur le site et reste joignable par téléphone pendant toute sa présence.", "The Promoter or the designated liaison welcomes the Artist, guides them on site and stays reachable by phone during the Artist's whole presence."),
       drives ? T("Si l'Artiste vient avec son propre véhicule, le Promoteur lui réserve une place de parking gratuite, sécurisée et proche de l'entrée des artistes, où il est accueilli.", "If the Artist comes with their own vehicle, the Promoter provides a free, secure parking space close to the artists' entrance, where the Artist is welcomed.") : null,
-      "GUESTS",
       T("Le Promoteur remet à l'Artiste, dès son arrivée, un badge ARTISTE donnant accès sans restriction à toutes les zones qui lui sont accessibles, sans être dérangé par la sécurité.", "On arrival, the Promoter gives the Artist an ARTIST badge granting unrestricted access to all areas available to them, without interference from security."),
     ].filter(Boolean);
-    const guestIdx = g.indexOf("GUESTS");
-    g[guestIdx] = T(`L'Artiste reçoit une liste d'invités de ${nTxt(d.guests ?? 5)} personnes au minimum. Chaque invité reçoit une entrée gratuite ordinaire, qui fonctionne comme un billet acheté par le public.`, `The Artist receives a guest list of at least ${nTxt(d.guests ?? 5)} people. Each guest receives a regular free entry, which works like a ticket bought by the public.`);
-    const guestPoint = guestIdx + 1;
     ol(g);
 
     // ===== Honoraires =====
@@ -354,13 +350,19 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     }
 
     // ===== Accompagnateurs =====
-    article("Accompagnateurs", "Team members");
+    article("Invités et accompagnateurs", "Guests and team members");
+    par(T("**Invités**", "**Guests**"));
+    ol([
+      T(`L'Artiste reçoit une liste d'invités de ${nTxt(d.guests ?? 5)} personnes au minimum. Chaque invité reçoit une entrée gratuite ordinaire, qui fonctionne exactement comme un billet acheté par le public : sans badge et sans accès aux espaces réservés (loge, backstage, scène, espace VIP…).`,
+        `The Artist receives a guest list of at least ${nTxt(d.guests ?? 5)} people. Each guest receives a regular free entry, which works exactly like a ticket bought by the public: no badge and no access to restricted areas (dressing room, backstage, stage, VIP area…).`),
+    ]);
+    par(T("**Accompagnateurs**", "**Team members**"));
     par(T("Est accompagnateur un membre de l'équipe de l'Artiste occupant l'une des fonctions suivantes : manager, agent, booker, tour manager, photographe personnel.", "A team member is a member of the Artist's team acting as manager, agent, booker, tour manager or personal photographer."));
     ol([
-      T(`L'Artiste reçoit ${nTxt(d.passes ?? 2)} laissez-passer accompagnateurs (entrée gratuite et accès à tous les espaces accessibles à l'Artiste), en plus des invités prévus au point ${guestPoint} de l'article ${artGeneral}, avec un badge ARTISTE TEAM (ou équivalent).`, `The Artist receives ${nTxt(d.passes ?? 2)} team passes (free entry and access to all areas available to the Artist), in addition to the guests set out in point ${guestPoint} of article ${artGeneral}, with an ARTIST TEAM badge (or equivalent).`),
+      T(`L'Artiste reçoit ${nTxt(d.passes ?? 2)} laissez-passer accompagnateurs (entrée gratuite et accès à tous les espaces accessibles à l'Artiste), en plus des invités ci-dessus, avec un badge ARTISTE TEAM (ou équivalent).`, `The Artist receives ${nTxt(d.passes ?? 2)} team passes (free entry and access to all areas available to the Artist), in addition to the guests above, with an ARTIST TEAM badge (or equivalent).`),
       T("Aucune restriction d'accès ne peut séparer les accompagnateurs de l'Artiste (loge s'il y en a une, backstage, scène, restaurant, espace VIP…).", "No access restriction may separate team members from the Artist (dressing room if any, backstage, stage, restaurant, VIP area…)."),
-      T(`Les avantages du présent article (badge, accès aux espaces de l'Artiste, impossibilité de les séparer de l'Artiste) sont réservés aux accompagnateurs, membres de l'équipe de l'Artiste. Ils ne s'appliquent pas aux invités de la liste d'invités (point ${guestPoint} de l'article ${artGeneral}) : ceux-ci reçoivent une entrée gratuite ordinaire, identique à un billet acheté par le public, sans accès aux espaces réservés (loge, backstage, scène, espace VIP…).`,
-        `The benefits of this article (badge, access to the Artist's areas, not being separated from the Artist) are reserved for team members, who belong to the Artist's team. They do not apply to guests on the guest list (point ${guestPoint} of article ${artGeneral}): guests receive a regular free entry, identical to a ticket bought by the public, without access to restricted areas (dressing room, backstage, stage, VIP area…).`),
+      T("Ces avantages (badge, accès aux espaces de l'Artiste, impossibilité de les séparer de l'Artiste) sont réservés aux accompagnateurs, membres de l'équipe de l'Artiste, et ne s'appliquent pas aux invités.",
+        "These benefits (badge, access to the Artist's areas, not being separated from the Artist) are reserved for team members, who belong to the Artist's team, and do not apply to guests."),
       T("Le photographe personnel de l'Artiste travaille librement et uniquement pour l'Artiste ; il ne peut pas être sollicité pour le compte du Promoteur.", "The Artist's personal photographer works freely and only for the Artist, and may not be asked to work for the Promoter."),
     ]);
 
