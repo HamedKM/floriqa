@@ -254,7 +254,7 @@ async function mountDeal(box, b, reload) {
       <div class="row2" id="dlAgency"><label class="field"><span>Agency share paid by the promoter (15 %) 🔒</span><input type="text" name="agency_share" readonly class="dl-fixed" tabindex="-1"></label><label class="field"><span>Total paid by the promoter at signature 🔒</span><input type="text" name="sign_total" readonly class="dl-fixed" tabindex="-1"></label></div>
       <div class="row2">${inp("deposit_pct", "Deposit (%)", d.deposit_pct, "number", 'min="0" max="100"')}
         <label class="field"><span>Balance (%) 🔒</span><input type="text" name="balance_pct" value="${v(100 - (+d.deposit_pct || 0))}" readonly class="dl-fixed" tabindex="-1"></label></div>
-      <div class="row2"><label class="field"><span>Deposit paid 🔒</span><input type="text" value="Same day, sent with the signed contract" readonly class="dl-fixed" tabindex="-1"></label>${inp("balance_days", "Balance paid … days before the event (0 = on the day)", d.balance_days ?? 0, "number", 'min="0"')}</div>
+      <div class="row2"><label class="field"><span>Deposit paid 🔒</span><input type="text" value="Same day, sent with the signed contract" readonly class="dl-fixed" tabindex="-1"></label>${inp("balance_days", "Balance paid … days before the event (min. 10)", Math.max(10, +d.balance_days || 0), "number", 'min="10"')}</div>
       <p class="muted dl-hint">The contract only enters into force when the promoter sends it back signed together with the proof of payment of everything due at signature. Deposit 100 % = no second payment.</p>
       ${inp("offer_extra", "Extras on top of the fee (optional)", d.offer_extra)}
       <p class="muted dl-hint" id="dlMoney"></p>
@@ -290,7 +290,7 @@ async function mountDeal(box, b, reload) {
       <div class="row2">${inp("ex_km", "Exclusivity radius (km)", ex.km, "number", 'min="0"')}${inp("ex_days", "Exclusivity days before &amp; after", ex.days, "number", 'min="0"')}</div>
 
       <h4>Other</h4>
-      <div id="dlCancel">${inp("cancel_days", "Cancellation notice with 100 % deposit (days)", d.cancel_days, "number", 'min="0"')}</div>
+      <div id="dlCancel">${inp("cancel_days", "Cancellation notice with 100 % deposit (days, min. 10)", Math.max(10, +d.cancel_days || 0), "number", 'min="10"')}</div>
       <p class="muted dl-hint" id="dlCancelHint">Cancellation by the promoter: before the balance due date (Balance paid … days before the event) the artist keeps the deposit; from that date the full fee is owed.</p>
       <label class="field"><span>Technical rider (appendix 1) 🔒 — from the artist's profile</span><textarea readonly class="dl-fixed dl-rider" tabindex="-1" placeholder="No technical rider in this artist's profile yet (Artists → Billing & contract).">${v(bill.rider)}</textarea></label>
       <label class="field"><span>Special conditions / additions to the rider (optional)</span><textarea name="extra" placeholder="e.g. 1 extra monitor on stage, a table for the controller…">${v(d.extra)}</textarea></label>
@@ -306,6 +306,8 @@ async function mountDeal(box, b, reload) {
     const o = { ...d };
     ["event", "capacity", "venue", "event_dates", "lineup", "city", "country", "perf_type", "fee_currency", "offer_extra", "meal_value", "hospitality", "billing_line", "extra", "lang"].forEach((k) => o[k] = g(k));
     ["arrival_minutes", "deposit_pct", "balance_days", "guests", "passes", "drink_tickets", "meals", "cancel_days", "visa_days"].forEach((k) => o[k] = n(k));
+    // 10 jours minimum pour le solde et pour le délai d'annulation à 100 %
+    o.balance_days = Math.max(10, +o.balance_days || 0); o.cancel_days = Math.max(10, +o.cancel_days || 0);
     o.fee_amount = g("fee_amount").replace(/\s/g, "").replace(",", ".");
     o.meal_value = o.meal_value.replace(/[^\d.,]/g, "").replace(",", ".");
     ["international", "visa_needed"].forEach((k) => o[k] = !!fd.get(k));

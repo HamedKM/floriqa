@@ -91,7 +91,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     const promoterName = p.kind === "person" ? blank(p.full_name) : blank(p.company);
     const full = f.pct >= 100; // l'artiste demande 100 % à la signature : plus de deuxième tranche
     // seuil d'annulation (jours) et délai de remboursement = moitié du seuil, 5 jours minimum
-    const cdays = full ? (d.cancel_days ?? 10) : (+d.balance_days || 0);
+    const cdays = Math.max(10, full ? (+d.cancel_days || 0) : (+d.balance_days || 0)); // 10 jours minimum
     const rDays = Math.max(5, Math.ceil(cdays / 2));
     // billets de transport envoyés au moins ce même nombre de jours avant le départ (5 minimum)
     const rFr = `sous ${nTxt(rDays)} jours`, rEn = `within ${nTxt(rDays)} days`;
@@ -188,7 +188,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       T("Le cachet ne dépend pas du succès de l'événement. Aucune déduction n'est possible. Les frais bancaires et de change sont à la charge du Promoteur.", "The fee does not depend on the success of the event. No deduction is allowed. Bank and exchange fees are borne by the Promoter."),
     ]);
     // échéancier : avance à l'Artiste (+ part de l'Agence en totalité et frais de visa, en même temps), puis le reste X jours avant
-    const balDays = +d.balance_days || 0;
+    const balDays = Math.max(10, +d.balance_days || 0); // 10 jours minimum
     const whenRest = T(balDays ? `au plus tard ${nTxt(balDays)} jours avant la date de la performance` : "le jour de la performance, avant le début de celle-ci",
       balDays ? `no later than ${nTxt(balDays)} days before the performance date` : "on the day of the performance, before it starts");
     par(T("**Échéancier de paiement et entrée en vigueur**", "**Payment schedule and entry into force**"));
