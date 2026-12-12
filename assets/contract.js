@@ -93,6 +93,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     // seuil d'annulation (jours) et délai de remboursement = moitié du seuil, 5 jours minimum
     const cdays = full ? (d.cancel_days ?? 10) : (+d.balance_days || 0);
     const rDays = Math.max(5, Math.ceil(cdays / 2));
+    // billets de transport envoyés au moins ce même nombre de jours avant le départ (5 minimum)
     const rFr = `sous ${nTxt(rDays)} jours`, rEn = `within ${nTxt(rDays)} days`;
     const DEP = full ? T("le paiement versé à la signature", "the payment made at signature") : T("l'avance", "the deposit");
     const Dep = DEP.charAt(0).toUpperCase() + DEP.slice(1);
@@ -301,8 +302,8 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       intl ? T("Le Promoteur prend en charge tous les transferts sur place (aéroport ou gare, hôtel, lieu de l'événement) avec un chauffeur, à l'arrivée comme au départ.", "The Promoter provides all local transfers (airport or station, hotel, venue) with a driver, on arrival and departure.") : null,
       accTxt(),
     ] : [
-      T(`Le Promoteur réserve et prend en charge le trajet aller-retour${routeTxt} pour ${nTxt(tr.travelers ?? 1)} personne(s)${meansTxt}${classed ? `, en classe ${blank(tr.class, "économique")}` : ""}${hasPlane ? `, avec ${blank(tr.baggage, "un bagage en soute par personne pour le matériel")}` : ""}. Les billets ou les détails du trajet sont réservés en accord avec l'Agence et envoyés au moins 14 jours avant le départ.`,
-        `The Promoter books and pays for the return journey${routeTxt} for ${nTxt(tr.travelers ?? 1)} person(s)${meansTxt}${classed ? `, in ${blank(tr.class, "economy")} class` : ""}${hasPlane ? `, with ${blank(tr.baggage, "one checked bag per person for equipment")}` : ""}. Tickets or journey details are booked in agreement with the Agency and sent at least 14 days before departure.`),
+      T(`Le Promoteur réserve et prend en charge le trajet aller-retour${routeTxt} pour ${nTxt(tr.travelers ?? 1)} personne(s)${meansTxt}${classed ? `, en classe ${blank(tr.class, "économique")}` : ""}${hasPlane ? `, avec ${blank(tr.baggage, "un bagage en soute par personne pour le matériel")}` : ""}. Les billets ou les détails du trajet sont réservés en accord avec l'Agence et envoyés au moins ${nTxt(Math.max(5, cdays))} jours avant le départ.`,
+        `The Promoter books and pays for the return journey${routeTxt} for ${nTxt(tr.travelers ?? 1)} person(s)${meansTxt}${classed ? `, in ${blank(tr.class, "economy")} class` : ""}${hasPlane ? `, with ${blank(tr.baggage, "one checked bag per person for equipment")}` : ""}. Tickets or journey details are booked in agreement with the Agency and sent at least ${nTxt(Math.max(5, cdays))} days before departure.`),
       intl ? T("Le Promoteur prend en charge tous les transferts sur place (aéroport ou gare, hôtel, lieu de l'événement) avec un chauffeur, à l'arrivée comme au départ.", "The Promoter provides all local transfers (airport or station, hotel, venue) with a driver, on arrival and departure.") : null,
       accTxt(),
     ]);
