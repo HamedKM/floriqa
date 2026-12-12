@@ -263,6 +263,7 @@ async function mountDeal(box, b, reload) {
       <div class="row3">${inp("guests", "Guest list (people)", d.guests, "number", 'min="0"')}${inp("passes", "Team passes", d.passes, "number", 'min="0"')}${inp("drink_tickets", "Free drink tokens", d.drink_tickets, "number", 'min="0"')}</div>
       <div class="row2">${inp("meals", "Number of meals", d.meals, "number", 'min="0"')}<label class="field"><span>Value of each meal if not provided (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="meal_value" value="${v(String(d.meal_value ?? "").replace(/[^\d.,]/g, ""))}" inputmode="decimal"></label></div>
       ${inp("hospitality", "Hospitality details (optional)", d.hospitality)}
+      <div class="row2">${sel("dressing_mode", "Dressing room", [["none", "No dressing room"], ["private", "Private dressing room"], ["shared", "Shared dressing room"]], d.dressing?.mode || "none")}${inp("dressing_details", "Dressing room details (optional)", d.dressing?.details, "text", 'placeholder="mirror, water, towels, sofa…"')}</div>
 
       <h4>Travel &amp; accommodation</h4>
       <div class="row2"><label class="field"><span>Departure country (where the artist travels from)</span><select name="depart_code">${COUNTRIES.map((x) => `<option value="${x.c}" ${x.c === (d.depart_code || home) ? "selected" : ""}>${esc(x.fr)}</option>`).join("")}</select></label>${fix("arrival", "Arrival country (event)", d.country)}</div>
@@ -312,6 +313,7 @@ async function mountDeal(box, b, reload) {
     o.show_eur = false; o.eur_rate = "";
     o.commission_pct = g("commission_pct") === "10" ? 10 : 15;
     o.agency_currency = o.fee_currency;
+    o.dressing = g("dressing_mode") === "none" ? { mode: "none" } : { mode: g("dressing_mode"), details: g("dressing_details") };
     // départ : d'où vient l'artiste (n'a aucun effet sur la devise ni sur « à l'étranger ») ; arrivée = pays de l'événement
     o.depart_code = g("depart_code") || home;
     o.visa_note = `${countryName(o.depart_code, "fr")} → ${o.country}`;
@@ -354,6 +356,7 @@ async function mountDeal(box, b, reload) {
     lock(form.dress_desc, form.dress_mode.value === "none");
     lock(form.rec_terms, form.rec_mode.value === "none"); lock(form.rec_fee, form.rec_mode.value === "none");
     lock(form.sp_details, form.sp_allowed.value !== "yes");
+    lock(form.dressing_details, form.dressing_mode.value === "none");
     const tm = form.travel_mode.value;
     lock(form.travel_budget, tm !== "budget"); lock(form.travelers, tm !== "tickets");
     const ms = $$("[name=means]:checked", form).map((x) => x.value);
