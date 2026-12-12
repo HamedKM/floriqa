@@ -273,12 +273,13 @@ Deno.serve(async (req) => {
     const link = `${SITE}/contract.html?k=${token}`;
     const amount = Number(c.data?.fee_amount) || 0, pct = Number(c.data?.deposit_pct ?? 50), cur = c.data?.fee_currency || "TND";
     const dep = Math.round(amount * pct) / 100;
+    const ag = Number(c.data?.commission_pct ?? c.commission_pct) === 15 ? Math.round(amount * 15) / 100 : 0;
     const mgmt = `management@${DOMAIN}`;
     const toPromoter = await send(b.email, `Your contract — ${b.artist_name} (n° ${c.number})`,
-      `Hello ${b.promoter},\n\nThank you for completing the contract for ${b.artist_name}.\n\nYour contract page (keep this link):\n${link}\n\nTo confirm the booking:\n1. Sign the contract online on that page (or print, sign and send it to ${mgmt}).\n2. Pay the deposit (${pct}% = ${fmtMoney(dep, cur)}) within ${c.data?.deposit_days ?? 7} days and upload the proof of payment on the same page.\n\nThe booking is confirmed once the contract is signed and the deposit received.\n\n— Floriqa Booking`,
+      `Hello ${b.promoter},\n\nThank you for completing the contract for ${b.artist_name}.\n\nYour contract page (keep this link):\n${link}\n\nTo confirm the booking:\n1. Pay what is due at signature: ${pct >= 100 ? "100% of the fee" : `the deposit (${pct}%)`} = ${fmtMoney(dep, cur)} to the artist${ag ? `, plus the agency share (15%) = ${fmtMoney(ag, cur)} to Société MineBeat` : ""} (plus any visa fees or budgets listed in the contract).\n2. Sign the contract online on that page and attach the proof(s) of payment — both together.\n\nThe contract enters into force only when we receive it signed with the proof of payment attached. Until then, the date is not reserved.\n\n— Floriqa Booking`,
       mgmt, "Floriqa Booking");
     await alertAll(managers, `[Contract completed] ${b.artist_name} — n° ${c.number}`,
-      `The promoter (${b.promoter}, ${b.email}) completed the contract n° ${c.number}.\nWaiting for the signature and the deposit (${fmtMoney(dep, cur)}).\n\nBooking: ${SITE}/admin/?b=${b.id}\nContract: ${link}`);
+      `The promoter (${b.promoter}, ${b.email}) completed the contract n° ${c.number}.\nWaiting for the signed contract with the proof of payment (${fmtMoney(dep, cur)} to the artist${ag ? ` + ${fmtMoney(ag, cur)} agency share` : ""}).\n\nBooking: ${SITE}/admin/?b=${b.id}\nContract: ${link}`);
     return json({ ok: toPromoter.ok });
   }
 
@@ -297,7 +298,7 @@ Deno.serve(async (req) => {
       if (!ps || ps.notified || Date.now() - new Date(ps.at).getTime() > 15 * 60 * 1000) return json({ ok: true, skipped: true });
       await db.from("floriqa_contracts").update({ promoter_sign: { ...ps, notified: true } }).eq("id", c.id);
       const r = await alertAll(managers, `[Contract signed] ${b.artist_name} — n° ${c.number}`,
-        `${ps.name} signed the contract n° ${c.number} online (${b.promoter}, ${b.email}).\nDeposit due by ${c.deposit_due || "—"}.${(c.proof || []).length ? "" : " No proof of payment yet."}\n\nBooking: ${link}`);
+        `${ps.name} signed the contract n° ${c.number} online (${b.promoter}, ${b.email}).\nProof(s) of payment attached: ${(c.proof || []).map((x: any) => x.name).join(", ") || "none"}. Check the payment, then mark the booking as signed.\n\nBooking: ${link}`);
       return json({ ok: r.ok });
     }
     const proofs = c.proof || [], last = proofs[proofs.length - 1];

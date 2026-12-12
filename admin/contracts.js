@@ -254,7 +254,8 @@ async function mountDeal(box, b, reload) {
       <div class="row2" id="dlAgency"><label class="field"><span>Agency share paid by the promoter (15 %) 🔒</span><input type="text" name="agency_share" readonly class="dl-fixed" tabindex="-1"></label><label class="field"><span>Total paid by the promoter at signature 🔒</span><input type="text" name="sign_total" readonly class="dl-fixed" tabindex="-1"></label></div>
       <div class="row2">${inp("deposit_pct", "Deposit (%)", d.deposit_pct, "number", 'min="0" max="100"')}
         <label class="field"><span>Balance (%) 🔒</span><input type="text" name="balance_pct" value="${v(100 - (+d.deposit_pct || 0))}" readonly class="dl-fixed" tabindex="-1"></label></div>
-      <div class="row2">${inp("deposit_days", "Deposit paid within (days of signature)", d.deposit_days, "number", 'min="1"')}${inp("balance_days", "Second payment due … days before the event (0 = on the day)", d.balance_days ?? 0, "number", 'min="0"')}</div>
+      <div class="row2">${inp("balance_days", "Second payment due … days before the event (0 = on the day)", d.balance_days ?? 0, "number", 'min="0"')}<div></div></div>
+      <p class="muted dl-hint">The contract only enters into force when the promoter sends it back signed together with the proof of payment of everything due at signature. Deposit 100 % = no second payment.</p>
       ${inp("offer_extra", "Extras on top of the fee (optional)", d.offer_extra)}
       <p class="muted dl-hint" id="dlMoney"></p>
 
@@ -302,7 +303,7 @@ async function mountDeal(box, b, reload) {
     const fd = new FormData(form), g = (k) => String(fd.get(k) ?? "").trim(), n = (k) => g(k) === "" ? null : Number(g(k));
     const o = { ...d };
     ["event", "capacity", "venue", "event_dates", "lineup", "city", "country", "perf_type", "fee_currency", "offer_extra", "meal_value", "hospitality", "billing_line", "extra", "lang"].forEach((k) => o[k] = g(k));
-    ["arrival_minutes", "deposit_pct", "deposit_days", "balance_days", "guests", "passes", "drink_tickets", "meals", "cancel_days", "visa_days"].forEach((k) => o[k] = n(k));
+    ["arrival_minutes", "deposit_pct", "balance_days", "guests", "passes", "drink_tickets", "meals", "cancel_days", "visa_days"].forEach((k) => o[k] = n(k));
     o.fee_amount = g("fee_amount").replace(/\s/g, "").replace(",", ".");
     o.meal_value = o.meal_value.replace(/[^\d.,]/g, "").replace(",", ".");
     ["international", "visa_needed"].forEach((k) => o[k] = !!fd.get(k));
@@ -324,8 +325,9 @@ async function mountDeal(box, b, reload) {
     o.accommodation = am === "artist" ? { by: "artist" } : { by: "promoter", mode: am, details: am === "budget" ? g("accommodation_details").replace(/[^\d.,]/g, "").replace(",", ".") : g("accommodation_details") };
     const tm = g("travel_mode");
     const means = fd.getAll("means");
-    o.travel = tm === "artist" ? { by: "artist" } : { by: "promoter", mode: tm, means, travelers: Number(g("travelers") || 1),
-      ...(tm === "budget" ? { budget: g("travel_budget").replace(/[^\d.,]/g, "").replace(",", ".") } : { class: g("travel_class"), baggage: means.includes("plane") ? g("baggage") : "" }) };
+    // budget : seul le montant compte, l'artiste s'organise ; billets : moyens, voyageurs, classe, bagage
+    o.travel = tm === "artist" ? { by: "artist" } : tm === "budget" ? { by: "promoter", mode: "budget", budget: g("travel_budget").replace(/[^\d.,]/g, "").replace(",", ".") }
+      : { by: "promoter", mode: "tickets", means, travelers: Number(g("travelers") || 1), class: g("travel_class"), baggage: means.includes("plane") ? g("baggage") : "" };
     o.transport = { by: o.travel.by };
     o.performances = $$(".ct-perf", form).map((r) => Object.fromEntries($$("[data-p]", r).map((i) => [i.dataset.p, i.value.trim()]))).filter((p) => p.date || p.time);
     const negotiated = {
@@ -346,16 +348,17 @@ async function mountDeal(box, b, reload) {
     form.fee_currency.value = c.fee_currency;
     $$(".dl-cur", form).forEach((x) => x.textContent = c.fee_currency);
     form.balance_pct.value = Math.max(0, 100 - (+form.deposit_pct.value || 0));
+    { const f100 = +form.deposit_pct.value >= 100; form.balance_days.disabled = f100; form.balance_days.closest(".field").classList.toggle("dl-off", f100); }
     // une option à « non » bloque la case qui la précise
     const lock = (el, off) => { el.disabled = off; el.closest(".field").classList.toggle("dl-off", off); };
     lock(form.dress_desc, form.dress_mode.value === "none");
     lock(form.rec_terms, form.rec_mode.value === "none"); lock(form.rec_fee, form.rec_mode.value === "none");
     lock(form.sp_details, form.sp_allowed.value !== "yes");
     const tm = form.travel_mode.value;
-    lock(form.travel_budget, tm !== "budget"); lock(form.travelers, tm === "artist");
+    lock(form.travel_budget, tm !== "budget"); lock(form.travelers, tm !== "tickets");
     const ms = $$("[name=means]:checked", form).map((x) => x.value);
     lock(form.travel_class, tm !== "tickets" || !ms.some((m) => m === "plane" || m === "train")); lock(form.baggage, tm !== "tickets" || !ms.includes("plane"));
-    $$("[name=means]", form).forEach((x) => { x.disabled = tm === "artist"; x.closest(".dl-chk").classList.toggle("dl-off", tm === "artist"); });
+    $$("[name=means]", form).forEach((x) => { x.disabled = tm !== "tickets"; x.closest(".dl-chk").classList.toggle("dl-off", tm !== "tickets"); });
     const am = form.acc_mode.value;
     lock(form.accommodation_details, am === "artist");
     $("#dlAccLbl", box).innerHTML = am === "budget" ? `Accommodation budget (<b class="dl-cur">${esc(c.fee_currency)}</b>)` : am === "booking" ? "Request (hotel, rooms, nights…)" : "Accommodation details";
@@ -374,8 +377,8 @@ async function mountDeal(box, b, reload) {
       $("#dlMoney", box).innerHTML = f.amount ? `<div class="dl-sum">
         <div><b>Paid to the artist</b><table>${rows(t.artist)}<tr class="dl-tot"><td>Artist total</td><td>${M(t.artistTotal)}</td></tr></table></div>
         ${t.is15 ? `<div><b>Paid to the agency (separate invoice)</b><table>${rows(t.agency)}<tr class="dl-tot"><td>Agency total</td><td>${M(t.ag)}</td></tr></table></div>` : ""}
-        <div class="dl-sched"><b>Schedule</b><br>1. At signature: ${M(t.atSignArtist)} to the artist${t.is15 ? ` + ${M(t.ag)} to MineBeat = <b>${M(t.atSign)}</b>` : ""}<br>
-        2. ${bd ? `${bd} day${bd > 1 ? "s" : ""} before the event` : "On the day, before the performance"}: ${M(t.later)} to the artist</div></div>` : "";
+        <div class="dl-sched"><b>Schedule</b><br>1. With the signed contract (proof attached): ${M(t.atSignArtist)} to the artist${t.is15 ? ` + ${M(t.ag)} to MineBeat = <b>${M(t.atSign)}</b>` : ""}<br>
+        ${t.full ? "No second payment (100 % at signature)." : `2. ${bd ? `${bd} day${bd > 1 ? "s" : ""} before the event` : "On the day, before the performance"}: ${M(t.later)} to the artist`}</div></div>` : "";
     }
     $("#dlOffer", box).textContent = d.offer_amount && d.offer_currency !== c.fee_currency ? `The promoter offered ${FloriqaContract.money(d.offer_amount, d.offer_currency)}.` : "";
     paint();
