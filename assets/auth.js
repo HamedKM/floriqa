@@ -96,9 +96,10 @@
 // ---------- Settings (name, e-mail, password) — shared by the panels ----------
 (function () {
   const { sb, esc, toast } = window.Floriqa;
-  window.Floriqa.accountSettings = function (box, { name, email, redirect, fixedEmail }) {
+  window.Floriqa.accountSettings = function (box, { name, email, redirect, fixedEmail, onName }) {
+    const opts_artistHint = onName ? " To change your artist name, use the My artist page tab." : "";
     box.innerHTML = `
-      <div class="card"><h3 style="margin-bottom:.8rem">Display name</h3>
+      <div class="card"><h3 style="margin-bottom:.3rem">Your name</h3><p class="muted" style="margin-bottom:.8rem">Your own name, shown on your notes and in rooms.${opts_artistHint}</p>
         <form id="sName" class="toolbar"><input type="text" name="name" required maxlength="80" value="${esc(name || "")}" class="grow" style="max-width:320px"><button class="btn primary" type="submit">Save</button></form></div>
       ${fixedEmail ? `<div class="card"><h3 style="margin-bottom:.4rem">E-mail address</h3><p class="muted"><b>${esc(email || "")}</b> — this address is managed by Floriqa.</p></div>` : `<div class="card"><h3 style="margin-bottom:.4rem">E-mail address</h3>
         <p class="muted" style="margin-bottom:.8rem">Current: <b>${esc(email || "")}</b>. We'll send a confirmation link to the new address${" "}(and to the current one). Your access follows your new address once confirmed.</p>
@@ -116,6 +117,7 @@
       e.preventDefault();
       const { error } = await sb.rpc("floriqa_set_my_name", { p_name: e.target.name.value });
       toast(error ? "Error: " + error.message : "Name saved.", error ? "err" : "ok");
+      if (!error && onName) onName(e.target.name.value.trim());
     };
     if (!fixedEmail) box.querySelector("#sMail").onsubmit = async (e) => {
       e.preventDefault();

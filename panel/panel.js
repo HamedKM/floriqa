@@ -163,7 +163,7 @@ async function openBooking(id) {
 }
 
 // =============== MY ARTIST PAGE ===============
-const FIELDS = [["tagline", "Tagline"], ["bio", "Biography"], ["instagram", "Instagram"], ["spotify", "Spotify"], ["soundcloud", "SoundCloud"], ["youtube", "YouTube"], ["website", "Website"], ["photo_url", "Main photo"], ["card_url", "Square photo (artists list)"], ["gallery", "Gallery"]];
+const FIELDS = [["name", "Artist name"], ["tagline", "Tagline"], ["bio", "Biography"], ["instagram", "Instagram"], ["spotify", "Spotify"], ["soundcloud", "SoundCloud"], ["youtube", "YouTube"], ["website", "Website"], ["photo_url", "Main photo"], ["card_url", "Square photo (artists list)"], ["gallery", "Gallery"]];
 const RSTATUS = { awaiting_artists: "Waiting for artist approval", pending_admin: "Waiting for Floriqa approval", approved: "Approved", rejected: "Rejected", cancelled: "Cancelled" };
 const RCLASS = { awaiting_artists: "new", pending_admin: "in_progress", approved: "accepted", rejected: "declined", cancelled: "archived" };
 let draft = null;
@@ -182,7 +182,7 @@ async function loadPage() {
     Promise.resolve({ data: null }),
   ]);
   const cur = {
-    tagline: a.tagline, bio: a.bio, instagram: a.instagram, spotify: a.spotify, soundcloud: a.soundcloud, youtube: a.youtube, website: a.website,
+    name: a.name, tagline: a.tagline, bio: a.bio, instagram: a.instagram, spotify: a.spotify, soundcloud: a.soundcloud, youtube: a.youtube, website: a.website,
     photo_url: a.photo_url, card_url: a.card_url, gallery: (a.floriqa_artist_photos || []).sort((x, y) => x.sort - y.sort).map((p) => p.url),
   };
   const isMember = artist.kind === "member";
@@ -195,43 +195,62 @@ async function loadPage() {
   mine.forEach((r) => Object.assign(draft, JSON.parse(JSON.stringify(r.proposed || {}))));
   const base = JSON.parse(JSON.stringify(draft));
 
+  const summary = (r) => Object.keys(r.proposed || {}).map((k) => FIELDS.find((f) => f[0] === k)?.[1] || k).join(" · ");
   pane.innerHTML = `
-    <div class="split">
-      <section class="card">
-        <div class="toolbar"><h3 class="grow">Request changes to your page</h3><a class="btn small" target="_blank" href="../artist.html?a=${esc(a.slug)}">View public page ↗</a></div>
-        <p class="muted" style="margin-bottom:1rem">Your changes are sent to Floriqa for approval before they appear on floriqa.xyz.${!isMember && mode !== "none" ? " As a team member, your changes must first be approved by the artist(s) chosen in their settings." : ""}</p>
-        ${mine.length ? `<p class="badge" style="display:block;white-space:normal;margin-bottom:1rem;padding:.6rem .8rem">This form already includes the changes you sent that are still waiting for approval. Sending again replaces your pending request with one request containing everything.</p>` : ""}
+    <div class="pg-layout">
+      <section class="card pg-main">
+        <div class="pg-head">
+          <div>
+            <h3>Request changes to your page</h3>
+            <p class="muted">Changes are reviewed by Floriqa before they appear on floriqa.xyz.${!isMember && mode !== "none" ? " As a team member, the artist(s) chosen in their settings approve them first." : ""}</p>
+          </div>
+          <a class="btn small" target="_blank" href="../artist.html?a=${esc(a.slug)}">View public page ↗</a>
+        </div>
+        ${mine.length ? `<div class="pg-note"><b>Your pending changes are already in this form.</b> Sending again replaces your waiting request with a single request that contains everything.</div>` : ""}
         <form id="pgForm">
-          <label class="field"><span>Tagline</span><input type="text" name="tagline" value="${esc(draft.tagline || "")}"></label>
-          <label class="field"><span>Biography</span><textarea name="bio" style="min-height:160px">${esc(draft.bio || "")}</textarea></label>
-          <div class="row2">
-            <label class="field"><span>Instagram</span><input type="url" name="instagram" value="${esc(draft.instagram || "")}"></label>
-            <label class="field"><span>Spotify</span><input type="url" name="spotify" value="${esc(draft.spotify || "")}"></label>
+          <div class="pg-sec">
+            <h4>Text</h4>
+            <label class="field"><span>Artist name</span><input type="text" name="name" required maxlength="80" value="${esc(draft.name || "")}"></label>
+            <label class="field"><span>Tagline</span><input type="text" name="tagline" value="${esc(draft.tagline || "")}"></label>
+            <label class="field"><span>Biography</span><textarea name="bio" style="min-height:220px">${esc(draft.bio || "")}</textarea></label>
           </div>
-          <div class="row2">
-            <label class="field"><span>SoundCloud</span><input type="url" name="soundcloud" value="${esc(draft.soundcloud || "")}"></label>
-            <label class="field"><span>YouTube</span><input type="url" name="youtube" value="${esc(draft.youtube || "")}"></label>
+          <div class="pg-sec">
+            <h4>Links</h4>
+            <div class="row2">
+              <label class="field"><span>Instagram</span><input type="url" name="instagram" placeholder="https://instagram.com/…" value="${esc(draft.instagram || "")}"></label>
+              <label class="field"><span>Spotify</span><input type="url" name="spotify" placeholder="https://open.spotify.com/…" value="${esc(draft.spotify || "")}"></label>
+            </div>
+            <div class="row2">
+              <label class="field"><span>SoundCloud</span><input type="url" name="soundcloud" placeholder="https://soundcloud.com/…" value="${esc(draft.soundcloud || "")}"></label>
+              <label class="field"><span>YouTube</span><input type="url" name="youtube" placeholder="https://youtube.com/…" value="${esc(draft.youtube || "")}"></label>
+            </div>
+            <label class="field"><span>Website</span><input type="url" name="website" placeholder="https://…" value="${esc(draft.website || "")}"></label>
           </div>
-          <label class="field"><span>Website</span><input type="url" name="website" value="${esc(draft.website || "")}"></label>
-          <div class="row2">
-            <div class="field"><span>Main photo</span><div id="pv_photo_url"></div><input type="file" accept="image/*" data-up="photo_url"></div>
-            <div class="field"><span>Square photo (artists list)</span><div id="pv_card_url"></div><input type="file" accept="image/*" data-up="card_url"></div>
+          <div class="pg-sec">
+            <h4>Photos</h4>
+            <div class="row2">
+              <div class="field"><span>Main photo</span><div id="pv_photo_url"></div><label class="btn small pg-up">Choose a photo<input type="file" accept="image/*" data-up="photo_url" hidden></label></div>
+              <div class="field"><span>Square photo (artists list)</span><div id="pv_card_url"></div><label class="btn small pg-up">Choose a photo<input type="file" accept="image/*" data-up="card_url" hidden></label></div>
+            </div>
+            <div class="field"><span>Gallery</span><div class="gal" id="galEdit"></div><label class="btn small pg-up" style="margin-top:.5rem">+ Add photos<input type="file" accept="image/*" multiple id="galAdd" hidden></label></div>
           </div>
-          <div class="field"><span>Gallery</span><div class="gal" id="galEdit"></div><input type="file" accept="image/*" multiple id="galAdd" style="margin-top:.4rem"></div>
-          <button class="btn primary" type="submit">Send for approval</button>
+          <div class="pg-submit"><button class="btn primary" type="submit">Send for approval</button></div>
         </form>
       </section>
-      <aside>
-        <div class="card"><h3 style="margin-bottom:.6rem">Requests</h3><div id="reqList">${(reqs || []).map((r) => `
-          <div class="list-item" data-id="${r.id}" style="display:block">
-            <div class="toolbar" style="margin:0"><span class="grow muted">${fmtDate(r.created_at)} · ${esc(r.requested_email || "")}</span><span class="badge ${RCLASS[r.status]}">${RSTATUS[r.status]}</span></div>
-          </div>`).join("") || `<p class="muted">No requests yet.</p>`}</div></div>
+      <aside class="card pg-side">
+        <h3>Requests</h3>
+        <div id="reqList">${(reqs || []).map((r) => `
+          <div class="pg-req ${["approved", "rejected", "cancelled"].includes(r.status) ? "done" : ""}" data-id="${r.id}">
+            <div class="pg-req-top"><span>${fmtDate(r.created_at)}</span><span class="badge ${RCLASS[r.status]}">${RSTATUS[r.status]}</span></div>
+            <div class="pg-req-what">${esc(summary(r))}</div>
+            ${r.requested_email && r.requested_email !== me.email ? `<div class="muted pg-req-by">by ${esc(r.requested_email)}</div>` : ""}
+          </div>`).join("") || `<p class="muted">No requests yet.</p>`}</div>
       </aside>
     </div>`;
 
   const renderMedia = () => {
     ["photo_url", "card_url"].forEach((k) => $("#pv_" + k).innerHTML = draft[k] ? `<img src="${esc(media(draft[k]))}" style="width:90px;height:90px;object-fit:cover;border-radius:8px;margin-bottom:.4rem">` : "");
-    $("#galEdit").innerHTML = draft.gallery.map((u, i) => `<div class="g"><img src="${esc(media(u))}"><button type="button" class="btn small danger" data-rm="${i}" style="padding:.1rem .4rem">×</button></div>`).join("") || `<span class="muted">No photos.</span>`;
+    $("#galEdit").innerHTML = draft.gallery.map((u, i) => `<div class="g"><img src="${esc(media(u))}"><button type="button" class="btn small danger" data-rm="${i}" style="padding:.1rem .4rem" title="Remove">×</button></div>`).join("") || `<span class="muted">No photos.</span>`;
     $$("[data-rm]").forEach((b) => b.onclick = () => { draft.gallery.splice(+b.dataset.rm, 1); renderMedia(); });
   };
   renderMedia();
@@ -256,7 +275,7 @@ async function loadPage() {
   $("#pgForm").onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    ["tagline", "bio", "instagram", "spotify", "soundcloud", "youtube", "website"].forEach((k) => draft[k] = (fd.get(k) || "").toString().trim() || null);
+    ["name", "tagline", "bio", "instagram", "spotify", "soundcloud", "youtube", "website"].forEach((k) => draft[k] = (fd.get(k) || "").toString().trim() || null);
     const changed = {};
     FIELDS.forEach(([k]) => { if (JSON.stringify(draft[k] ?? null) !== JSON.stringify(cur[k] ?? null)) changed[k] = draft[k]; });
     if (!Object.keys(changed).length) return toast("You haven't changed anything.", "err");
@@ -265,7 +284,7 @@ async function loadPage() {
     if (error) return toast("Error: " + error.message, "err");
     toast("Request sent."); loadPage();
   };
-  $$("#reqList .list-item").forEach((el) => el.onclick = () => showRequest((reqs || []).find((r) => r.id === el.dataset.id)));
+  $$("#reqList .pg-req").forEach((el) => el.onclick = () => showRequest((reqs || []).find((r) => r.id === el.dataset.id)));
 }
 
 function showRequest(r) {
@@ -320,16 +339,28 @@ boot();
 // =============== SETTINGS ===============
 async function loadSettings() {
   const myName = artist?.person || me.admin_name || "";
-  accountSettings($("#account"), { name: myName, email: me.email, redirect: location.origin + location.pathname });
+  accountSettings($("#account"), { name: myName, email: me.email, redirect: location.origin + location.pathname,
+    onName: (n) => { if (artist) { artist.person = n; (me.artists || []).forEach((x) => { if (x.id === artist.id) x.person = n; }); $("#who").textContent = `${n} · ${artist.kind === "member" ? "Artist" : "Team"}`; } } });
   // règle de validation pour chaque projet dont je suis artiste
   const mine = me.artists.filter((a) => a.kind === "member");
   if (!mine.length) { $("#teamRules").innerHTML = ""; return; }
   const blocks = await Promise.all(mine.map(async (a) => {
-    const { data: members } = await sb.from("floriqa_contacts").select("email,name").eq("artist_id", a.id).eq("kind", "member").order("email");
+    const { data: all } = await sb.from("floriqa_contacts").select("id,email,name,kind").eq("artist_id", a.id).order("email");
+    const members = (all || []).filter((c) => c.kind === "member"), team = (all || []).filter((c) => c.kind === "team");
     const solo = (members || []).length <= 1;
     const sel = a.edit_approval === "none" ? "none" : "selected";
     const chosen = a.edit_approval === "selected" ? (a.edit_approvers || []) : (members || []).map((m) => m.email);
-    return `<div class="card" data-aid="${a.id}">
+    return `<div class="card" data-team="${a.id}">
+      <h3 style="margin-bottom:.3rem">${esc(a.name)} — my team</h3>
+      <p class="muted" style="margin-bottom:.8rem">Your manager, assistant or anyone who works with you. They can follow your bookings and request changes to your page (with your confirmation if you choose so below). They don't get access to your rooms.</p>
+      ${team.map((c) => `<div class="file-row" data-tid="${c.id}" style="display:flex;align-items:center;gap:.6rem;padding:.55rem .8rem;margin-bottom:.4rem"><span class="grow"><b>${esc(c.name || c.email)}</b>${c.name ? ` <span class="muted">${esc(c.email)}</span>` : ""}</span><button type="button" class="btn small danger" data-tdel>Remove</button></div>`).join("") || `<p class="muted" style="margin-bottom:.6rem">No team member yet.</p>`}
+      <form class="toolbar" data-tadd style="margin-top:.6rem;margin-bottom:0">
+        <input type="text" name="name" placeholder="Name" maxlength="80" style="max-width:200px">
+        <input type="email" name="email" placeholder="E-mail" required class="grow" style="max-width:320px">
+        <button class="btn primary" type="submit">+ Add to my team</button>
+      </form>
+    </div>
+    <div class="card" data-aid="${a.id}">
       <h3 style="margin-bottom:.4rem">${esc(a.name)} — team changes to the artist page</h3>
       <p class="muted" style="margin-bottom:.6rem">When someone from your team requests a change to your page, before it goes to Floriqa:</p>
       ${solo ? `
@@ -343,6 +374,24 @@ async function loadSettings() {
     </div>`;
   }));
   $("#teamRules").innerHTML = blocks.join("");
+  const panelUrl = location.origin + location.pathname;
+  $$("#teamRules [data-team]").forEach((card) => {
+    const id = card.dataset.team;
+    $("[data-tadd]", card).onsubmit = async (e) => {
+      e.preventDefault();
+      const email = e.target.email.value.trim().toLowerCase(), name = e.target.name.value.trim() || null;
+      if (email === (me.email || "").toLowerCase()) return toast("That's your own address.", "err");
+      const { error } = await sb.from("floriqa_contacts").insert({ artist_id: id, email, name, kind: "team" });
+      if (error) return toast(error.code === "23505" ? "This person already has access." : "Error: " + error.message, "err");
+      toast(`Added. Tell them to sign in at ${panelUrl} with ${email}.`); loadSettings();
+    };
+    $$("[data-tid]", card).forEach((row) => $("[data-tdel]", row).onclick = async () => {
+      if (!confirm("Remove this person from your team? They will lose access to your artist panel.")) return;
+      const { error } = await sb.from("floriqa_contacts").delete().eq("id", row.dataset.tid);
+      if (error) return toast("Error: " + error.message, "err");
+      toast("Removed."); loadSettings();
+    });
+  });
   $$("#teamRules [data-aid]").forEach((card) => $("[data-save]", card).onclick = async () => {
     const id = card.dataset.aid;
     const mode = $(`input[name=m_${id}]:checked`, card)?.value || "none";

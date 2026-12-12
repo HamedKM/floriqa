@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex" />
   <title>Artists panel – Floriqa</title>
   <link rel="icon" href="../images/favicon.ico" />
-  <link rel="stylesheet" href="../assets/floriqa.css?v=1797070413" />
+  <link rel="stylesheet" href="../assets/floriqa.css?v=1797071602" />
   <style>
     .subtabs { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: 1rem; }
     .subtabs .tab { font-size: .85rem; padding: .35rem .8rem; }
@@ -19,7 +19,29 @@
     .gal .g { position: relative; }
     .gal img { width: 80px; height: 80px; object-fit: cover; border-radius: 8px; }
     .gal button { position: absolute; top: 2px; right: 2px; }
+    #teamRules > .card, #account > .card { margin-bottom: 1.2rem; }
     .chk { display: flex; align-items: center; gap: .5rem; padding: .35rem 0; }
+    .pg-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1.2rem; align-items: start; }
+    .pg-main { padding: 1.8rem 2rem; }
+    .pg-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1.2rem; }
+    .pg-head h3 { font-size: 1.35rem; margin-bottom: .3rem; }
+    .pg-head .btn { flex-shrink: 0; }
+    .pg-note { border-left: 3px solid #f9e6b3; background: rgba(249,230,179,.12); border-radius: 8px; padding: .75rem 1rem; font-size: .9rem; line-height: 1.45; margin-bottom: 1.2rem; }
+    .pg-sec { border-top: 1px solid rgba(255,255,255,.12); padding-top: 1.1rem; margin-top: 1.1rem; }
+    .pg-sec:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+    .pg-sec h4 { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: .7rem; }
+    .pg-up { cursor: pointer; align-self: flex-start; }
+    .pg-submit { display: flex; justify-content: flex-end; border-top: 1px solid rgba(255,255,255,.12); margin-top: 1.4rem; padding-top: 1.2rem; }
+    .pg-side { position: sticky; top: 5.5rem; }
+    .pg-side h3 { margin-bottom: .8rem; }
+    .pg-req { background: rgba(0,0,0,.25); border: 1px solid transparent; border-radius: 10px; padding: .7rem .85rem; margin-bottom: .5rem; cursor: pointer; }
+    .pg-req:hover { border-color: rgba(255,255,255,.3); }
+    .pg-req.done { opacity: .6; }
+    .pg-req-top { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .82rem; color: var(--muted); }
+    .pg-req-top .badge { font-size: .72rem; white-space: nowrap; }
+    .pg-req-what { margin-top: .35rem; font-weight: 600; font-size: .92rem; }
+    .pg-req-by { font-size: .8rem; margin-top: .15rem; }
+    @media (max-width: 900px) { .pg-layout { grid-template-columns: 1fr; } .pg-side { position: static; } .pg-main { padding: 1.3rem; } .pg-head { flex-direction: column; } }
   </style>
 </head>
 <body class="app">
@@ -58,11 +80,12 @@
 
       <!-- MY ROOMS -->
       <div data-pane="rooms" class="hidden">
+        <div class="toolbar">
+          <p class="muted grow" style="margin:0">Private spaces to share tracks, projects and notes with artists.</p>
+          <button class="btn primary" id="newRoom">+ New room</button>
+        </div>
         <div class="split">
-          <aside>
-            <button class="btn primary" id="newRoom" style="width:100%;justify-content:center;margin-bottom:.8rem">+ New room</button>
-            <div id="roomList"></div>
-          </aside>
+          <aside id="roomList"></aside>
           <section id="roomView" class="card"><p class="muted">Select a room, or create one.</p></section>
         </div>
       </div>
@@ -71,11 +94,11 @@
 
   <script>window.FLQ_BASE = "../";</script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="../assets/config.js?v=1797070413"></script>
-  <script src="../assets/common.js?v=1797070413"></script>
-  <script src="../assets/auth.js?v=1797070413"></script>
-  <script src="../assets/crop.js?v=1797070413"></script>
-  <script src="../assets/rooms.js?v=1797070413"></script>
-  <script src="panel.js?v=1797070413"></script>
+  <script src="../assets/config.js?v=1797071602"></script>
+  <script src="../assets/common.js?v=1797071602"></script>
+  <script src="../assets/auth.js?v=1797071602"></script>
+  <script src="../assets/crop.js?v=1797071602"></script>
+  <script src="../assets/rooms.js?v=1797071602"></script>
+  <script src="panel.js?v=1797071602"></script>
 </body>
 </html>

@@ -308,3 +308,4 @@ body.app.light .navbar { background: rgba(244, 246, 249, .82); border-bottom: 1p
 .ps-cat.on { background: var(--navy); color: #fff; border-color: var(--navy); }
 .ps-cat:focus { outline: none; }
 .ps-cat:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+#account > .card + .card, #teamRules > .card { margin-top: 0; margin-bottom: 1.2rem; }

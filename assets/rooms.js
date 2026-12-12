@@ -23,7 +23,7 @@ async function loadRooms() {
   $("#roomList").innerHTML = rooms.length ? rooms.map((r) => `
     <div class="list-item ${r.id === roomSel ? "sel" : ""}" data-id="${r.id}"><div><b>${esc(r.title)}</b>
       <div class="muted">${r.floriqa_room_posts?.[0]?.count || 0} posts · ${r.floriqa_room_files?.[0]?.count || 0} files${r.created_by === user.id ? " · yours" : ""}</div></div></div>`).join("")
-    : `<p class="muted">You're not in any room yet.</p>`;
+    : `<div class="card"><p class="muted" style="margin:0">You're not in any room yet.</p></div>`;
   $$("#roomList .list-item").forEach((el) => el.onclick = () => openRoom(el.dataset.id));
 }
 
