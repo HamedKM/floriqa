@@ -185,28 +185,34 @@ async function loadPage() {
     tagline: a.tagline, bio: a.bio, instagram: a.instagram, spotify: a.spotify, soundcloud: a.soundcloud, youtube: a.youtube, website: a.website,
     photo_url: a.photo_url, card_url: a.card_url, gallery: (a.floriqa_artist_photos || []).sort((x, y) => x.sort - y.sort).map((p) => p.url),
   };
-  draft = JSON.parse(JSON.stringify(cur));
   const isMember = artist.kind === "member";
   const mode = a.edit_approval;
   const open = (reqs || []).filter((r) => ["awaiting_artists", "pending_admin"].includes(r.status));
+  // le formulaire part de la page publiée + mes demandes encore en attente (de la plus ancienne à la plus récente) :
+  // une nouvelle demande les reprend toutes et remplace les précédentes, rien n'est perdu
+  const mine = open.filter((r) => r.requested_by === user.id).reverse();
+  draft = JSON.parse(JSON.stringify(cur));
+  mine.forEach((r) => Object.assign(draft, JSON.parse(JSON.stringify(r.proposed || {}))));
+  const base = JSON.parse(JSON.stringify(draft));
 
   pane.innerHTML = `
     <div class="split">
       <section class="card">
         <div class="toolbar"><h3 class="grow">Request changes to your page</h3><a class="btn small" target="_blank" href="../artist.html?a=${esc(a.slug)}">View public page ↗</a></div>
         <p class="muted" style="margin-bottom:1rem">Your changes are sent to Floriqa for approval before they appear on floriqa.xyz.${!isMember && mode !== "none" ? " As a team member, your changes must first be approved by the artist(s) chosen in their settings." : ""}</p>
+        ${mine.length ? `<p class="badge" style="display:block;white-space:normal;margin-bottom:1rem;padding:.6rem .8rem">This form already includes the changes you sent that are still waiting for approval. Sending again replaces your pending request with one request containing everything.</p>` : ""}
         <form id="pgForm">
-          <label class="field"><span>Tagline</span><input type="text" name="tagline" value="${esc(cur.tagline || "")}"></label>
-          <label class="field"><span>Biography</span><textarea name="bio" style="min-height:160px">${esc(cur.bio || "")}</textarea></label>
+          <label class="field"><span>Tagline</span><input type="text" name="tagline" value="${esc(draft.tagline || "")}"></label>
+          <label class="field"><span>Biography</span><textarea name="bio" style="min-height:160px">${esc(draft.bio || "")}</textarea></label>
           <div class="row2">
-            <label class="field"><span>Instagram</span><input type="url" name="instagram" value="${esc(cur.instagram || "")}"></label>
-            <label class="field"><span>Spotify</span><input type="url" name="spotify" value="${esc(cur.spotify || "")}"></label>
+            <label class="field"><span>Instagram</span><input type="url" name="instagram" value="${esc(draft.instagram || "")}"></label>
+            <label class="field"><span>Spotify</span><input type="url" name="spotify" value="${esc(draft.spotify || "")}"></label>
           </div>
           <div class="row2">
-            <label class="field"><span>SoundCloud</span><input type="url" name="soundcloud" value="${esc(cur.soundcloud || "")}"></label>
-            <label class="field"><span>YouTube</span><input type="url" name="youtube" value="${esc(cur.youtube || "")}"></label>
+            <label class="field"><span>SoundCloud</span><input type="url" name="soundcloud" value="${esc(draft.soundcloud || "")}"></label>
+            <label class="field"><span>YouTube</span><input type="url" name="youtube" value="${esc(draft.youtube || "")}"></label>
           </div>
-          <label class="field"><span>Website</span><input type="url" name="website" value="${esc(cur.website || "")}"></label>
+          <label class="field"><span>Website</span><input type="url" name="website" value="${esc(draft.website || "")}"></label>
           <div class="row2">
             <div class="field"><span>Main photo</span><div id="pv_photo_url"></div><input type="file" accept="image/*" data-up="photo_url"></div>
             <div class="field"><span>Square photo (artists list)</span><div id="pv_card_url"></div><input type="file" accept="image/*" data-up="card_url"></div>
@@ -254,6 +260,7 @@ async function loadPage() {
     const changed = {};
     FIELDS.forEach(([k]) => { if (JSON.stringify(draft[k] ?? null) !== JSON.stringify(cur[k] ?? null)) changed[k] = draft[k]; });
     if (!Object.keys(changed).length) return toast("You haven't changed anything.", "err");
+    if (JSON.stringify(draft) === JSON.stringify(base)) return toast("Nothing new since your pending request.", "err");
     const { error } = await sb.rpc("floriqa_submit_profile_request", { p_artist: artist.id, p_proposed: changed });
     if (error) return toast("Error: " + error.message, "err");
     toast("Request sent."); loadPage();
