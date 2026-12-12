@@ -233,7 +233,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       const mode = { audio: T("un enregistrement audio", "an audio recording"), video: T("un enregistrement vidéo", "a video recording"), live: T("une diffusion en direct (live stream)", "a live stream") }[rec.mode] || rec.mode;
       ol([
         T(`L'Agence autorise ${mode} de la performance, aux conditions suivantes : ${blank(rec.terms, "usage promotionnel de l'événement uniquement")}.`, `The Agency authorises ${mode} of the performance, on the following terms: ${blank(rec.terms, "promotion of the event only")}.`),
-        rec.fee ? T(`Cette autorisation donne lieu à un supplément de ${rec.fee}, payé avec le solde.`, `This authorisation is subject to an additional fee of ${rec.fee}, paid with the balance.`) : null,
+        rec.fee ? T(`Cette autorisation donne lieu à un supplément de ${num(rec.fee) ? money(num(rec.fee), f.cur) : rec.fee}, payé avec le solde.`, `This authorisation is subject to an additional fee of ${num(rec.fee) ? money(num(rec.fee), f.cur) : rec.fee}, paid with the balance.`) : null,
         T("Tout autre usage, enregistrement ou diffusion reste interdit sans accord écrit de l'Agence. L'Artiste et l'Agence reçoivent une copie de l'enregistrement.", "Any other use, recording or broadcast remains forbidden without the Agency's written consent. The Artist and the Agency receive a copy of the recording."),
       ]);
     }
