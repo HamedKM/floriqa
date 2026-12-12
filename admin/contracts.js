@@ -200,7 +200,7 @@ async function dealData(b) {
   const base = await prefill(b, a, bill || {});
   const saved = b.deal?.contract || {};
   const d = { ...base, ...saved };
-  ["event", "capacity", "venue", "lineup", "city", "country", "event_dates", "lang"].forEach((k) => { if (base[k] != null) d[k] = base[k]; });
+  ["event", "capacity", "venue", "lineup", "city", "country", "event_dates", "lang", "performances", "perf_type", "arrival_minutes"].forEach((k) => { if (base[k] != null) d[k] = base[k]; });
   if (d.meals == null) d.meals = 1;
   if (d.meal_value == null) d.meal_value = saved.meal_buyout ?? base.meal_buyout ?? "";
   if (!d.lang) d.lang = d.international ? "en" : "fr";
@@ -217,12 +217,11 @@ async function mountDeal(box, b, reload) {
   const sel = (name, l, opts, val) => `<label class="field"><span>${l}</span><select name="${name}">${opts.map(([k, t]) => `<option value="${k}" ${String(val ?? opts[0][0]) === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
   const chk = (k, l, on) => `<label class="field dl-chk"><input type="checkbox" name="${k}" ${on ? "checked" : ""}> <span>${l}</span></label>`;
   const by = (k, l, o) => sel(k + "_by", `${l} paid by`, [["artist", "The artist"], ["promoter", "The promoter"]], o?.by === "promoter" ? "promoter" : "artist");
-  const perfRow = (p = {}) => `<div class="ct-perf dl-perf">
-      <label class="field"><span>Date</span><input type="text" data-p="date" value="${v(p.date)}"></label>
-      <label class="field"><span>Set time</span><input type="text" data-p="time" value="${v(p.time)}" placeholder="1:00 AM – 4:00 AM"></label>
-      <label class="field"><span>Duration</span><input type="text" data-p="duration" value="${v(p.duration)}" placeholder="3 h"></label>
-      <label class="field"><span>B2B with</span><input type="text" data-p="b2b" value="${v(p.b2b)}"></label>
-      <button type="button" class="btn small danger" data-prm title="Remove">×</button></div>`;
+  const perfRow = (p = {}) => `<div class="ct-perf dl-perf dl-perf-fixed">
+      <label class="field"><span>Date 🔒</span><input type="text" data-p="date" value="${v(p.date)}" readonly class="dl-fixed" tabindex="-1"></label>
+      <label class="field"><span>Set time 🔒</span><input type="text" data-p="time" value="${v(p.time)}" readonly class="dl-fixed" tabindex="-1"></label>
+      <label class="field"><span>Duration 🔒</span><input type="text" data-p="duration" value="${v(p.duration)}" readonly class="dl-fixed" tabindex="-1"></label>
+      <label class="field"><span>B2B with 🔒</span><input type="text" data-p="b2b" value="${v(p.b2b)}" readonly class="dl-fixed" tabindex="-1"></label></div>`;
   const tr = d.travel || {};
   const home = a?.residence_code || bill.residence_code || "TN";
   const locked = ct && ["completed", "signed"].includes(ct.status);
@@ -239,8 +238,7 @@ async function mountDeal(box, b, reload) {
 
       <h4>Performance(s)</h4>
       <div id="dlPerfs">${(d.performances?.length ? d.performances : [{}]).map(perfRow).join("")}</div>
-      <button type="button" class="btn small" id="dlPerfAdd">+ Add a performance</button>
-      <div class="row2">${inp("perf_type", "Type of performance", d.perf_type)}${inp("arrival_minutes", "Artist present before the set (minutes)", d.arrival_minutes, "number", 'min="0"')}</div>
+      <div class="row2">${fix("perf_type", "Type of performance", d.perf_type)}${fix("arrival_minutes", "Artist present before the set (minutes)", d.arrival_minutes)}</div>
       ${inp("soundcheck", "Soundcheck", deal.soundcheck)}
 
       <h4>Fee &amp; payment</h4>
@@ -287,9 +285,6 @@ async function mountDeal(box, b, reload) {
     $$("input:not([type=checkbox]):not(.dl-fixed),select,textarea", form).forEach((x) => x.classList.toggle("filled", String(x.value).trim() !== ""));
     $$(".dl-chk", form).forEach((l) => l.classList.toggle("filled", $("input", l).checked));
   };
-  const bindPerf = () => $$("[data-prm]", form).forEach((x) => x.onclick = () => { if ($$(".ct-perf", form).length > 1) { x.closest(".ct-perf").remove(); paint(); } });
-  bindPerf();
-  $("#dlPerfAdd", box).onclick = () => { $("#dlPerfs", box).insertAdjacentHTML("beforeend", perfRow()); bindPerf(); paint(); };
   const read = () => {
     const fd = new FormData(form), g = (k) => String(fd.get(k) ?? "").trim(), n = (k) => g(k) === "" ? null : Number(g(k));
     const o = { ...d };
