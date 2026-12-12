@@ -210,7 +210,7 @@ async function loadPage() {
         <form id="pgForm">
           <div class="pg-sec">
             <h4>Text</h4>
-            <label class="field"><span>Artist name</span><input type="text" name="name" required maxlength="80" value="${esc(draft.name || "")}"></label>
+            <label class="field"><span>Artist name</span><input type="text" value="${esc(cur.name || "")}" disabled style="opacity:.7;cursor:not-allowed"><small class="muted" style="margin-top:.3rem">To change your artist name, write to your Floriqa Agent.</small></label>
             <label class="field"><span>Tagline</span><input type="text" name="tagline" value="${esc(draft.tagline || "")}"></label>
             <label class="field"><span>Biography</span><textarea name="bio" style="min-height:220px">${esc(draft.bio || "")}</textarea></label>
           </div>
@@ -275,7 +275,7 @@ async function loadPage() {
   $("#pgForm").onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    ["name", "tagline", "bio", "instagram", "spotify", "soundcloud", "youtube", "website"].forEach((k) => draft[k] = (fd.get(k) || "").toString().trim() || null);
+    ["tagline", "bio", "instagram", "spotify", "soundcloud", "youtube", "website"].forEach((k) => draft[k] = (fd.get(k) || "").toString().trim() || null);
     const changed = {};
     FIELDS.forEach(([k]) => { if (JSON.stringify(draft[k] ?? null) !== JSON.stringify(cur[k] ?? null)) changed[k] = draft[k]; });
     if (!Object.keys(changed).length) return toast("You haven't changed anything.", "err");
