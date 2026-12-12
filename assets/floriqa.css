@@ -501,3 +501,10 @@ body.app:not(.light) .dl-form input[type=date] { background: rgba(0,0,0,.35); co
 .dl-form .dl-fixed { background: rgba(127,127,127,.1) !important; border-color: rgba(127,127,127,.25) !important; color: inherit; cursor: not-allowed; opacity: .85; }
 .dl-perf.dl-perf-fixed { grid-template-columns: 1.2fr 1.2fr .8fr 1fr; }
 @media (max-width: 760px) { .dl-perf.dl-perf-fixed { grid-template-columns: 1fr 1fr; } }
+/* choix du contrat 10 % / 15 % */
+.dl-type { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin-bottom: 1rem; }
+.dl-radio { display: flex; gap: .6rem; align-items: flex-start; padding: .75rem .9rem; border: 1px solid rgba(127,127,127,.35); border-radius: 12px; cursor: pointer; }
+.dl-radio input { width: auto !important; margin-top: .25rem; }
+.dl-radio small { display: block; opacity: .75; font-size: .82rem; margin-top: .2rem; line-height: 1.35; }
+.dl-radio:has(input:checked) { border-color: rgba(40,160,90,.7); background: rgba(40,160,90,.09); }
+@media (max-width: 760px) { .dl-type { grid-template-columns: 1fr; } }

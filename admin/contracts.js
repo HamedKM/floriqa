@@ -242,9 +242,14 @@ async function mountDeal(box, b, reload) {
       ${inp("soundcheck", "Soundcheck", deal.soundcheck)}
 
       <h4>Fee &amp; payment</h4>
+      <div class="dl-type">
+        <label class="dl-radio"><input type="radio" name="commission_pct" value="10" ${+d.commission_pct === 10 ? "checked" : ""}><span><b>Contract 10 %</b><small>Promoter found by the artist — only the artist pays Floriqa 10 % (arranged with the artist).</small></span></label>
+        <label class="dl-radio"><input type="radio" name="commission_pct" value="15" ${+d.commission_pct !== 10 ? "checked" : ""}><span><b>Contract 15 %</b><small>Promoter found by Floriqa — the promoter also pays the agency share (15 % on top of the fee).</small></span></label>
+      </div>
       <div class="row2">${inp("fee_amount", "Net fee", d.fee_amount, "text", 'inputmode="decimal"')}
         <label class="field"><span>Currency 🔒</span><input type="text" name="fee_currency" value="${v(d.fee_currency)}" readonly class="dl-fixed" tabindex="-1"></label></div>
       <p class="muted dl-hint" id="dlOffer"></p>
+      <div class="row2" id="dlAgency"><label class="field"><span>Agency share paid by the promoter (15 %) 🔒</span><input type="text" name="agency_share" readonly class="dl-fixed" tabindex="-1"></label><label class="field"><span>Total paid by the promoter at signature 🔒</span><input type="text" name="sign_total" readonly class="dl-fixed" tabindex="-1"></label></div>
       <div class="row2">${inp("deposit_pct", "Deposit (%)", d.deposit_pct, "number", 'min="0" max="100"')}
         <label class="field"><span>Balance (%) 🔒</span><input type="text" name="balance_pct" value="${v(100 - (+d.deposit_pct || 0))}" readonly class="dl-fixed" tabindex="-1"></label></div>
       <div class="row2">${inp("deposit_days", "Deposit paid within (days of signature)", d.deposit_days, "number", 'min="1"')}${inp("balance_days", "Second payment due … days before the event (0 = on the day)", d.balance_days ?? 0, "number", 'min="0"')}</div>
@@ -253,7 +258,7 @@ async function mountDeal(box, b, reload) {
 
       <h4>Access &amp; hospitality</h4>
       <div class="row3">${inp("guests", "Guest list (people)", d.guests, "number", 'min="0"')}${inp("passes", "Team passes", d.passes, "number", 'min="0"')}${inp("drink_tickets", "Free drink tokens", d.drink_tickets, "number", 'min="0"')}</div>
-      <div class="row2">${inp("meals", "Number of meals", d.meals, "number", 'min="0"')}${inp("meal_value", "Value of each meal if not provided", d.meal_value, "text", 'placeholder="40 TND"')}</div>
+      <div class="row2">${inp("meals", "Number of meals", d.meals, "number", 'min="0"')}<label class="field"><span>Value of each meal if not provided (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="meal_value" value="${v(String(d.meal_value ?? "").replace(/[^\d.,]/g, ""))}" inputmode="decimal"></label></div>
       ${inp("hospitality", "Hospitality details (optional)", d.hospitality)}
       <div id="dlDomestic" class="row2">${by("transport", "Transport", d.transport)}${inp("transport_details", "Transport details", d.transport?.details)}</div>
       <div class="row2">${by("accommodation", "Accommodation", d.accommodation)}${inp("accommodation_details", "Accommodation details", d.accommodation?.details)}</div>
@@ -291,11 +296,14 @@ async function mountDeal(box, b, reload) {
     ["event", "capacity", "venue", "event_dates", "lineup", "city", "country", "perf_type", "fee_currency", "offer_extra", "meal_value", "hospitality", "billing_line", "rider", "extra", "visa_note", "lang"].forEach((k) => o[k] = g(k));
     ["arrival_minutes", "deposit_pct", "deposit_days", "balance_days", "guests", "passes", "drink_tickets", "meals", "cancel_days", "visa_days"].forEach((k) => o[k] = n(k));
     o.fee_amount = g("fee_amount").replace(/\s/g, "").replace(",", ".");
-    o.meal_buyout = o.meal_value;
+    o.meal_value = o.meal_value.replace(/[^\d.,]/g, "").replace(",", ".");
     ["international", "visa_needed"].forEach((k) => o[k] = !!fd.get(k));
     // devise automatique : TND seulement si l'événement est en Tunisie et l'artiste réside en Tunisie, sinon €
     o.fee_currency = Floriqa.dealCurrency(codeOf(o.country) || b.country_code, home);
     o.show_eur = false; o.eur_rate = "";
+    o.commission_pct = g("commission_pct") === "10" ? 10 : 15;
+    o.agency_currency = o.fee_currency;
+    o.meal_buyout = o.meal_value ? FloriqaContract.money(+o.meal_value, o.fee_currency) : "";
     // 2e tranche : X jours avant l'événement (0 = le jour même, avant la performance)
     const bd = +o.balance_days || 0;
     o.balance_method = bd ? `au plus tard ${bd} jour${bd > 1 ? "s" : ""} avant la date de la performance` : "le jour de la performance, avant le début de celle-ci";
@@ -321,7 +329,12 @@ async function mountDeal(box, b, reload) {
     $("#dlDomestic", box).style.display = intl ? "none" : "";
     const c = read().deal.contract, f = FloriqaContract.feeParts(c);
     form.fee_currency.value = c.fee_currency;
+    $$(".dl-cur", form).forEach((x) => x.textContent = c.fee_currency);
     form.balance_pct.value = Math.max(0, 100 - (+form.deposit_pct.value || 0));
+    const is15 = c.commission_pct === 15, ag = Math.round((f.amount || 0) * 15) / 100;
+    $("#dlAgency", box).style.display = is15 ? "" : "none";
+    form.agency_share.value = is15 && f.amount ? FloriqaContract.money(ag, c.fee_currency) : "";
+    form.sign_total.value = is15 && f.amount ? `${FloriqaContract.money(f.dep + ag, c.fee_currency)} (deposit + agency share)` : "";
     $("#dlMoney", box).textContent = f.amount ? `Deposit ${FloriqaContract.money(f.dep, f.cur)} · balance ${FloriqaContract.money(f.rest, f.cur)}` : "";
     $("#dlOffer", box).textContent = d.offer_amount && d.offer_currency !== c.fee_currency ? `The promoter offered ${FloriqaContract.money(d.offer_amount, d.offer_currency)}.` : "";
     paint();
@@ -339,7 +352,7 @@ async function mountDeal(box, b, reload) {
     // un contrat pas encore rempli par le promoteur suit les deal terms
     if (ct && ["draft", "sent"].includes(ct.status)) {
       const { contract, ...neg } = dl, lang = contract.lang;
-      await sb.from("floriqa_contracts").update({ data: { ...contract, deal: neg }, lang, billing: bill, updated_at: new Date().toISOString() }).eq("id", ct.id);
+      await sb.from("floriqa_contracts").update({ data: { ...contract, deal: neg }, lang, billing: bill, commission_pct: contract.commission_pct === 10 ? 10 : 15, updated_at: new Date().toISOString() }).eq("id", ct.id);
     }
     toast("Deal terms saved."); reload();
   };
@@ -397,7 +410,7 @@ async function mountContract(box, b, a) {
     ${!c ? (blocked ? `<p style="color:#c0392b">The dress code was refused in the deal terms: no contract can be prepared.</p>`
       : `<p class="muted" style="margin:.3rem 0 .8rem">The contract is built from the Deal terms above and the artist's billing. Check the deal terms, then prepare the contract, sign it and send the link to the promoter.</p>
       <button class="btn primary" id="ctNew">Prepare the contract</button>`)
-    : `<p class="muted" style="margin:.3rem 0 .6rem">N° <b>${esc(c.number)}</b> · ${c.lang === "en" ? "English" : "Français"} · fee ${esc(money(c.data.fee_amount))} · Floriqa commission ${c.commission_pct}% = <b>${esc(money(Math.round((+c.data.fee_amount || 0) * c.commission_pct) / 100))}</b> (separate invoice)</p>
+    : `<p class="muted" style="margin:.3rem 0 .6rem">N° <b>${esc(c.number)}</b> · ${c.lang === "en" ? "English" : "Français"} · fee ${esc(money(c.data.fee_amount))} · contract ${c.commission_pct}% — ${c.commission_pct === 15 ? `agency share paid by the promoter <b>${esc(money(Math.round((+c.data.fee_amount || 0) * 15) / 100))}</b>` : "commission paid by the artist (arranged directly)"}</p>
       <div style="font-size:.88rem;margin-bottom:.6rem;line-height:1.7">
         ${c.agency_sign ? `✓ Signed by the agency (${esc(c.agency_sign.name)}, ${fmtDate(c.agency_sign.at)})<br>` : ""}
         ${c.completed_at ? `✓ Completed by the promoter (${fmtDate(c.completed_at)})<br>` : ""}
@@ -427,7 +440,7 @@ async function mountContract(box, b, a) {
       const lang = contract.lang; delete contract.lang;
       if (!contract.fee_amount || !isFinite(+contract.fee_amount)) return toast("Enter the net fee in the Deal terms first.", "err");
       const { data: num } = await sb.rpc("floriqa_contract_number");
-      const { error } = await sb.from("floriqa_contracts").insert({ booking_id: b.id, artist_id: b.artist_id, number: num, data: { ...contract, deal: neg }, billing: bill || {}, status: "draft", lang, created_by: user.id,
+      const { error } = await sb.from("floriqa_contracts").insert({ booking_id: b.id, artist_id: b.artist_id, number: num, data: { ...contract, deal: neg }, billing: bill || {}, status: "draft", lang, created_by: user.id, commission_pct: contract.commission_pct === 10 ? 10 : 15,
         promoter: { kind: "company", company: b.organization || "", rep_name: b.promoter || "", contact_name: b.promoter || "", contact_phone: b.phone || "" } });
       if (error) return toast("Error: " + error.message, "err");
       toast("Draft contract created from the deal terms."); reload();

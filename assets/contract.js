@@ -54,6 +54,9 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       contact_name: keep("contact_name", bk.promoter), contact_phone: keep("contact_phone", bk.phone) };
     const artist = c.artist || d.artist || T("l'Artiste", "the Artist");
     const f = feeParts(d);
+    // contrat 15 % (promoteur trouvé par Floriqa) : le promoteur paie en plus la part de l'Agence ; contrat 10 % : pas de part côté promoteur
+    const is15 = +(d.commission_pct ?? c.commission_pct) === 15;
+    const agCur = d.agency_currency || f.cur, agAmt = is15 ? Math.round(f.amount * 15) / 100 : 0;
     const perfs = (d.performances || []).filter((x) => x && (x.date || x.time));
     const intl = !!d.international;
     const eq = (n) => {
@@ -80,6 +83,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       [T("Événement", "Event"), [d.event, d.venue, [d.city, d.country].filter(Boolean).join(", ")].filter(Boolean).join(" — ")],
       [T("Performance(s)", "Performance(s)"), perfs.map((x) => `${blank(x.date)} · ${blank(x.time)}${x.b2b ? ` · B2B ${x.b2b}` : ""}`).join(" / ") || d.event_dates],
       [T("Cachet net", "Net fee"), `${money(f.amount, f.cur)}${eq(f.amount)}`],
+      ...(is15 ? [[T("Part de l'Agence (15 % du cachet)", "Agency share (15% of the fee)"), `${money(agAmt, agCur)} — ${T("en plus du cachet, payée en totalité à la signature à la Société MineBeat", "on top of the fee, paid in full at signature to Société MineBeat")}`]] : []),
       [T("Avance", "Deposit"), `${f.pct} % — ${money(f.dep, f.cur)}${eq(f.dep)} ${T(`sous ${depDays} jours après signature`, `within ${depDays} days of signature`)}`],
       [T("Solde", "Balance"), `${money(f.rest, f.cur)}${eq(f.rest)} — ${T(d.balance_method || "le jour de la performance, avant le début de celle-ci", d.balance_method_en || "on the day of the performance, before it starts")}`],
       [T("Voyage et hébergement", "Travel & accommodation"), intl
@@ -162,6 +166,12 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     ]);
     par(T("Virement sur le compte de l'Artiste :", "Bank transfer to the Artist's account:"));
     B.push({ kv: [[T("Titulaire", "Account holder"), b.bank_holder || b.legal_name], [T("Banque", "Bank"), b.bank_name], [T("Agence", "Branch"), b.bank_branch], ["RIB", b.rib], ["IBAN", b.iban], ["BIC / SWIFT", b.bic]].filter((x, i) => x[1] || i === 0 || x[0] === "RIB") });
+    if (is15) {
+      par(T(`**Part de l'Agence.** En plus du cachet, le Promoteur verse à l'Agence une part égale à 15 % du cachet, soit **${money(agAmt, agCur)}**, payée **en totalité à la signature** (dans les ${depDays} jours suivant la signature, avec l'avance), directement à la Société MineBeat, qui émet sa propre facture. Le booking n'est confirmé qu'à réception de l'avance et de la part de l'Agence. Cette part n'est pas remboursable, sauf dans les cas prévus à l'article suivant.`,
+        `**Agency share.** On top of the fee, the Promoter pays the Agency a share equal to 15% of the fee, i.e. **${money(agAmt, agCur)}**, paid **in full at signature** (within ${depDays} days of signature, with the deposit), directly to Société MineBeat, which issues its own invoice. The booking is confirmed only once the deposit and the Agency share are received. This share is not refundable, except in the cases set out in the next article.`));
+      par(T("Virement sur le compte de l'Agence :", "Bank transfer to the Agency's account:"));
+      B.push({ kv: [[T("Titulaire", "Account holder"), "STE MINEBEAT"], [T("Banque", "Bank"), "STB"], ["RIB", "10508051106374678865"], ["IBAN", "TN5910508051106374678865"], ["BIC / SWIFT", "STBKTNTT"]] });
+    }
 
     // ===== Changements, annulation =====
     article("Changements, annulation, maladie et force majeure", "Changes, cancellation, illness and force majeure");
@@ -172,16 +182,16 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     ]);
     par(T("**Annulation par le Promoteur**", "**Cancellation by the Promoter**"));
     ol([
-      T(`Plus de ${nTxt(d.cancel_days ?? 30)} jours avant la performance : l'avance est conservée par l'Artiste ; une nouvelle date peut être convenue aux mêmes conditions.`, `More than ${nTxt(d.cancel_days ?? 30)} days before the performance: the deposit is kept by the Artist; a new date may be agreed on the same terms.`),
-      T(`Moins de ${nTxt(d.cancel_days ?? 30)} jours avant la performance : l'avance est conservée et l'Agence peut exiger le paiement total du cachet.`, `Less than ${nTxt(d.cancel_days ?? 30)} days before the performance: the deposit is kept and the Agency may claim the full fee.`),
+      T(`Plus de ${nTxt(d.cancel_days ?? 30)} jours avant la performance : l'avance est conservée par l'Artiste${is15 ? " et l'Agence conserve sa part" : ""} ; une nouvelle date peut être convenue aux mêmes conditions.`, `More than ${nTxt(d.cancel_days ?? 30)} days before the performance: the deposit is kept by the Artist${is15 ? " and the Agency keeps its share" : ""}; a new date may be agreed on the same terms.`),
+      T(`Moins de ${nTxt(d.cancel_days ?? 30)} jours avant la performance : l'avance est conservée${is15 ? ", l'Agence conserve sa part" : ""} et l'Agence peut exiger le paiement total du cachet.`, `Less than ${nTxt(d.cancel_days ?? 30)} days before the performance: the deposit is kept${is15 ? ", the Agency keeps its share" : ""} and the Agency may claim the full fee.`),
     ]);
     par(T("**Maladie de l'Artiste**", "**Artist's illness**"));
     ol([
-      T("L'Artiste prévient le Promoteur au plus vite. L'avance est remboursée intégralement sous 14 jours, sans pénalité, sauf si une nouvelle date est convenue aux mêmes conditions (avec une « Mise à jour du contrat »), auquel cas elle est conservée pour cette date.", "The Artist informs the Promoter as soon as possible. The deposit is fully refunded within 14 days, without penalty, unless a new date is agreed on the same terms (by a \"Contract update\"), in which case it is kept for that date."),
+      T(`L'Artiste prévient le Promoteur au plus vite. L'avance${is15 ? " et la part de l'Agence sont remboursées" : " est remboursée"} intégralement sous 14 jours, sans pénalité, sauf si une nouvelle date est convenue aux mêmes conditions (avec une « Mise à jour du contrat »), auquel cas ${is15 ? "elles sont conservées" : "elle est conservée"} pour cette date.`, `The Artist informs the Promoter as soon as possible. The deposit${is15 ? " and the Agency share are" : " is"} fully refunded within 14 days, without penalty, unless a new date is agreed on the same terms (by a "Contract update"), in which case ${is15 ? "they are" : "it is"} kept for that date.`),
     ]);
     par(T("**Force majeure**", "**Force majeure**"));
     ol([
-      T("Si l'Artiste ne peut pas se produire pour une raison indépendante de sa volonté (catastrophe naturelle, grève, défaillance des transports, etc.), il prévient le Promoteur au plus vite. L'avance est conservée et les parties conviennent d'une nouvelle date aux mêmes conditions. Si aucune date n'est trouvée, l'avance reste acquise. Aucune pénalité n'est due par l'Artiste ou l'Agence.", "If the Artist cannot perform for reasons beyond their control (natural disaster, strike, transport failure, etc.), they inform the Promoter as soon as possible. The deposit is kept and the parties agree on a new date on the same terms. If no date is found, the deposit remains acquired. No penalty is due by the Artist or the Agency."),
+      T(`Si l'Artiste ne peut pas se produire pour une raison indépendante de sa volonté (catastrophe naturelle, grève, défaillance des transports, etc.), il prévient le Promoteur au plus vite. L'avance est conservée et les parties conviennent d'une nouvelle date aux mêmes conditions. Si aucune date n'est trouvée, l'avance reste acquise${is15 ? " et l'Agence conserve sa part" : ""}. Aucune pénalité n'est due par l'Artiste ou l'Agence.`, `If the Artist cannot perform for reasons beyond their control (natural disaster, strike, transport failure, etc.), they inform the Promoter as soon as possible. The deposit is kept and the parties agree on a new date on the same terms. If no date is found, the deposit remains acquired${is15 ? " and the Agency keeps its share" : ""}. No penalty is due by the Artist or the Agency.`),
       T("Si l'événement est annulé pour une raison indépendante de la volonté du Promoteur, celui-ci prévient l'Agence au plus vite et les parties conviennent d'une nouvelle date aux mêmes conditions, dans un esprit de solution commune.", "If the event is cancelled for reasons beyond the Promoter's control, the Promoter informs the Agency as soon as possible and the parties agree on a new date on the same terms, seeking a fair common solution."),
     ]);
 
@@ -246,7 +256,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     ol([
       T(`Le Promoteur fournit ${nTxt(d.drink_tickets ?? 10)} tickets de boissons et ${(d.meals ?? 1) > 1 ? `${nTxt(d.meals)} repas chauds` : "au moins un repas chaud"} dès l'arrivée de l'Artiste.${d.hospitality ? ` Précisions : ${d.hospitality}` : ""}`, `The Promoter provides ${nTxt(d.drink_tickets ?? 10)} drink tickets and ${(d.meals ?? 1) > 1 ? `${nTxt(d.meals)} hot meals` : "at least one hot meal"} from the Artist's arrival.${d.hospitality ? ` Details: ${d.hospitality}` : ""}`),
       T("Cette clause relève uniquement du Promoteur, et non de la direction de l'établissement. L'Artiste est libre d'utiliser ou de distribuer tickets et repas.", "This clause is the sole responsibility of the Promoter, not of the venue management. The Artist may use or give away tickets and meals freely."),
-      T(`À défaut de repas, le Promoteur verse à l'Artiste un dédommagement de ${blank(d.meal_value || d.meal_buyout, "40 TND")} par repas non fourni.`, `If a meal is not provided, the Promoter pays the Artist a buyout of ${blank(d.meal_value || d.meal_buyout, "40 TND")} per meal.`),
+      T(`À défaut de repas, le Promoteur verse à l'Artiste un dédommagement de ${blank(d.meal_buyout || d.meal_value, "40 TND")} par repas non fourni.`, `If a meal is not provided, the Promoter pays the Artist a buyout of ${blank(d.meal_buyout || d.meal_value, "40 TND")} per meal.`),
     ]);
 
     // ===== Autorisations, visa, taxes =====
