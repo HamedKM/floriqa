@@ -54,6 +54,9 @@ async function loadBooking(id: string) {
     managers = (sup || []).map((x: any) => x.forward_email);
   }
   if (!managers.length && FALLBACK_MANAGER) managers = [FALLBACK_MANAGER];
+  // les négociateurs de tous les artistes (réglage negotiators_all) reçoivent aussi les alertes des bookings
+  const all = (await db.from("floriqa_settings").select("value").eq("key", "negotiators_all").maybeSingle()).data?.value;
+  if (all) managers = managers.concat(String(all).split(",").map((x) => x.trim()).filter(Boolean));
   managers = [...new Set(managers.map((x) => x.toLowerCase()))];
   const subject = `Booking ${b.artist_name} — ${b.event} (${b.dates})`;
   const replyTo = `booking+${b.reply_token}@${DOMAIN}`;
@@ -315,7 +318,11 @@ Deno.serve(async (req) => {
     if (!c) return json({ error: "not found" }, 404);
     const { data: mg } = await db.from("floriqa_managers").select("email, is_super").eq("user_id", u.user.id).maybeSingle();
     const assigned = mg && (await db.from("floriqa_artist_managers").select("artist_id").eq("artist_id", c.artist_id).eq("manager_email", mg.email).maybeSingle()).data;
-    if (!mg || !(mg.is_super || assigned)) return json({ error: "not allowed" }, 403);
+    // full-access admins (floriqa_members) and the "negotiators for all artists" list can also send it
+    const negoAll = String((await db.from("floriqa_settings").select("value").eq("key", "negotiators_all").maybeSingle()).data?.value || "")
+      .toLowerCase().split(",").map((x) => x.trim()).includes(String(u.user.email || "").toLowerCase());
+    const isAdmin = !mg && (await db.from("floriqa_members").select("user_id").eq("user_id", u.user.id).eq("role", "admin").maybeSingle()).data;
+    if (!(negoAll || isAdmin || (mg && (mg.is_super || assigned)))) return json({ error: "not allowed" }, 403);
     const r = await remind(c, "manual");
     return json(r);
   }

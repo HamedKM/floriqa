@@ -16,8 +16,8 @@ let me = null, user = null, managers = [], links = [];
 const MGMT = "management@floriqa.xyz";
 const myArtist = (id) => me.is_super || me.artists.includes(id);
 // répondre au promoteur : manager assigné ; super admins quand management@ est assigné
-const canNegotiate = (artistId) => !!artistId && links.some((l) => l.artist_id === artistId &&
-  (l.manager_email === me.email || (me.is_super && l.manager_email === MGMT)));
+const canNegotiate = (artistId) => !!artistId && (me.nego_all || links.some((l) => l.artist_id === artistId &&
+  (l.manager_email === me.email || (me.is_super && l.manager_email === MGMT))));
 const managersOf = (artistId) => links.filter((l) => l.artist_id === artistId).map((l) => l.manager_email);
 
 $$("[data-logout]").forEach((b) => b.addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); }));
@@ -30,6 +30,7 @@ async function boot() {
   const { data: m } = await sb.rpc("floriqa_staff_me");
   if (!m || (!m.is_super && !m.is_manager)) return show("denied");
   me = { ...m, display_name: m.name, user_id: user.id };
+  me.nego_all = !!(await sb.rpc("floriqa_negotiates_all")).data; // négocie pour tous les artistes (réglage negotiators_all)
   $("#who").textContent = `${m.name}${m.is_super ? "" : " · Floriqa Agent"}`;
   $("#adminUrl").textContent = SITE + "admin/";
   document.body.classList.toggle("is-super", m.is_super);
@@ -276,6 +277,8 @@ function artistForm(a) {
         <label class="field"><span>Page address (e.g. kolok)</span><input type="text" name="slug" required pattern="[a-z0-9-]+" value="${esc(a.slug)}"></label>
       </div>
       <div class="row2">
+        <label class="field"><span>Country of residence</span><select name="residence_code">${COUNTRIES.map((x) => `<option value="${x.c}" ${(a.residence_code || "TN") === x.c ? "selected" : ""}>${esc(x.en)}</option>`).join("")}</select>
+          <small class="muted">If the event is in this country, the whole negotiation is in its currency; otherwise in euros.</small></label>
         <label class="field"><span>Order on the artists page</span><input type="number" name="sort" value="${a.sort}"></label>
         <label class="field"><span>Visible on the site</span><select name="published"><option value="1" ${a.published ? "selected" : ""}>Yes</option><option value="0" ${a.published ? "" : "selected"}>No (hidden)</option></select></label>
       </div>
@@ -324,10 +327,12 @@ function artistForm(a) {
     e.preventDefault();
     const fd = new FormData(form);
     const g = (k) => (fd.get(k) || "").toString().trim() || null;
-    const row = { name: g("name"), slug: slugify(g("slug") || ""), sort: +fd.get("sort") || 0, published: fd.get("published") === "1" };
+    const row = { name: g("name"), slug: slugify(g("slug") || ""), sort: +fd.get("sort") || 0, published: fd.get("published") === "1", residence_code: fd.get("residence_code") || "TN" };
     const q = isNew ? sb.from("floriqa_artists").insert(row).select().single() : sb.from("floriqa_artists").update(row).eq("id", a.id).select().single();
     const { data, error } = await q;
     if (error) return toast(error.code === "23505" ? "This page address already exists." : "Error: " + error.message, "err");
+    // le pays de résidence sert aussi au contrat (fiche de facturation)
+    await sb.from("floriqa_artist_billing").update({ residence_code: row.residence_code, residence_country: countryName(row.residence_code, "fr") }).eq("artist_id", data.id);
     toast(isNew ? "Artist created. Now choose the photo for the artists list and add contacts; the page content is in the Pages tab." : "Saved.");
     arSel = data.id; loadArtists();
   });

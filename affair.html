@@ -45,7 +45,7 @@
     .time-pop .tcol button.on { background: var(--navy); color: #fff; font-weight: 600; }
     .time-pop .tdone { display: block; width: 100%; margin-top: .4rem; border: 0; border-radius: 6px; padding: .45rem 1.2rem; font: inherit; font-weight: 700; color: #fff; background: var(--navy); cursor: pointer; }
   </style>
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797086914" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797101420" />
 </head>
 <body>
   <main class="page">
@@ -112,8 +112,8 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797086914"></script>
-  <script src="assets/common.js?v=1797086914"></script>
+  <script src="assets/config.js?v=1797101420"></script>
+  <script src="assets/common.js?v=1797101420"></script>
   <script>
     const { sb, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Affair" });
@@ -123,8 +123,8 @@
     const wanted = new URLSearchParams(location.search).get("artist");
 
     (async () => {
-      const { data } = await sb.from("floriqa_artists").select("id,name").eq("published", true).order("sort").order("name");
-      (data || []).forEach(a => { const o = new Option(a.name, a.name); o.dataset.id = a.id; select.add(o); });
+      const { data } = await sb.from("floriqa_artists").select("id,name,residence_code").eq("published", true).order("sort").order("name");
+      (data || []).forEach(a => { const o = new Option(a.name, a.name); o.dataset.id = a.id; o.dataset.res = a.residence_code || "TN"; select.add(o); });
       if (wanted) {
         // lien d'un artiste : le formulaire est réservé à cet artiste, on ne peut pas en choisir un autre
         let opt = [...select.options].find(o => o.value.toLowerCase() === wanted.toLowerCase());
@@ -139,6 +139,7 @@
         select.addEventListener("mousedown", (e) => e.preventDefault());
         select.addEventListener("keydown", (e) => { if (e.key !== "Tab") e.preventDefault(); });
       }
+      updCur();
     })();
 
     // interrupteurs OUI/NON
@@ -179,7 +180,7 @@
         q.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); box.querySelector("button")?.click(); } });
         box.addEventListener("click", (e) => {
           const b = e.target.closest("button"); if (!b) return;
-          cur = list.find(x => x.c === b.dataset.c); hidden.value = cur.n; hidden.dataset.code = cur.c; paint(); closePop();
+          cur = list.find(x => x.c === b.dataset.c); hidden.value = cur.n; hidden.dataset.code = cur.c; paint(); closePop(); hidden.dispatchEvent(new Event("change"));
         });
         q.focus();
         box.querySelector(".on")?.scrollIntoView({ block: "center" });
@@ -306,11 +307,17 @@
     addPerf();
     document.getElementById("addPerf").onclick = addPerf;
 
-    // ----- devise du cachet : TND si le visiteur est en Tunisie, sinon € (imposée) -----
-    const inTunisia = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone === "Africa/Tunis"; } catch { return false; } })();
-    const CUR = inTunisia ? "TND" : "€";
-    document.getElementById("feeCur").textContent = CUR;
-    form.fee.placeholder = `Net fee offer in ${CUR}`;
+    // ----- devise du cachet : celle du pays si l'événement a lieu dans le pays de résidence de l'artiste, sinon € -----
+    let CUR = "€";
+    const updCur = () => {
+      const res = select.selectedOptions[0]?.dataset.res || "TN";
+      CUR = Floriqa.dealCurrency(form.country.dataset.code, res);
+      document.getElementById("feeCur").textContent = CUR;
+      form.fee.placeholder = `Net fee offer in ${CUR}`;
+    };
+    updCur();
+    select.addEventListener("change", updCur);
+    form.country.addEventListener("change", updCur);
     form.capacity.addEventListener("input", () => { form.capacity.value = form.capacity.value.replace(/[^0-9 .,+-]/g, ""); });
     form.fee.addEventListener("input", () => { form.fee.value = form.fee.value.replace(/[^0-9.,\s]/g, ""); });
 
@@ -349,7 +356,7 @@
         artist_id: select.selectedOptions[0]?.dataset.id || null,
         artist_name: v("artist_name"), organization: v("organization"), promoter: v("promoter"), phone: v("phone"), email: v("email"),
         event: v("event"), capacity: v("capacity"), venue: v("venue"), dates: v("dates"), lineup: v("lineup"), country: v("country"), country_code: form.country.dataset.code || null, event_days: eventDays, city: v("city"),
-        social_link: v("social_link"), b2b: v("b2b"), duration: v("duration"), perf_time: v("perf_time"), fee: v("fee") ? `${v("fee").replace(/\s+/g, " ")} ${CUR}` : null,
+        social_link: v("social_link"), b2b: v("b2b"), duration: v("duration"), perf_time: v("perf_time"), fee: v("fee") ? `${v("fee").replace(/\s+/g, " ")} ${CUR}` : null, fee_currency: CUR,
         transport: t("transport"), transport_details: t("transport") ? v("transport_details") : null,
         accommodation: t("accommodation"), accommodation_details: t("accommodation") ? v("accommodation_details") : null,
         hospitality: t("hospitality"), hospitality_details: t("hospitality") ? v("hospitality_details") : null,

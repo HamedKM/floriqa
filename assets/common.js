@@ -134,3 +134,19 @@ window.Floriqa.confirmBox = ({ title, text, ok = "Confirm", cancel = "Cancel" },
   document.body.appendChild(wrap);
   wrap.querySelector("[data-yes]").focus();
 });
+
+// ---------- devise d'un booking ----------
+// règle : si l'événement a lieu dans le pays de résidence de l'artiste, tout se négocie dans la devise de ce pays ; sinon en euros.
+// la commission de l'agence est en euros, sauf pour un événement en Tunisie (en TND).
+(() => {
+  const EUR = ["AT","BE","CY","DE","EE","ES","FI","FR","GR","HR","IE","IT","LT","LU","LV","MT","NL","PT","SI","SK","MC","SM","VA","AD","ME","XK"];
+  const CUR = { TN: "TND", MA: "MAD", DZ: "DZD", LY: "LYD", EG: "EGP", GB: "GBP", US: "USD", CA: "CAD", CH: "CHF", AE: "AED", SA: "SAR", QA: "QAR", KW: "KWD", BH: "BHD", OM: "OMR", JO: "JOD", LB: "LBP",
+    TR: "TRY", SE: "SEK", NO: "NOK", DK: "DKK", PL: "PLN", CZ: "CZK", HU: "HUF", RO: "RON", BG: "BGN", RS: "RSD", AL: "ALL", MK: "MKD", BA: "BAM", IS: "ISK", UA: "UAH", GE: "GEL", AM: "AMD",
+    IL: "ILS", ZA: "ZAR", NG: "NGN", KE: "KES", SN: "XOF", CI: "XOF", CM: "XAF", JP: "JPY", CN: "CNY", KR: "KRW", IN: "INR", TH: "THB", SG: "SGD", ID: "IDR", AU: "AUD", NZ: "NZD",
+    BR: "BRL", MX: "MXN", AR: "ARS", CL: "CLP", CO: "COP", PE: "PEN" };
+  EUR.forEach((c) => CUR[c] = "€");
+  const up = (c) => String(c || "").toUpperCase();
+  window.Floriqa.currencyOf = (code) => CUR[up(code)] || "€";
+  window.Floriqa.dealCurrency = (eventCode, residenceCode) => eventCode && up(eventCode) === up(residenceCode || "TN") ? window.Floriqa.currencyOf(eventCode) : "€";
+  window.Floriqa.agencyCurrency = (eventCode) => up(eventCode) === "TN" ? "TND" : "€";
+})();

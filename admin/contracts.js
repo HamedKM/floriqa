@@ -72,7 +72,7 @@ async function mountBilling(box, a) {
       <div class="row2">${BILL_FIELDS.map(([k, l]) => `<label class="field"><span>${l}</span><input type="text" name="${k}" value="${esc(b[k] ?? (k === "billing_line" ? `${a.name}${a.tagline ? ` (${a.tagline})` : ""}` : ""))}"></label>`).join("")}</div>
       <div class="row2">
         <label class="field"><span>Nationality / nationalities (comma separated)</span><input type="text" name="nats" list="ctyList" value="${esc(nats)}" placeholder="Tunisia, France"></label>
-        <label class="field"><span>Country of residence</span><input type="text" name="residence" list="ctyList" value="${esc(countryName(b.residence_code || "TN"))}"></label>
+        <div class="field"><span>Country of residence</span><p style="margin:.4rem 0 0"><b>${esc(countryName(a.residence_code || "TN"))}</b> <span class="muted">— set in the artist profile above</span></p></div>
       </div>
       <div class="row2">
         <label class="field"><span>Currency the artist is paid in</span><select name="currency">${["TND", "€", "$", "£"].map((c) => `<option ${((b.currency || "TND") === c) ? "selected" : ""}>${c}</option>`).join("")}</select></label>
@@ -91,7 +91,7 @@ async function mountBilling(box, a) {
     const codes = natList.map(codeOf);
     if (codes.some((x) => !x)) return toast(`Unknown country: ${natList[codes.indexOf(null)]}`, "err");
     row.nationalities = codes;
-    row.residence_code = codeOf(fd.get("residence")) || "TN";
+    row.residence_code = a.residence_code || "TN";
     row.residence_country = countryName(row.residence_code, "fr");
     const { error } = await sb.from("floriqa_artist_billing").upsert(row);
     if (error) return toast("Error: " + error.message, "err");
@@ -102,7 +102,8 @@ async function mountBilling(box, a) {
 // ---------- montants ----------
 function parseFee(fee) {
   const s = String(fee || "").trim();
-  return { amount: Number(s.replace(/[^0-9.,]/g, "").replace(",", ".")) || 0, cur: /TND/i.test(s) ? "TND" : "€" };
+  const code = (s.match(/(€|[A-Z]{3})\s*$/) || [])[1];
+  return { amount: Number(s.replace(/[^0-9.,]/g, "").replace(",", ".")) || 0, cur: code === "EUR" || !code ? "€" : code };
 }
 async function feeInArtistCur(fee, artistCur) {
   const f = parseFee(fee);
@@ -222,8 +223,9 @@ function parsePerformances(b) {
 }
 async function prefill(b, a, bill) {
   bill = bill || {};
-  const cur = bill.currency || "TND", offer = parseFee(b.fee);
-  const dest = b.country_code || codeOf(b.country), home = bill.residence_code || "TN";
+  const dest = b.country_code || codeOf(b.country), home = a?.residence_code || bill.residence_code || "TN";
+  // même pays que la résidence de l'artiste : devise du pays ; sinon euros
+  const cur = Floriqa.dealCurrency(dest, home), offer = parseFee(b.fee);
   const intl = !!dest && dest !== home;
   const v = intl ? await visaCheck(bill.nationalities || [], dest) : null;
   const rate = await eurRate(cur);
@@ -235,7 +237,7 @@ async function prefill(b, a, bill) {
     offer_amount: offer.amount, offer_currency: offer.cur,
     show_eur: cur !== "€", eur_rate: rate ? String(Math.round(rate * 10000) / 10000) : "", rate_date: new Date().toLocaleDateString("fr-FR"),
     deposit_pct: 50, deposit_days: 7, balance_method: "le jour de la performance, avant le début de celle-ci",
-    guests: 5, passes: 2, drink_tickets: 10, meal_buyout: `40 ${cur}`, cancel_days: 30,
+    guests: 2, passes: 2, drink_tickets: 4, meal_buyout: cur === "TND" ? "40 TND" : "", cancel_days: 30,
     international: intl, visa_needed: !!v?.needed, visa_note: v?.needed ? `${countryName(v.passport, "fr")} → ${countryName(dest, "fr")}` : "", visa_days: 45,
     travel: { by: "promoter", travelers: 1, class: "économique", baggage: "" },
     transport: { by: b.transport ? "promoter" : "artist", details: b.transport_details || "" },
@@ -391,8 +393,8 @@ function openContractForm(b, a, c, d, bill, done) {
       <button type="button" class="btn small" id="ctPerfAdd" style="margin-bottom:.8rem">+ Add a performance</button>
       <div class="row2">${inp("perf_type", "Type of performance")}${inp("arrival_minutes", "Artist present before the set (minutes)", "number", 'min="0"')}</div>
       <h4>Offer</h4>
-      <div class="row2">${inp("fee_amount", "Net fee (artist's currency)", "text", 'inputmode="decimal" required')}
-        <label class="field"><span>Currency</span><select name="fee_currency">${["TND", "€", "$", "£"].map((x) => `<option ${(d.fee_currency || "TND") === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
+      <div class="row2">${inp("fee_amount", "Net fee (in the deal currency)", "text", 'inputmode="decimal" required')}
+        <label class="field"><span>Currency</span><select name="fee_currency">${[...new Set(["€", d.fee_currency || "€", "TND"])].map((x) => `<option ${(d.fee_currency || "€") === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
       <p class="muted" id="ctOffer" style="margin:-.3rem 0 .6rem"></p>
       <div class="row2" style="align-items:end">${chk("show_eur", "Show the € equivalent (informative only)")}${inp("eur_rate", "Rate: 1 € = … (artist's currency)", "text", 'inputmode="decimal"')}</div>
       <div class="row2">${inp("deposit_pct", "Deposit (%) — booking confirmed only once paid", "number", 'min="0" max="100"')}${inp("deposit_days", "Deposit to be paid within (days of signature)", "number", 'min="1"')}</div>
