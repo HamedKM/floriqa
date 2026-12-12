@@ -135,15 +135,16 @@ async function showBooking(id) {
         <div class="body">${esc(m.body)}</div>
         ${m.email_status === "failed" ? `<div class="muted" style="color:#ffb3ba">${esc(m.email_error || "")}</div>` : ""}
       </div>`).join("")}
-    <form id="msgForm" style="margin-top:.8rem">
-      <label class="field"><span>Your message</span><textarea name="body" required placeholder="Write here, then choose who receives it…"></textarea></label>
-      <div class="toolbar">
+    <form id="msgForm" class="msg-split">
+      <div class="msg-col">
+        <label class="field"><span>✉️ Message to the promoter</span>
+          ${nego ? `<textarea name="body" placeholder="Sent by e-mail to ${esc(b.promoter || "the promoter")}…"></textarea>` : `<p class="muted msg-off">${b.artist_id ? `Only this artist's Floriqa Agents answer the promoter${me.is_super ? ` (add <b>${MGMT}</b> to the artist to negotiate yourself)` : ""}.` : "Link an artist below to answer the promoter."}</p>`}</label>
         ${nego ? `<button class="btn primary" type="button" data-send="promoter">Send to the promoter</button>` : ""}
-        <button class="btn" type="button" data-send="note">Internal note</button>
-        <span class="grow"></span>
-        ${nego && pkLink ? `<button class="btn small" type="button" id="insertPk">Insert press-kit link</button>` : ""}
       </div>
-      ${nego ? "" : `<p class="muted">${b.artist_id ? `Only this artist's Floriqa Agents answer the promoter${me.is_super ? ` (add <b>${MGMT}</b> to the artist to negotiate yourself)` : ""}.` : "Link an artist below to answer the promoter."} You can leave internal notes.</p>`}
+      <div class="msg-col msg-note">
+        <label class="field"><span>🔒 Internal note</span><textarea name="note" placeholder="Artist, team and Floriqa Agents only…"></textarea></label>
+        <button class="btn" type="button" data-send="note">Send note</button>
+      </div>
     </form>
     <hr class="sep">
     ${b.artist_id && nego ? `<div id="dlBox"></div><hr class="sep">` : ""}
@@ -156,23 +157,24 @@ async function showBooking(id) {
         : `<label class="field"><span>Link this request to an artist (not linked yet)</span>
         <select id="bkArtist"><option value="">—</option>${artists.filter((a) => myArtist(a.id)).map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join("")}</select></label>`}
     </div>
-    <div class="toolbar"><button class="btn" id="bkSave">Save</button><span class="grow"></span>${me.is_super ? `<button class="btn danger" id="bkDel">Delete</button>` : ""}</div>`;
+    <div class="toolbar"><button class="btn" id="bkSave">Save</button><span class="grow"></span>${me.is_super ? `<button class="btn danger" id="bkDel">Delete</button>` : ""}</div>
+    ${nego && pkLink ? `<hr class="sep"><div class="toolbar"><span class="muted grow">📁 Press kit for this promoter (link valid for this event only)</span><button class="btn small" type="button" id="insertPk">Copy press-kit link</button></div>` : ""}`;
 
   mountContract($("#ctBox"), b, artist);
   mountAlerts($("#alBox"), b);
   if ($("#dlBox")) mountDeal($("#dlBox"), b, async () => { await loadBookings(); showBooking(b.id); });
-  const ta = $("#msgForm textarea");
   if (nego && pkLink) $("#insertPk").onclick = async () => {
     // un lien propre à ce booking : il expire tout seul à la fin de l'événement, ou si le booking est annulé
     const { data, error } = await sb.rpc("floriqa_pk_link_for_booking", { p_booking: b.id });
     if (error) return toast("Error: " + error.message, "err");
     if (data.state === "no_date") toast("No event date found for this booking: the link won't open until a date is set.", "err");
-    ta.value = (ta.value ? ta.value + "\n\n" : "") + `Press kit ${b.artist_name} (valid for this event only): ${SITE}presskit.html?k=${data.token}`; ta.focus();
+    Floriqa.copyText(`${SITE}presskit.html?k=${data.token}`);
   };
   $$("#msgForm [data-send]").forEach((btn) => btn.onclick = async () => {
-    const body = ta.value.trim();
-    if (!body) { ta.focus(); return toast("Write a message first.", "err"); }
     const toPromoter = btn.dataset.send === "promoter";
+    const ta = $(`#msgForm textarea[name=${toPromoter ? "body" : "note"}]`);
+    const body = ta.value.trim();
+    if (!body) { ta.focus(); return toast(toPromoter ? "Write a message first." : "Write a note first.", "err"); }
     const ok = await Floriqa.confirmBox(toPromoter ? {
       title: "⚠️ Message to the promoter",
       text: `Warning: this message will be sent by e-mail to the promoter <b>${esc(b.promoter)}</b> (${esc(b.email)}). The artist and their team will also see it in their panel.`,

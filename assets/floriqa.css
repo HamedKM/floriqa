@@ -390,3 +390,20 @@ body.app .pg-stage .btn.primary { background: #fff; color: #1a1f29; }
 .pr-note { padding: .5rem .7rem; border-radius: 8px; background: rgba(127,127,127,.1); font-size: .9rem; }
 .pr-note.pr-blacklist { background: rgba(220,60,80,.14); }
 .pr-note.pr-unblacklist { background: rgba(40,160,90,.12); }
+
+/* zone d'écriture d'un booking : 3/4 message au promoteur, 1/4 note interne */
+.msg-split { display: grid; grid-template-columns: 3fr 1fr; gap: 1rem; margin-top: .8rem; align-items: stretch; }
+.msg-col { display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
+.msg-col .field { flex: 1; display: flex; flex-direction: column; margin: 0; }
+.msg-col textarea { flex: 1; min-height: 120px; resize: vertical; }
+.msg-col .btn { align-self: flex-start; }
+.msg-note textarea { border-color: rgba(201,182,255,.7); background: rgba(201,182,255,.08); }
+.msg-note .btn { border-color: rgba(201,182,255,.9); }
+.msg-off { padding: .8rem; border: 1px dashed rgba(127,127,127,.4); border-radius: 10px; margin: 0; }
+@media (max-width: 760px) {
+  .msg-split { grid-template-columns: 1fr; gap: 1.1rem; }
+  .msg-col { padding: .8rem; border-radius: 12px; background: rgba(127,127,127,.07); }
+  .msg-note { background: rgba(201,182,255,.1); }
+  .msg-col textarea { min-height: 96px; }
+  .msg-col .btn { align-self: stretch; padding: .75rem; justify-content: center; text-align: center; }
+}

@@ -130,7 +130,7 @@ async function mountAlerts(box, b) {
   const color = { err: "rgba(220,60,80,.12)", info: "rgba(34,58,92,.07)", ok: "rgba(40,160,90,.1)" };
   box.innerHTML = out.map(([k, t]) => `<div style="padding:.5rem .7rem;border-radius:8px;margin-bottom:.4rem;background:${color[k]};font-size:.88rem">${t}</div>`).join("");
   $$("[data-insert]", box).forEach((x) => x.onclick = () => {
-    const t = $("#msgForm textarea"); if (!t) return;
+    const t = $("#msgForm textarea[name=body]"); if (!t) return;
     t.value = x.dataset.insert === "fee"
       ? `Hello ${b.promoter},\n\nThank you very much for your interest in ${b.artist_name}. Unfortunately the offer is below what we can accept for this date. If you can review the fee, we would be happy to discuss it.\n\nBest regards,`
       : `Hello ${b.promoter},\n\nThank you for your offer for ${b.artist_name}. The artist does not follow event dress codes or themes, so unfortunately we can't confirm under this condition. If the dress code is not mandatory for the artist, we'd be happy to move forward.\n\nBest regards,`;
@@ -344,7 +344,7 @@ async function mountContract(box, b, a) {
   };
   if ($("#ctCopy", box)) $("#ctCopy", box).onclick = () => Floriqa.copyText(link);
   if ($("#ctInsert", box)) $("#ctInsert", box).onclick = () => {
-    const ta = $("#msgForm textarea"); if (!ta) return;
+    const ta = $("#msgForm textarea[name=body]"); if (!ta) return;
     ta.value = (ta.value ? ta.value + "\n\n" : "") + (c.lang === "en"
       ? `Here is the contract for ${b.artist_name}, already signed by our agency: ${link}\nPlease complete your details, sign it online and upload the proof of the deposit payment on the same page.`
       : `Voici le contrat pour ${b.artist_name}, déjà signé par notre agence : ${link}\nMerci de compléter vos informations, de le signer en ligne et de déposer la preuve du paiement de l'avance sur la même page.`);
