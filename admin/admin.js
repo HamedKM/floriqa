@@ -470,7 +470,7 @@ function openPresskit(id) {
       <div class="toolbar"><span class="badge ${pk.enabled ? "accepted" : "declined"}">${pk.enabled ? "Active" : "Disabled"}</span>
         <button class="btn small" id="pkToggle">${pk.enabled ? "Disable link" : "Enable link"}</button>
         <button class="btn small danger" id="pkRegen">New link (old one stops working)</button></div>
-      <label class="field"><span>Message at the top of the private page (optional)</span><textarea id="pkMsg" style="min-height:60px">${esc(pk.message || "")}</textarea></label>
+      <label class="field"><span>Message at the top of the private page (optional — the terms of use are always shown automatically)</span><textarea id="pkMsg" style="min-height:60px">${esc(pk.message || "")}</textarea></label>
       <button class="btn small" id="pkMsgSave">Save message</button>
       <h4 style="margin:1.2rem 0 .6rem">Private files</h4>
       <div class="toolbar">

@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Press kit – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797083917" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797086393" />
   <style>
     .pk-sec { margin-top: 1.5rem; padding: 1.2rem; }
     .pk-sec h2 { font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 1rem; }
@@ -19,14 +19,20 @@
     .dl-row button, .dl-btn { background: #fff; color: #223a5c; border: 0; border-radius: 6px; padding: .45rem .9rem; font-weight: 700; cursor: pointer; text-decoration: none; font-size: .85rem; white-space: nowrap; }
     .links { display: flex; gap: .6rem; flex-wrap: wrap; margin: .6rem 0 1rem; }
     .links a { padding: .35rem .8rem; border-radius: 999px; background: rgba(255,255,255,.15); text-decoration: none; font-size: .85rem; font-weight: 600; }
+    .pk-legal { padding: 1rem 1.3rem; margin-bottom: 1.2rem; font-size: .88rem; line-height: 1.5; border-left: 3px solid #f9d65c; }
+    .pk-legal h2 { font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; opacity: .85; margin-bottom: .6rem; }
+    .pk-legal-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem; }
+    .pk-legal ul { margin: .5rem 0 0 1.1rem; }
+    .pk-legal li { margin-bottom: .25rem; }
+    @media (max-width: 760px) { .pk-legal-cols { grid-template-columns: 1fr; } }
     .pk-msg { padding: 1rem 1.2rem; margin-bottom: 1.5rem; white-space: pre-line; line-height: 1.5; }
   </style>
 </head>
 <body>
   <main class="page" id="content"><div class="glass soon">Loading…</div></main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797083917"></script>
-  <script src="assets/common.js?v=1797083917"></script>
+  <script src="assets/config.js?v=1797086393"></script>
+  <script src="assets/common.js?v=1797086393"></script>
   <script>
     const { esc, media, buildChrome, fmtSize, cfg } = Floriqa;
     buildChrome({});
@@ -77,6 +83,27 @@
       others.forEach((f) => (groups[f.category] ||= []).push(f));
 
       el.innerHTML = `
+        <div class="glass pk-legal">
+          <h2>Terms of use · Conditions d'utilisation</h2>
+          <div class="pk-legal-cols">
+            <div lang="en">
+              <p><b>This press kit may only be used by a promoter who has a valid booking contract with ${esc(a.name)}, signed through Floriqa.</b> Any use of this link or of its content without permission or without an active contract is forbidden and may lead to legal action by the artist and by Floriqa, the artist's booking agency.</p>
+              <ul>
+                <li><b>Legal documents</b> must not be stored or kept. They may only be used to prepare the artist's performance.</li>
+                <li><b>Photos and videos</b> may only be used to promote the event in which the artist performs.</li>
+                <li>The right to use this link and all of its content <b>ends as soon as the event is over</b>.</li>
+              </ul>
+            </div>
+            <div lang="fr">
+              <p><b>Ce press kit ne peut être utilisé que par un promoteur ayant un contrat de booking valide avec ${esc(a.name)}, signé via Floriqa.</b> Toute utilisation de ce lien ou de son contenu sans autorisation ou sans contrat actif est interdite et peut donner lieu à des poursuites judiciaires de la part de l'artiste et de Floriqa, son agence de représentation.</p>
+              <ul>
+                <li><b>Les documents juridiques</b> ne doivent pas être enregistrés ni conservés. Ils servent uniquement à préparer la performance de l'artiste.</li>
+                <li><b>Les photos et vidéos</b> ne peuvent être utilisées que pour la promotion de l'événement auquel l'artiste participe.</li>
+                <li>Le droit d'utiliser ce lien et l'ensemble de son contenu <b>prend fin dès que l'événement est terminé</b>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
         ${pk.message ? `<div class="glass pk-msg">${esc(pk.message)}</div>` : ""}
         <div class="artist-layout">
           <aside class="artist-side">
