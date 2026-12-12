@@ -269,19 +269,21 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     const tr = d.travel || (d.transport?.by === "promoter" ? { by: "promoter", mode: "tickets", means: intl ? ["plane"] : ["car"] } : { by: "artist" });
     const MEANS = { plane: ["avion", "plane"], train: ["train", "train"], car: ["voiture", "car"], bus: ["bus", "bus"], boat: ["bateau", "boat"] };
     const meansTxt = (tr.means || []).length ? T(` (moyens acceptés : ${tr.means.map((m) => MEANS[m]?.[0] || m).join(" ou ")})`, ` (accepted means of transport: ${tr.means.map((m) => MEANS[m]?.[1] || m).join(" or ")})`) : "";
+    const cName = (code) => { try { return new Intl.DisplayNames([L], { type: "region" }).of(code); } catch { return code; } };
+    const routeTxt = d.depart_code ? ` (${cName(d.depart_code)} → ${d.country || T("lieu de l'événement", "event location")})` : "";
     const hasPlane = (tr.means || []).includes("plane"), classed = (tr.means || []).some((m) => m === "plane" || m === "train");
     article(intl ? "Voyage et hébergement" : "Transport et hébergement", intl ? "Travel and accommodation" : "Transport and accommodation");
     ol(tr.by !== "promoter" ? [
       T("Le transport de l'Artiste est à sa charge.", "The Artist's transport is borne by the Artist."),
       accTxt(),
     ] : tr.mode === "budget" ? [
-      T(`Le Promoteur verse à l'Artiste un budget transport de **${tr.budget ? money(+tr.budget, f.cur) : "____"}** pour ${nTxt(tr.travelers ?? 1)} personne(s), au plus tard avec le paiement dû à la signature. L'Artiste réserve lui-même son trajet aller-retour${meansTxt}.`,
-        `The Promoter pays the Artist a transport budget of **${tr.budget ? money(+tr.budget, f.cur) : "____"}** for ${nTxt(tr.travelers ?? 1)} person(s), no later than with the payment due at signature. The Artist books the return journey${meansTxt}.`),
+      T(`Le Promoteur verse à l'Artiste un budget transport de **${tr.budget ? money(+tr.budget, f.cur) : "____"}** pour ${nTxt(tr.travelers ?? 1)} personne(s), au plus tard avec le paiement dû à la signature. L'Artiste réserve lui-même son trajet aller-retour${routeTxt}${meansTxt}.`,
+        `The Promoter pays the Artist a transport budget of **${tr.budget ? money(+tr.budget, f.cur) : "____"}** for ${nTxt(tr.travelers ?? 1)} person(s), no later than with the payment due at signature. The Artist books the return journey${routeTxt}${meansTxt}.`),
       intl ? T("Le Promoteur prend en charge tous les transferts sur place (aéroport ou gare, hôtel, lieu de l'événement) avec un chauffeur, à l'arrivée comme au départ.", "The Promoter provides all local transfers (airport or station, hotel, venue) with a driver, on arrival and departure.") : null,
       accTxt(),
     ] : [
-      T(`Le Promoteur réserve et prend en charge le trajet aller-retour pour ${nTxt(tr.travelers ?? 1)} personne(s)${meansTxt}${classed ? `, en classe ${blank(tr.class, "économique")}` : ""}${hasPlane ? `, avec ${blank(tr.baggage, "un bagage en soute par personne pour le matériel")}` : ""}. Les billets ou les détails du trajet sont réservés en accord avec l'Agence et envoyés au moins 14 jours avant le départ.`,
-        `The Promoter books and pays for the return journey for ${nTxt(tr.travelers ?? 1)} person(s)${meansTxt}${classed ? `, in ${blank(tr.class, "economy")} class` : ""}${hasPlane ? `, with ${blank(tr.baggage, "one checked bag per person for equipment")}` : ""}. Tickets or journey details are booked in agreement with the Agency and sent at least 14 days before departure.`),
+      T(`Le Promoteur réserve et prend en charge le trajet aller-retour${routeTxt} pour ${nTxt(tr.travelers ?? 1)} personne(s)${meansTxt}${classed ? `, en classe ${blank(tr.class, "économique")}` : ""}${hasPlane ? `, avec ${blank(tr.baggage, "un bagage en soute par personne pour le matériel")}` : ""}. Les billets ou les détails du trajet sont réservés en accord avec l'Agence et envoyés au moins 14 jours avant le départ.`,
+        `The Promoter books and pays for the return journey${routeTxt} for ${nTxt(tr.travelers ?? 1)} person(s)${meansTxt}${classed ? `, in ${blank(tr.class, "economy")} class` : ""}${hasPlane ? `, with ${blank(tr.baggage, "one checked bag per person for equipment")}` : ""}. Tickets or journey details are booked in agreement with the Agency and sent at least 14 days before departure.`),
       intl ? T("Le Promoteur prend en charge tous les transferts sur place (aéroport ou gare, hôtel, lieu de l'événement) avec un chauffeur, à l'arrivée comme au départ.", "The Promoter provides all local transfers (airport or station, hotel, venue) with a driver, on arrival and departure.") : null,
       accTxt(),
     ]);

@@ -264,6 +264,7 @@ async function mountDeal(box, b, reload) {
       ${inp("hospitality", "Hospitality details (optional)", d.hospitality)}
 
       <h4>Travel &amp; accommodation</h4>
+      <div class="row2"><label class="field"><span>Departure country (where the artist travels from)</span><select name="depart_code">${COUNTRIES.map((x) => `<option value="${x.c}" ${x.c === (d.depart_code || home) ? "selected" : ""}>${esc(x.fr)}</option>`).join("")}</select></label>${fix("arrival", "Arrival country (event)", d.country)}</div>
       <div class="row2">${sel("travel_mode", "Transport", [["artist", "Paid by the artist"], ["budget", "Promoter — gives a budget, the artist books"], ["tickets", "Promoter — books and sends the tickets"]], tr.by === "artist" ? "artist" : tr.mode === "budget" ? "budget" : "tickets")}
         <label class="field"><span>Transport budget (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="travel_budget" value="${v(tr.budget)}" inputmode="decimal" placeholder="e.g. 400"></label></div>
       <div class="field dl-means-f"><span>Means of transport accepted</span><div class="dl-means">${[["plane", "✈️ Plane"], ["train", "🚆 Train"], ["car", "🚗 Car"], ["bus", "🚌 Bus"], ["boat", "⛴️ Boat"]].map(([k, t]) => `<label class="dl-chk dl-mean"><input type="checkbox" name="means" value="${k}" ${(tr.means || []).includes(k) ? "checked" : ""}> <span>${t}</span></label>`).join("")}</div></div>
@@ -273,7 +274,7 @@ async function mountDeal(box, b, reload) {
 
       <div id="dlIntl">
         <h4>Visa (event abroad)</h4>
-        <div class="row2">${inp("visa_note", "Route (e.g. Tunisie → France)", d.visa_note)}${chk("visa_needed", "Visa needed (adds the visa clause)", d.visa_needed)}</div>
+        ${chk("visa_needed", "Visa needed (adds the visa clause)", d.visa_needed)}
         <div class="row2">${inp("visa_days", "Visa documents sent at least … days before", d.visa_days, "number", 'min="1"')}<label class="field" id="dlVisaFee"><span>Visa fees paid by the promoter (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="visa_fee" value="${v(d.visa_fee)}" inputmode="decimal"></label></div>
         <p class="muted dl-hint" id="dlVisaHint">The contract adds: the promoter sends all documents needed for the visa; visa fees come on top of the fee and are paid together with the artist's deposit and the agency invoice.</p>
       </div>
@@ -300,7 +301,7 @@ async function mountDeal(box, b, reload) {
   const read = () => {
     const fd = new FormData(form), g = (k) => String(fd.get(k) ?? "").trim(), n = (k) => g(k) === "" ? null : Number(g(k));
     const o = { ...d };
-    ["event", "capacity", "venue", "event_dates", "lineup", "city", "country", "perf_type", "fee_currency", "offer_extra", "meal_value", "hospitality", "billing_line", "extra", "visa_note", "lang"].forEach((k) => o[k] = g(k));
+    ["event", "capacity", "venue", "event_dates", "lineup", "city", "country", "perf_type", "fee_currency", "offer_extra", "meal_value", "hospitality", "billing_line", "extra", "lang"].forEach((k) => o[k] = g(k));
     ["arrival_minutes", "deposit_pct", "deposit_days", "balance_days", "guests", "passes", "drink_tickets", "meals", "cancel_days", "visa_days"].forEach((k) => o[k] = n(k));
     o.fee_amount = g("fee_amount").replace(/\s/g, "").replace(",", ".");
     o.meal_value = o.meal_value.replace(/[^\d.,]/g, "").replace(",", ".");
@@ -310,6 +311,9 @@ async function mountDeal(box, b, reload) {
     o.show_eur = false; o.eur_rate = "";
     o.commission_pct = g("commission_pct") === "10" ? 10 : 15;
     o.agency_currency = o.fee_currency;
+    // départ : d'où vient l'artiste (n'a aucun effet sur la devise ni sur « à l'étranger ») ; arrivée = pays de l'événement
+    o.depart_code = g("depart_code") || home;
+    o.visa_note = `${countryName(o.depart_code, "fr")} → ${o.country}`;
     o.visa_fee = g("visa_fee").replace(/[^\d.,]/g, "").replace(",", ".");
     o.meal_buyout = o.meal_value ? FloriqaContract.money(+o.meal_value, o.fee_currency) : "";
     // 2e tranche : X jours avant l'événement (0 = le jour même, avant la performance)
