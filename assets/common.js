@@ -147,7 +147,7 @@ window.Floriqa.confirmBox = ({ title, text, ok = "Confirm", cancel = "Cancel" },
   EUR.forEach((c) => CUR[c] = "€");
   const up = (c) => String(c || "").toUpperCase();
   window.Floriqa.currencyOf = (code) => CUR[up(code)] || "€";
-  window.Floriqa.dealCurrency = (eventCode, residenceCode) => up(eventCode) === "TN" && up(residenceCode || "TN") === "TN" ? "TND" : "€";
+  window.Floriqa.dealCurrency = (eventCode, residenceCode) => up(eventCode) === "TN" && up(residenceCode) === "TN" ? "TND" : "€";
   window.Floriqa.agencyCurrency = (eventCode, residenceCode) => window.Floriqa.dealCurrency(eventCode, residenceCode);
 })();
 

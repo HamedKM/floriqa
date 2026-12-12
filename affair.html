@@ -45,7 +45,7 @@
     .time-pop .tcol button.on { background: var(--navy); color: #fff; font-weight: 600; }
     .time-pop .tdone { display: block; width: 100%; margin-top: .4rem; border: 0; border-radius: 6px; padding: .45rem 1.2rem; font: inherit; font-weight: 700; color: #fff; background: var(--navy); cursor: pointer; }
   </style>
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797114325" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797114500" />
 </head>
 <body>
   <main class="page">
@@ -112,8 +112,8 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797114325"></script>
-  <script src="assets/common.js?v=1797114325"></script>
+  <script src="assets/config.js?v=1797114500"></script>
+  <script src="assets/common.js?v=1797114500"></script>
   <script>
     const { sb, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Affair" });
@@ -132,7 +132,7 @@
           const { data: hit } = await sb.rpc("floriqa_artist_by_name", { p_name: wanted });
           const a = hit?.[0];
           opt = new Option(a?.name || wanted, a?.name || wanted);
-          if (a) opt.dataset.id = a.id;
+          if (a) { opt.dataset.id = a.id; opt.dataset.res = a.residence_code || ""; }
         }
         select.innerHTML = ""; select.add(opt); opt.selected = true;
         select.classList.add("locked"); select.tabIndex = -1;
@@ -307,10 +307,10 @@
     addPerf();
     document.getElementById("addPerf").onclick = addPerf;
 
-    // ----- devise du cachet : celle du pays si l'événement a lieu dans le pays de résidence de l'artiste, sinon € -----
+    // ----- devise de l'offre : TND seulement si l'événement est en Tunisie ET l'artiste réside en Tunisie ; sinon toujours € -----
     let CUR = "€";
     const updCur = () => {
-      const res = select.selectedOptions[0]?.dataset.res || "TN";
+      const res = select.selectedOptions[0]?.dataset.res || "";
       CUR = Floriqa.dealCurrency(form.country.dataset.code, res);
       document.getElementById("feeCur").textContent = CUR;
       form.fee.placeholder = `Net fee offer in ${CUR}`;
