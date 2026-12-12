@@ -290,7 +290,8 @@ async function mountDeal(box, b, reload) {
       <div class="row2">${inp("ex_km", "Exclusivity radius (km)", ex.km, "number", 'min="0"')}${inp("ex_days", "Exclusivity days before &amp; after", ex.days, "number", 'min="0"')}</div>
 
       <h4>Other</h4>
-      ${inp("cancel_days", "Cancellation notice (days)", d.cancel_days, "number", 'min="0"')}
+      <div id="dlCancel">${inp("cancel_days", "Cancellation notice with 100 % deposit (days)", d.cancel_days, "number", 'min="0"')}</div>
+      <p class="muted dl-hint" id="dlCancelHint">Cancellation by the promoter: before the balance due date (Balance paid … days before the event) the artist keeps the deposit; from that date the full fee is owed.</p>
       <label class="field"><span>Technical rider (appendix 1) 🔒 — from the artist's profile</span><textarea readonly class="dl-fixed dl-rider" tabindex="-1" placeholder="No technical rider in this artist's profile yet (Artists → Billing & contract).">${v(bill.rider)}</textarea></label>
       <label class="field"><span>Special conditions / additions to the rider (optional)</span><textarea name="extra" placeholder="e.g. 1 extra monitor on stage, a table for the controller…">${v(d.extra)}</textarea></label>
       <div class="toolbar"><button class="btn primary" type="submit">Save deal terms</button><button class="btn" type="button" id="dlPreview">Preview the contract</button></div>
@@ -350,7 +351,8 @@ async function mountDeal(box, b, reload) {
     form.fee_currency.value = c.fee_currency;
     $$(".dl-cur", form).forEach((x) => x.textContent = c.fee_currency);
     form.balance_pct.value = Math.max(0, 100 - (+form.deposit_pct.value || 0));
-    { const f100 = +form.deposit_pct.value >= 100; form.balance_days.disabled = f100; form.balance_days.closest(".field").classList.toggle("dl-off", f100); }
+    { const f100 = +form.deposit_pct.value >= 100; form.balance_days.disabled = f100; form.balance_days.closest(".field").classList.toggle("dl-off", f100);
+      $("#dlCancel", box).style.display = f100 ? "" : "none"; $("#dlCancelHint", box).style.display = f100 ? "none" : ""; }
     // une option à « non » bloque la case qui la précise
     const lock = (el, off) => { el.disabled = off; el.closest(".field").classList.toggle("dl-off", off); };
     lock(form.dress_desc, form.dress_mode.value === "none");

@@ -214,11 +214,18 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     ]);
     par(T("**Annulation par le Promoteur**", "**Cancellation by the Promoter**"));
     ol([
-      full ? T(`Plus de ${nTxt(d.cancel_days ?? 30)} jours avant la performance : l'Artiste conserve 50 % du cachet${is15 ? " et l'Agence conserve sa part" : ""} ; les 50 % restants sont remboursés au Promoteur sous 14 jours. Une nouvelle date peut être convenue aux mêmes conditions.`,
-          `More than ${nTxt(d.cancel_days ?? 30)} days before the performance: the Artist keeps 50% of the fee${is15 ? " and the Agency keeps its share" : ""}; the remaining 50% is refunded to the Promoter within 14 days. A new date may be agreed on the same terms.`)
-        : T(`Plus de ${nTxt(d.cancel_days ?? 30)} jours avant la performance : l'avance est conservée par l'Artiste${is15 ? " et l'Agence conserve sa part" : ""} ; une nouvelle date peut être convenue aux mêmes conditions.`, `More than ${nTxt(d.cancel_days ?? 30)} days before the performance: the deposit is kept by the Artist${is15 ? " and the Agency keeps its share" : ""}; a new date may be agreed on the same terms.`),
-      full ? T(`Moins de ${nTxt(d.cancel_days ?? 30)} jours avant la performance : la totalité du cachet est conservée par l'Artiste${is15 ? " et l'Agence conserve sa part" : ""}.`, `Less than ${nTxt(d.cancel_days ?? 30)} days before the performance: the full fee is kept by the Artist${is15 ? " and the Agency keeps its share" : ""}.`)
-        : T(`Moins de ${nTxt(d.cancel_days ?? 30)} jours avant la performance : l'avance est conservée${is15 ? ", l'Agence conserve sa part" : ""} et l'Agence peut exiger le paiement total du cachet.`, `Less than ${nTxt(d.cancel_days ?? 30)} days before the performance: the deposit is kept${is15 ? ", the Agency keeps its share" : ""} and the Agency may claim the full fee.`),
+      // seuil d'annulation = échéance du solde (nombre de jours choisi pour le solde) ; avec 100 % d'avance : délai d'annulation choisi
+      ...((() => {
+        const cd = full ? (d.cancel_days ?? 30) : (+d.balance_days || 0);
+        const before = cd ? T(`Plus de ${nTxt(cd)} jours avant la performance`, `More than ${nTxt(cd)} days before the performance`) : T("Avant le jour de la performance", "Before the day of the performance");
+        const after = cd ? T(`${nTxt(cd).charAt(0).toUpperCase() + nTxt(cd).slice(1)} jours ou moins avant la performance`, `${nTxt(cd).charAt(0).toUpperCase() + nTxt(cd).slice(1)} days or less before the performance`) : T("Le jour de la performance", "On the day of the performance");
+        return [
+          full ? T(`${before} : l'Artiste conserve 50 % du cachet${is15 ? " et l'Agence conserve sa part" : ""} ; les 50 % restants sont remboursés au Promoteur sous 14 jours. Une nouvelle date peut être convenue à l'amiable aux mêmes conditions.`,
+              `${before}: the Artist keeps 50% of the fee${is15 ? " and the Agency keeps its share" : ""}; the remaining 50% is refunded to the Promoter within 14 days. A new date may be agreed amicably on the same terms.`)
+            : T(`${before} : l'avance (${f.pct} % du cachet) est conservée par l'Artiste${is15 ? " et l'Agence conserve sa part" : ""} ; une nouvelle date peut être convenue à l'amiable aux mêmes conditions.`, `${before}: the deposit (${f.pct}% of the fee) is kept by the Artist${is15 ? " and the Agency keeps its share" : ""}; a new date may be agreed amicably on the same terms.`),
+          T(`${after} : le Promoteur est redevable de la totalité du cachet${is15 ? " et l'Agence conserve sa part" : ""} ; aucune somme versée n'est remboursée.`, `${after}: the Promoter owes the full fee${is15 ? " and the Agency keeps its share" : ""}; no sum paid is refunded.`),
+        ];
+      })()),
     ]);
     par(T("**Maladie de l'Artiste**", "**Artist's illness**"));
     ol([
