@@ -119,6 +119,8 @@ async function showBooking(id) {
   ];
   const { data: msgs } = await sb.from("floriqa_messages").select("*").eq("booking_id", id).order("created_at");
   const nego = canNegotiate(b.artist_id);
+  const notesOf = {}; (msgs || []).filter((m) => m.about).forEach((m) => (notesOf[m.about] ||= []).push(m));
+  const mainMsgs = (msgs || []).filter((m) => !m.about || !(msgs || []).some((x) => x.id === m.about));
   const pkLink = b.artist_id && artist?.floriqa_presskits?.enabled !== false ? true : null;
 
   $("#bkDetail").innerHTML = `
@@ -128,11 +130,12 @@ async function showBooking(id) {
     <hr class="sep">
     <h3 style="margin-bottom:.6rem">Conversation</h3>
     ${(msgs || []).length ? "" : `<p class="muted">No messages yet.</p>`}
-    ${(msgs || []).map((m) => `
+    ${mainMsgs.map((m) => `
       <div class="comment" style="${KIND[m.author_kind][2]}">
         <div class="meta"><span><b>${esc(m.author_name || "")}</b> · ${KIND[m.author_kind][0]}${KIND[m.author_kind][1] ? ` <i>(${KIND[m.author_kind][1]})</i>` : ""}</span>
           <span>${fmtDate(m.created_at)} · ${mailState(m)}</span></div>
         <div class="body">${esc(m.body)}</div>
+        ${(notesOf[m.id] || []).map((n) => `<div class="msg-attached"><div class="meta"><span>📝 <b>${esc(n.author_name || "")}</b> · ${KIND[n.author_kind][0]}</span><span>${fmtDate(n.created_at)}</span></div><div class="body">${esc(n.body)}</div></div>`).join("")}
         ${m.email_status === "failed" ? `<div class="muted" style="color:#ffb3ba">${esc(m.email_error || "")}</div>` : ""}
       </div>`).join("")}
     <form id="msgForm" class="msg-split">

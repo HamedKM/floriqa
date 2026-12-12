@@ -414,3 +414,18 @@ body.app .pg-stage .btn.primary { background: #fff; color: #1a1f29; }
 .msg-solo textarea { min-height: 120px; }
 .msg-solo .btn { align-self: flex-start; }
 @media (max-width: 760px) { .msg-solo { padding: .8rem; border-radius: 12px; background: rgba(127,127,127,.1); } .msg-solo .btn { align-self: stretch; justify-content: center; text-align: center; padding: .75rem; } }
+
+/* panel artiste : conversation (3/4) + notes (1/4) rattachées à un message */
+.msg-thread { gap: .5rem; }
+.msg-thread .comment { margin: 0; }
+.msg-pick { cursor: pointer; position: relative; transition: box-shadow .15s, outline-color .15s; outline: 2px solid transparent; }
+.msg-pick:hover { box-shadow: 0 0 0 1px rgba(201,182,255,.6); }
+.msg-pick.picked { outline-color: #c9b6ff; }
+.msg-addnote { margin-top: .5rem; opacity: 0; transition: opacity .15s; }
+.msg-pick:hover .msg-addnote, .msg-pick.picked .msg-addnote, .msg-pick:focus-within .msg-addnote { opacity: 1; }
+.msg-attached { margin: .55rem 0 0 .9rem; padding: .45rem .65rem; border-left: 3px solid #c9b6ff; background: rgba(201,182,255,.1); border-radius: 0 8px 8px 0; font-size: .9rem; }
+.msg-attached .meta { font-size: .78rem; }
+.msg-about { font-size: .82rem; margin: .1rem 0 .4rem; line-height: 1.35; }
+.msg-about a { white-space: nowrap; }
+@media (min-width: 761px) { .msg-split > .msg-note#noteForm { position: sticky; top: 1rem; align-self: start; } }
+@media (max-width: 760px) { .msg-addnote { opacity: 1; } .msg-thread { padding: 0; background: none; } }
