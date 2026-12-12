@@ -268,7 +268,8 @@ async function mountDeal(box, b, reload) {
         <div class="row2">${sel("travel_by", "Flights paid by", [["promoter", "The promoter"], ["artist", "The artist"]], tr.by === "artist" ? "artist" : "promoter")}${inp("travelers", "Travellers", tr.travelers ?? 1, "number", 'min="1"')}</div>
         <div class="row2">${inp("travel_class", "Class", tr.class || "économique")}${inp("baggage", "Baggage", tr.baggage, "text", 'placeholder="one checked bag per person for equipment"')}</div>
         <div class="row2">${chk("visa_needed", "Visa needed (adds the visa clause)", d.visa_needed)}${inp("visa_days", "Visa documents sent at least … days before", d.visa_days, "number", 'min="1"')}</div>
-        ${inp("visa_note", "Visa note (e.g. Tunisie → France)", d.visa_note)}
+        <div class="row2">${inp("visa_note", "Visa note (e.g. Tunisie → France)", d.visa_note)}<label class="field" id="dlVisaFee"><span>Visa fees paid by the promoter (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="visa_fee" value="${v(d.visa_fee)}" inputmode="decimal"></label></div>
+        <p class="muted dl-hint" id="dlVisaHint">The contract adds: the promoter sends all documents needed for the visa; visa fees come on top of the fee and are paid together with the artist's deposit and the agency invoice.</p>
       </div>
 
       <h4>Promotion, image &amp; rights</h4>
@@ -303,6 +304,7 @@ async function mountDeal(box, b, reload) {
     o.show_eur = false; o.eur_rate = "";
     o.commission_pct = g("commission_pct") === "10" ? 10 : 15;
     o.agency_currency = o.fee_currency;
+    o.visa_fee = g("visa_fee").replace(/[^\d.,]/g, "").replace(",", ".");
     o.meal_buyout = o.meal_value ? FloriqaContract.money(+o.meal_value, o.fee_currency) : "";
     // 2e tranche : X jours avant l'événement (0 = le jour même, avant la performance)
     const bd = +o.balance_days || 0;
@@ -334,7 +336,10 @@ async function mountDeal(box, b, reload) {
     const is15 = c.commission_pct === 15, ag = Math.round((f.amount || 0) * 15) / 100;
     $("#dlAgency", box).style.display = is15 ? "" : "none";
     form.agency_share.value = is15 && f.amount ? FloriqaContract.money(ag, c.fee_currency) : "";
-    form.sign_total.value = is15 && f.amount ? `${FloriqaContract.money(f.dep + ag, c.fee_currency)} (deposit + agency share)` : "";
+    const vf = c.international && c.visa_needed ? +c.visa_fee || 0 : 0;
+    form.sign_total.value = is15 && f.amount ? `${FloriqaContract.money(f.dep + ag + vf, c.fee_currency)} (deposit + agency share${vf ? " + visa fees" : ""})` : "";
+    $("#dlVisaFee", box).style.visibility = c.visa_needed ? "" : "hidden";
+    $("#dlVisaHint", box).style.display = c.visa_needed ? "" : "none";
     $("#dlMoney", box).textContent = f.amount ? `Deposit ${FloriqaContract.money(f.dep, f.cur)} · balance ${FloriqaContract.money(f.rest, f.cur)}` : "";
     $("#dlOffer", box).textContent = d.offer_amount && d.offer_currency !== c.fee_currency ? `The promoter offered ${FloriqaContract.money(d.offer_amount, d.offer_currency)}.` : "";
     paint();

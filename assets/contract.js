@@ -57,6 +57,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     // contrat 15 % (promoteur trouvé par Floriqa) : le promoteur paie en plus la part de l'Agence ; contrat 10 % : pas de part côté promoteur
     const is15 = +(d.commission_pct ?? c.commission_pct) === 15;
     const agCur = d.agency_currency || f.cur, agAmt = is15 ? Math.round(f.amount * 15) / 100 : 0;
+    const visaFee = d.visa_needed ? Number(String(d.visa_fee || "").replace(",", ".")) || 0 : 0;
     const perfs = (d.performances || []).filter((x) => x && (x.date || x.time));
     const intl = !!d.international;
     const eq = (n) => {
@@ -84,6 +85,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       [T("Performance(s)", "Performance(s)"), perfs.map((x) => `${blank(x.date)} · ${blank(x.time)}${x.b2b ? ` · B2B ${x.b2b}` : ""}`).join(" / ") || d.event_dates],
       [T("Cachet net", "Net fee"), `${money(f.amount, f.cur)}${eq(f.amount)}`],
       ...(is15 ? [[T("Part de l'Agence (15 % du cachet)", "Agency share (15% of the fee)"), `${money(agAmt, agCur)} — ${T("en plus du cachet, payée en totalité à la signature à la Société MineBeat", "on top of the fee, paid in full at signature to Société MineBeat")}`]] : []),
+      ...(d.visa_needed ? [[T("Frais de visa", "Visa fees"), `${visaFee ? money(visaFee, f.cur) : T("à la charge du Promoteur", "paid by the Promoter")} — ${T("en plus du cachet, payés avec l'avance", "on top of the fee, paid with the deposit")}`]] : []),
       [T("Avance", "Deposit"), `${f.pct} % — ${money(f.dep, f.cur)}${eq(f.dep)} ${T(`sous ${depDays} jours après signature`, `within ${depDays} days of signature`)}`],
       [T("Solde", "Balance"), `${money(f.rest, f.cur)}${eq(f.rest)} — ${T(d.balance_method || "le jour de la performance, avant le début de celle-ci", d.balance_method_en || "on the day of the performance, before it starts")}`],
       [T("Voyage et hébergement", "Travel & accommodation"), intl
@@ -266,6 +268,8 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
         T("Le Promoteur obtient et prend en charge toutes les autorisations nécessaires au séjour et à la performance de l'Artiste et de ses accompagnateurs (visas, permis de travail, autorisations locales).", "The Promoter obtains and pays for all permits needed for the stay and performance of the Artist and their team (visas, work permits, local authorisations)."),
         d.visa_needed ? T(`Un visa est nécessaire pour l'Artiste${d.visa_note ? ` (${d.visa_note})` : ""}. Le Promoteur envoie la lettre d'invitation et tous les documents demandés au plus tard ${d.visa_days ?? 45} jours avant la performance. Si le visa est refusé ou délivré trop tard à cause d'un retard ou d'un document manquant du Promoteur, l'avance reste acquise et le solde est dû. S'il est refusé malgré un dossier complet envoyé à temps, la clause de force majeure s'applique.`,
           `A visa is required for the Artist${d.visa_note ? ` (${d.visa_note})` : ""}. The Promoter sends the invitation letter and all required documents no later than ${d.visa_days ?? 45} days before the performance. If the visa is refused or issued too late because of a delay or a missing document from the Promoter, the deposit is kept and the balance is due. If it is refused despite a complete application sent in time, the force majeure clause applies.`) : null,
+        d.visa_needed ? T(`Les frais de visa${visaFee ? `, soit **${money(visaFee, f.cur)}**,` : ""} s'ajoutent au cachet et sont à la charge du Promoteur. Ils sont payés **en même temps que l'avance de l'Artiste${is15 ? " et la part de l'Agence" : ""}**, dans les ${depDays} jours suivant la signature.`,
+          `Visa fees${visaFee ? `, i.e. **${money(visaFee, f.cur)}**,` : ""} come on top of the fee and are paid by the Promoter. They are paid **at the same time as the Artist's deposit${is15 ? " and the Agency share" : ""}**, within ${depDays} days of signature.`) : null,
         T(`L'impôt des non-résidents, les taxes locales sur les artistes, la TVA, les cotisations sociales et les assurances sont à la charge du Promoteur, l'Artiste résidant en ${blank(b.residence_country, "Tunisie")}.`, `Non-resident tax, local artist taxes, VAT, social contributions and insurance are borne by the Promoter, the Artist being resident in ${blank(b.residence_country, "Tunisia")}.`),
       ]);
     } else {
