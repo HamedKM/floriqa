@@ -215,6 +215,7 @@ async function loadArtists() {
   if (error) return toast("Could not load artists.", "err");
   artists = data.filter((a) => myArtist(a.id)).map((a) => ({ ...a, floriqa_presskits: Array.isArray(a.floriqa_presskits) ? a.floriqa_presskits[0] : a.floriqa_presskits }));
   $("#nArt").textContent = artists.length || "";
+  if ($("#pkList")) renderPresskitList();
   $("#arList").innerHTML = artists.map((a) => `
     <div class="list-item ${a.id === arSel ? "sel" : ""}" data-id="${a.id}">
       <div style="display:flex;gap:.7rem;align-items:center">
@@ -270,19 +271,20 @@ function artistForm(a) {
         <label class="field"><span>Name (solo, duo, trio, band…)</span><input type="text" name="name" required value="${esc(a.name)}"></label>
         <label class="field"><span>Page address (e.g. kolok)</span><input type="text" name="slug" required pattern="[a-z0-9-]+" value="${esc(a.slug)}"></label>
       </div>
-      ${f("tagline", "Tagline (e.g. DJ & Producer)")}
-      <label class="field"><span>Biography</span><textarea name="bio" style="min-height:140px">${esc(a.bio || "")}</textarea></label>
-      <div class="row2">${f("instagram", "Instagram", "url")}${f("spotify", "Spotify", "url")}</div>
-      <div class="row2">${f("soundcloud", "SoundCloud", "url")}${f("youtube", "YouTube", "url")}</div>
-      <div class="row2">${f("website", "Website", "url")}
-        <div class="row2">
-          <label class="field"><span>Order</span><input type="number" name="sort" value="${a.sort}"></label>
-          <label class="field"><span>Visible on the site</span><select name="published"><option value="1" ${a.published ? "selected" : ""}>Yes</option><option value="0" ${a.published ? "" : "selected"}>No (hidden)</option></select></label>
-        </div></div>
+      <div class="row2">
+        <label class="field"><span>Order on the artists page</span><input type="number" name="sort" value="${a.sort}"></label>
+        <label class="field"><span>Visible on the site</span><select name="published"><option value="1" ${a.published ? "selected" : ""}>Yes</option><option value="0" ${a.published ? "" : "selected"}>No (hidden)</option></select></label>
+      </div>
+      ${isNew ? "" : `<p class="muted" style="margin:.2rem 0 .8rem">Biography, links, page photo, tracks, videos and gallery are edited in the <a href="#" id="arToPage"><b>Pages</b></a> tab. Private files and the promoters' link are in the <a href="#" id="arToPk"><b>Presskit</b></a> tab.</p>`}
       <div class="toolbar"><button class="btn primary" type="submit">${isNew ? "Create artist" : "Save"}</button>
         <span class="grow"></span>${isNew || !me.is_super ? "" : `<button class="btn danger" type="button" id="arDel">Delete artist</button>`}</div>
     </form>
     ${isNew ? "" : `
+    <hr class="sep">
+    <h3>Photo on the artists page</h3>
+    <p class="muted" style="margin:.3rem 0 .8rem">The square photo shown on floriqa.xyz/artists, next to the other artists. Chosen by Floriqa only — the artist can't change it. Until the artist sets their own page photo (in Pages), this one is also used on their page.</p>
+    <div class="field">${a.card_url ? `<img class="thumb" style="width:110px;height:110px;margin-bottom:.5rem" src="${esc(media(a.card_url))}">` : `<p class="muted">No photo yet.</p>`}
+      <div class="toolbar" style="margin:0"><input type="file" accept="image/*" data-up="card_url"><button class="btn small" type="button" data-pkpick="card_url">From press kit…</button></div></div>
     <hr class="sep">
     <h3>Floriqa Agents</h3>
     <p class="muted" style="margin:.3rem 0 .8rem">They see this artist's bookings, answer the promoter, edit this page, approve page requests and get the e-mail alerts.</p>
@@ -308,37 +310,119 @@ function artistForm(a) {
     </form>
     <p class="muted">Team page changes need approval from: <b>${a.edit_approval === "none" ? "nobody" : a.edit_approval === "selected" ? esc((a.edit_approvers || []).join(", ")) : a.edit_approval === "all" ? "all artists" : "one artist"}</b> (set by the artists in their settings).</p>
 
-    <hr class="sep">
-    <h3>Photos</h3>
-    <div class="row2" style="margin-top:.6rem">
-      <div class="field"><span>Artist photo (artist page + artists list)</span>${(a.photo_url || a.card_url) ? `<img class="thumb" style="width:90px;height:90px;margin-bottom:.4rem" src="${esc(media(a.photo_url || a.card_url))}">` : ""}<input type="file" accept="image/*" data-up="photo_url"><button class="btn small" type="button" data-pkpick="photo_url" style="margin-top:.4rem">From press kit…</button></div>
-    </div>
-    <div class="field"><span>Gallery</span>
-      <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem">${photos.map((p) => `
-        <div style="position:relative"><img class="thumb" style="width:90px;height:90px" src="${esc(media(p.url))}">
-          <button class="btn small danger" data-phdel="${p.id}" style="position:absolute;top:2px;right:2px;padding:.1rem .4rem">×</button></div>`).join("") || `<span class="muted">No photos.</span>`}</div>
-      <div class="toolbar" style="margin:0"><input type="file" accept="image/*" multiple id="galFile"><button class="btn small" type="button" data-pkpick="gallery">Add from press kit…</button></div></div>
 
-    <hr class="sep">
-    <h3>Tracks</h3>
-    <div id="trList" style="margin:.8rem 0">${tracks.map((t) => `
-      <div class="file-row" data-id="${t.id}"><input type="text" value="${esc(t.title)}" data-title>
-        <div class="actions"><button class="btn small" data-save>Rename</button><button class="btn small danger" data-del>Remove</button></div>
-        <audio controls preload="none" src="${esc(media(t.audio_url))}"></audio></div>`).join("") || `<p class="muted">No tracks.</p>`}</div>
-    <div class="toolbar"><input type="text" id="trTitle" placeholder="Track title" class="grow" style="max-width:300px"><input type="file" id="trFile" accept="audio/*"><button class="btn" id="trAdd">Add track</button></div>
+    `}`;
 
-    <hr class="sep">
-    <h3>Videos</h3>
-    <div id="viList" style="margin:.8rem 0">${vids.map((v) => `
-      <div class="file-row" data-id="${v.id}"><div>${esc(v.title || "Video")} <span class="muted">· ${v.vertical ? "vertical" : "horizontal"}</span></div>
-      <div class="actions"><a class="btn small" target="_blank" href="${esc(media(v.video_url))}">View</a><button class="btn small danger" data-del>Remove</button></div></div>`).join("") || `<p class="muted">No videos.</p>`}</div>
-    <div class="toolbar"><input type="text" id="viTitle" placeholder="Title" style="max-width:200px">
-      <select id="viVert" style="max-width:160px"><option value="0">Horizontal</option><option value="1">Vertical</option></select>
-      <input type="file" id="viFile" accept="video/mp4,video/*"><button class="btn" id="viAdd">Add video</button></div>
-    <p class="muted">50 MB max per file.</p>
+  if (!isNew) mountBilling($("#blBox"), a);
+  const form = $("#arForm");
+  form.name.addEventListener("input", () => { if (isNew) form.slug.value = slugify(form.name.value); });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const g = (k) => (fd.get(k) || "").toString().trim() || null;
+    const row = { name: g("name"), slug: slugify(g("slug") || ""), sort: +fd.get("sort") || 0, published: fd.get("published") === "1" };
+    const q = isNew ? sb.from("floriqa_artists").insert(row).select().single() : sb.from("floriqa_artists").update(row).eq("id", a.id).select().single();
+    const { data, error } = await q;
+    if (error) return toast(error.code === "23505" ? "This page address already exists." : "Error: " + error.message, "err");
+    toast(isNew ? "Artist created. Now choose the photo for the artists list and add contacts; the page content is in the Pages tab." : "Saved.");
+    arSel = data.id; loadArtists();
+  });
+  if (isNew) return;
+  $("#arToPage").onclick = (e) => { e.preventDefault(); $('[data-tab="requests"]').click(); openPage(a.id); };
+  $("#arToPk").onclick = (e) => { e.preventDefault(); $('[data-tab="presskit"]').click(); openPresskit(a.id); };
+  $("#arBookCopy").onclick = () => Floriqa.copyText(Floriqa.bookingUrl(a.name, a.slug));
 
-    <hr class="sep">
-    <h3>🔒 Private link (press kit for promoters)</h3>
+  if ($("#mgSave")) $("#mgSave").onclick = async () => {
+    const want = $$("#mgPick input:checked").map((x) => x.value), have = managersOf(a.id);
+    const add = want.filter((x) => !have.includes(x)), del = have.filter((x) => !want.includes(x));
+    if (del.length) { const { error } = await sb.from("floriqa_artist_managers").delete().eq("artist_id", a.id).in("manager_email", del); if (error) return toast("Error: " + error.message, "err"); }
+    if (add.length) { const { error } = await sb.from("floriqa_artist_managers").insert(add.map((m) => ({ artist_id: a.id, manager_email: m }))); if (error) return toast("Error: " + error.message, "err"); }
+    toast("Floriqa Agents saved."); await loadManagers(); loadArtists();
+  };
+  $("#ctForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const { error } = await sb.from("floriqa_contacts").insert({ artist_id: a.id, email: fd.get("email").trim().toLowerCase(), name: fd.get("name").trim() || null, kind: fd.get("kind") });
+    if (error) return toast(error.code === "23505" ? "This e-mail is already on this artist." : "Error: " + error.message, "err");
+    toast("Contact added."); loadArtists();
+  };
+  $$("[data-cid]").forEach((row) => $("[data-cdel]", row).onclick = async () => {
+    if (!confirm("Remove this contact? They will lose access to this artist in the Artists panel.")) return;
+    await sb.from("floriqa_contacts").delete().eq("id", row.dataset.cid); loadArtists();
+  });
+  $$("[data-up]").forEach((inp) => inp.addEventListener("change", async () => {
+    let file = inp.files[0]; inp.value = ""; if (!file) return;
+    file = await Floriqa.cropImage(file, { aspect: 1, title: "Crop — photo for the artists page" });
+    if (!file) return;
+    toast("Uploading…");
+    const url = await uploadPublic(file, a.slug); if (!url) return;
+    const old = a.card_url, patch = { card_url: url };
+    if (!a.photo_url || a.photo_url === old) patch.photo_url = url; // page photo follows until the artist picks their own
+    const { error } = await sb.from("floriqa_artists").update(patch).eq("id", a.id);
+    if (error) return toast("Error: " + error.message, "err");
+    if (old && old !== a.photo_url) await removePublic(old); toast("Photo updated."); loadArtists();
+  }));
+  if ($("#arDel")) $("#arDel").onclick = async () => {
+    if (!confirm(`Delete ${a.name} with all tracks, videos, photos, contacts and private files? This cannot be undone.`)) return;
+    const paths = pkFiles.map((x) => x.storage_path);
+    const { error } = await sb.from("floriqa_artists").delete().eq("id", a.id);
+    if (error) return toast("Error: " + error.message, "err");
+    for (const u of [a.card_url, a.photo_url, ...tracks.map((t) => t.audio_url), ...vids.map((v) => v.video_url), ...photos.map((p) => p.url)]) await removePublic(u);
+    if (paths.length) await sb.storage.from(PK).remove(paths);
+    arSel = null; $("#arDetail").innerHTML = `<p class="muted">Artist deleted.</p>`; loadArtists();
+  };
+  // ----- photos de la page publique : prendre une photo du press kit -----
+  $$("[data-pkpick]").forEach((b) => b.onclick = async () => {
+    const target = b.dataset.pkpick, multi = target === "gallery";
+    const picked = await pickFromPresskit(pkPhotos, pkFolders, { multi, title: multi ? "Add press-kit photos to the gallery" : "Choose a press-kit photo" });
+    if (!picked?.length) return;
+    toast(`Preparing ${picked.length} photo(s)…`);
+    if (multi) {
+      let n = photos.at(-1)?.sort || 0, ok = 0;
+      for (const x of picked) {
+        const file = await pkFile(x); if (!file) continue;
+        const url = await uploadPublic(await shrinkImage(file, 2000), a.slug);
+        if (url && !(await sb.from("floriqa_artist_photos").insert({ artist_id: a.id, url, sort: ++n })).error) ok++;
+      }
+      toast(`${ok} photo(s) added to the gallery.`); return loadArtists();
+    }
+    const file = await pkFile(picked[0]); if (!file) return;
+    const cropped = await Floriqa.cropImage(file, { aspect: 1, title: "Crop — photo for the artists page" });
+    if (!cropped) return;
+    toast("Uploading…");
+    const url = await uploadPublic(cropped, a.slug); if (!url) return;
+    const old = a.card_url, patch = { card_url: url };
+    if (!a.photo_url || a.photo_url === old) patch.photo_url = url; // page photo follows until the artist picks their own
+    const { error } = await sb.from("floriqa_artists").update(patch).eq("id", a.id);
+    if (error) return toast("Error: " + error.message, "err");
+    if (old && old !== a.photo_url) await removePublic(old); toast("Photo updated."); loadArtists();
+  });
+}
+
+
+// =============== PRESSKIT (onglet) ===============
+let pkSel = null;
+function renderPresskitList() {
+  const q = ($("#pkSearch")?.value || "").trim().toLowerCase();
+  $("#pkList").innerHTML = artists.filter((a) => !q || a.name.toLowerCase().includes(q)).map((a) => `
+    <div class="list-item ${a.id === pkSel ? "sel" : ""}" data-id="${a.id}">
+      <div style="display:flex;gap:.7rem;align-items:center">
+        ${(a.card_url || a.photo_url) ? `<img class="thumb" src="${esc(media(a.card_url || a.photo_url))}" alt="">` : `<div class="thumb"></div>`}
+        <div><b>${esc(a.name)}</b><div class="muted">${(a.floriqa_presskit_files || []).length} file(s)${a.floriqa_presskits ? (a.floriqa_presskits.enabled === false ? " · link off" : " · link on") : " · no link yet"}</div></div></div></div>`).join("") || `<p class="muted">No artist.</p>`;
+  $$("#pkList .list-item").forEach((el) => el.onclick = () => openPresskit(el.dataset.id));
+}
+$("#pkSearch").addEventListener("input", renderPresskitList);
+function openPresskit(id) {
+  pkSel = id; renderPresskitList();
+  const a = artists.find((x) => x.id === id); if (!a) return;
+  const pk = a.floriqa_presskits;
+  const pkFiles = (a.floriqa_presskit_files || []).sort((x, y) => x.sort - y.sort || x.name.localeCompare(y.name));
+  const pkFolders = (a.floriqa_presskit_folders || []).sort((x, y) => x.sort - y.sort || x.name.localeCompare(y.name));
+  const pkLink = pk ? `${SITE}presskit.html?k=${pk.token}` : "";
+  const pkRefresh = async () => { await loadArtists(); openPresskit(id); };
+  $("#pkDetail").innerHTML = `
+    <div class="toolbar"><h3 class="grow">${esc(a.name)} — press kit</h3></div>
+    <h3 style="font-size:1rem">🔒 Private link for promoters</h3>
     <p class="muted" style="margin:.3rem 0 .8rem">Secret page: only people with the link can open it.</p>
     ${pk ? `
       <div class="toolbar"><input type="text" readonly value="${esc(pkLink)}" id="pkLink" class="grow" style="max-width:520px">
@@ -373,124 +457,20 @@ function artistForm(a) {
         </details>`; }).join("") || `<p class="muted">No private files yet. Create a folder, then drop photos and videos into it.</p>`}</div>
       <div class="progress hidden" id="pkProg"><i></i></div>`
     : `<button class="btn primary" id="pkCreate">Create private link</button>`}
-    `}`;
-
-  if (!isNew) mountBilling($("#blBox"), a);
-  const form = $("#arForm");
-  form.name.addEventListener("input", () => { if (isNew) form.slug.value = slugify(form.name.value); });
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const fd = new FormData(form);
-    const g = (k) => (fd.get(k) || "").toString().trim() || null;
-    const row = { name: g("name"), slug: slugify(g("slug") || ""), tagline: g("tagline"), bio: g("bio"),
-      instagram: g("instagram"), spotify: g("spotify"), soundcloud: g("soundcloud"), youtube: g("youtube"), website: g("website"),
-      sort: +fd.get("sort") || 0, published: fd.get("published") === "1" };
-    const q = isNew ? sb.from("floriqa_artists").insert(row).select().single() : sb.from("floriqa_artists").update(row).eq("id", a.id).select().single();
-    const { data, error } = await q;
-    if (error) return toast(error.code === "23505" ? "This page address already exists." : "Error: " + error.message, "err");
-    toast(isNew ? "Artist created. Now add contacts, photos and tracks." : "Saved.");
-    arSel = data.id; loadArtists();
-  });
-  if (isNew) return;
-  $("#arBookCopy").onclick = () => Floriqa.copyText(Floriqa.bookingUrl(a.name, a.slug));
-
-  if ($("#mgSave")) $("#mgSave").onclick = async () => {
-    const want = $$("#mgPick input:checked").map((x) => x.value), have = managersOf(a.id);
-    const add = want.filter((x) => !have.includes(x)), del = have.filter((x) => !want.includes(x));
-    if (del.length) { const { error } = await sb.from("floriqa_artist_managers").delete().eq("artist_id", a.id).in("manager_email", del); if (error) return toast("Error: " + error.message, "err"); }
-    if (add.length) { const { error } = await sb.from("floriqa_artist_managers").insert(add.map((m) => ({ artist_id: a.id, manager_email: m }))); if (error) return toast("Error: " + error.message, "err"); }
-    toast("Floriqa Agents saved."); await loadManagers(); loadArtists();
-  };
-  $("#ctForm").onsubmit = async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    const { error } = await sb.from("floriqa_contacts").insert({ artist_id: a.id, email: fd.get("email").trim().toLowerCase(), name: fd.get("name").trim() || null, kind: fd.get("kind") });
-    if (error) return toast(error.code === "23505" ? "This e-mail is already on this artist." : "Error: " + error.message, "err");
-    toast("Contact added."); loadArtists();
-  };
-  $$("[data-cid]").forEach((row) => $("[data-cdel]", row).onclick = async () => {
-    if (!confirm("Remove this contact? They will lose access to this artist in the Artists panel.")) return;
-    await sb.from("floriqa_contacts").delete().eq("id", row.dataset.cid); loadArtists();
-  });
-  $$("[data-up]").forEach((inp) => inp.addEventListener("change", async () => {
-    let file = inp.files[0]; inp.value = ""; if (!file) return;
-    file = await Floriqa.cropImage(file, { aspect: 1, title: "Crop — artist photo" });
-    if (!file) return;
-    toast("Uploading…");
-    const url = await uploadPublic(file, a.slug); if (!url) return;
-    const olds = [a.photo_url, a.card_url];
-    const { error } = await sb.from("floriqa_artists").update({ photo_url: url, card_url: url }).eq("id", a.id);
-    if (error) return toast("Error: " + error.message, "err");
-    for (const o of new Set(olds)) await removePublic(o); toast("Photo updated."); loadArtists();
-  }));
-  $("#galFile").addEventListener("change", async (e) => {
-    const files = [...e.target.files]; if (!files.length) return;
-    toast(`Uploading ${files.length} photo(s)…`);
-    let n = photos.at(-1)?.sort || 0;
-    for (const file of files) { const url = await uploadPublic(file, a.slug); if (url) await sb.from("floriqa_artist_photos").insert({ artist_id: a.id, url, sort: ++n }); }
-    toast("Gallery updated."); loadArtists();
-  });
-  $$("[data-phdel]").forEach((b) => b.onclick = async () => {
-    const p = photos.find((x) => x.id === b.dataset.phdel);
-    await sb.from("floriqa_artist_photos").delete().eq("id", p.id); await removePublic(p.url); loadArtists();
-  });
-  if ($("#arDel")) $("#arDel").onclick = async () => {
-    if (!confirm(`Delete ${a.name} with all tracks, videos, photos, contacts and private files? This cannot be undone.`)) return;
-    const paths = pkFiles.map((x) => x.storage_path);
-    const { error } = await sb.from("floriqa_artists").delete().eq("id", a.id);
-    if (error) return toast("Error: " + error.message, "err");
-    for (const u of [a.card_url, a.photo_url, ...tracks.map((t) => t.audio_url), ...vids.map((v) => v.video_url), ...photos.map((p) => p.url)]) await removePublic(u);
-    if (paths.length) await sb.storage.from(PK).remove(paths);
-    arSel = null; $("#arDetail").innerHTML = `<p class="muted">Artist deleted.</p>`; loadArtists();
-  };
-  $$("#trList .file-row").forEach((row) => {
-    const t = tracks.find((x) => x.id === row.dataset.id);
-    $("[data-save]", row).onclick = async () => {
-      const { error } = await sb.from("floriqa_tracks").update({ title: $("[data-title]", row).value }).eq("id", t.id);
-      toast(error ? "Error." : "Saved.", error ? "err" : "ok");
-    };
-    $("[data-del]", row).onclick = async () => {
-      if (!confirm(`Remove "${t.title}"?`)) return;
-      await sb.from("floriqa_tracks").delete().eq("id", t.id); await removePublic(t.audio_url); loadArtists();
-    };
-  });
-  $$("#viList .file-row").forEach((row) => {
-    const v = vids.find((x) => x.id === row.dataset.id);
-    $("[data-del]", row).onclick = async () => {
-      if (!confirm("Remove this video?")) return;
-      await sb.from("floriqa_videos").delete().eq("id", v.id); await removePublic(v.video_url); loadArtists();
-    };
-  });
-  $("#trAdd").onclick = async (e) => {
-    const file = $("#trFile").files[0]; const title = $("#trTitle").value.trim() || file?.name.replace(/\.[^.]+$/, "");
-    if (!file) return toast("Choose an audio file.", "err");
-    e.target.disabled = true; e.target.textContent = "Uploading…";
-    const url = await uploadPublic(file, a.slug);
-    if (url) { const { error } = await sb.from("floriqa_tracks").insert({ artist_id: a.id, title, audio_url: url, sort: (tracks.at(-1)?.sort || 0) + 1 }); toast(error ? "Error: " + error.message : "Track added.", error ? "err" : "ok"); }
-    loadArtists();
-  };
-  $("#viAdd").onclick = async (e) => {
-    const file = $("#viFile").files[0];
-    if (!file) return toast("Choose a video file.", "err");
-    e.target.disabled = true; e.target.textContent = "Uploading…";
-    const url = await uploadPublic(file, a.slug);
-    if (url) { const { error } = await sb.from("floriqa_videos").insert({ artist_id: a.id, title: $("#viTitle").value || null, video_url: url, vertical: $("#viVert").value === "1", sort: (vids.at(-1)?.sort || 0) + 1 }); toast(error ? "Error: " + error.message : "Video added.", error ? "err" : "ok"); }
-    loadArtists();
-  };
-
+  `;
   const newToken = () => crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
   if (!pk) {
     $("#pkCreate").onclick = async () => {
       const { error } = await sb.from("floriqa_presskits").insert({ artist_id: a.id, token: newToken() });
-      toast(error ? "Error: " + error.message : "Private link created.", error ? "err" : "ok"); loadArtists();
+      toast(error ? "Error: " + error.message : "Private link created.", error ? "err" : "ok"); pkRefresh();
     };
     return;
   }
   $("#pkCopy").onclick = async () => { await navigator.clipboard.writeText(pkLink).catch(() => $("#pkLink").select()); toast("Link copied."); };
-  $("#pkToggle").onclick = async () => { await sb.from("floriqa_presskits").update({ enabled: !pk.enabled, updated_at: new Date().toISOString() }).eq("artist_id", a.id); loadArtists(); };
+  $("#pkToggle").onclick = async () => { await sb.from("floriqa_presskits").update({ enabled: !pk.enabled, updated_at: new Date().toISOString() }).eq("artist_id", a.id); pkRefresh(); };
   $("#pkRegen").onclick = async () => {
     if (!confirm("Create a new link? The old link will stop working for everyone.")) return;
-    await sb.from("floriqa_presskits").update({ token: newToken(), updated_at: new Date().toISOString() }).eq("artist_id", a.id); toast("New link created."); loadArtists();
+    await sb.from("floriqa_presskits").update({ token: newToken(), updated_at: new Date().toISOString() }).eq("artist_id", a.id); toast("New link created."); pkRefresh();
   };
   $("#pkMsgSave").onclick = async () => { await sb.from("floriqa_presskits").update({ message: $("#pkMsg").value.trim() || null }).eq("artist_id", a.id); toast("Message saved."); };
   // ----- fichiers privés : dossiers, envoi groupé -----
@@ -500,7 +480,7 @@ function artistForm(a) {
       const name = $("#pkNewFolder").value.trim(); if (!name) return $("#pkNewFolder").focus();
       const { error } = await sb.from("floriqa_presskit_folders").insert({ artist_id: a.id, name, sort: (pkFolders.at(-1)?.sort || 0) + 1 });
       if (error) return toast("Error: " + error.message, "err");
-      toast(`Folder "${name}" created.`); loadArtists();
+      toast(`Folder "${name}" created.`); pkRefresh();
     };
     $("#pkNewFolder").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#pkFolderAdd").click(); } });
     $("#pkDir").addEventListener("change", async (e) => {
@@ -519,17 +499,17 @@ function artistForm(a) {
         }
         await uploadPk(a, list, fo.id);
       }
-      loadArtists();
+      pkRefresh();
     });
     $$("#pkFolders [data-drop]").forEach((zone) => {
       const fid = zone.dataset.drop, inp = $("input", zone);
-      inp.addEventListener("change", async () => { const files = [...inp.files]; inp.value = ""; if (files.length) { await uploadPk(a, files, fid); loadArtists(); } });
+      inp.addEventListener("change", async () => { const files = [...inp.files]; inp.value = ""; if (files.length) { await uploadPk(a, files, fid); pkRefresh(); } });
       zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("over"); });
       zone.addEventListener("dragleave", () => zone.classList.remove("over"));
       zone.addEventListener("drop", async (e) => {
         e.preventDefault(); zone.classList.remove("over");
         const files = [...e.dataTransfer.files].filter((f) => f.size > 0 && !f.name.startsWith("."));
-        if (files.length) { await uploadPk(a, files, fid); loadArtists(); }
+        if (files.length) { await uploadPk(a, files, fid); pkRefresh(); }
       });
     });
     $$("#pkFolders details[data-fid]").forEach((d) => {
@@ -538,7 +518,7 @@ function artistForm(a) {
       $("[data-fren]", d).onclick = async (e) => {
         e.preventDefault();
         const name = prompt("New folder name:", fo.name); if (!name || !name.trim()) return;
-        await sb.from("floriqa_presskit_folders").update({ name: name.trim().slice(0, 120) }).eq("id", fo.id); loadArtists();
+        await sb.from("floriqa_presskit_folders").update({ name: name.trim().slice(0, 120) }).eq("id", fo.id); pkRefresh();
       };
       $("[data-fdel]", d).onclick = async (e) => {
         e.preventDefault();
@@ -546,7 +526,7 @@ function artistForm(a) {
         if (!confirm(`Delete the folder "${fo.name}"${list.length ? ` and its ${list.length} file(s)` : ""}? This cannot be undone.`)) return;
         if (list.length) { await sb.storage.from(PK).remove(list.map((x) => x.storage_path)); await sb.from("floriqa_presskit_files").delete().in("id", list.map((x) => x.id)); }
         await sb.from("floriqa_presskit_folders").delete().eq("id", fo.id);
-        toast("Folder deleted."); loadArtists();
+        toast("Folder deleted."); pkRefresh();
       };
     });
     $$("#pkFolders .pk-tile").forEach((tile) => {
@@ -554,44 +534,18 @@ function artistForm(a) {
       $("[data-dl]", tile).onclick = async () => { const { data } = await sb.storage.from(PK).createSignedUrl(x.storage_path, 600, { download: x.name }); if (data) location.href = data.signedUrl; };
       $("[data-del]", tile).onclick = async () => {
         if (!confirm(`Remove "${x.name}"?`)) return;
-        await sb.storage.from(PK).remove([x.storage_path]); await sb.from("floriqa_presskit_files").delete().eq("id", x.id); loadArtists();
+        await sb.storage.from(PK).remove([x.storage_path]); await sb.from("floriqa_presskit_files").delete().eq("id", x.id); pkRefresh();
       };
       $("[data-move]", tile).onchange = async (e) => {
         const v = e.target.value; if (!v) return;
         const { error } = await sb.from("floriqa_presskit_files").update({ folder_id: v === "none" ? null : v }).eq("id", x.id);
         if (error) return toast("Error: " + error.message, "err");
-        loadArtists();
+        pkRefresh();
       };
     });
   }
 
-  // ----- photos de la page publique : prendre une photo du press kit -----
-  $$("[data-pkpick]").forEach((b) => b.onclick = async () => {
-    const target = b.dataset.pkpick, multi = target === "gallery";
-    const picked = await pickFromPresskit(pkPhotos, pkFolders, { multi, title: multi ? "Add press-kit photos to the gallery" : "Choose a press-kit photo" });
-    if (!picked?.length) return;
-    toast(`Preparing ${picked.length} photo(s)…`);
-    if (multi) {
-      let n = photos.at(-1)?.sort || 0, ok = 0;
-      for (const x of picked) {
-        const file = await pkFile(x); if (!file) continue;
-        const url = await uploadPublic(await shrinkImage(file, 2000), a.slug);
-        if (url && !(await sb.from("floriqa_artist_photos").insert({ artist_id: a.id, url, sort: ++n })).error) ok++;
-      }
-      toast(`${ok} photo(s) added to the gallery.`); return loadArtists();
-    }
-    const file = await pkFile(picked[0]); if (!file) return;
-    const cropped = await Floriqa.cropImage(file, { aspect: 1, title: "Crop — artist photo" });
-    if (!cropped) return;
-    toast("Uploading…");
-    const url = await uploadPublic(cropped, a.slug); if (!url) return;
-    const olds = [a.photo_url, a.card_url];
-    const { error } = await sb.from("floriqa_artists").update({ photo_url: url, card_url: url }).eq("id", a.id);
-    if (error) return toast("Error: " + error.message, "err");
-    for (const o of new Set(olds)) await removePublic(o); toast("Photo updated."); loadArtists();
-  });
 }
-
 // ----- outils fichiers du press kit -----
 const isImg = (x) => x.category === "photo" || /\.(jpe?g|png|webp|heic|gif)$/i.test(x.name);
 const isVid = (x) => x.category === "video" || /\.(mp4|mov|m4v|webm)$/i.test(x.name);
@@ -672,7 +626,7 @@ function showArtist(id) {
 }
 
 // =============== PAGE REQUESTS ===============
-const FIELDS = [["name", "Artist name"], ["tagline", "Tagline"], ["bio", "Biography"], ["instagram", "Instagram"], ["spotify", "Spotify"], ["soundcloud", "SoundCloud"], ["youtube", "YouTube"], ["website", "Website"], ["extra_links", "Other links"], ["photo_url", "Photo"], ["gallery", "Gallery"], ["tracks", "Tracks"], ["videos", "Videos"]];
+const FIELDS = [["name", "Artist name"], ["tagline", "Tagline"], ["bio", "Biography"], ["instagram", "Instagram"], ["spotify", "Spotify"], ["soundcloud", "SoundCloud"], ["youtube", "YouTube"], ["website", "Website"], ["extra_links", "Other links"], ["photo_url", "Page photo"], ["gallery", "Gallery"], ["tracks", "Tracks"], ["videos", "Videos"]];
 const RSTATUS = { awaiting_artists: "Waiting for artists", pending_admin: "Waiting for you", approved: "Approved", rejected: "Rejected", cancelled: "Cancelled" };
 const RCLASS = { awaiting_artists: "new", pending_admin: "in_progress", approved: "accepted", rejected: "declined", cancelled: "archived" };
 const showVal = (k, v) => {
@@ -690,27 +644,60 @@ async function loadRequests() {
   $("#nReq").textContent = requests.filter((r) => r.status === "pending_admin").length || "";
   renderRequests();
 }
+let pgSel = null;
 function renderRequests() {
   const f = $("#rqFilter").value;
-  const list = requests.filter((r) => f === "all" || r.status === f);
-  $("#rqList").innerHTML = list.length ? list.map((r) => `
-    <div class="list-item" data-id="${r.id}"><div><b>${esc(r.floriqa_artists?.name || "")}</b><div class="muted">${fmtDate(r.created_at)} · ${Object.keys(r.proposed).filter((k) => !(k === "card_url" && "photo_url" in r.proposed)).length} change(s)</div></div>
-      <span class="badge ${RCLASS[r.status]}">${RSTATUS[r.status]}</span></div>`).join("") : `<p class="muted">Nothing here.</p>`;
-  $$("#rqList .list-item").forEach((el) => el.onclick = () => showRequest(el.dataset.id));
+  const n = (id, st) => requests.filter((r) => r.artist_id === id && r.status === st).length;
+  const list = artists.filter((a) => f === "all" || n(a.id, "pending_admin")).sort((x, y) => n(y.id, "pending_admin") - n(x.id, "pending_admin"));
+  $("#rqList").innerHTML = list.length ? list.map((a) => `
+    <div class="list-item ${a.id === pgSel ? "sel" : ""}" data-id="${a.id}">
+      <div style="display:flex;gap:.7rem;align-items:center">
+        ${(a.card_url || a.photo_url) ? `<img class="thumb" src="${esc(media(a.card_url || a.photo_url))}" alt="">` : `<div class="thumb"></div>`}
+        <div><b>${esc(a.name)}</b><div class="muted">${n(a.id, "pending_admin") ? `${n(a.id, "pending_admin")} request(s) waiting for you` : n(a.id, "awaiting_artists") ? "Request waiting for the artists" : "No waiting request"}</div></div></div>
+      ${n(a.id, "pending_admin") ? `<span class="badge in_progress">${n(a.id, "pending_admin")}</span>` : ""}</div>`).join("") : `<p class="muted">Nothing here.</p>`;
+  $$("#rqList .list-item").forEach((el) => el.onclick = () => openPage(el.dataset.id));
 }
 $("#rqFilter").onchange = renderRequests;
+// page d'un artiste : demandes + édition directe (publiée tout de suite)
+function openPage(id, reqId) {
+  pgSel = id; renderRequests();
+  const a = artists.find((x) => x.id === id); if (!a) return;
+  const reqs = requests.filter((r) => r.artist_id === id);
+  const summary = (r) => Object.keys(r.proposed || {}).filter((k) => k !== "card_url" && k !== "name").map((k) => FIELDS.find((f) => f[0] === k)?.[1] || k).join(" · ");
+  $("#pgDetail").innerHTML = `
+    <div class="toolbar"><h3 class="grow">${esc(a.name)} — page</h3><a class="btn small" target="_blank" href="../artist.html?a=${esc(a.slug)}">View public page ↗</a></div>
+    <h4 style="margin:.4rem 0 .5rem">Change requests</h4>
+    <div>${reqs.slice(0, 8).map((r) => `<div class="pg-req-row ${r.id === reqId ? "sel" : ""}" data-rid="${r.id}">
+        <span class="grow"><b>${esc(summary(r)) || "—"}</b> <span class="muted">· ${fmtDate(r.created_at)} · ${esc(r.requested_email || "")}</span></span>
+        <span class="badge ${RCLASS[r.status]}">${RSTATUS[r.status]}</span></div>`).join("") || `<p class="muted">No request from this artist.</p>`}</div>
+    <div id="rqDetail" style="margin-top:.8rem"></div>
+    <hr class="sep">
+    <h4 style="margin-bottom:.3rem">Edit the page yourself</h4>
+    <p class="muted" style="margin-bottom:.8rem">Same page as on floriqa.xyz. Your changes go live when you press <b>Publish</b>. The square photo of the artists list is set in the Artists tab.</p>
+    <div class="pg-stage"><div id="pgAdminEditor"></div></div>`;
+  $$("#pgDetail [data-rid]").forEach((el) => el.onclick = () => openPage(id, el.dataset.rid));
+  if (reqId) showRequest(reqId);
+  Floriqa.pageEditor($("#pgAdminEditor"), {
+    cur: Floriqa.pageOf(a), upload: (f) => uploadPublic(f, a.slug),
+    title: `${esc(a.name)}'s page`, sendLabel: "Publish", idleText: "Edit anything below, then press Publish to put it online.",
+    onSend: async (changed) => {
+      if (!confirm("Publish these changes on floriqa.xyz now?")) return false;
+      const { error } = await sb.rpc("floriqa_admin_publish_page", { p_artist: a.id, p_proposed: changed });
+      if (error) { toast("Error: " + error.message, "err"); return false; }
+      toast("Published."); await loadArtists(); openPage(id); return true;
+    },
+  });
+}
 function showRequest(id) {
   const r = requests.find((x) => x.id === id);
   const full = { ...r.previous, ...r.proposed };
   $("#rqDetail").innerHTML = `
-    <div class="toolbar"><h3 class="grow">${esc(r.floriqa_artists?.name || "")} — page change request</h3><span class="badge ${RCLASS[r.status]}">${RSTATUS[r.status]}</span></div>
+    <div class="toolbar"><h3 class="grow">Request of ${fmtDate(r.created_at)}</h3><span class="badge ${RCLASS[r.status]}">${RSTATUS[r.status]}</span></div>
     <p class="muted">Requested ${fmtDate(r.created_at)} by ${esc(r.requested_email || "")} (${r.requester_kind === "team" ? "team" : "artist"})${r.approvals?.length ? ` · approved by ${r.approvals.map(esc).join(", ")}` : ""}</p>
     <button class="btn primary" id="rqCompare" style="margin-top:.6rem">⇆ Compare the two pages</button>
     <h4 style="margin:1rem 0 .4rem">What changed</h4>
     <table class="diff" style="width:100%"><tr><th>Field</th><th>Old version</th><th>New version</th></tr>
       ${Object.keys(r.proposed).filter((k) => !(k === "card_url" && "photo_url" in r.proposed)).map((k) => `<tr><td>${FIELDS.find((f) => f[0] === k)?.[1] || k}</td><td>${showVal(k, r.previous[k])}</td><td>${showVal(k, r.proposed[k])}</td></tr>`).join("")}</table>
-    <h4 style="margin:1.2rem 0 .4rem">Full new page</h4>
-    <table class="diff" style="width:100%">${FIELDS.map(([k, l]) => `<tr><td>${l}</td><td>${showVal(k, full[k])}</td></tr>`).join("")}</table>
     ${r.status === "pending_admin" ? `
       <label class="field" style="margin-top:1rem"><span>Note to the artist (optional)</span><input type="text" id="rqNote"></label>
       <div class="toolbar"><button class="btn primary" id="rqOk">Approve & publish</button><button class="btn danger" id="rqNo">Reject</button></div>`
@@ -721,7 +708,7 @@ function showRequest(id) {
     const { error } = await sb.rpc("floriqa_decide_request", { p_id: id, p_approve: ok, p_note: (note ?? $("#rqNote").value).trim() || null });
     if (error) return toast("Error: " + error.message, "err");
     toast(ok ? "Approved — the page is updated." : "Request rejected.");
-    await loadRequests(); showRequest(id); if (ok) loadArtists();
+    await loadRequests(); if (ok) await loadArtists(); openPage(r.artist_id, id);
   };
   $("#rqOk").onclick = () => decide(true);
   $("#rqNo").onclick = () => decide(false);
@@ -876,7 +863,7 @@ async function loadStorage() {
   if (!box) { box = document.createElement("div"); box.id = "storageBox"; box.className = "card"; box.style.marginTop = "1.2rem"; $("#account").appendChild(box); }
   box.innerHTML = `<h3>Storage</h3><p class="muted">Loading…</p>`;
   const { data: u, error } = await sb.rpc("floriqa_storage_usage");
-  if (error) { box.innerHTML = `<h3>Storage</h3><p class="muted">Not available for this account.</p>`; return; }
+  if (error || !u) { box.innerHTML = `<h3>Storage</h3><p class="muted">Not available for this account.</p>`; return; }
   const bar = (used, lim) => { const p = Math.min(100, used / lim * 100); return `<div class="st-bar ${p > 90 ? "crit" : p > 70 ? "warn" : ""}"><i style="width:${Math.max(p, 1)}%"></i></div>`; };
   const pct = (a, b) => Math.round(a / b * 100);
   box.innerHTML = `

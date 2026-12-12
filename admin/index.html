@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex" />
   <title>Admin – Floriqa</title>
   <link rel="icon" href="../images/favicon.ico" />
-  <link rel="stylesheet" href="../assets/floriqa.css?v=1797082881" />
+  <link rel="stylesheet" href="../assets/floriqa.css?v=1797083613" />
   <style>
     .diff td { padding: .4rem .5rem; vertical-align: top; border-bottom: 1px solid rgba(255,255,255,.08); font-size: .88rem; }
     .diff th { text-align: left; font-size: .78rem; color: var(--muted); padding: .3rem .5rem; }
@@ -32,7 +32,8 @@
       <div class="tabs">
         <button class="tab active" data-tab="bookings">Bookings <span class="badge" id="nNew"></span></button>
         <button class="tab" data-tab="artists">Artists <span class="badge" id="nArt"></span></button>
-        <button class="tab" data-tab="requests">Page requests <span class="badge" id="nReq"></span></button>
+        <button class="tab" data-tab="requests">Pages <span class="badge" id="nReq" title="Page requests waiting for you"></span></button>
+        <button class="tab" data-tab="presskit">Presskit</button>
         <button class="tab hidden" data-tab="admins" data-super>Admins</button>
         <button class="tab" data-tab="database">Database <span class="badge" id="nDb" title="To do today"></span></button>
         <button class="tab" data-tab="rooms">Rooms</button>
@@ -131,13 +132,16 @@
         </div>
       </div>
 
+      <div data-pane="presskit" class="hidden">
+        <div class="toolbar"><input type="text" id="pkSearch" placeholder="Search artist…" class="grow" style="max-width:420px"></div>
+        <div class="split"><div id="pkList"></div><div id="pkDetail" class="card"><p class="muted">Select an artist to manage their press kit: private link for promoters and private files.</p></div></div>
+      </div>
       <div data-pane="requests" class="hidden">
         <div class="toolbar"><select id="rqFilter" style="width:auto;min-width:280px;max-width:none">
-          <option value="all">All</option>
-          <option value="pending_admin">Waiting for my approval</option>
-          <option value="awaiting_artists">Waiting for artist approval</option>
+          <option value="all">All artists</option>
+          <option value="pending_admin">With requests waiting for me</option>
         </select></div>
-        <div class="split"><div id="rqList"></div><div id="rqDetail" class="card"><p class="muted">Select a request.</p></div></div>
+        <div class="split"><div id="rqList"></div><div id="pgDetail" class="card"><p class="muted">Select an artist to see their page, edit it, or review their requests.</p></div></div>
       </div>
 
       <div data-pane="admins" class="hidden">
@@ -189,14 +193,15 @@
 
   <script>window.FLQ_BASE = "../";</script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="../assets/config.js?v=1797082881"></script>
-  <script src="../assets/common.js?v=1797082881"></script>
-  <script src="../assets/auth.js?v=1797082881"></script>
-  <script src="../assets/crop.js?v=1797082881"></script>
-  <script src="../assets/rooms.js?v=1797082881"></script>
-  <script src="../assets/contract.js?v=1797082881"></script>
-  <script src="contracts.js?v=1797082881"></script>
-  <script src="prospects.js?v=1797082881"></script>
-  <script src="admin.js?v=1797082881"></script>
+  <script src="../assets/config.js?v=1797083613"></script>
+  <script src="../assets/common.js?v=1797083613"></script>
+  <script src="../assets/auth.js?v=1797083613"></script>
+  <script src="../assets/crop.js?v=1797083613"></script>
+  <script src="../assets/rooms.js?v=1797083613"></script>
+  <script src="../assets/contract.js?v=1797083613"></script>
+  <script src="contracts.js?v=1797083613"></script>
+  <script src="../assets/pageeditor.js?v=1797083613"></script>
+  <script src="prospects.js?v=1797083613"></script>
+  <script src="admin.js?v=1797083613"></script>
 </body>
 </html>
