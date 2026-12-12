@@ -508,3 +508,5 @@ body.app:not(.light) .dl-form input[type=date] { background: rgba(0,0,0,.35); co
 .dl-radio small { display: block; opacity: .75; font-size: .82rem; margin-top: .2rem; line-height: 1.35; }
 .dl-radio:has(input:checked) { border-color: rgba(40,160,90,.7); background: rgba(40,160,90,.09); }
 @media (max-width: 760px) { .dl-type { grid-template-columns: 1fr; } }
+.dl-form .dl-off { opacity: .5; }
+.dl-form .dl-off input { background: rgba(127,127,127,.12) !important; border-color: rgba(127,127,127,.25) !important; cursor: not-allowed; }

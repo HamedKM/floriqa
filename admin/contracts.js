@@ -333,6 +333,11 @@ async function mountDeal(box, b, reload) {
     form.fee_currency.value = c.fee_currency;
     $$(".dl-cur", form).forEach((x) => x.textContent = c.fee_currency);
     form.balance_pct.value = Math.max(0, 100 - (+form.deposit_pct.value || 0));
+    // une option à « non » bloque la case qui la précise
+    const lock = (el, off) => { el.disabled = off; el.closest(".field").classList.toggle("dl-off", off); };
+    lock(form.dress_desc, form.dress_mode.value === "none");
+    lock(form.rec_terms, form.rec_mode.value === "none"); lock(form.rec_fee, form.rec_mode.value === "none");
+    lock(form.sp_details, form.sp_allowed.value !== "yes");
     const is15 = c.commission_pct === 15, ag = Math.round((f.amount || 0) * 15) / 100;
     $("#dlAgency", box).style.display = is15 ? "" : "none";
     form.agency_share.value = is15 && f.amount ? FloriqaContract.money(ag, c.fee_currency) : "";
