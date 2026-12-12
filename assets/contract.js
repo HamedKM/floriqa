@@ -245,9 +245,9 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     // ===== Hospitalité =====
     article("Hospitalité", "Hospitality");
     ol([
-      T(`Le Promoteur fournit ${nTxt(d.drink_tickets ?? 10)} tickets de boissons et au moins un repas chaud dès l'arrivée de l'Artiste.${d.hospitality ? ` Précisions : ${d.hospitality}` : ""}`, `The Promoter provides ${nTxt(d.drink_tickets ?? 10)} drink tickets and at least one hot meal from the Artist's arrival.${d.hospitality ? ` Details: ${d.hospitality}` : ""}`),
+      T(`Le Promoteur fournit ${nTxt(d.drink_tickets ?? 10)} tickets de boissons et ${(d.meals ?? 1) > 1 ? `${nTxt(d.meals)} repas chauds` : "au moins un repas chaud"} dès l'arrivée de l'Artiste.${d.hospitality ? ` Précisions : ${d.hospitality}` : ""}`, `The Promoter provides ${nTxt(d.drink_tickets ?? 10)} drink tickets and ${(d.meals ?? 1) > 1 ? `${nTxt(d.meals)} hot meals` : "at least one hot meal"} from the Artist's arrival.${d.hospitality ? ` Details: ${d.hospitality}` : ""}`),
       T("Cette clause relève uniquement du Promoteur, et non de la direction de l'établissement. L'Artiste est libre d'utiliser ou de distribuer tickets et repas.", "This clause is the sole responsibility of the Promoter, not of the venue management. The Artist may use or give away tickets and meals freely."),
-      T(`À défaut de repas, le Promoteur verse à l'Artiste un dédommagement de ${blank(d.meal_buyout, "40 TND")}.`, `If no meal is provided, the Promoter pays the Artist a buyout of ${blank(d.meal_buyout, "40 TND")}.`),
+      T(`À défaut de repas, le Promoteur verse à l'Artiste un dédommagement de ${blank(d.meal_value || d.meal_buyout, "40 TND")} par repas non fourni.`, `If a meal is not provided, the Promoter pays the Artist a buyout of ${blank(d.meal_value || d.meal_buyout, "40 TND")} per meal.`),
     ]);
 
     // ===== Autorisations, visa, taxes =====

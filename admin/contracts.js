@@ -192,46 +192,116 @@ async function promoterBox(b, flag, done) {
 }
 
 // ---------- fiche d'accord (négociation) ----------
-function mountDeal(box, b, reload) {
-  const d = b.deal || {}, rec = d.recording || {}, dr = d.dress || {}, sp = d.sponsor || {}, ex = d.exclusivity || {};
-  const sel = (name, opts, v) => `<select name="${name}">${opts.map(([k, l]) => `<option value="${k}" ${String(v ?? opts[0][0]) === k ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+// ---------- « Deal terms » : tous les éléments réglables du contrat, pré-remplis depuis la demande ----------
+// tout est stocké dans floriqa_bookings.deal : les clés de négociation (recording, dress…) + deal.contract (les données du contrat).
+async function dealData(b) {
+  const a = (typeof artists !== "undefined" ? artists : []).find((x) => x.id === b.artist_id);
+  const bill = b.artist_id ? await getBilling(b.artist_id) : null;
+  const base = await prefill(b, a, bill || {});
+  const saved = b.deal?.contract || {};
+  const d = { ...base, ...saved };
+  if (d.meals == null) d.meals = 1;
+  if (d.meal_value == null) d.meal_value = saved.meal_buyout ?? base.meal_buyout ?? "";
+  if (!d.lang) d.lang = d.international ? "en" : "fr";
+  return { d, a, bill: bill || {} };
+}
+async function mountDeal(box, b, reload) {
+  const { d, a, bill } = await dealData(b);
+  const deal = b.deal || {}, rec = deal.recording || {}, dr = deal.dress || {}, sp = deal.sponsor || {}, ex = deal.exclusivity || {};
+  const { data: ct } = await sb.from("floriqa_contracts").select("id,status").eq("booking_id", b.id).maybeSingle();
+  const v = (x) => esc(x ?? "");
+  const inp = (k, l, val, type = "text", extra = "") => `<label class="field"><span>${l}</span><input type="${type}" name="${k}" value="${v(val)}" ${extra}></label>`;
+  const sel = (name, l, opts, val) => `<label class="field"><span>${l}</span><select name="${name}">${opts.map(([k, t]) => `<option value="${k}" ${String(val ?? opts[0][0]) === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
+  const chk = (k, l, on) => `<label class="field dl-chk"><input type="checkbox" name="${k}" ${on ? "checked" : ""}> <span>${l}</span></label>`;
+  const by = (k, l, o) => sel(k + "_by", `${l} paid by`, [["artist", "The artist"], ["promoter", "The promoter"]], o?.by === "promoter" ? "promoter" : "artist");
+  const perfRow = (p = {}) => `<div class="ct-perf dl-perf">
+      <label class="field"><span>Date</span><input type="text" data-p="date" value="${v(p.date)}"></label>
+      <label class="field"><span>Set time</span><input type="text" data-p="time" value="${v(p.time)}" placeholder="1:00 AM – 4:00 AM"></label>
+      <label class="field"><span>Duration</span><input type="text" data-p="duration" value="${v(p.duration)}" placeholder="3 h"></label>
+      <label class="field"><span>B2B with</span><input type="text" data-p="b2b" value="${v(p.b2b)}"></label>
+      <button type="button" class="btn small danger" data-prm title="Remove">×</button></div>`;
+  const tr = d.travel || {};
+  const locked = ct && ["completed", "signed"].includes(ct.status);
   box.innerHTML = `
-    <details ${Object.keys(d).length ? "" : "open"}><summary style="cursor:pointer"><h3 style="display:inline">Deal terms</h3> <span class="muted">— agreed during the negotiation, they shape the contract</span></summary>
-    <form id="dlForm" style="margin-top:.8rem">
-      <div class="row2">
-        <label class="field"><span>Recording / broadcast</span>${sel("rec_mode", [["none", "Not allowed"], ["audio", "Audio recording"], ["video", "Video recording"], ["live", "Live stream"]], rec.mode)}</label>
-        <label class="field"><span>Recording terms (use, duration…)</span><input type="text" name="rec_terms" value="${esc(rec.terms || "")}"></label>
+    <details open><summary style="cursor:pointer"><h3 style="display:inline">Deal terms</h3> <span class="muted">— everything adjustable in the contract, pre-filled from the request. <span class="dl-legend">Filled</span></span></summary>
+    ${locked ? `<p class="dl-warn">The promoter has already completed the contract: changes saved here won't modify it any more.</p>` : ""}
+    <form id="dlForm" class="dl-form">
+      <h4>Event</h4>
+      <div class="row2">${inp("event", "Event", d.event)}${inp("capacity", "Capacity", d.capacity)}</div>
+      <div class="row2">${inp("venue", "Venue", d.venue)}${inp("lineup", "Line-up", d.lineup)}</div>
+      <div class="row2">${inp("city", "City", d.city)}${inp("country", "Country", d.country)}</div>
+      <div class="row2">${inp("event_dates", "Event date(s)", d.event_dates)}${inp("hold_until", "Hold this date until (option)", b.hold_until, "date")}</div>
+      <div class="row2">${sel("lang", "Contract language", [["fr", "Français"], ["en", "English"]], d.lang)}${chk("international", "Abroad (outside the artist's country of residence)", d.international)}</div>
+
+      <h4>Performance(s)</h4>
+      <div id="dlPerfs">${(d.performances?.length ? d.performances : [{}]).map(perfRow).join("")}</div>
+      <button type="button" class="btn small" id="dlPerfAdd">+ Add a performance</button>
+      <div class="row2">${inp("perf_type", "Type of performance", d.perf_type)}${inp("arrival_minutes", "Artist present before the set (minutes)", d.arrival_minutes, "number", 'min="0"')}</div>
+      <div class="row2">${inp("soundcheck", "Soundcheck", deal.soundcheck)}${inp("curfew", "Curfew (forced end time)", deal.curfew)}</div>
+
+      <h4>Fee &amp; payment</h4>
+      <div class="row2">${inp("fee_amount", "Net fee", d.fee_amount, "text", 'inputmode="decimal"')}
+        ${sel("fee_currency", "Currency", [...new Set(["€", d.fee_currency || "€", "TND"])].map((x) => [x, x]), d.fee_currency || "€")}</div>
+      <p class="muted dl-hint" id="dlOffer"></p>
+      <div class="row2">${chk("show_eur", "Show the € equivalent (informative)", d.show_eur)}${inp("eur_rate", "Rate: 1 € = …", d.eur_rate, "text", 'inputmode="decimal"')}</div>
+      <div class="row2">${inp("deposit_pct", "Deposit (%)", d.deposit_pct, "number", 'min="0" max="100"')}${inp("deposit_days", "Deposit paid within (days of signature)", d.deposit_days, "number", 'min="1"')}</div>
+      ${inp("balance_method", "Balance paid", d.balance_method)}
+      ${inp("offer_extra", "Extras on top of the fee (optional)", d.offer_extra)}
+      <p class="muted dl-hint" id="dlMoney"></p>
+
+      <h4>Access &amp; hospitality</h4>
+      <div class="row3">${inp("guests", "Guest list (people)", d.guests, "number", 'min="0"')}${inp("passes", "Team passes", d.passes, "number", 'min="0"')}${inp("drink_tickets", "Free drink tokens", d.drink_tickets, "number", 'min="0"')}</div>
+      <div class="row2">${inp("meals", "Number of meals", d.meals, "number", 'min="0"')}${inp("meal_value", "Value of each meal if not provided", d.meal_value, "text", 'placeholder="40 TND"')}</div>
+      ${inp("hospitality", "Hospitality details (optional)", d.hospitality)}
+      <div id="dlDomestic" class="row2">${by("transport", "Transport", d.transport)}${inp("transport_details", "Transport details", d.transport?.details)}</div>
+      <div class="row2">${by("accommodation", "Accommodation", d.accommodation)}${inp("accommodation_details", "Accommodation details", d.accommodation?.details)}</div>
+
+      <div id="dlIntl">
+        <h4>Abroad</h4>
+        <div class="row2">${sel("travel_by", "Flights paid by", [["promoter", "The promoter"], ["artist", "The artist"]], tr.by === "artist" ? "artist" : "promoter")}${inp("travelers", "Travellers", tr.travelers ?? 1, "number", 'min="1"')}</div>
+        <div class="row2">${inp("travel_class", "Class", tr.class || "économique")}${inp("baggage", "Baggage", tr.baggage, "text", 'placeholder="one checked bag per person for equipment"')}</div>
+        <div class="row2">${chk("visa_needed", "Visa needed (adds the visa clause)", d.visa_needed)}${inp("visa_days", "Visa documents sent at least … days before", d.visa_days, "number", 'min="1"')}</div>
+        ${inp("visa_note", "Visa note (e.g. Tunisie → France)", d.visa_note)}
       </div>
-      <div class="row2">
-        <label class="field"><span>Extra fee for the recording (optional)</span><input type="text" name="rec_fee" value="${esc(rec.fee || "")}"></label>
-        <label class="field"><span>Promoter may film / photograph the artist for promo</span>${sel("media", [["yes", "Yes"], ["no", "No"]], d.promoter_media === false ? "no" : "yes")}</label>
-      </div>
-      <div class="row2">
-        <label class="field"><span>Mandatory dress code / theme</span>${sel("dress_mode", [["none", "None (artist free)"], ["accepted", "Yes — accepted by the artist"], ["refused", "Yes — refused (blocks the contract)"]], dr.mode)}</label>
-        <label class="field"><span>Dress code description</span><input type="text" name="dress_desc" value="${esc(dr.desc || "")}" placeholder="all white, costume…"></label>
-      </div>
-      <div class="row2">
-        <label class="field"><span>Brand / sponsor association</span>${sel("sp_allowed", [["no", "Not allowed"], ["yes", "Allowed"]], sp.allowed ? "yes" : "no")}</label>
-        <label class="field"><span>Brands allowed</span><input type="text" name="sp_details" value="${esc(sp.details || "")}"></label>
-      </div>
-      <div class="row2">
-        <label class="field"><span>Billing position on the poster</span><input type="text" name="billing_position" value="${esc(d.billing_position || "")}" placeholder="headliner, co-headliner…"></label>
-        <label class="field"><span>Exclusivity: radius (km) / days before &amp; after</span><span style="display:flex;gap:.4rem"><input type="number" min="0" name="ex_km" value="${esc(ex.km || "")}" placeholder="km"><input type="number" min="0" name="ex_days" value="${esc(ex.days || "")}" placeholder="days"></span></label>
-      </div>
-      <div class="row2">
-        <label class="field"><span>Soundcheck</span><input type="text" name="soundcheck" value="${esc(d.soundcheck || "")}"></label>
-        <label class="field"><span>Curfew (forced end time)</span><input type="text" name="curfew" value="${esc(d.curfew || "")}"></label>
-      </div>
-      <div class="row2">
-        <label class="field"><span>Hold this date until (option)</span><input type="date" name="hold_until" value="${esc(b.hold_until || "")}"></label>
-        <span></span>
-      </div>
-      <button class="btn primary" type="submit">Save deal terms</button>
+
+      <h4>Promotion, image &amp; rights</h4>
+      <div class="row2">${sel("rec_mode", "Recording / broadcast", [["none", "Not allowed"], ["audio", "Audio recording"], ["video", "Video recording"], ["live", "Live stream"]], rec.mode)}${inp("rec_terms", "Recording terms (use, duration…)", rec.terms)}</div>
+      <div class="row2">${inp("rec_fee", "Extra fee for the recording (optional)", rec.fee)}${sel("media", "Promoter may film / photograph the artist for promo", [["yes", "Yes"], ["no", "No"]], deal.promoter_media === false ? "no" : "yes")}</div>
+      <div class="row2">${sel("dress_mode", "Mandatory dress code / theme", [["none", "None (artist free)"], ["accepted", "Yes — accepted by the artist"], ["refused", "Yes — refused (blocks the contract)"]], dr.mode)}${inp("dress_desc", "Dress code description", dr.desc, "text", 'placeholder="all white, costume…"')}</div>
+      <div class="row2">${sel("sp_allowed", "Brand / sponsor association", [["no", "Not allowed"], ["yes", "Allowed"]], sp.allowed ? "yes" : "no")}${inp("sp_details", "Brands allowed", sp.details)}</div>
+      <div class="row2">${inp("billing_line", "Artist billing on promo material", d.billing_line)}${inp("billing_position", "Billing position on the poster", deal.billing_position, "text", 'placeholder="headliner, co-headliner…"')}</div>
+      <div class="row2">${inp("ex_km", "Exclusivity radius (km)", ex.km, "number", 'min="0"')}${inp("ex_days", "Exclusivity days before &amp; after", ex.days, "number", 'min="0"')}</div>
+
+      <h4>Other</h4>
+      ${inp("cancel_days", "Cancellation notice (days)", d.cancel_days, "number", 'min="0"')}
+      <label class="field"><span>Technical rider (appendix 1) — empty = the artist's rider</span><textarea name="rider">${v(d.rider)}</textarea></label>
+      <label class="field"><span>Special conditions (optional)</span><textarea name="extra">${v(d.extra)}</textarea></label>
+      <div class="toolbar"><button class="btn primary" type="submit">Save deal terms</button><button class="btn" type="button" id="dlPreview">Preview the contract</button></div>
     </form></details>`;
-  $("#dlForm", box).onsubmit = async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target), g = (k) => String(fd.get(k) || "").trim();
-    const deal = {
+  const form = $("#dlForm", box);
+  const paint = () => {
+    $$("input:not([type=checkbox]),select,textarea", form).forEach((x) => x.classList.toggle("filled", String(x.value).trim() !== ""));
+    $$(".dl-chk", form).forEach((l) => l.classList.toggle("filled", $("input", l).checked));
+  };
+  const bindPerf = () => $$("[data-prm]", form).forEach((x) => x.onclick = () => { if ($$(".ct-perf", form).length > 1) { x.closest(".ct-perf").remove(); paint(); } });
+  bindPerf();
+  $("#dlPerfAdd", box).onclick = () => { $("#dlPerfs", box).insertAdjacentHTML("beforeend", perfRow()); bindPerf(); paint(); };
+  const read = () => {
+    const fd = new FormData(form), g = (k) => String(fd.get(k) ?? "").trim(), n = (k) => g(k) === "" ? null : Number(g(k));
+    const o = { ...d };
+    ["event", "capacity", "venue", "event_dates", "lineup", "city", "country", "perf_type", "fee_currency", "balance_method", "offer_extra", "meal_value", "hospitality", "billing_line", "rider", "extra", "visa_note", "lang"].forEach((k) => o[k] = g(k));
+    ["arrival_minutes", "deposit_pct", "deposit_days", "guests", "passes", "drink_tickets", "meals", "cancel_days", "visa_days"].forEach((k) => o[k] = n(k));
+    o.fee_amount = g("fee_amount").replace(/\s/g, "").replace(",", ".");
+    o.meal_buyout = o.meal_value;
+    ["show_eur", "international", "visa_needed"].forEach((k) => o[k] = !!fd.get(k));
+    const rate = g("eur_rate").replace(",", ".");
+    if (rate !== d.eur_rate) o.rate_date = new Date().toLocaleDateString("fr-FR");
+    o.eur_rate = rate;
+    o.transport = { by: g("transport_by"), details: g("transport_details") };
+    o.accommodation = { by: g("accommodation_by"), details: g("accommodation_details") };
+    o.travel = { by: g("travel_by"), travelers: Number(g("travelers") || 1), class: g("travel_class"), baggage: g("baggage") };
+    o.performances = $$(".ct-perf", form).map((r) => Object.fromEntries($$("[data-p]", r).map((i) => [i.dataset.p, i.value.trim()]))).filter((p) => p.date || p.time);
+    const negotiated = {
       recording: { mode: g("rec_mode"), terms: g("rec_terms"), fee: g("rec_fee") },
       promoter_media: g("media") !== "no",
       dress: { mode: g("dress_mode"), desc: g("dress_desc") },
@@ -239,8 +309,34 @@ function mountDeal(box, b, reload) {
       billing_position: g("billing_position"), soundcheck: g("soundcheck"), curfew: g("curfew"),
       exclusivity: { km: g("ex_km"), days: g("ex_days") },
     };
-    const { error } = await sb.from("floriqa_bookings").update({ deal, hold_until: g("hold_until") || null }).eq("id", b.id);
+    delete o.deal;
+    return { deal: { ...negotiated, contract: o }, hold: g("hold_until") || null };
+  };
+  const sync = () => {
+    const intl = form.international.checked;
+    $("#dlIntl", box).style.display = intl ? "" : "none";
+    $("#dlDomestic", box).style.display = intl ? "none" : "";
+    const c = read().deal.contract, f = FloriqaContract.feeParts(c);
+    $("#dlMoney", box).textContent = f.amount ? `Deposit ${FloriqaContract.money(f.dep, f.cur)} · balance ${FloriqaContract.money(f.rest, f.cur)}` : "";
+    $("#dlOffer", box).textContent = d.offer_amount && d.offer_currency !== c.fee_currency ? `The promoter offered ${FloriqaContract.money(d.offer_amount, d.offer_currency)}.` : "";
+    paint();
+  };
+  form.addEventListener("input", sync); form.addEventListener("change", sync); sync();
+  form.fee_currency.addEventListener("change", async () => { const r = await eurRate(form.fee_currency.value); form.eur_rate.value = r ? Math.round(r * 10000) / 10000 : ""; form.show_eur.checked = form.fee_currency.value !== "€"; sync(); });
+  $("#dlPreview", box).onclick = () => {
+    const { deal: dl } = read(), { contract, ...neg } = dl;
+    previewContract({ number: "(draft)", lang: contract.lang, data: { ...contract, deal: neg }, billing: bill, promoter: {}, booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: a?.name || b.artist_name });
+  };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const { deal: dl, hold } = read();
+    const { error } = await sb.from("floriqa_bookings").update({ deal: dl, hold_until: hold }).eq("id", b.id);
     if (error) return toast("Error: " + error.message, "err");
+    // un contrat pas encore rempli par le promoteur suit les deal terms
+    if (ct && ["draft", "sent"].includes(ct.status)) {
+      const { contract, ...neg } = dl, lang = contract.lang;
+      await sb.from("floriqa_contracts").update({ data: { ...contract, deal: neg }, lang, billing: bill, updated_at: new Date().toISOString() }).eq("id", ct.id);
+    }
     toast("Deal terms saved."); reload();
   };
 }
@@ -295,7 +391,7 @@ async function mountContract(box, b, a) {
   box.innerHTML = `
     <div class="toolbar"><h3 class="grow">Contract</h3>${c ? `<span class="badge ${CT_STATUS[c.status][1]}">${CT_STATUS[c.status][0]}</span>` : ""}</div>
     ${!c ? (blocked ? `<p style="color:#c0392b">The dress code was refused in the deal terms: no contract can be prepared.</p>`
-      : `<p class="muted" style="margin:.3rem 0 .8rem">Most of the contract is filled from this request, the deal terms and the artist's billing. You set the rest, sign, then send the link to the promoter.</p>
+      : `<p class="muted" style="margin:.3rem 0 .8rem">The contract is built from the Deal terms above and the artist's billing. Check the deal terms, then prepare the contract, sign it and send the link to the promoter.</p>
       <button class="btn primary" id="ctNew">Prepare the contract</button>`)
     : `<p class="muted" style="margin:.3rem 0 .6rem">N° <b>${esc(c.number)}</b> · ${c.lang === "en" ? "English" : "Français"} · fee ${esc(money(c.data.fee_amount))} · Floriqa commission ${c.commission_pct}% = <b>${esc(money(Math.round((+c.data.fee_amount || 0) * c.commission_pct) / 100))}</b> (separate invoice)</p>
       <div style="font-size:.88rem;margin-bottom:.6rem;line-height:1.7">
@@ -310,7 +406,7 @@ async function mountContract(box, b, a) {
         <button class="btn small" id="ctInsert">Insert in my reply</button></div>` : ""}
       <div class="toolbar">
         <button class="btn small" id="ctPdf">View / download PDF</button>
-        ${["draft", "sent"].includes(c.status) ? `<button class="btn small" id="ctEdit">Edit</button>` : ""}
+        ${["draft", "sent"].includes(c.status) ? `<button class="btn small" id="ctEdit">Edit in Deal terms ↑</button>` : ""}
         ${c.status === "draft" ? `<button class="btn small primary" id="ctSend">Sign &amp; get the promoter link</button>` : ""}
         ${c.status === "completed" ? `<button class="btn small" id="ctRemind">Send a deposit reminder</button><button class="btn small" id="ctReopen">Reopen for the promoter</button><button class="btn small primary" id="ctSigned">Signed + deposit received</button>` : ""}
         ${c.status === "signed" ? `<button class="btn small" id="ctUnsign">Undo "confirmed"</button>` : ""}
@@ -322,8 +418,15 @@ async function mountContract(box, b, a) {
       const bill = await getBilling(b.artist_id);
       if ((!bill || !bill.legal_name || !(bill.rib || bill.iban)) &&
         !confirm("The artist's billing details (real name, RIB) are missing — the contract will show blanks. Fill them in Artists → Billing & contract. Continue anyway?")) return;
-      toast("Preparing…");
-      openContractForm(b, a, null, await prefill(b, a, bill), bill || {}, reload);
+      if (!b.deal?.contract && !confirm("The deal terms have never been saved: the contract will use the values pre-filled from the request. Continue?")) return;
+      const { d } = await dealData(b), { contract, ...neg } = { ...(b.deal || {}), contract: d };
+      const lang = contract.lang; delete contract.lang;
+      if (!contract.fee_amount || !isFinite(+contract.fee_amount)) return toast("Enter the net fee in the Deal terms first.", "err");
+      const { data: num } = await sb.rpc("floriqa_contract_number");
+      const { error } = await sb.from("floriqa_contracts").insert({ booking_id: b.id, artist_id: b.artist_id, number: num, data: { ...contract, deal: neg }, billing: bill || {}, status: "draft", lang, created_by: user.id,
+        promoter: { kind: "company", company: b.organization || "", rep_name: b.promoter || "", contact_name: b.promoter || "", contact_phone: b.phone || "" } });
+      if (error) return toast("Error: " + error.message, "err");
+      toast("Draft contract created from the deal terms."); reload();
     };
     return;
   }
@@ -334,10 +437,7 @@ async function mountContract(box, b, a) {
     if (error) return toast("Error: " + error.message, "err");
     window.open(data.signedUrl, "_blank");
   });
-  if ($("#ctEdit", box)) $("#ctEdit", box).onclick = async () => {
-    const bill = (await getBilling(b.artist_id)) || c.billing;
-    openContractForm(b, a, c, { ...c.data, deal: b.deal || c.data.deal || {} }, bill, reload);
-  };
+  if ($("#ctEdit", box)) $("#ctEdit", box).onclick = () => { const t = $("#dlForm"); if (t) { t.closest("details").open = true; t.scrollIntoView({ behavior: "smooth", block: "start" }); } };
   if ($("#ctSend", box)) $("#ctSend", box).onclick = async () => {
     await sb.from("floriqa_contracts").update({ status: "sent", agency_sign: { name: me.display_name || user.email, at: new Date().toISOString() }, updated_at: new Date().toISOString() }).eq("id", c.id);
     toast("Signed by the agency. Send the link to the promoter."); reload();
@@ -390,132 +490,6 @@ function mountRoadmap(box, c, reload) {
 }
 
 // ---------- formulaire du contrat ----------
-function openContractForm(b, a, c, d, bill, done) {
-  d = JSON.parse(JSON.stringify(d || {}));
-  const m = document.createElement("div");
-  m.className = "card modal";
-  const v = (k) => esc(d[k] ?? "");
-  const inp = (k, l, type = "text", extra = "") => `<label class="field"><span>${l}</span><input type="${type}" name="${k}" value="${v(k)}" ${extra}></label>`;
-  const perfRow = (p = {}) => `<div class="ct-perf row2" style="grid-template-columns:1.2fr 1.2fr .8fr 1fr auto;align-items:end">
-      <label class="field"><span>Date</span><input type="text" data-p="date" value="${esc(p.date || "")}"></label>
-      <label class="field"><span>Set time</span><input type="text" data-p="time" value="${esc(p.time || "")}" placeholder="1:00 AM – 4:00 AM"></label>
-      <label class="field"><span>Duration</span><input type="text" data-p="duration" value="${esc(p.duration || "")}" placeholder="3 h"></label>
-      <label class="field"><span>B2B with</span><input type="text" data-p="b2b" value="${esc(p.b2b || "")}"></label>
-      <button type="button" class="btn small danger" data-prm style="margin-bottom:.9rem">×</button></div>`;
-  const charge = (k, l) => `<div class="row2"><label class="field"><span>${l} paid by</span><select name="${k}_by"><option value="artist" ${d[k]?.by !== "promoter" ? "selected" : ""}>The artist</option><option value="promoter" ${d[k]?.by === "promoter" ? "selected" : ""}>The promoter</option></select></label>
-      <label class="field"><span>${l} details</span><input type="text" name="${k}_details" value="${esc(d[k]?.details || "")}"></label></div>`;
-  const chk = (k, l) => `<label class="field" style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="${k}" ${d[k] ? "checked" : ""} style="width:auto"> <span style="margin:0">${l}</span></label>`;
-  const tr = d.travel || {};
-  const lang = c?.lang || (d.international ? "en" : "fr");
-  m.innerHTML = `
-    <div class="toolbar" style="margin:0 0 .6rem"><h3 class="grow">Contract — ${esc(a?.name || b.artist_name)}</h3><button class="btn" data-cancel>Cancel</button></div>
-    <form id="ctForm">
-      <p class="muted" style="margin-bottom:.8rem">Pre-filled from the request, the deal terms and the artist's billing. Clauses that don't apply are left out automatically.</p>
-      <div class="row2" style="align-items:end">
-        <label class="field"><span>Contract language</span><select name="lang"><option value="fr" ${lang === "fr" ? "selected" : ""}>Français</option><option value="en" ${lang === "en" ? "selected" : ""}>English</option></select></label>
-        ${chk("international", "Abroad (outside the artist's country of residence)")}
-      </div>
-      <h4>Event</h4>
-      <div class="row2">${inp("event", "Event")}${inp("capacity", "Capacity")}</div>
-      ${inp("venue", "Venue")}
-      <div class="row2">${inp("event_dates", "Event date(s)")}${inp("lineup", "Line-up")}</div>
-      <div class="row2">${inp("city", "City")}${inp("country", "Country")}</div>
-      <h4>Performance(s)</h4>
-      <div id="ctPerfs">${(d.performances?.length ? d.performances : [{}]).map(perfRow).join("")}</div>
-      <button type="button" class="btn small" id="ctPerfAdd" style="margin-bottom:.8rem">+ Add a performance</button>
-      <div class="row2">${inp("perf_type", "Type of performance")}${inp("arrival_minutes", "Artist present before the set (minutes)", "number", 'min="0"')}</div>
-      <h4>Offer</h4>
-      <div class="row2">${inp("fee_amount", "Net fee (in the deal currency)", "text", 'inputmode="decimal" required')}
-        <label class="field"><span>Currency</span><select name="fee_currency">${[...new Set(["€", d.fee_currency || "€", "TND"])].map((x) => `<option ${(d.fee_currency || "€") === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
-      <p class="muted" id="ctOffer" style="margin:-.3rem 0 .6rem"></p>
-      <div class="row2" style="align-items:end">${chk("show_eur", "Show the € equivalent (informative only)")}${inp("eur_rate", "Rate: 1 € = … (artist's currency)", "text", 'inputmode="decimal"')}</div>
-      <div class="row2">${inp("deposit_pct", "Deposit (%) — booking confirmed only once paid", "number", 'min="0" max="100"')}${inp("deposit_days", "Deposit to be paid within (days of signature)", "number", 'min="1"')}</div>
-      ${inp("balance_method", "Balance paid (French text)")}
-      <p class="muted" id="ctMoney" style="margin:-.3rem 0 .8rem"></p>
-      ${inp("offer_extra", "Extras on top of the fee (optional)")}
-      <h4>Access &amp; hospitality</h4>
-      <div class="row2">${inp("guests", "Guest list (people)", "number", 'min="0"')}${inp("passes", "Team passes", "number", 'min="0"')}</div>
-      <div class="row2">${inp("drink_tickets", "Drink tickets", "number", 'min="0"')}${inp("meal_buyout", "Meal buyout if no meal")}</div>
-      ${inp("hospitality", "Hospitality details (optional)")}
-      <div id="ctDomestic">${charge("transport", "Transport")}</div>
-      ${charge("accommodation", "Accommodation")}
-      <div id="ctIntl">
-        <h4>Abroad</h4>
-        <div class="row2"><label class="field"><span>Flights paid by</span><select name="travel_by"><option value="promoter" ${tr.by !== "artist" ? "selected" : ""}>The promoter</option><option value="artist" ${tr.by === "artist" ? "selected" : ""}>The artist</option></select></label>
-          <label class="field"><span>Travellers</span><input type="number" min="1" name="travelers" value="${esc(tr.travelers ?? 1)}"></label></div>
-        <div class="row2"><label class="field"><span>Class</span><input type="text" name="travel_class" value="${esc(tr.class || "économique")}"></label>
-          <label class="field"><span>Baggage</span><input type="text" name="baggage" value="${esc(tr.baggage || "")}" placeholder="one checked bag per person for equipment"></label></div>
-        <div class="row2" style="align-items:end">${chk("visa_needed", "Visa needed (adds the visa clause)")}${inp("visa_days", "Visa documents sent at least … days before", "number", 'min="1"')}</div>
-        ${inp("visa_note", "Visa note (e.g. Tunisie → France)")}
-      </div>
-      <h4>Other</h4>
-      <div class="row2">${inp("cancel_days", "Cancellation notice (days)", "number", 'min="0"')}${inp("billing_line", "Artist billing on promo material")}</div>
-      <label class="field"><span>Technical rider (appendix 1) — leave empty to use the artist's rider</span><textarea name="rider" style="min-height:90px">${v("rider")}</textarea></label>
-      <label class="field"><span>Special conditions (optional)</span><textarea name="extra" style="min-height:60px">${v("extra")}</textarea></label>
-      <p class="muted">Deal terms (recording, dress code, sponsors, exclusivity, curfew…) come from the "Deal terms" box of the request.</p>
-      <div class="toolbar"><button class="btn" type="button" id="ctPreview">Preview</button><span class="grow"></span>
-        <button class="btn" type="submit" data-mode="draft">Save draft</button>
-        <button class="btn primary" type="submit" data-mode="sent">Sign &amp; get the promoter link</button></div>
-    </form>`;
-  document.body.appendChild(m);
-  const form = $("#ctForm", m);
-  const bindPerf = () => $$("[data-prm]", m).forEach((x) => x.onclick = () => { if ($$(".ct-perf", m).length > 1) x.closest(".ct-perf").remove(); });
-  bindPerf();
-  $("#ctPerfAdd", m).onclick = () => { $("#ctPerfs", m).insertAdjacentHTML("beforeend", perfRow()); bindPerf(); };
-  const read = () => {
-    const fd = new FormData(form), o = { ...d };
-    ["event", "capacity", "venue", "event_dates", "lineup", "city", "country", "perf_type", "fee_amount", "fee_currency", "balance_method", "offer_extra", "meal_buyout", "hospitality", "billing_line", "rider", "extra", "visa_note"]
-      .forEach((k) => o[k] = String(fd.get(k) ?? "").trim());
-    ["arrival_minutes", "deposit_pct", "deposit_days", "guests", "passes", "drink_tickets", "cancel_days", "visa_days"].forEach((k) => o[k] = fd.get(k) === "" ? null : Number(fd.get(k)));
-    o.fee_amount = o.fee_amount.replace(/\s/g, "").replace(",", ".");
-    ["show_eur", "international", "visa_needed"].forEach((k) => o[k] = !!fd.get(k));
-    const rate = String(fd.get("eur_rate") || "").replace(",", ".").trim();
-    if (rate !== d.eur_rate) o.rate_date = new Date().toLocaleDateString("fr-FR");
-    o.eur_rate = rate;
-    o.transport = { by: fd.get("transport_by"), details: String(fd.get("transport_details") || "").trim() };
-    o.accommodation = { by: fd.get("accommodation_by"), details: String(fd.get("accommodation_details") || "").trim() };
-    o.travel = { by: fd.get("travel_by"), travelers: Number(fd.get("travelers") || 1), class: String(fd.get("travel_class") || "").trim(), baggage: String(fd.get("baggage") || "").trim() };
-    o.performances = $$(".ct-perf", m).map((r) => Object.fromEntries($$("[data-p]", r).map((i) => [i.dataset.p, i.value.trim()]))).filter((p) => p.date || p.time);
-    o.deal = b.deal || d.deal || {};
-    o.lang = fd.get("lang");
-    return o;
-  };
-  const sync = () => {
-    const intl = form.international.checked;
-    $("#ctIntl", m).style.display = intl ? "" : "none";
-    $("#ctDomestic", m).style.display = intl ? "none" : "";
-    const f = FloriqaContract.feeParts(read());
-    $("#ctMoney", m).textContent = f.amount ? `Deposit ${FloriqaContract.money(f.dep, f.cur)} · balance ${FloriqaContract.money(f.rest, f.cur)} · Floriqa commission 15% = ${FloriqaContract.money(Math.round(f.amount * 15) / 100, f.cur)} (separate invoice)` : "";
-    const cur = form.fee_currency.value, rate = Number(String(form.eur_rate.value).replace(",", "."));
-    $("#ctOffer", m).textContent = d.offer_amount && d.offer_currency !== cur
-      ? `The promoter offered ${FloriqaContract.money(d.offer_amount, d.offer_currency)}${rate && d.offer_currency === "€" ? ` ≈ ${FloriqaContract.money(Math.round(d.offer_amount * rate), cur)} at today's rate` : ""}. The contract shows the fee in ${cur}, the currency the artist is paid in.` : "";
-  };
-  form.addEventListener("input", sync); form.addEventListener("change", sync); sync();
-  form.fee_currency.addEventListener("change", async () => { const r = await eurRate(form.fee_currency.value); form.eur_rate.value = r ? Math.round(r * 10000) / 10000 : ""; form.show_eur.checked = form.fee_currency.value !== "€"; sync(); });
-  $("[data-cancel]", m).onclick = () => m.remove();
-  const asContract = () => { const o = read(); return { number: c?.number || "(draft)", lang: o.lang, data: o, billing: bill, promoter: c?.promoter || {}, booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, agency_sign: c?.agency_sign, artist: a?.name || b.artist_name }; };
-  $("#ctPreview", m).onclick = () => previewContract(asContract());
-  let mode = "draft";
-  $$("button[type=submit]", m).forEach((x) => x.addEventListener("click", () => mode = x.dataset.mode));
-  form.onsubmit = async (e) => {
-    e.preventDefault();
-    const data = read(), lg = data.lang; delete data.lang;
-    if (!data.fee_amount || !isFinite(+data.fee_amount)) return toast("Enter the net fee (numbers only).", "err");
-    if (b.deal?.dress?.mode === "refused") return toast("The dress code was refused: no contract can be sent.", "err");
-    const status = mode === "sent" ? "sent" : (c?.status || "draft");
-    const agency_sign = mode === "sent" ? (c?.agency_sign || { name: me.display_name || user.email, at: new Date().toISOString() }) : (c?.agency_sign || null);
-    let error;
-    if (c) ({ error } = await sb.from("floriqa_contracts").update({ data, billing: bill, status, lang: lg, agency_sign, updated_at: new Date().toISOString() }).eq("id", c.id));
-    else {
-      const { data: num } = await sb.rpc("floriqa_contract_number");
-      ({ error } = await sb.from("floriqa_contracts").insert({ booking_id: b.id, artist_id: b.artist_id, number: num, data, billing: bill, status, lang: lg, agency_sign, created_by: user.id,
-        promoter: { kind: "company", company: b.organization || "", rep_name: b.promoter || "", contact_name: b.promoter || "", contact_phone: b.phone || "" } }));
-    }
-    if (error) return toast("Error: " + error.message, "err");
-    m.remove(); toast(status === "sent" ? "Signed by the agency. Copy the link or insert it in your reply." : "Draft saved."); done();
-  };
-}
-
 // aperçu du contrat dans la page, avec bouton PDF
 function previewContract(c) {
   const w = document.createElement("div");

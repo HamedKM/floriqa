@@ -472,3 +472,27 @@ body.app:not(.light) .cv-int { border-left-color: rgba(255,255,255,.45); }
   .cv-int { border-left: 0; border-top: 2px solid rgba(26,31,41,.22); }
   body.app:not(.light) .cv-int { border-top-color: rgba(255,255,255,.45); }
 }
+
+/* Deal terms : champs remplis teintés en vert */
+.dl-form h4 { margin: 1.3rem 0 .6rem; padding-top: .9rem; border-top: 1px solid rgba(127,127,127,.2); font-size: .95rem; }
+.dl-form h4:first-child { margin-top: .8rem; padding-top: 0; border-top: 0; }
+.dl-form .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 1rem; }
+.dl-form textarea { min-height: 80px; }
+.dl-form .filled { background: rgba(40,160,90,.09) !important; border-color: rgba(40,160,90,.55) !important; }
+.dl-chk { display: flex !important; flex-direction: row !important; align-items: center; gap: .55rem; padding: .55rem .7rem; border: 1px solid rgba(127,127,127,.3); border-radius: 8px; cursor: pointer; align-self: end; margin-bottom: .9rem; }
+.dl-chk input { width: auto !important; margin: 0; }
+.dl-chk span { margin: 0 !important; }
+.dl-chk.filled { background: rgba(40,160,90,.09); border-color: rgba(40,160,90,.55); }
+.dl-perf { display: grid; grid-template-columns: 1.2fr 1.2fr .8fr 1fr auto; gap: 0 .7rem; align-items: end; }
+.dl-perf [data-prm] { margin-bottom: .9rem; }
+#dlPerfAdd { margin-bottom: .9rem; }
+.dl-hint { margin: -.3rem 0 .7rem; font-size: .85rem; }
+.dl-legend { display: inline-block; margin-left: .4rem; padding: .05rem .5rem; border-radius: 6px; font-size: .8rem; background: rgba(40,160,90,.12); border: 1px solid rgba(40,160,90,.55); }
+.dl-warn { margin: .7rem 0 0; padding: .55rem .8rem; border-radius: 8px; background: rgba(230,160,40,.14); font-size: .88rem; }
+@media (max-width: 760px) {
+  .dl-form .row3 { grid-template-columns: 1fr 1fr; }
+  .dl-perf { grid-template-columns: 1fr 1fr; padding: .6rem; border-radius: 10px; background: rgba(127,127,127,.07); margin-bottom: .6rem; }
+  .dl-perf [data-prm] { grid-column: 1 / -1; justify-self: end; margin: 0; }
+}
+.dl-form input[type=date], .dl-form input[type=tel] { width: 100%; padding: .6rem .7rem; border-radius: 8px; font: inherit; font-size: .95rem; border: 1px solid rgba(26,31,41,.16); background: #fff; color: var(--text); }
+body.app:not(.light) .dl-form input[type=date] { background: rgba(0,0,0,.35); color: #fff; border-color: rgba(255,255,255,.16); }
