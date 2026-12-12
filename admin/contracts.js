@@ -243,10 +243,10 @@ async function mountDeal(box, b, reload) {
 
       <h4>Fee &amp; payment</h4>
       <div class="row2">${inp("fee_amount", "Net fee", d.fee_amount, "text", 'inputmode="decimal"')}
-        <label class="field"><span>Currency (automatic)</span><input type="text" name="fee_currency" value="${v(d.fee_currency)}" readonly class="dl-auto"></label></div>
+        <label class="field"><span>Currency 🔒</span><input type="text" name="fee_currency" value="${v(d.fee_currency)}" readonly class="dl-fixed" tabindex="-1"></label></div>
       <p class="muted dl-hint" id="dlOffer"></p>
       <div class="row2">${inp("deposit_pct", "Deposit (%)", d.deposit_pct, "number", 'min="0" max="100"')}
-        <label class="field"><span>Balance (%) — automatic</span><input type="text" name="balance_pct" value="${v(100 - (+d.deposit_pct || 0))}" readonly class="dl-auto"></label></div>
+        <label class="field"><span>Balance (%) 🔒</span><input type="text" name="balance_pct" value="${v(100 - (+d.deposit_pct || 0))}" readonly class="dl-fixed" tabindex="-1"></label></div>
       <div class="row2">${inp("deposit_days", "Deposit paid within (days of signature)", d.deposit_days, "number", 'min="1"')}${inp("balance_days", "Second payment due … days before the event (0 = on the day)", d.balance_days ?? 0, "number", 'min="0"')}</div>
       ${inp("offer_extra", "Extras on top of the fee (optional)", d.offer_extra)}
       <p class="muted dl-hint" id="dlMoney"></p>
