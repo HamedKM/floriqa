@@ -303,7 +303,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
 
     // ===== Exclusivité =====
     const ex = deal.exclusivity || {};
-    if (ex.km || ex.days) {
+    if (ex.km && ex.days) {
       article("Exclusivité", "Exclusivity");
       ol([T(`L'Agence s'engage à ce que l'Artiste ne se produise pas dans un rayon de ${blank(ex.km)} km autour du lieu de l'événement pendant ${blank(ex.days)} jours avant et après la performance, sauf accord écrit du Promoteur.`, `The Agency undertakes that the Artist will not perform within ${blank(ex.km)} km of the venue for ${blank(ex.days)} days before and after the performance, unless agreed in writing by the Promoter.`)]);
     }
