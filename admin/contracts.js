@@ -260,7 +260,8 @@ async function mountDeal(box, b, reload) {
       <div class="row2">${inp("meals", "Number of meals", d.meals, "number", 'min="0"')}<label class="field"><span>Value of each meal if not provided (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="meal_value" value="${v(String(d.meal_value ?? "").replace(/[^\d.,]/g, ""))}" inputmode="decimal"></label></div>
       ${inp("hospitality", "Hospitality details (optional)", d.hospitality)}
       <div id="dlDomestic" class="row2">${by("transport", "Transport", d.transport)}${inp("transport_details", "Transport details", d.transport?.details)}</div>
-      <div class="row2">${by("accommodation", "Accommodation", d.accommodation)}${inp("accommodation_details", "Accommodation details", d.accommodation?.details)}</div>
+      <div class="row2">${sel("acc_mode", "Accommodation", [["artist", "Paid by the artist"], ["budget", "Promoter — provides a budget"], ["booking", "Promoter — books a specific request"]], d.accommodation?.by !== "promoter" ? "artist" : d.accommodation?.mode === "budget" ? "budget" : "booking")}
+        <label class="field"><span id="dlAccLbl">Accommodation details</span><input type="text" name="accommodation_details" value="${v(d.accommodation?.details)}"></label></div>
 
       <div id="dlIntl">
         <h4>Abroad</h4>
@@ -310,7 +311,8 @@ async function mountDeal(box, b, reload) {
     o.balance_method = bd ? `au plus tard ${bd} jour${bd > 1 ? "s" : ""} avant la date de la performance` : "le jour de la performance, avant le début de celle-ci";
     o.balance_method_en = bd ? `no later than ${bd} day${bd > 1 ? "s" : ""} before the performance date` : "on the day of the performance, before it starts";
     o.transport = { by: g("transport_by"), details: g("transport_details") };
-    o.accommodation = { by: g("accommodation_by"), details: g("accommodation_details") };
+    const am = g("acc_mode");
+    o.accommodation = am === "artist" ? { by: "artist" } : { by: "promoter", mode: am, details: am === "budget" ? g("accommodation_details").replace(/[^\d.,]/g, "").replace(",", ".") : g("accommodation_details") };
     o.travel = { by: g("travel_by"), travelers: Number(g("travelers") || 1), class: g("travel_class"), baggage: g("baggage") };
     o.performances = $$(".ct-perf", form).map((r) => Object.fromEntries($$("[data-p]", r).map((i) => [i.dataset.p, i.value.trim()]))).filter((p) => p.date || p.time);
     const negotiated = {
@@ -337,6 +339,11 @@ async function mountDeal(box, b, reload) {
     lock(form.dress_desc, form.dress_mode.value === "none");
     lock(form.rec_terms, form.rec_mode.value === "none"); lock(form.rec_fee, form.rec_mode.value === "none");
     lock(form.sp_details, form.sp_allowed.value !== "yes");
+    const am = form.acc_mode.value;
+    lock(form.accommodation_details, am === "artist");
+    $("#dlAccLbl", box).innerHTML = am === "budget" ? `Accommodation budget (<b class="dl-cur">${esc(c.fee_currency)}</b>)` : am === "booking" ? "Request (hotel, rooms, nights…)" : "Accommodation details";
+    form.accommodation_details.placeholder = am === "booking" ? "e.g. 4* hotel near the venue, 2 single rooms, 2 nights" : am === "budget" ? "e.g. 150" : "";
+    form.accommodation_details.inputMode = am === "budget" ? "decimal" : "text";
     const is15 = c.commission_pct === 15, ag = Math.round((f.amount || 0) * 15) / 100;
     $("#dlAgency", box).style.display = is15 ? "" : "none";
     form.agency_share.value = is15 && f.amount ? `15 % × ${FloriqaContract.money(f.amount, c.fee_currency)} = ${FloriqaContract.money(ag, c.fee_currency)}` : "";

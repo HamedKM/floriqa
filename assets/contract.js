@@ -89,7 +89,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       [T("Avance", "Deposit"), `${f.pct} % — ${money(f.dep, f.cur)}${eq(f.dep)} ${T(`sous ${depDays} jours après signature`, `within ${depDays} days of signature`)}`],
       [T("Solde", "Balance"), `${money(f.rest, f.cur)}${eq(f.rest)} — ${T(d.balance_method || "le jour de la performance, avant le début de celle-ci", d.balance_method_en || "on the day of the performance, before it starts")}`],
       [T("Voyage et hébergement", "Travel & accommodation"), intl
-        ? (d.travel?.by === "artist" ? T("Vols à la charge de l'Artiste", "Flights paid by the Artist") : T("Vols, transferts et hébergement à la charge du Promoteur", "Flights, transfers and accommodation paid by the Promoter"))
+        ? (d.travel?.by === "artist" ? T("Vols à la charge de l'Artiste", "Flights paid by the Artist") : T("Vols et transferts à la charge du Promoteur", "Flights and transfers paid by the Promoter")) + " · " + (d.accommodation?.by === "promoter" ? T("Hébergement : Promoteur", "Accommodation: Promoter") : T("Hébergement : Artiste", "Accommodation: Artist"))
         : [d.transport?.by === "promoter" ? T("Transport : Promoteur", "Transport: Promoter") : T("Transport : Artiste", "Transport: Artist"), d.accommodation?.by === "promoter" ? T("Hébergement : Promoteur", "Accommodation: Promoter") : T("Hébergement : Artiste", "Accommodation: Artist")].join(" · ")],
     ] });
     if (eq(f.amount)) par(T(`Les montants en euros sont donnés à titre purement informatif, au taux du ${d.rate_date || "jour de l'établissement du contrat"}. **Seul le montant en ${f.cur}, devise dans laquelle l'Artiste est payé, est dû.**`,
@@ -241,23 +241,28 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
         : T("Si l'événement est à thème ou impose un dress code (soirée tout en blanc, soirée déguisée ou toute autre tenue imposée), l'Artiste n'est pas tenu de le respecter.", "If the event has a theme or a dress code (all-white party, costume party or any required outfit), the Artist is not required to follow it."),
     ]);
 
+    // hébergement : artiste / promoteur avec un budget / promoteur qui réserve selon une demande précise
+    const acc = d.accommodation || {};
+    const accTxt = () => acc.by !== "promoter" ? T("L'hébergement est à la charge de l'Artiste.", "Accommodation is borne by the Artist.")
+      : acc.mode === "budget" ? T(`Le Promoteur prend en charge l'hébergement à hauteur d'un budget de **${acc.details ? money(+String(acc.details).replace(",", "."), f.cur) : "____"}**.`, `The Promoter covers accommodation up to a budget of **${acc.details ? money(+String(acc.details).replace(",", "."), f.cur) : "____"}**.`)
+      : T(`Le Promoteur réserve et prend en charge l'hébergement selon la demande suivante : ${blank(acc.details, "hôtel de bon standing, chambre individuelle par voyageur, pour toute la durée du séjour")}.`, `The Promoter books and pays for accommodation according to the following request: ${blank(acc.details, "good standard hotel, single room per traveller, for the whole stay")}.`);
     // ===== Voyage et hébergement =====
     if (intl) {
       const tr = d.travel || {};
       article("Voyage et hébergement", "Travel and accommodation");
       ol(tr.by === "artist" ? [
         T("Les vols de l'Artiste sont à sa charge.", "The Artist's flights are borne by the Artist."),
-        d.accommodation?.by === "promoter" ? T(`L'hébergement est à la charge du Promoteur${d.accommodation.details ? ` : ${d.accommodation.details}` : ""}.`, `Accommodation is paid by the Promoter${d.accommodation.details ? `: ${d.accommodation.details}` : ""}.`) : T("L'hébergement est à la charge de l'Artiste.", "Accommodation is borne by the Artist."),
+        accTxt(),
       ] : [
         T(`Le Promoteur prend en charge les billets d'avion aller-retour pour ${nTxt(tr.travelers ?? 1)} personne(s), en classe ${blank(tr.class, "économique")}, avec ${blank(tr.baggage, "un bagage en soute par personne pour le matériel")}. Les billets sont réservés en accord avec l'Agence et envoyés au moins 14 jours avant le départ.`,
           `The Promoter pays return flights for ${nTxt(tr.travelers ?? 1)} person(s), in ${blank(tr.class, "economy")} class, with ${blank(tr.baggage, "one checked bag per person for equipment")}. Tickets are booked in agreement with the Agency and sent at least 14 days before departure.`),
         T("Le Promoteur prend en charge tous les transferts (aéroport, hôtel, lieu de l'événement) avec un chauffeur, à l'arrivée comme au départ.", "The Promoter provides all transfers (airport, hotel, venue) with a driver, on arrival and departure."),
-        T(`Le Promoteur prend en charge l'hébergement${d.accommodation?.details ? ` : ${d.accommodation.details}` : " dans un hôtel de bon standing (chambre individuelle par voyageur), pour toute la durée du séjour"}.`, `The Promoter pays for accommodation${d.accommodation?.details ? `: ${d.accommodation.details}` : " in a good standard hotel (single room per traveller), for the whole stay"}.`),
+        accTxt(),
       ]);
     } else {
       article("Transport et hébergement", "Transport and accommodation");
       const ch = (x, fr, en) => x?.by === "promoter" ? T(`${fr} est à la charge du Promoteur${x.details ? ` : ${x.details}` : ""}.`, `${en} is paid by the Promoter${x.details ? `: ${x.details}` : ""}.`) : T(`${fr} est à la charge de l'Artiste.`, `${en} is borne by the Artist.`);
-      ol([ch(d.transport, "Le transport", "Transport"), ch(d.accommodation, "L'hébergement", "Accommodation")]);
+      ol([ch(d.transport, "Le transport", "Transport"), accTxt()]);
     }
 
     // ===== Hospitalité =====
