@@ -365,10 +365,13 @@ async function mountDeal(box, b, reload) {
     ["visa_days", "visa_fee"].forEach((k) => { const el = form[k]; el.disabled = !c.visa_needed; el.closest(".field").classList.toggle("dl-off", !c.visa_needed); });
     $("#dlVisaHint", box).style.display = c.visa_needed ? "" : "none";
     {
-      const M = (n) => FloriqaContract.money(n, f.cur), i15 = c.commission_pct === 15, ag2 = i15 ? Math.round(f.amount * 15) / 100 : 0, vf2 = c.international && c.visa_needed ? +c.visa_fee || 0 : 0, bd = +c.balance_days || 0;
-      $("#dlMoney", box).innerHTML = f.amount ? `<b>Payment schedule in the contract</b><br>
-        1. At signature: ${M(f.dep)} (${f.pct} %) to the artist${i15 ? ` + ${M(ag2)} agency share (15 %) to MineBeat` : ""}${vf2 ? ` + ${M(vf2)} visa fees` : ""}${i15 || vf2 ? ` = <b>${M(f.dep + ag2 + vf2)}</b>` : ""}<br>
-        2. ${bd ? `${bd} day${bd > 1 ? "s" : ""} before the event` : "On the day, before the performance"}: ${M(f.rest)} (${100 - f.pct} %) to the artist` : "";
+      const M = (n) => FloriqaContract.money(n, f.cur), t = FloriqaContract.totals({ ...c, deal: read().deal }, "en"), bd = +c.balance_days || 0;
+      const rows = (list) => list.map(([k, n]) => `<tr><td>${esc(k)}</td><td>${M(n)}</td></tr>`).join("");
+      $("#dlMoney", box).innerHTML = f.amount ? `<div class="dl-sum">
+        <div><b>Paid to the artist</b><table>${rows(t.artist)}<tr class="dl-tot"><td>Artist total</td><td>${M(t.artistTotal)}</td></tr></table></div>
+        ${t.is15 ? `<div><b>Paid to the agency (separate invoice)</b><table>${rows(t.agency)}<tr class="dl-tot"><td>Agency total</td><td>${M(t.ag)}</td></tr></table></div>` : ""}
+        <div class="dl-sched"><b>Schedule</b><br>1. At signature: ${M(t.atSignArtist)} to the artist${t.is15 ? ` + ${M(t.ag)} to MineBeat = <b>${M(t.atSign)}</b>` : ""}<br>
+        2. ${bd ? `${bd} day${bd > 1 ? "s" : ""} before the event` : "On the day, before the performance"}: ${M(t.later)} to the artist</div></div>` : "";
     }
     $("#dlOffer", box).textContent = d.offer_amount && d.offer_currency !== c.fee_currency ? `The promoter offered ${FloriqaContract.money(d.offer_amount, d.offer_currency)}.` : "";
     paint();

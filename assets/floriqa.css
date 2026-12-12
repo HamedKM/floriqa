@@ -518,3 +518,12 @@ body.app:not(.light) .dl-form input[type=date] { background: rgba(0,0,0,.35); co
 .dl-means-f > span { display: block; font-size: .85rem; opacity: .8; margin-bottom: .35rem; }
 .dl-means { display: flex; flex-wrap: wrap; gap: .5rem; }
 .dl-means .dl-mean { margin: 0; padding: .45rem .75rem; }
+/* récapitulatif financier dans les Deal terms */
+.dl-sum { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem 1.2rem; margin-top: .4rem; color: inherit; opacity: 1; font-size: .9rem; }
+.dl-sum > div { padding: .7rem .85rem; border-radius: 10px; background: rgba(127,127,127,.08); }
+.dl-sum table { width: 100%; border-collapse: collapse; margin-top: .35rem; }
+.dl-sum td { padding: .2rem 0; }
+.dl-sum td:last-child { text-align: right; white-space: nowrap; }
+.dl-sum .dl-tot td { border-top: 1px solid rgba(127,127,127,.35); font-weight: 700; padding-top: .35rem; }
+.dl-sum .dl-sched { grid-column: 1 / -1; line-height: 1.6; }
+@media (max-width: 760px) { .dl-sum { grid-template-columns: 1fr; } }

@@ -38,6 +38,23 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     const dep = Math.round(amount * pct) / 100;
     return { amount, cur, pct, dep, rest: Math.round((amount - dep) * 1000) / 1000 };
   };
+  // tout ce que paie le promoteur, ligne par ligne : à l'Artiste (cachet + frais) et à l'Agence (part de 15 %, facture séparée)
+  const num = (x) => Number(String(x ?? "").replace(/\s/g, "").replace(",", ".")) || 0;
+  const totals = (d, lang) => {
+    const T = (fr, en) => (lang === "en" ? en : fr), f = feeParts(d), deal = d.deal || {};
+    const is15 = +d.commission_pct === 15, ag = is15 ? Math.round(f.amount * 15) / 100 : 0;
+    const tr = d.travel || {}, acc = d.accommodation || {}, rec = deal.recording || {};
+    const visa = d.international && d.visa_needed ? num(d.visa_fee) : 0;
+    const trB = tr.by === "promoter" && tr.mode === "budget" ? num(tr.budget) : 0;
+    const accB = acc.by === "promoter" && acc.mode === "budget" ? num(acc.details) : 0;
+    const recF = rec.mode && rec.mode !== "none" ? num(rec.fee) : 0;
+    const artist = [[T("Cachet net de l'Artiste", "Artist's net fee"), f.amount], [T("Frais de visa", "Visa fees"), visa], [T("Budget transport", "Transport budget"), trB],
+      [T("Budget hébergement", "Accommodation budget"), accB], [T("Supplément enregistrement", "Recording fee"), recF]].filter((x, i) => i === 0 || x[1]);
+    const extrasAtSign = visa + trB + accB;
+    return { f, cur: f.cur, is15, ag, visa, trB, accB, recF, artist, artistTotal: artist.reduce((a, x) => a + x[1], 0),
+      agency: is15 ? [[T("Part de l'Agence (15 % du cachet)", "Agency share (15% of the fee)"), ag]] : [],
+      atSignArtist: f.dep + extrasAtSign, atSign: f.dep + extrasAtSign + ag, later: f.rest + recF };
+  };
   const fmtStamp = (ts, lang) => ts ? new Date(ts).toLocaleString(lang === "en" ? "en-GB" : "fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" }) : "";
 
   // ---------- contenu (blocs neutres : title, h, p, ol, ul, kv, rider, sign, pagebreak) ----------
@@ -57,7 +74,8 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     // contrat 15 % (promoteur trouvé par Floriqa) : le promoteur paie en plus la part de l'Agence ; contrat 10 % : pas de part côté promoteur
     const is15 = +(d.commission_pct ?? c.commission_pct) === 15;
     const agCur = d.agency_currency || f.cur, agAmt = is15 ? Math.round(f.amount * 15) / 100 : 0;
-    const visaFee = d.visa_needed ? Number(String(d.visa_fee || "").replace(",", ".")) || 0 : 0;
+    const tot = totals({ ...d, commission_pct: d.commission_pct ?? c.commission_pct }, L);
+    const visaFee = tot.visa;
     const perfs = (d.performances || []).filter((x) => x && (x.date || x.time));
     const intl = !!d.international;
     const eq = (n) => {
@@ -166,10 +184,10 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       balDays ? `no later than ${nTxt(balDays)} days before the performance date` : "on the day of the performance, before it starts");
     par(T("**Échéancier de paiement**", "**Payment schedule**"));
     ol([
-      T(`**À la signature** (dans les ${depDays} jours suivant la signature) : ${f.pct} % du cachet, soit **${money(f.dep, f.cur)}**${eqIn(f.dep)}, versés directement à l'Artiste${is15 ? `, et, en plus du cachet, **la totalité de la part de l'Agence (15 % du cachet), soit ${money(agAmt, agCur)}**, versée à la Société MineBeat` : ""}${visaFee ? `, ainsi que les frais de visa (${money(visaFee, f.cur)})` : ""}${is15 || visaFee ? `. Total à verser à la signature : **${money(f.dep + agAmt + visaFee, f.cur)}**` : ""}.`,
-        `**At signature** (within ${depDays} days of signature): ${f.pct}% of the fee, i.e. **${money(f.dep, f.cur)}**${eqIn(f.dep)}, paid directly to the Artist${is15 ? `, and, on top of the fee, **the full Agency share (15% of the fee), i.e. ${money(agAmt, agCur)}**, paid to Société MineBeat` : ""}${visaFee ? `, together with the visa fees (${money(visaFee, f.cur)})` : ""}${is15 || visaFee ? `. Total due at signature: **${money(f.dep + agAmt + visaFee, f.cur)}**` : ""}.`),
-      T(`**${whenRest.charAt(0).toUpperCase() + whenRest.slice(1)}** : les ${100 - f.pct} % restants du cachet, soit **${money(f.rest, f.cur)}**${eqIn(f.rest)}, versés directement à l'Artiste.`,
-        `**${whenRest.charAt(0).toUpperCase() + whenRest.slice(1)}**: the remaining ${100 - f.pct}% of the fee, i.e. **${money(f.rest, f.cur)}**${eqIn(f.rest)}, paid directly to the Artist.`),
+      T(`**À la signature** (dans les ${depDays} jours suivant la signature) : ${f.pct} % du cachet, soit **${money(f.dep, f.cur)}**${eqIn(f.dep)}${tot.atSignArtist > f.dep ? `, plus ${[tot.visa && "les frais de visa", tot.trB && "le budget transport", tot.accB && "le budget hébergement"].filter(Boolean).join(", ")} (${money(tot.atSignArtist - f.dep, f.cur)}), soit **${money(tot.atSignArtist, f.cur)}** versés directement à l'Artiste` : ", versés directement à l'Artiste"}${is15 ? ` ; et, en plus, **la totalité de la part de l'Agence (15 % du cachet), soit ${money(agAmt, agCur)}**, versée à la Société MineBeat` : ""}${is15 ? `. Total à verser à la signature : **${money(tot.atSign, f.cur)}**` : ""}.`,
+        `**At signature** (within ${depDays} days of signature): ${f.pct}% of the fee, i.e. **${money(f.dep, f.cur)}**${eqIn(f.dep)}${tot.atSignArtist > f.dep ? `, plus ${[tot.visa && "the visa fees", tot.trB && "the transport budget", tot.accB && "the accommodation budget"].filter(Boolean).join(", ")} (${money(tot.atSignArtist - f.dep, f.cur)}), i.e. **${money(tot.atSignArtist, f.cur)}** paid directly to the Artist` : ", paid directly to the Artist"}${is15 ? `; and, on top, **the full Agency share (15% of the fee), i.e. ${money(agAmt, agCur)}**, paid to Société MineBeat` : ""}${is15 ? `. Total due at signature: **${money(tot.atSign, f.cur)}**` : ""}.`),
+      T(`**${whenRest.charAt(0).toUpperCase() + whenRest.slice(1)}** : les ${100 - f.pct} % restants du cachet, soit **${money(f.rest, f.cur)}**${eqIn(f.rest)}${tot.recF ? `, plus le supplément d'enregistrement (${money(tot.recF, f.cur)}), soit **${money(tot.later, f.cur)}**` : ""}, versés directement à l'Artiste.`,
+        `**${whenRest.charAt(0).toUpperCase() + whenRest.slice(1)}**: the remaining ${100 - f.pct}% of the fee, i.e. **${money(f.rest, f.cur)}**${eqIn(f.rest)}${tot.recF ? `, plus the recording fee (${money(tot.recF, f.cur)}), i.e. **${money(tot.later, f.cur)}**` : ""}, paid directly to the Artist.`),
     ]);
     par(T(`Le booking n'est confirmé qu'à réception du paiement dû à la signature. Sans ce paiement dans le délai, l'Agence peut considérer le contrat comme annulé par le Promoteur et libérer la date.`,
       `The booking is confirmed only once the payment due at signature is received. Without this payment within the period, the Agency may consider the contract cancelled by the Promoter and release the date.`));
@@ -244,7 +262,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     // hébergement : artiste / promoteur avec un budget / promoteur qui réserve selon une demande précise
     const acc = d.accommodation || {};
     const accTxt = () => acc.by !== "promoter" ? T("L'hébergement est à la charge de l'Artiste.", "Accommodation is borne by the Artist.")
-      : acc.mode === "budget" ? T(`Le Promoteur prend en charge l'hébergement à hauteur d'un budget de **${acc.details ? money(+String(acc.details).replace(",", "."), f.cur) : "____"}**.`, `The Promoter covers accommodation up to a budget of **${acc.details ? money(+String(acc.details).replace(",", "."), f.cur) : "____"}**.`)
+      : acc.mode === "budget" ? T(`Le Promoteur verse à l'Artiste un budget hébergement de **${acc.details ? money(+String(acc.details).replace(",", "."), f.cur) : "____"}**, avec le paiement dû à la signature ; l'Artiste réserve lui-même son hébergement.`, `The Promoter pays the Artist an accommodation budget of **${acc.details ? money(+String(acc.details).replace(",", "."), f.cur) : "____"}**, with the payment due at signature; the Artist books the accommodation.`)
       : T(`Le Promoteur réserve et prend en charge l'hébergement selon la demande suivante : ${blank(acc.details, "hôtel de bon standing, chambre individuelle par voyageur, pour toute la durée du séjour")}.`, `The Promoter books and pays for accommodation according to the following request: ${blank(acc.details, "good standard hotel, single room per traveller, for the whole stay")}.`);
     // ===== Voyage et hébergement =====
     // transport : artiste / promoteur qui verse un budget / promoteur qui réserve et envoie les billets ; moyens acceptés (avion, train, voiture…)
@@ -317,10 +335,20 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     // ===== Droit applicable =====
     article("Droit applicable et litiges", "Governing law and disputes");
     ol([
-      T("Les parties s'engagent à résoudre à l'amiable tout litige lié à l'interprétation ou à l'exécution du présent contrat. À défaut, les tribunaux de Tunis sont compétents, selon la législation tunisienne.", "The parties undertake to settle amicably any dispute about the interpretation or performance of this contract. Failing that, the courts of Tunis have jurisdiction, under Tunisian law."),
+      T("Les parties s'engagent à résoudre à l'amiable tout litige lié à l'interprétation ou à l'exécution du présent contrat. À défaut, les tribunaux de Sousse sont compétents, selon la législation tunisienne.", "The parties undertake to settle amicably any dispute about the interpretation or performance of this contract. Failing that, the courts of Sousse have jurisdiction, under Tunisian law."),
       T("Le présent contrat entre en vigueur à sa signature par les deux parties. La signature électronique sur la plateforme Floriqa a la même valeur qu'une signature manuscrite.", "This contract enters into force once signed by both parties. Electronic signature on the Floriqa platform has the same value as a handwritten signature."),
       L === "en" ? "This contract is drawn up in English, which is the binding language." : null,
     ]);
+
+    // ===== Récapitulatif financier : deux factures séparées =====
+    h(T("RÉCAPITULATIF FINANCIER", "FINANCIAL SUMMARY"));
+    par(T(`**Versé directement à l'Artiste** (facture de l'Artiste)`, `**Paid directly to the Artist** (Artist's invoice)`));
+    B.push({ kv: [...tot.artist.map(([k, v]) => [k, money(v, f.cur)]), [T("TOTAL ARTISTE", "ARTIST TOTAL"), money(tot.artistTotal, f.cur)]] });
+    if (is15) {
+      par(T(`**Versé à l'Agence — Société MineBeat** (facture séparée de la Société MineBeat)`, `**Paid to the Agency — Société MineBeat** (separate invoice from Société MineBeat)`));
+      B.push({ kv: [...tot.agency.map(([k, v]) => [k, money(v, agCur)]), [T("TOTAL AGENCE", "AGENCY TOTAL"), money(agAmt, agCur)]] });
+    }
+    if (num(d.meal_value) && (d.meals ?? 1) > 0) par(T(`En plus, si des repas ne sont pas fournis : ${money(num(d.meal_value), f.cur)} par repas non fourni, versés à l'Artiste.`, `In addition, if meals are not provided: ${money(num(d.meal_value), f.cur)} per meal not provided, paid to the Artist.`));
 
     // ===== Signatures =====
     const ag = c.agency_sign, ps = c.promoter_sign;
@@ -410,5 +438,5 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     if (open) p.open(); else p.download(name);
   }
 
-  window.FloriqaContract = { build, html, pdf, feeParts, money, AGENCY, DEFAULT_RIDER, preload: () => loadPdf().catch(() => {}) };
+  window.FloriqaContract = { build, html, pdf, feeParts, totals, money, AGENCY, DEFAULT_RIDER, preload: () => loadPdf().catch(() => {}) };
 })();
