@@ -200,6 +200,7 @@ async function dealData(b) {
   const base = await prefill(b, a, bill || {});
   const saved = b.deal?.contract || {};
   const d = { ...base, ...saved };
+  ["event", "capacity", "venue", "lineup", "city", "country", "event_dates", "lang"].forEach((k) => { if (base[k] != null) d[k] = base[k]; });
   if (d.meals == null) d.meals = 1;
   if (d.meal_value == null) d.meal_value = saved.meal_buyout ?? base.meal_buyout ?? "";
   if (!d.lang) d.lang = d.international ? "en" : "fr";
@@ -211,6 +212,8 @@ async function mountDeal(box, b, reload) {
   const { data: ct } = await sb.from("floriqa_contracts").select("id,status").eq("booking_id", b.id).maybeSingle();
   const v = (x) => esc(x ?? "");
   const inp = (k, l, val, type = "text", extra = "") => `<label class="field"><span>${l}</span><input type="${type}" name="${k}" value="${v(val)}" ${extra}></label>`;
+  // infos fixes, venant de la demande : affichées mais non modifiables
+  const fix = (k, l, val) => `<label class="field"><span>${l} 🔒</span><input type="text" name="${k}" value="${v(val)}" readonly class="dl-fixed" tabindex="-1"></label>`;
   const sel = (name, l, opts, val) => `<label class="field"><span>${l}</span><select name="${name}">${opts.map(([k, t]) => `<option value="${k}" ${String(val ?? opts[0][0]) === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
   const chk = (k, l, on) => `<label class="field dl-chk"><input type="checkbox" name="${k}" ${on ? "checked" : ""}> <span>${l}</span></label>`;
   const by = (k, l, o) => sel(k + "_by", `${l} paid by`, [["artist", "The artist"], ["promoter", "The promoter"]], o?.by === "promoter" ? "promoter" : "artist");
@@ -228,11 +231,11 @@ async function mountDeal(box, b, reload) {
     ${locked ? `<p class="dl-warn">The promoter has already completed the contract: changes saved here won't modify it any more.</p>` : ""}
     <form id="dlForm" class="dl-form">
       <h4>Event</h4>
-      <div class="row2">${inp("event", "Event", d.event)}${inp("capacity", "Capacity", d.capacity)}</div>
-      <div class="row2">${inp("venue", "Venue", d.venue)}${inp("lineup", "Line-up", d.lineup)}</div>
-      <div class="row2">${inp("city", "City", d.city)}${inp("country", "Country", d.country)}</div>
-      <div class="row2">${inp("event_dates", "Event date(s)", d.event_dates)}${inp("hold_until", "Hold this date until (option)", b.hold_until, "date")}</div>
-      <div class="row2">${sel("lang", "Contract language", [["fr", "Français"], ["en", "English"]], d.lang)}${chk("international", "Abroad (outside the artist's country of residence)", d.international)}</div>
+      <div class="row2">${fix("event", "Event", d.event)}${fix("capacity", "Capacity", d.capacity)}</div>
+      <div class="row2">${fix("venue", "Venue", d.venue)}${fix("lineup", "Line-up", d.lineup)}</div>
+      <div class="row2">${fix("city", "City", d.city)}${fix("country", "Country", d.country)}</div>
+      <div class="row2">${fix("event_dates", "Event date(s)", d.event_dates)}${inp("hold_until", "Hold this date until (option)", b.hold_until, "date")}</div>
+      <div class="row2"><label class="field"><span>Contract language 🔒</span><input type="hidden" name="lang" value="${v(d.lang)}"><input type="text" value="${d.lang === "en" ? "English" : "Français"}" readonly class="dl-fixed" tabindex="-1"></label>${chk("international", "Abroad (outside the artist's country of residence)", d.international)}</div>
 
       <h4>Performance(s)</h4>
       <div id="dlPerfs">${(d.performances?.length ? d.performances : [{}]).map(perfRow).join("")}</div>
@@ -281,7 +284,7 @@ async function mountDeal(box, b, reload) {
     </form></details>`;
   const form = $("#dlForm", box);
   const paint = () => {
-    $$("input:not([type=checkbox]),select,textarea", form).forEach((x) => x.classList.toggle("filled", String(x.value).trim() !== ""));
+    $$("input:not([type=checkbox]):not(.dl-fixed),select,textarea", form).forEach((x) => x.classList.toggle("filled", String(x.value).trim() !== ""));
     $$(".dl-chk", form).forEach((l) => l.classList.toggle("filled", $("input", l).checked));
   };
   const bindPerf = () => $$("[data-prm]", form).forEach((x) => x.onclick = () => { if ($$(".ct-perf", form).length > 1) { x.closest(".ct-perf").remove(); paint(); } });

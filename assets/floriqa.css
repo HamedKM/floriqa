@@ -497,3 +497,5 @@ body.app:not(.light) .cv-int { border-left-color: rgba(255,255,255,.45); }
 .dl-form input[type=date], .dl-form input[type=tel] { width: 100%; padding: .6rem .7rem; border-radius: 8px; font: inherit; font-size: .95rem; border: 1px solid rgba(26,31,41,.16); background: #fff; color: var(--text); }
 body.app:not(.light) .dl-form input[type=date] { background: rgba(0,0,0,.35); color: #fff; border-color: rgba(255,255,255,.16); }
 .dl-form .dl-auto { cursor: default; font-weight: 600; }
+/* infos fixes de la demande (non modifiables) */
+.dl-form .dl-fixed { background: rgba(127,127,127,.1) !important; border-color: rgba(127,127,127,.25) !important; color: inherit; cursor: not-allowed; opacity: .85; }
