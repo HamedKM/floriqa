@@ -465,3 +465,10 @@ body.app:not(.light) .cv-form textarea { background: rgba(0,0,0,.45); color: #ff
 body.app:not(.light) .cv-form textarea::placeholder { color: rgba(255,255,255,.6); }
 body.app:not(.light) .cv-int .cv-form .btn { background: rgba(0,0,0,.35); color: #fff; border-color: rgba(201,182,255,.8); }
 body.app.light .cv-int .cv-form textarea { background: #fff; }
+/* trait de séparation bien visible (fond sombre du panel et fond clair de l'admin) */
+.cv-int { border-left: 2px solid rgba(26,31,41,.22); }
+body.app:not(.light) .cv-int { border-left-color: rgba(255,255,255,.45); }
+@media (max-width: 760px) {
+  .cv-int { border-left: 0; border-top: 2px solid rgba(26,31,41,.22); }
+  body.app:not(.light) .cv-int { border-top-color: rgba(255,255,255,.45); }
+}
