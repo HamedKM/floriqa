@@ -363,7 +363,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       T("Aucune restriction d'accès ne peut séparer les accompagnateurs de l'Artiste (loge s'il y en a une, backstage, scène, restaurant, espace VIP…).", "No access restriction may separate team members from the Artist (dressing room if any, backstage, stage, restaurant, VIP area…)."),
       T("Ces avantages (badge, accès aux espaces de l'Artiste, impossibilité de les séparer de l'Artiste) sont réservés aux accompagnateurs, membres de l'équipe de l'Artiste, et ne s'appliquent pas aux invités.",
         "These benefits (badge, access to the Artist's areas, not being separated from the Artist) are reserved for team members, who belong to the Artist's team, and do not apply to guests."),
-      T("Le photographe personnel de l'Artiste travaille librement et uniquement pour l'Artiste ; il ne peut pas être sollicité pour le compte du Promoteur.", "The Artist's personal photographer works freely and only for the Artist, and may not be asked to work for the Promoter."),
+      T("Le photographe personnel de l'Artiste travaille librement et uniquement pour l'Artiste ; il ne peut pas être sollicité pour le compte du Promoteur, de son équipe, de ses clients ou des autres artistes de l'événement.", "The Artist's personal photographer works freely and only for the Artist, and may not be asked to work for the Promoter, its team, its clients or the other artists of the event."),
     ]);
 
     // ===== Exclusivité =====
