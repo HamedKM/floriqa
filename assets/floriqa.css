@@ -460,3 +460,8 @@ body.app .pg-stage .btn.primary { background: #fff; color: #1a1f29; }
   .cv-int .cv-form { background: rgba(201,182,255,.1); }
   .cv-form .btn { align-self: stretch; justify-content: center; text-align: center; padding: .75rem; }
 }
+/* lisibilité de la case de note sur le fond sombre du panel artiste */
+body.app:not(.light) .cv-form textarea { background: rgba(0,0,0,.45); color: #fff; border-color: rgba(201,182,255,.8); }
+body.app:not(.light) .cv-form textarea::placeholder { color: rgba(255,255,255,.6); }
+body.app:not(.light) .cv-int .cv-form .btn { background: rgba(0,0,0,.35); color: #fff; border-color: rgba(201,182,255,.8); }
+body.app.light .cv-int .cv-form textarea { background: #fff; }
