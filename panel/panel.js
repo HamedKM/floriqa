@@ -121,36 +121,48 @@ async function showRoadmap(b) {
 async function openBooking(id) {
   bkSel = id; renderBookings();
   const b = bookings.find((x) => x.id === id);
-  const { data: msgs } = await sb.from("floriqa_messages").select("*").eq("booking_id", id).order("created_at");
+  const [{ data: msgs }, { data: ags }] = await Promise.all([
+    sb.from("floriqa_messages").select("*").eq("booking_id", id).order("created_at"),
+    sb.from("floriqa_artist_managers").select("manager_email").eq("artist_id", b.artist_id)]);
   const yn = (v, d) => (v ? `Yes${d ? " — " + esc(d) : ""}` : "No");
   const LBL = { promoter: "Promoter", manager: "Floriqa Agent", artist: "Internal note to your Floriqa Agent", note: "Internal note from Floriqa" };
   $("#bkView").innerHTML = `
     <div class="toolbar"><h3 class="grow">${esc(b.event)}</h3><span class="badge ${SCLASS[b.status]}">${SLABEL[b.status]}</span></div>
     <details open><summary class="muted" style="cursor:pointer;margin-bottom:.6rem">Request details</summary>
       <dl class="kv">
-        <dt>Promoter</dt><dd>${esc(b.promoter)} — ${esc(b.organization)}</dd>
-        <dt>Venue</dt><dd>${esc(b.venue)}, ${esc(b.city)} (${esc(b.country)})</dd>
-        ${b.capacity ? `<dt>Capacity</dt><dd>${esc(b.capacity)}</dd>` : ""}
-        <dt>Date(s)</dt><dd>${esc(b.dates)} · ${esc(b.perf_time)} · ${esc(b.duration)}${/^[0-9.,]+$/.test(b.duration || "") ? " h" : ""}</dd>
-        <dt>Line-up</dt><dd>${esc(b.lineup || "—")}${b.b2b ? ` · B2B ${esc(b.b2b)}` : ""}</dd>
+        <dt>Received</dt><dd>${fmtDate(b.created_at)}</dd>
+        <dt>Artist</dt><dd>${esc(b.artist_name || artist?.name || "—")}</dd>
+        <dt>Floriqa Agents</dt><dd>${(ags || []).length ? ags.map((x) => esc(x.manager_email)).join(", ") : "—"}</dd>
+        <dt>Organisation</dt><dd>${esc(b.organization || "—")}</dd>
+        <dt>Promoter</dt><dd>${esc(b.promoter || "—")}</dd>
+        <dt>Event</dt><dd>${esc(b.event || "—")}</dd>
+        <dt>Capacity</dt><dd>${esc(b.capacity || "—")}</dd>
+        <dt>Venue</dt><dd>${esc(b.venue || "—")}</dd>
+        <dt>Date(s)</dt><dd>${esc(b.dates || "—")}</dd>
+        <dt>Line-up</dt><dd>${esc(b.lineup || "—")}</dd>
+        <dt>City / Country</dt><dd>${esc(b.city)}, ${esc(b.country)}</dd>
+        <dt>Social</dt><dd>${b.social_link ? `<a target="_blank" rel="noopener" href="${esc(/^https?:/.test(b.social_link) ? b.social_link : "https://" + b.social_link)}">${esc(b.social_link)}</a>` : "—"}</dd>
+        <dt>B2B</dt><dd>${esc(b.b2b || "No")}</dd>
+        <dt>Duration</dt><dd>${esc(b.duration || "—")}${/^[0-9.,]+$/.test(b.duration || "") ? " h" : ""}</dd>
+        <dt>Time</dt><dd>${esc(b.perf_time || "—")}</dd>
         <dt>Net fee</dt><dd><b>${esc(b.fee)}${/^[0-9.,\s]+$/.test(b.fee || "") ? " €" : ""}</b></dd>
         <dt>Transport</dt><dd>${yn(b.transport, b.transport_details)}</dd>
         <dt>Accommodation</dt><dd>${yn(b.accommodation, b.accommodation_details)}</dd>
         <dt>Hospitality</dt><dd>${yn(b.hospitality, b.hospitality_details)}</dd>
       </dl></details>
     <div id="rmView"></div>
-    ${["negotiating", "confirmed"].includes(b.status) ? `<div class="pg-note" style="margin-top:1rem"><b>Press kit link for this promoter</b> — personal to this booking, it stops working by itself once the event is over, or if the booking is cancelled.
-      <div style="margin-top:.5rem"><button class="btn small" type="button" id="pkGet">Copy the press kit link</button></div></div>` : ""}
     <hr class="sep">
     ${(msgs || []).map((m) => `
       <div class="comment ${m.author_kind === "artist" ? "note-me" : m.author_kind === "manager" ? "note-mgr" : m.author_kind === "note" ? "note-int" : ""}">
         <div class="meta"><span><b>${esc(m.author_name || "")}</b> · ${LBL[m.author_kind]}</span><span>${fmtDate(m.created_at)}</span></div>
         <div class="body">${esc(m.body)}</div></div>`).join("") || `<p class="muted">No messages with the promoter yet.</p>`}
-    <form id="noteForm" style="margin-top:.8rem">
+    <form id="noteForm" class="msg-solo">
       <label class="field"><span>Message your Floriqa Agent — <b>the promoter will never see this</b></span>
         <textarea name="body" required placeholder="e.g. OK for the date, but I'd rather play after midnight…"></textarea></label>
       <button class="btn primary" type="submit">Send to my Floriqa Agent</button>
-    </form>`;
+    </form>
+    ${["negotiating", "confirmed"].includes(b.status) ? `<hr class="sep"><div class="pg-note"><b>Press kit link for this promoter</b> — personal to this booking, it stops working by itself once the event is over, or if the booking is cancelled.
+      <div style="margin-top:.5rem"><button class="btn small" type="button" id="pkGet">Copy the press kit link</button></div></div>` : ""}`;
   if (b.status === "confirmed" || b.status === "completed") showRoadmap(b);
   if ($("#pkGet")) $("#pkGet").onclick = async () => {
     const { data, error } = await sb.rpc("floriqa_pk_link_for_booking", { p_booking: b.id });

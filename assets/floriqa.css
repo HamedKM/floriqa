@@ -407,3 +407,10 @@ body.app .pg-stage .btn.primary { background: #fff; color: #1a1f29; }
   .msg-col textarea { min-height: 96px; }
   .msg-col .btn { align-self: stretch; padding: .75rem; justify-content: center; text-align: center; }
 }
+
+/* panel artiste : un seul champ (message au Floriqa Agent) */
+.msg-solo { margin-top: .8rem; display: flex; flex-direction: column; gap: .6rem; }
+.msg-solo .field { margin: 0; }
+.msg-solo textarea { min-height: 120px; }
+.msg-solo .btn { align-self: flex-start; }
+@media (max-width: 760px) { .msg-solo { padding: .8rem; border-radius: 12px; background: rgba(127,127,127,.1); } .msg-solo .btn { align-self: stretch; justify-content: center; text-align: center; padding: .75rem; } }
