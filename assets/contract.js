@@ -320,7 +320,8 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     B.push({ pagebreak: true });
     h(T("ANNEXE 1 — FICHE TECHNIQUE", "APPENDIX 1 — TECHNICAL RIDER"));
     const hasB2B = perfs.some((x) => x.b2b);
-    let rider = (d.rider || b.rider || DEFAULT_RIDER).trim();
+    // la fiche technique est celle du profil de l'artiste (plus de fiche DJ par défaut) ; les ajouts vont dans les conditions particulières
+    let rider = (b.rider || "").trim() || T("Fiche technique à communiquer par l'Agence.", "Technical rider to be provided by the Agency.");
     if (!hasB2B) rider = rider.split(/\n(?=Si la prestation est en B2B|If the set is B2B)/i)[0].trim();
     B.push({ rider });
     h(T("ANNEXE 2 — HOSPITALITÉ SUR SCÈNE", "APPENDIX 2 — STAGE HOSPITALITY"));

@@ -281,8 +281,8 @@ async function mountDeal(box, b, reload) {
 
       <h4>Other</h4>
       ${inp("cancel_days", "Cancellation notice (days)", d.cancel_days, "number", 'min="0"')}
-      <label class="field"><span>Technical rider (appendix 1) — empty = the artist's rider</span><textarea name="rider">${v(d.rider)}</textarea></label>
-      <label class="field"><span>Special conditions (optional)</span><textarea name="extra">${v(d.extra)}</textarea></label>
+      <label class="field"><span>Technical rider (appendix 1) 🔒 — from the artist's profile</span><textarea readonly class="dl-fixed dl-rider" tabindex="-1" placeholder="No technical rider in this artist's profile yet (Artists → Billing & contract).">${v(bill.rider)}</textarea></label>
+      <label class="field"><span>Special conditions / additions to the rider (optional)</span><textarea name="extra" placeholder="e.g. 1 extra monitor on stage, a table for the controller…">${v(d.extra)}</textarea></label>
       <div class="toolbar"><button class="btn primary" type="submit">Save deal terms</button><button class="btn" type="button" id="dlPreview">Preview the contract</button></div>
     </form></details>`;
   const form = $("#dlForm", box);
@@ -293,7 +293,7 @@ async function mountDeal(box, b, reload) {
   const read = () => {
     const fd = new FormData(form), g = (k) => String(fd.get(k) ?? "").trim(), n = (k) => g(k) === "" ? null : Number(g(k));
     const o = { ...d };
-    ["event", "capacity", "venue", "event_dates", "lineup", "city", "country", "perf_type", "fee_currency", "offer_extra", "meal_value", "hospitality", "billing_line", "rider", "extra", "visa_note", "lang"].forEach((k) => o[k] = g(k));
+    ["event", "capacity", "venue", "event_dates", "lineup", "city", "country", "perf_type", "fee_currency", "offer_extra", "meal_value", "hospitality", "billing_line", "extra", "visa_note", "lang"].forEach((k) => o[k] = g(k));
     ["arrival_minutes", "deposit_pct", "deposit_days", "balance_days", "guests", "passes", "drink_tickets", "meals", "cancel_days", "visa_days"].forEach((k) => o[k] = n(k));
     o.fee_amount = g("fee_amount").replace(/\s/g, "").replace(",", ".");
     o.meal_value = o.meal_value.replace(/[^\d.,]/g, "").replace(",", ".");

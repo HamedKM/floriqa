@@ -510,3 +510,4 @@ body.app:not(.light) .dl-form input[type=date] { background: rgba(0,0,0,.35); co
 @media (max-width: 760px) { .dl-type { grid-template-columns: 1fr; } }
 .dl-form .dl-off { opacity: .5; }
 .dl-form .dl-off input { background: rgba(127,127,127,.12) !important; border-color: rgba(127,127,127,.25) !important; cursor: not-allowed; }
+.dl-form .dl-rider { min-height: 160px; white-space: pre-wrap; font-size: .88rem; }
