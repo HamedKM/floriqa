@@ -127,8 +127,7 @@ async function showBooking(id) {
     <details open><summary class="muted" style="cursor:pointer;margin-bottom:.6rem">Request details</summary><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></details>
     <hr class="sep">
     <h3 style="margin-bottom:.6rem">Conversation</h3>
-    <div class="comment"><div class="meta"><span><b>${esc(b.promoter)}</b> · Promoter · booking request</span><span>${fmtDate(b.created_at)}</span></div>
-      <div class="body muted">Form submitted (see details above).</div></div>
+    ${(msgs || []).length ? "" : `<p class="muted">No messages yet.</p>`}
     ${(msgs || []).map((m) => `
       <div class="comment" style="${KIND[m.author_kind][2]}">
         <div class="meta"><span><b>${esc(m.author_name || "")}</b> · ${KIND[m.author_kind][0]}${KIND[m.author_kind][1] ? ` <i>(${KIND[m.author_kind][1]})</i>` : ""}</span>
