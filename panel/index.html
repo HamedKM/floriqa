@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex" />
   <title>Artists panel – Floriqa</title>
   <link rel="icon" href="../images/favicon.ico" />
-  <link rel="stylesheet" href="../assets/floriqa.css?v=1797072241" />
+  <link rel="stylesheet" href="../assets/floriqa.css?v=1797082881" />
   <style>
     .subtabs { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: 1rem; }
     .subtabs .tab { font-size: .85rem; padding: .35rem .8rem; }
@@ -44,6 +44,41 @@
     .pg-req-what { margin-top: .35rem; font-weight: 600; font-size: .92rem; }
     .pg-req-by { font-size: .8rem; margin-top: .15rem; }
     @media (max-width: 900px) { .pg-layout { grid-template-columns: 1fr; } .pg-side { position: static; } .pg-main { padding: 1.3rem; } .pg-head { flex-direction: column; } }
+    .pg-bar { position: sticky; top: .8rem; z-index: 20; display: flex; align-items: center; gap: .8rem; padding: .9rem 1.2rem; margin-bottom: 1.4rem; }
+    .pg-bar .grow { flex: 1; }
+    .pg-bar .muted { font-size: .85rem; margin-top: .15rem; }
+    .pg-bar #pgSend:disabled { opacity: .55; cursor: default; }
+    .pg-photo { position: relative; }
+    .pg-empty { width: 100%; height: 100%; display: grid; place-items: center; background: rgba(0,0,0,.25); color: rgba(255,255,255,.7); }
+    .pg-pen { position: absolute; right: .7rem; bottom: .7rem; width: 42px; height: 42px; border-radius: 50%; border: 0; background: rgba(255,255,255,.92); color: #1a1f29; font-size: 1.15rem; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+    .pg-pen:hover { transform: scale(1.06); }
+    .pg-links { display: flex; gap: .5rem; flex-wrap: wrap; margin: -.2rem 0 1rem; }
+    .pg-chip { padding: .35rem .8rem; border-radius: 999px; background: rgba(255,255,255,.15); border: 1px dashed transparent; color: #fff; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
+    .pg-chip:hover { border-color: rgba(255,255,255,.6); }
+    .pg-plus { width: 34px; padding: .35rem 0; border: 1px dashed rgba(255,255,255,.6); background: transparent; font-size: 1rem; }
+    .pg-square { display: flex; align-items: center; gap: .6rem; margin: 0 0 1rem; font-size: .82rem; }
+    .pg-square img { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; }
+    .pg-square .muted { flex: 1; }
+    .pg-del-wrap { position: relative; }
+    .pg-x { position: absolute; top: .5rem; right: .5rem; border: 0; border-radius: 999px; padding: .25rem .65rem; background: rgba(20,24,32,.75); color: #fff; font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; }
+    .pg-x:hover { background: #c0392b; }
+    .pg-x.inline { position: static; margin-left: .3rem; background: rgba(255,255,255,.15); }
+    .pg-x.inline:hover { background: rgba(255,255,255,.3); }
+    .pg-x.inline[data-tdel]:hover { background: #c0392b; }
+    .pg-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+    .pg-gallery { padding: 1rem; margin-top: 1rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .6rem; }
+    .pg-gallery .pg-del-wrap a { aspect-ratio: 1; border-radius: 8px; overflow: hidden; display: block; }
+    .pg-gallery img { width: 100%; height: 100%; object-fit: cover; }
+    .pg-gallery .pg-x { width: 26px; height: 26px; padding: 0; top: .35rem; right: .35rem; }
+    .pg-addph { aspect-ratio: 1; border-radius: 8px; border: 2px dashed rgba(255,255,255,.5); background: rgba(255,255,255,.06); color: #fff; font-size: 2rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; }
+    .pg-addph span { font-size: .8rem; font-weight: 600; }
+    .pg-addph:hover { background: rgba(255,255,255,.14); }
+    .pg-in { width: 100%; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.3); border-radius: 8px; color: #fff; font: inherit; padding: .6rem .8rem; margin-bottom: .6rem; }
+    .artist-head .pg-in { font-size: 1rem; margin: .3rem 0 1rem; }
+    .pg-reqs { margin-top: 2rem; }
+    .pg-req-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .6rem; }
+    .pg-req-grid .pg-req { margin: 0; }
+    @media (max-width: 860px) { .pg-bar { flex-wrap: wrap; } .pg-bar .grow { flex-basis: 100%; } }
   </style>
 </head>
 <body class="app">
@@ -96,11 +131,11 @@
 
   <script>window.FLQ_BASE = "../";</script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="../assets/config.js?v=1797072241"></script>
-  <script src="../assets/common.js?v=1797072241"></script>
-  <script src="../assets/auth.js?v=1797072241"></script>
-  <script src="../assets/crop.js?v=1797072241"></script>
-  <script src="../assets/rooms.js?v=1797072241"></script>
-  <script src="panel.js?v=1797072241"></script>
+  <script src="../assets/config.js?v=1797082881"></script>
+  <script src="../assets/common.js?v=1797082881"></script>
+  <script src="../assets/auth.js?v=1797082881"></script>
+  <script src="../assets/crop.js?v=1797082881"></script>
+  <script src="../assets/rooms.js?v=1797082881"></script>
+  <script src="panel.js?v=1797082881"></script>
 </body>
 </html>

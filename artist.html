@@ -7,13 +7,13 @@
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797072241" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797082881" />
 </head>
 <body>
   <main class="page" id="content"></main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797072241"></script>
-  <script src="assets/common.js?v=1797072241"></script>
+  <script src="assets/config.js?v=1797082881"></script>
+  <script src="assets/common.js?v=1797082881"></script>
   <script>
     const { sb, esc, media, buildChrome } = Floriqa;
     buildChrome({ active: "Artists" });
@@ -21,7 +21,7 @@
       const el = document.getElementById("content");
       const slug = new URLSearchParams(location.search).get("a");
       const { data: a } = await sb.from("floriqa_artists")
-        .select("id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website, floriqa_tracks(title,audio_url,sort), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort)")
+        .select("id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links, floriqa_tracks(title,audio_url,sort), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort)")
         .eq("slug", slug || "").maybeSingle();
       if (!a) { el.innerHTML = `<div class="glass soon">Artist not found. <a href="artists.html">See all artists</a></div>`; return; }
       document.title = `${a.name} – Floriqa`;
@@ -30,7 +30,7 @@
       const vids = (a.floriqa_videos || []).sort(by);
       const vV = vids.filter(v => v.vertical), vH = vids.filter(v => !v.vertical);
       const gallery = (a.floriqa_artist_photos || []).sort(by);
-      const links = [["Instagram", a.instagram], ["Spotify", a.spotify], ["SoundCloud", a.soundcloud], ["YouTube", a.youtube], ["Website", a.website]].filter(l => l[1]);
+      const links = [["Instagram", a.instagram], ["Spotify", a.spotify], ["SoundCloud", a.soundcloud], ["YouTube", a.youtube], ["Website", a.website], ...(a.extra_links || []).map(x => [x.label, x.url])].filter(l => l[1] && /^https?:\/\//i.test(l[1]));
       const video = (v, cls) => `<div class="${cls}"><video controls preload="metadata" playsinline src="${esc(media(v.video_url))}"></video></div>`;
       const photo = a.photo_url || a.card_url;
       const book = `affair.html?artist=${encodeURIComponent(a.name)}`;

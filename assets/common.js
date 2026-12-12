@@ -84,7 +84,31 @@
     } catch (e) { return { ok: false, error: String(e) }; }
   }
 
-  window.Floriqa = { sb, esc, media, BASE, cfg, buildChrome, toast, fmtSize, fmtDate, mail };
+  // aperçu d'une page artiste (même mise en page que artist.html), pour comparer deux versions
+  // d = { name, tagline, bio, photo_url, card_url, instagram…, extra_links, gallery[], tracks[{title,audio_url}], videos[{title,video_url,vertical}] }
+  function pagePreview(d, changed = new Set()) {
+    const c = (k) => (Array.isArray(k) ? k : [k]).some((x) => changed.has(x)) ? " pv-changed" : "";
+    const links = [["Instagram", d.instagram], ["Spotify", d.spotify], ["SoundCloud", d.soundcloud], ["YouTube", d.youtube], ["Website", d.website], ...(d.extra_links || []).map((x) => [x.label, x.url])].filter((l) => l[1]);
+    const vids = d.videos || [], tracks = d.tracks || [], gallery = d.gallery || [];
+    const video = (v, cls) => `<div class="${cls}"><video controls preload="metadata" playsinline src="${esc(media(v.video_url))}"></video></div>`;
+    const photo = d.photo_url || d.card_url;
+    return `<div class="artist-layout">
+      <aside class="artist-side">
+        <div class="${c(["photo_url", "card_url"])}">${photo ? `<div class="artist-photo"><img src="${esc(media(photo))}" alt=""></div>` : `<div class="artist-photo" style="display:grid;place-items:center;background:rgba(0,0,0,.3)">No photo</div>`}</div>
+        <div class="btn-glass">Book ${esc(d.name || "")} now</div>
+        <div class="${c(["instagram", "spotify", "soundcloud", "youtube", "website", "extra_links"])}" style="display:flex;gap:.5rem;flex-wrap:wrap;margin:-.2rem 0 1rem;min-height:1px">${links.map(([l]) => `<span style="padding:.35rem .8rem;border-radius:999px;background:rgba(255,255,255,.15);font-size:.85rem;font-weight:600">${esc(l)}</span>`).join("")}</div>
+        <div class="${c("videos")}">${vids.filter((v) => v.vertical).map((v) => video(v, "video-v")).join("")}</div>
+      </aside>
+      <section>
+        <div class="artist-head${c("tagline")}"><h1>${esc(d.name || "")}</h1><p class="tag">${esc(d.tagline || "")}</p></div>
+        <div class="${c("bio")}">${d.bio ? `<div class="artist-bio glass">${esc(d.bio)}</div>` : ""}</div>
+        <div class="${c("videos")}">${vids.filter((v) => !v.vertical).map((v) => video(v, "video-h")).join("")}</div>
+        <div class="${c("tracks")}">${tracks.length ? `<div class="tracks glass">${tracks.map((t) => `<div class="t"><strong>${esc(t.title)}</strong><audio controls preload="none" src="${esc(media(t.audio_url))}"></audio></div>`).join("")}</div>` : ""}</div>
+        <div class="${c("gallery")}">${gallery.length ? `<div class="glass" style="padding:1rem;margin-top:1rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.6rem">${gallery.map((u) => `<div style="aspect-ratio:1;border-radius:8px;overflow:hidden"><img loading="lazy" src="${esc(media(u))}" style="width:100%;height:100%;object-fit:cover" alt=""></div>`).join("")}</div>` : ""}</div>
+      </section>
+    </div>`;
+  }
+  window.Floriqa = { sb, esc, media, BASE, cfg, buildChrome, toast, fmtSize, fmtDate, mail, pagePreview };
 })();
 
 // Lien vers le formulaire de booking avec l'artiste pré-rempli

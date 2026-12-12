@@ -311,8 +311,7 @@ function artistForm(a) {
     <hr class="sep">
     <h3>Photos</h3>
     <div class="row2" style="margin-top:.6rem">
-      <div class="field"><span>Square photo (artists list)</span>${a.card_url ? `<img class="thumb" style="width:90px;height:90px;margin-bottom:.4rem" src="${esc(media(a.card_url))}">` : ""}<input type="file" accept="image/*" data-up="card_url"><button class="btn small" type="button" data-pkpick="card_url" style="margin-top:.4rem">From press kit…</button></div>
-      <div class="field"><span>Main page photo</span>${a.photo_url ? `<img class="thumb" style="width:90px;height:90px;margin-bottom:.4rem" src="${esc(media(a.photo_url))}">` : ""}<input type="file" accept="image/*" data-up="photo_url"><button class="btn small" type="button" data-pkpick="photo_url" style="margin-top:.4rem">From press kit…</button></div>
+      <div class="field"><span>Artist photo (artist page + artists list)</span>${(a.photo_url || a.card_url) ? `<img class="thumb" style="width:90px;height:90px;margin-bottom:.4rem" src="${esc(media(a.photo_url || a.card_url))}">` : ""}<input type="file" accept="image/*" data-up="photo_url"><button class="btn small" type="button" data-pkpick="photo_url" style="margin-top:.4rem">From press kit…</button></div>
     </div>
     <div class="field"><span>Gallery</span>
       <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem">${photos.map((p) => `
@@ -415,14 +414,14 @@ function artistForm(a) {
   });
   $$("[data-up]").forEach((inp) => inp.addEventListener("change", async () => {
     let file = inp.files[0]; inp.value = ""; if (!file) return;
-    file = await Floriqa.cropImage(file, { aspect: 1, title: inp.dataset.up === "card_url" ? "Crop — square photo (artists list)" : "Crop — main page photo" });
+    file = await Floriqa.cropImage(file, { aspect: 1, title: "Crop — artist photo" });
     if (!file) return;
     toast("Uploading…");
     const url = await uploadPublic(file, a.slug); if (!url) return;
-    const old = a[inp.dataset.up];
-    const { error } = await sb.from("floriqa_artists").update({ [inp.dataset.up]: url }).eq("id", a.id);
+    const olds = [a.photo_url, a.card_url];
+    const { error } = await sb.from("floriqa_artists").update({ photo_url: url, card_url: url }).eq("id", a.id);
     if (error) return toast("Error: " + error.message, "err");
-    await removePublic(old); toast("Photo updated."); loadArtists();
+    for (const o of new Set(olds)) await removePublic(o); toast("Photo updated."); loadArtists();
   }));
   $("#galFile").addEventListener("change", async (e) => {
     const files = [...e.target.files]; if (!files.length) return;
@@ -582,14 +581,14 @@ function artistForm(a) {
       toast(`${ok} photo(s) added to the gallery.`); return loadArtists();
     }
     const file = await pkFile(picked[0]); if (!file) return;
-    const cropped = await Floriqa.cropImage(file, { aspect: 1, title: target === "card_url" ? "Crop — square photo (artists list)" : "Crop — main page photo" });
+    const cropped = await Floriqa.cropImage(file, { aspect: 1, title: "Crop — artist photo" });
     if (!cropped) return;
     toast("Uploading…");
     const url = await uploadPublic(cropped, a.slug); if (!url) return;
-    const old = a[target];
-    const { error } = await sb.from("floriqa_artists").update({ [target]: url }).eq("id", a.id);
+    const olds = [a.photo_url, a.card_url];
+    const { error } = await sb.from("floriqa_artists").update({ photo_url: url, card_url: url }).eq("id", a.id);
     if (error) return toast("Error: " + error.message, "err");
-    await removePublic(old); toast("Photo updated."); loadArtists();
+    for (const o of new Set(olds)) await removePublic(o); toast("Photo updated."); loadArtists();
   });
 }
 
@@ -673,10 +672,13 @@ function showArtist(id) {
 }
 
 // =============== PAGE REQUESTS ===============
-const FIELDS = [["name", "Artist name"], ["tagline", "Tagline"], ["bio", "Biography"], ["instagram", "Instagram"], ["spotify", "Spotify"], ["soundcloud", "SoundCloud"], ["youtube", "YouTube"], ["website", "Website"], ["photo_url", "Main photo"], ["card_url", "Square photo"], ["gallery", "Gallery"]];
+const FIELDS = [["name", "Artist name"], ["tagline", "Tagline"], ["bio", "Biography"], ["instagram", "Instagram"], ["spotify", "Spotify"], ["soundcloud", "SoundCloud"], ["youtube", "YouTube"], ["website", "Website"], ["extra_links", "Other links"], ["photo_url", "Photo"], ["gallery", "Gallery"], ["tracks", "Tracks"], ["videos", "Videos"]];
 const RSTATUS = { awaiting_artists: "Waiting for artists", pending_admin: "Waiting for you", approved: "Approved", rejected: "Rejected", cancelled: "Cancelled" };
 const RCLASS = { awaiting_artists: "new", pending_admin: "in_progress", approved: "accepted", rejected: "declined", cancelled: "archived" };
 const showVal = (k, v) => {
+  if (k === "tracks") return (v || []).length ? v.map((t) => `<div style="margin-bottom:.4rem"><b>${esc(t.title)}</b><audio controls preload="none" style="width:100%;height:32px" src="${esc(media(t.audio_url))}"></audio></div>`).join("") : "—";
+  if (k === "videos") return (v || []).length ? v.map((t) => `<div style="margin-bottom:.4rem"><a href="${esc(media(t.video_url))}" target="_blank">🎬 ${esc(t.title || "Video")}</a>${t.vertical ? " (vertical)" : ""}</div>`).join("") : "—";
+  if (k === "extra_links") return (v || []).length ? v.map((t) => `<div>${esc(t.label)} — <a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.url)}</a></div>`).join("") : "—";
   if (k === "gallery") return (v || []).length ? `<div class="gal">${v.map((u) => `<img src="${esc(media(u))}">`).join("")}</div>` : "—";
   if (k === "photo_url" || k === "card_url") return v ? `<img src="${esc(media(v))}" style="width:70px;height:70px;object-fit:cover;border-radius:8px">` : "—";
   return v ? `<span style="white-space:pre-wrap">${esc(v)}</span>` : "—";
@@ -692,7 +694,7 @@ function renderRequests() {
   const f = $("#rqFilter").value;
   const list = requests.filter((r) => f === "all" || r.status === f);
   $("#rqList").innerHTML = list.length ? list.map((r) => `
-    <div class="list-item" data-id="${r.id}"><div><b>${esc(r.floriqa_artists?.name || "")}</b><div class="muted">${fmtDate(r.created_at)} · ${Object.keys(r.proposed).length} change(s)</div></div>
+    <div class="list-item" data-id="${r.id}"><div><b>${esc(r.floriqa_artists?.name || "")}</b><div class="muted">${fmtDate(r.created_at)} · ${Object.keys(r.proposed).filter((k) => !(k === "card_url" && "photo_url" in r.proposed)).length} change(s)</div></div>
       <span class="badge ${RCLASS[r.status]}">${RSTATUS[r.status]}</span></div>`).join("") : `<p class="muted">Nothing here.</p>`;
   $$("#rqList .list-item").forEach((el) => el.onclick = () => showRequest(el.dataset.id));
 }
@@ -703,24 +705,68 @@ function showRequest(id) {
   $("#rqDetail").innerHTML = `
     <div class="toolbar"><h3 class="grow">${esc(r.floriqa_artists?.name || "")} — page change request</h3><span class="badge ${RCLASS[r.status]}">${RSTATUS[r.status]}</span></div>
     <p class="muted">Requested ${fmtDate(r.created_at)} by ${esc(r.requested_email || "")} (${r.requester_kind === "team" ? "team" : "artist"})${r.approvals?.length ? ` · approved by ${r.approvals.map(esc).join(", ")}` : ""}</p>
+    <button class="btn primary" id="rqCompare" style="margin-top:.6rem">⇆ Compare the two pages</button>
     <h4 style="margin:1rem 0 .4rem">What changed</h4>
     <table class="diff" style="width:100%"><tr><th>Field</th><th>Old version</th><th>New version</th></tr>
-      ${Object.keys(r.proposed).map((k) => `<tr><td>${FIELDS.find((f) => f[0] === k)?.[1] || k}</td><td>${showVal(k, r.previous[k])}</td><td>${showVal(k, r.proposed[k])}</td></tr>`).join("")}</table>
+      ${Object.keys(r.proposed).filter((k) => !(k === "card_url" && "photo_url" in r.proposed)).map((k) => `<tr><td>${FIELDS.find((f) => f[0] === k)?.[1] || k}</td><td>${showVal(k, r.previous[k])}</td><td>${showVal(k, r.proposed[k])}</td></tr>`).join("")}</table>
     <h4 style="margin:1.2rem 0 .4rem">Full new page</h4>
     <table class="diff" style="width:100%">${FIELDS.map(([k, l]) => `<tr><td>${l}</td><td>${showVal(k, full[k])}</td></tr>`).join("")}</table>
     ${r.status === "pending_admin" ? `
       <label class="field" style="margin-top:1rem"><span>Note to the artist (optional)</span><input type="text" id="rqNote"></label>
       <div class="toolbar"><button class="btn primary" id="rqOk">Approve & publish</button><button class="btn danger" id="rqNo">Reject</button></div>`
     : r.admin_note ? `<p class="muted" style="margin-top:1rem">Note: ${esc(r.admin_note)}</p>` : ""}`;
+  $("#rqCompare").onclick = () => comparePages(r);
   if (r.status !== "pending_admin") return;
-  const decide = async (ok) => {
-    const { error } = await sb.rpc("floriqa_decide_request", { p_id: id, p_approve: ok, p_note: $("#rqNote").value.trim() || null });
+  const decide = async (ok, note) => {
+    const { error } = await sb.rpc("floriqa_decide_request", { p_id: id, p_approve: ok, p_note: (note ?? $("#rqNote").value).trim() || null });
     if (error) return toast("Error: " + error.message, "err");
     toast(ok ? "Approved — the page is updated." : "Request rejected.");
     await loadRequests(); showRequest(id); if (ok) loadArtists();
   };
   $("#rqOk").onclick = () => decide(true);
   $("#rqNo").onclick = () => decide(false);
+  rqDecide = decide;
+}
+let rqDecide = null;
+// page en ligne actuelle (données de l'admin) vs page après la demande, côte à côte
+function comparePages(r) {
+  const a = artists.find((x) => x.id === r.artist_id) || {};
+  const by = (x, y) => x.sort - y.sort;
+  const live = {
+    name: a.name, tagline: a.tagline, bio: a.bio, instagram: a.instagram, spotify: a.spotify, soundcloud: a.soundcloud, youtube: a.youtube, website: a.website,
+    extra_links: a.extra_links || [], photo_url: a.photo_url, card_url: a.card_url,
+    gallery: (a.floriqa_artist_photos || []).sort(by).map((p) => p.url),
+    tracks: (a.floriqa_tracks || []).sort(by).map((t) => ({ title: t.title, audio_url: t.audio_url })),
+    videos: (a.floriqa_videos || []).sort(by).map((v) => ({ title: v.title, video_url: v.video_url, vertical: v.vertical })),
+  };
+  const pending = r.status === "pending_admin" || r.status === "awaiting_artists";
+  const before = pending ? live : { ...live, ...r.previous };
+  const after = { ...before, ...r.proposed };
+  const changed = new Set(Object.keys(r.proposed).filter((k) => JSON.stringify(r.proposed[k] ?? null) !== JSON.stringify(before[k] ?? null)));
+  const box = document.createElement("div");
+  box.className = "pv-modal";
+  box.innerHTML = `
+    <div class="pv-top">
+      <b class="grow">${esc(a.name || "")} — compare pages <span class="pv-legend" style="margin-left:.8rem"><i></i>changed</span></b>
+      ${r.status === "pending_admin" ? `<input type="text" id="pvNote" placeholder="Note to the artist (optional)"><button class="btn primary" id="pvOk">Approve & publish</button><button class="btn danger" id="pvNo">Reject</button>` : `<span class="badge ${RCLASS[r.status]}">${RSTATUS[r.status]}</span>`}
+      <button class="btn" id="pvClose">Close</button>
+    </div>
+    <div class="pv-cols">
+      <div class="pv-col" id="pvA"><h3>${pending ? "Live now on floriqa.xyz" : "Before"}</h3><div class="pv-page">${Floriqa.pagePreview(before)}</div></div>
+      <div class="pv-col" id="pvB"><h3>${pending ? "After approval" : "Requested version"}</h3><div class="pv-page">${Floriqa.pagePreview(after, changed)}</div></div>
+    </div>`;
+  document.body.appendChild(box);
+  // défilement synchronisé des deux colonnes
+  const A = $("#pvA", box), B = $("#pvB", box); let lock = false;
+  const sync = (src, dst) => () => { if (lock) return; lock = true; dst.scrollTop = src.scrollTop / Math.max(1, src.scrollHeight - src.clientHeight) * (dst.scrollHeight - dst.clientHeight); requestAnimationFrame(() => lock = false); };
+  A.onscroll = sync(A, B); B.onscroll = sync(B, A);
+  box.addEventListener("play", (e) => box.querySelectorAll("audio,video").forEach((m) => m !== e.target && m.pause()), true);
+  const close = () => { box.querySelectorAll("audio,video").forEach((m) => m.pause()); box.remove(); };
+  $("#pvClose", box).onclick = close;
+  if ($("#pvOk", box)) {
+    $("#pvOk", box).onclick = async () => { await rqDecide(true, $("#pvNote", box).value); close(); };
+    $("#pvNo", box).onclick = async () => { if (!confirm("Reject this request?")) return; await rqDecide(false, $("#pvNote", box).value); close(); };
+  }
 }
 
 // =============== MANAGER ADDRESSES ===============
