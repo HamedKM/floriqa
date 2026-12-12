@@ -125,7 +125,7 @@ async function openBooking(id) {
   const LBL = { promoter: "Promoter", manager: "Manager", artist: "Internal note to the manager", note: "Internal note from Floriqa" };
   $("#bkView").innerHTML = `
     <div class="toolbar"><h3 class="grow">${esc(b.event)}</h3><span class="badge ${SCLASS[b.status]}">${SLABEL[b.status]}</span></div>
-    <details><summary class="muted" style="cursor:pointer;margin-bottom:.6rem">Request details</summary>
+    <details open><summary class="muted" style="cursor:pointer;margin-bottom:.6rem">Request details</summary>
       <dl class="kv">
         <dt>Promoter</dt><dd>${esc(b.promoter)} — ${esc(b.organization)}</dd>
         <dt>Venue</dt><dd>${esc(b.venue)}, ${esc(b.city)} (${esc(b.country)})</dd>
