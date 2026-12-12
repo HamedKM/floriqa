@@ -114,7 +114,7 @@ async function showRoadmap(b) {
   $("#rmView").innerHTML = `<hr class="sep"><h3 style="margin-bottom:.6rem">Roadmap</h3><dl class="kv">
     ${perfs ? `<dt>Performance(s)</dt><dd>${perfs}</dd>` : ""}
     ${Object.entries(RM_LBL).filter(([k]) => all[k]).map(([k, l]) => `<dt>${l}</dt><dd>${esc(all[k])}</dd>`).join("")}
-    </dl>${Object.keys(all).length ? "" : `<p class="muted">The day-of details will appear here as soon as the promoter or your manager fills them in.</p>`}`;
+    </dl>${Object.keys(all).length ? "" : `<p class="muted">The day-of details will appear here as soon as the promoter or your Floriqa Agent fills them in.</p>`}`;
 }
 
 async function openBooking(id) {
@@ -122,7 +122,7 @@ async function openBooking(id) {
   const b = bookings.find((x) => x.id === id);
   const { data: msgs } = await sb.from("floriqa_messages").select("*").eq("booking_id", id).order("created_at");
   const yn = (v, d) => (v ? `Yes${d ? " — " + esc(d) : ""}` : "No");
-  const LBL = { promoter: "Promoter", manager: "Manager", artist: "Internal note to the manager", note: "Internal note from Floriqa" };
+  const LBL = { promoter: "Promoter", manager: "Floriqa Agent", artist: "Internal note to your Floriqa Agent", note: "Internal note from Floriqa" };
   $("#bkView").innerHTML = `
     <div class="toolbar"><h3 class="grow">${esc(b.event)}</h3><span class="badge ${SCLASS[b.status]}">${SLABEL[b.status]}</span></div>
     <details open><summary class="muted" style="cursor:pointer;margin-bottom:.6rem">Request details</summary>
@@ -144,9 +144,9 @@ async function openBooking(id) {
         <div class="meta"><span><b>${esc(m.author_name || "")}</b> · ${LBL[m.author_kind]}</span><span>${fmtDate(m.created_at)}</span></div>
         <div class="body">${esc(m.body)}</div></div>`).join("") || `<p class="muted">No messages with the promoter yet.</p>`}
     <form id="noteForm" style="margin-top:.8rem">
-      <label class="field"><span>Message your manager — <b>the promoter will never see this</b></span>
+      <label class="field"><span>Message your Floriqa Agent — <b>the promoter will never see this</b></span>
         <textarea name="body" required placeholder="e.g. OK for the date, but I'd rather play after midnight…"></textarea></label>
-      <button class="btn primary" type="submit">Send to my manager</button>
+      <button class="btn primary" type="submit">Send to my Floriqa Agent</button>
     </form>`;
   if (b.status === "confirmed" || b.status === "completed") showRoadmap(b);
   $("#noteForm").onsubmit = async (e) => {
@@ -158,7 +158,7 @@ async function openBooking(id) {
     }).select().single();
     if (error) return toast("Error: " + error.message, "err");
     mail({ type: "message", id: m.id });
-    toast("Sent to your manager."); openBooking(id);
+    toast("Sent to your Floriqa Agent."); openBooking(id);
   };
 }
 
