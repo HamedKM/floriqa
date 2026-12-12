@@ -127,12 +127,6 @@ async function mountAlerts(box, b) {
     if (v) out.push([v.needed ? "err" : v.warn ? "info" : "ok", `🛂 ${flag(v.passport)} ${esc(countryName(v.passport))} passport → ${flag(dest)} ${esc(countryName(dest))}: <b>${esc(v.label)}</b>${v.needed ? " — visa needed (indication only: check with the embassy)" : ""}`]);
   } else if (!bill && b.artist_id) out.push(["info", "🛂 Add the artist's nationalities in Artists → Billing &amp; contract to get the visa check."]);
   if (b.deal?.dress?.mode === "refused") out.push(["err", `👔 Dress code refused — no contract can be sent. <button class="btn small" data-insert="dress">Insert a polite decline</button>`]);
-  const { data: hist } = await sb.rpc("floriqa_promoter_history", { p_email: b.email });
-  if (hist) {
-    const fl = hist.flag;
-    out.push([fl?.blacklisted ? "err" : "info", `👤 Promoter history: ${hist.total ?? 0} request(s), ${hist.confirmed ?? 0} confirmed, ${hist.cancelled ?? 0} cancelled/unsuccessful${hist.late_deposits ? `, ${hist.late_deposits} late deposit(s)` : ""}${fl?.blacklisted ? " — <b>BLACKLISTED</b>" : ""}${fl?.note ? ` — last note: ${esc(fl.note)}` : ""}
-      <button class="btn small" data-flag>Notes &amp; blacklist</button>`]);
-  }
   const color = { err: "rgba(220,60,80,.12)", info: "rgba(34,58,92,.07)", ok: "rgba(40,160,90,.1)" };
   box.innerHTML = out.map(([k, t]) => `<div style="padding:.5rem .7rem;border-radius:8px;margin-bottom:.4rem;background:${color[k]};font-size:.88rem">${t}</div>`).join("");
   $$("[data-insert]", box).forEach((x) => x.onclick = () => {
@@ -142,8 +136,14 @@ async function mountAlerts(box, b) {
       : `Hello ${b.promoter},\n\nThank you for your offer for ${b.artist_name}. The artist does not follow event dress codes or themes, so unfortunately we can't confirm under this condition. If the dress code is not mandatory for the artist, we'd be happy to move forward.\n\nBest regards,`;
     t.focus(); t.scrollIntoView({ block: "center" });
   });
-  const fb = $("[data-flag]", box);
-  if (fb) fb.onclick = () => promoterBox(b, hist.flag, () => mountAlerts(box, b));
+  const { data: hist } = await sb.rpc("floriqa_promoter_history", { p_email: b.email });
+  const fb = $("#prFlag");
+  if (fb) {
+    const bl = !!hist?.flag?.blacklisted;
+    fb.innerHTML = bl ? "⛔ Blacklisted · Notes" : "Notes &amp; blacklist";
+    fb.style.cssText = "margin-left:.5rem" + (bl ? ";background:rgba(220,60,80,.15);border-color:rgba(220,60,80,.6);color:#c0283c" : "");
+    fb.onclick = () => promoterBox(b, hist?.flag, () => mountAlerts(box, b));
+  }
 }
 
 // ---------- fenêtre « Notes & blacklist » d'un promoteur ----------
