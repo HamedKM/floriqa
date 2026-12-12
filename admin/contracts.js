@@ -242,8 +242,8 @@ async function mountDeal(box, b, reload) {
 
       <h4>Fee &amp; payment</h4>
       <div class="dl-type">
-        <label class="dl-radio"><input type="radio" name="commission_pct" value="10" ${+d.commission_pct === 10 ? "checked" : ""}><span><b>Contract 10 %</b><small>Promoter found by the artist — only the artist pays Floriqa 10 % (arranged with the artist).</small></span></label>
-        <label class="dl-radio"><input type="radio" name="commission_pct" value="15" ${+d.commission_pct !== 10 ? "checked" : ""}><span><b>Contract 15 %</b><small>Promoter found by Floriqa — the promoter also pays the agency share (15 % on top of the fee).</small></span></label>
+        <label class="dl-radio"><input type="radio" name="commission_pct" value="10" ${+d.commission_pct === 10 ? "checked" : ""}><span><b>Contract 10 %</b></span></label>
+        <label class="dl-radio"><input type="radio" name="commission_pct" value="15" ${+d.commission_pct !== 10 ? "checked" : ""}><span><b>Contract 15 %</b></span></label>
       </div>
       <div class="row2">${inp("fee_amount", "Net fee", d.fee_amount, "text", 'inputmode="decimal"')}
         <label class="field"><span>Currency 🔒</span><input type="text" name="fee_currency" value="${v(d.fee_currency)}" readonly class="dl-fixed" tabindex="-1"></label></div>
@@ -339,12 +339,17 @@ async function mountDeal(box, b, reload) {
     lock(form.sp_details, form.sp_allowed.value !== "yes");
     const is15 = c.commission_pct === 15, ag = Math.round((f.amount || 0) * 15) / 100;
     $("#dlAgency", box).style.display = is15 ? "" : "none";
-    form.agency_share.value = is15 && f.amount ? FloriqaContract.money(ag, c.fee_currency) : "";
+    form.agency_share.value = is15 && f.amount ? `15 % × ${FloriqaContract.money(f.amount, c.fee_currency)} = ${FloriqaContract.money(ag, c.fee_currency)}` : "";
     const vf = c.international && c.visa_needed ? +c.visa_fee || 0 : 0;
     form.sign_total.value = is15 && f.amount ? `${FloriqaContract.money(f.dep + ag + vf, c.fee_currency)} (deposit + agency share${vf ? " + visa fees" : ""})` : "";
     $("#dlVisaFee", box).style.visibility = c.visa_needed ? "" : "hidden";
     $("#dlVisaHint", box).style.display = c.visa_needed ? "" : "none";
-    $("#dlMoney", box).textContent = f.amount ? `Deposit ${FloriqaContract.money(f.dep, f.cur)} · balance ${FloriqaContract.money(f.rest, f.cur)}` : "";
+    {
+      const M = (n) => FloriqaContract.money(n, f.cur), i15 = c.commission_pct === 15, ag2 = i15 ? Math.round(f.amount * 15) / 100 : 0, vf2 = c.international && c.visa_needed ? +c.visa_fee || 0 : 0, bd = +c.balance_days || 0;
+      $("#dlMoney", box).innerHTML = f.amount ? `<b>Payment schedule in the contract</b><br>
+        1. At signature: ${M(f.dep)} (${f.pct} %) to the artist${i15 ? ` + ${M(ag2)} agency share (15 %) to MineBeat` : ""}${vf2 ? ` + ${M(vf2)} visa fees` : ""}${i15 || vf2 ? ` = <b>${M(f.dep + ag2 + vf2)}</b>` : ""}<br>
+        2. ${bd ? `${bd} day${bd > 1 ? "s" : ""} before the event` : "On the day, before the performance"}: ${M(f.rest)} (${100 - f.pct} %) to the artist` : "";
+    }
     $("#dlOffer", box).textContent = d.offer_amount && d.offer_currency !== c.fee_currency ? `The promoter offered ${FloriqaContract.money(d.offer_amount, d.offer_currency)}.` : "";
     paint();
   };

@@ -160,17 +160,24 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       T("Si le pays de l'événement impose une retenue à la source, elle s'ajoute au cachet net ; le Promoteur remet à l'Artiste deux copies du certificat de retenue.", "If the country of the event requires withholding tax, it comes on top of the net fee; the Promoter gives the Artist two copies of the withholding certificate."),
       T("Le cachet ne dépend pas du succès de l'événement. Aucune déduction n'est possible. Les frais bancaires et de change sont à la charge du Promoteur.", "The fee does not depend on the success of the event. No deduction is allowed. Bank and exchange fees are borne by the Promoter."),
     ]);
-    ul([
-      T(`**${f.pct} % (${money(f.dep, f.cur)}${eqIn(f.dep)})** : avance, **à verser dans les ${depDays} jours suivant la signature**. Le booking n'est confirmé qu'à réception de l'avance ; sans paiement dans ce délai, l'Agence peut considérer le contrat comme annulé par le Promoteur et libérer la date.`,
-        `**${f.pct}% (${money(f.dep, f.cur)}${eqIn(f.dep)})**: deposit, **to be paid within ${depDays} days of signature**. The booking is confirmed only once the deposit is received; without payment within this period, the Agency may consider the contract cancelled by the Promoter and release the date.`),
-      T(`**${100 - f.pct} % (${money(f.rest, f.cur)}${eqIn(f.rest)})** : ${d.balance_method || "le jour de la performance, avant le début de celle-ci"}.`,
-        `**${100 - f.pct}% (${money(f.rest, f.cur)}${eqIn(f.rest)})**: ${d.balance_method_en || "on the day of the performance, before it starts"}.`),
+    // échéancier : avance à l'Artiste (+ part de l'Agence en totalité et frais de visa, en même temps), puis le reste X jours avant
+    const balDays = +d.balance_days || 0;
+    const whenRest = T(balDays ? `au plus tard ${nTxt(balDays)} jours avant la date de la performance` : "le jour de la performance, avant le début de celle-ci",
+      balDays ? `no later than ${nTxt(balDays)} days before the performance date` : "on the day of the performance, before it starts");
+    par(T("**Échéancier de paiement**", "**Payment schedule**"));
+    ol([
+      T(`**À la signature** (dans les ${depDays} jours suivant la signature) : ${f.pct} % du cachet, soit **${money(f.dep, f.cur)}**${eqIn(f.dep)}, versés directement à l'Artiste${is15 ? `, et, en plus du cachet, **la totalité de la part de l'Agence (15 % du cachet), soit ${money(agAmt, agCur)}**, versée à la Société MineBeat` : ""}${visaFee ? `, ainsi que les frais de visa (${money(visaFee, f.cur)})` : ""}${is15 || visaFee ? `. Total à verser à la signature : **${money(f.dep + agAmt + visaFee, f.cur)}**` : ""}.`,
+        `**At signature** (within ${depDays} days of signature): ${f.pct}% of the fee, i.e. **${money(f.dep, f.cur)}**${eqIn(f.dep)}, paid directly to the Artist${is15 ? `, and, on top of the fee, **the full Agency share (15% of the fee), i.e. ${money(agAmt, agCur)}**, paid to Société MineBeat` : ""}${visaFee ? `, together with the visa fees (${money(visaFee, f.cur)})` : ""}${is15 || visaFee ? `. Total due at signature: **${money(f.dep + agAmt + visaFee, f.cur)}**` : ""}.`),
+      T(`**${whenRest.charAt(0).toUpperCase() + whenRest.slice(1)}** : les ${100 - f.pct} % restants du cachet, soit **${money(f.rest, f.cur)}**${eqIn(f.rest)}, versés directement à l'Artiste.`,
+        `**${whenRest.charAt(0).toUpperCase() + whenRest.slice(1)}**: the remaining ${100 - f.pct}% of the fee, i.e. **${money(f.rest, f.cur)}**${eqIn(f.rest)}, paid directly to the Artist.`),
     ]);
+    par(T(`Le booking n'est confirmé qu'à réception du paiement dû à la signature. Sans ce paiement dans le délai, l'Agence peut considérer le contrat comme annulé par le Promoteur et libérer la date.`,
+      `The booking is confirmed only once the payment due at signature is received. Without this payment within the period, the Agency may consider the contract cancelled by the Promoter and release the date.`));
     par(T("Virement sur le compte de l'Artiste :", "Bank transfer to the Artist's account:"));
     B.push({ kv: [[T("Titulaire", "Account holder"), b.bank_holder || b.legal_name], [T("Banque", "Bank"), b.bank_name], [T("Agence", "Branch"), b.bank_branch], ["RIB", b.rib], ["IBAN", b.iban], ["BIC / SWIFT", b.bic]].filter((x, i) => x[1] || i === 0 || x[0] === "RIB") });
     if (is15) {
-      par(T(`**Part de l'Agence.** En plus du cachet, le Promoteur verse à l'Agence une part égale à 15 % du cachet, soit **${money(agAmt, agCur)}**, payée **en totalité à la signature** (dans les ${depDays} jours suivant la signature, avec l'avance), directement à la Société MineBeat, qui émet sa propre facture. Le booking n'est confirmé qu'à réception de l'avance et de la part de l'Agence. Cette part n'est pas remboursable, sauf dans les cas prévus à l'article suivant.`,
-        `**Agency share.** On top of the fee, the Promoter pays the Agency a share equal to 15% of the fee, i.e. **${money(agAmt, agCur)}**, paid **in full at signature** (within ${depDays} days of signature, with the deposit), directly to Société MineBeat, which issues its own invoice. The booking is confirmed only once the deposit and the Agency share are received. This share is not refundable, except in the cases set out in the next article.`));
+      par(T(`**Part de l'Agence.** La part de l'Agence (15 % du cachet, soit **${money(agAmt, agCur)}**) s'ajoute au cachet ; elle est payée en totalité à la signature, directement à la Société MineBeat, qui émet sa propre facture. Elle n'est pas remboursable, sauf dans les cas prévus à l'article suivant.`,
+        `**Agency share.** The Agency share (15% of the fee, i.e. **${money(agAmt, agCur)}**) comes on top of the fee; it is paid in full at signature, directly to Société MineBeat, which issues its own invoice. It is not refundable, except in the cases set out in the next article.`));
       par(T("Virement sur le compte de l'Agence :", "Bank transfer to the Agency's account:"));
       B.push({ kv: [[T("Titulaire", "Account holder"), "STE MINEBEAT"], [T("Banque", "Bank"), "STB"], ["RIB", "10508051106374678865"], ["IBAN", "TN5910508051106374678865"], ["BIC / SWIFT", "STBKTNTT"]] });
     }
