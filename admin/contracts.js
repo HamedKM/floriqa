@@ -254,7 +254,7 @@ async function mountDeal(box, b, reload) {
       <div class="row2" id="dlAgency"><label class="field"><span>Agency share paid by the promoter (15 %) 🔒</span><input type="text" name="agency_share" readonly class="dl-fixed" tabindex="-1"></label><label class="field"><span>Total paid by the promoter at signature 🔒</span><input type="text" name="sign_total" readonly class="dl-fixed" tabindex="-1"></label></div>
       <div class="row2">${inp("deposit_pct", "Deposit (%)", d.deposit_pct, "number", 'min="0" max="100"')}
         <label class="field"><span>Balance (%) 🔒</span><input type="text" name="balance_pct" value="${v(100 - (+d.deposit_pct || 0))}" readonly class="dl-fixed" tabindex="-1"></label></div>
-      <div class="row2">${inp("balance_days", "Second payment due … days before the event (0 = on the day)", d.balance_days ?? 0, "number", 'min="0"')}<div></div></div>
+      <div class="row2"><label class="field"><span>Deposit paid 🔒</span><input type="text" value="Same day, sent with the signed contract" readonly class="dl-fixed" tabindex="-1"></label>${inp("balance_days", "Balance paid … days before the event (0 = on the day)", d.balance_days ?? 0, "number", 'min="0"')}</div>
       <p class="muted dl-hint">The contract only enters into force when the promoter sends it back signed together with the proof of payment of everything due at signature. Deposit 100 % = no second payment.</p>
       ${inp("offer_extra", "Extras on top of the fee (optional)", d.offer_extra)}
       <p class="muted dl-hint" id="dlMoney"></p>
