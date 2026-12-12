@@ -244,8 +244,9 @@ async function mountDeal(box, b, reload) {
       <div class="row2">${inp("fee_amount", "Net fee", d.fee_amount, "text", 'inputmode="decimal"')}
         <label class="field"><span>Currency (automatic)</span><input type="text" name="fee_currency" value="${v(d.fee_currency)}" readonly class="dl-auto"></label></div>
       <p class="muted dl-hint" id="dlOffer"></p>
-      <div class="row2">${inp("deposit_pct", "Deposit (%)", d.deposit_pct, "number", 'min="0" max="100"')}${inp("deposit_days", "Deposit paid within (days of signature)", d.deposit_days, "number", 'min="1"')}</div>
-      ${inp("balance_method", "Balance paid", d.balance_method)}
+      <div class="row2">${inp("deposit_pct", "Deposit (%)", d.deposit_pct, "number", 'min="0" max="100"')}
+        <label class="field"><span>Balance (%) — automatic</span><input type="text" name="balance_pct" value="${v(100 - (+d.deposit_pct || 0))}" readonly class="dl-auto"></label></div>
+      <div class="row2">${inp("deposit_days", "Deposit paid within (days of signature)", d.deposit_days, "number", 'min="1"')}${inp("balance_days", "Second payment due … days before the event (0 = on the day)", d.balance_days ?? 0, "number", 'min="0"')}</div>
       ${inp("offer_extra", "Extras on top of the fee (optional)", d.offer_extra)}
       <p class="muted dl-hint" id="dlMoney"></p>
 
@@ -289,14 +290,18 @@ async function mountDeal(box, b, reload) {
   const read = () => {
     const fd = new FormData(form), g = (k) => String(fd.get(k) ?? "").trim(), n = (k) => g(k) === "" ? null : Number(g(k));
     const o = { ...d };
-    ["event", "capacity", "venue", "event_dates", "lineup", "city", "country", "perf_type", "fee_currency", "balance_method", "offer_extra", "meal_value", "hospitality", "billing_line", "rider", "extra", "visa_note", "lang"].forEach((k) => o[k] = g(k));
-    ["arrival_minutes", "deposit_pct", "deposit_days", "guests", "passes", "drink_tickets", "meals", "cancel_days", "visa_days"].forEach((k) => o[k] = n(k));
+    ["event", "capacity", "venue", "event_dates", "lineup", "city", "country", "perf_type", "fee_currency", "offer_extra", "meal_value", "hospitality", "billing_line", "rider", "extra", "visa_note", "lang"].forEach((k) => o[k] = g(k));
+    ["arrival_minutes", "deposit_pct", "deposit_days", "balance_days", "guests", "passes", "drink_tickets", "meals", "cancel_days", "visa_days"].forEach((k) => o[k] = n(k));
     o.fee_amount = g("fee_amount").replace(/\s/g, "").replace(",", ".");
     o.meal_buyout = o.meal_value;
     ["international", "visa_needed"].forEach((k) => o[k] = !!fd.get(k));
     // devise automatique : TND seulement si l'événement est en Tunisie et l'artiste réside en Tunisie, sinon €
     o.fee_currency = Floriqa.dealCurrency(codeOf(o.country) || b.country_code, home);
     o.show_eur = false; o.eur_rate = "";
+    // 2e tranche : X jours avant l'événement (0 = le jour même, avant la performance)
+    const bd = +o.balance_days || 0;
+    o.balance_method = bd ? `au plus tard ${bd} jour${bd > 1 ? "s" : ""} avant la date de la performance` : "le jour de la performance, avant le début de celle-ci";
+    o.balance_method_en = bd ? `no later than ${bd} day${bd > 1 ? "s" : ""} before the performance date` : "on the day of the performance, before it starts";
     o.transport = { by: g("transport_by"), details: g("transport_details") };
     o.accommodation = { by: g("accommodation_by"), details: g("accommodation_details") };
     o.travel = { by: g("travel_by"), travelers: Number(g("travelers") || 1), class: g("travel_class"), baggage: g("baggage") };
@@ -318,6 +323,7 @@ async function mountDeal(box, b, reload) {
     $("#dlDomestic", box).style.display = intl ? "none" : "";
     const c = read().deal.contract, f = FloriqaContract.feeParts(c);
     form.fee_currency.value = c.fee_currency;
+    form.balance_pct.value = Math.max(0, 100 - (+form.deposit_pct.value || 0));
     $("#dlMoney", box).textContent = f.amount ? `Deposit ${FloriqaContract.money(f.dep, f.cur)} · balance ${FloriqaContract.money(f.rest, f.cur)}` : "";
     $("#dlOffer", box).textContent = d.offer_amount && d.offer_currency !== c.fee_currency ? `The promoter offered ${FloriqaContract.money(d.offer_amount, d.offer_currency)}.` : "";
     paint();
