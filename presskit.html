@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Press kit – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797086393" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797086811" />
   <style>
     .pk-sec { margin-top: 1.5rem; padding: 1.2rem; }
     .pk-sec h2 { font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 1rem; }
@@ -31,8 +31,8 @@
 <body>
   <main class="page" id="content"><div class="glass soon">Loading…</div></main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797086393"></script>
-  <script src="assets/common.js?v=1797086393"></script>
+  <script src="assets/config.js?v=1797086811"></script>
+  <script src="assets/common.js?v=1797086811"></script>
   <script>
     const { esc, media, buildChrome, fmtSize, cfg } = Floriqa;
     buildChrome({});
@@ -43,12 +43,16 @@
     });
     const CAT = { photo: "High-res photos", presentation: "Presentations & riders", video: "Videos", audio: "Audio", admin: "Administrative documents", other: "Other files" };
     const el = document.getElementById("content");
-    const fail = () => { el.innerHTML = `<div class="glass soon">This private link is invalid or has expired. Please contact the Floriqa team.</div>`; };
+    const fail = () => location.replace("artists.html");
 
     (async () => {
       if (!/^[a-f0-9]{64}$/.test(key)) return fail();
-      const { data: pk } = await sb.from("floriqa_presskits").select("artist_id,message").maybeSingle();
-      if (!pk) return fail();
+      // un lien par booking : il ne marche que pendant le contrat ; ensuite -> page de booking de l'artiste
+      const { data: pk } = await sb.rpc("floriqa_pk_open", { p_token: key });
+      if (!pk || pk.state !== "active") {
+        const to = pk?.name ? `affair.html?artist=${encodeURIComponent(pk.name)}` : "artists.html";
+        location.replace(to); return;
+      }
       const { data: a } = await sb.from("floriqa_artists")
         .select("*, floriqa_tracks(title,audio_url,sort), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort)")
         .eq("id", pk.artist_id).maybeSingle();
@@ -87,6 +91,7 @@
           <h2>Terms of use · Conditions d'utilisation</h2>
           <div class="pk-legal-cols">
             <div lang="en">
+              <p class="muted" style="margin-bottom:.4rem">This link is personal to ${esc(pk.event ? "the event “" + pk.event + "”" : "your event")} and stops working once the event is over (${new Date(pk.ends + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}).</p>
               <p><b>This press kit may only be used by a promoter who has a valid booking contract with ${esc(a.name)}, signed through Floriqa.</b> Any use of this link or of its content without permission or without an active contract is forbidden and may lead to legal action by the artist and by Floriqa, the artist's booking agency.</p>
               <ul>
                 <li><b>Legal documents</b> must not be stored or kept. They may only be used to prepare the artist's performance.</li>
@@ -95,6 +100,7 @@
               </ul>
             </div>
             <div lang="fr">
+              <p class="muted" style="margin-bottom:.4rem">Ce lien est propre à ${esc(pk.event ? "l'événement « " + pk.event + " »" : "votre événement")} et cesse de fonctionner dès la fin de l'événement (${new Date(pk.ends + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}).</p>
               <p><b>Ce press kit ne peut être utilisé que par un promoteur ayant un contrat de booking valide avec ${esc(a.name)}, signé via Floriqa.</b> Toute utilisation de ce lien ou de son contenu sans autorisation ou sans contrat actif est interdite et peut donner lieu à des poursuites judiciaires de la part de l'artiste et de Floriqa, son agence de représentation.</p>
               <ul>
                 <li><b>Les documents juridiques</b> ne doivent pas être enregistrés ni conservés. Ils servent uniquement à préparer la performance de l'artiste.</li>

@@ -118,8 +118,7 @@ async function showBooking(id) {
   ];
   const { data: msgs } = await sb.from("floriqa_messages").select("*").eq("booking_id", id).order("created_at");
   const nego = canNegotiate(b.artist_id);
-  const pk = artist?.floriqa_presskits;
-  const pkLink = pk?.enabled ? `${SITE}presskit.html?k=${pk.token}` : null;
+  const pkLink = b.artist_id && artist?.floriqa_presskits?.enabled !== false ? true : null;
 
   $("#bkDetail").innerHTML = `
     <div class="toolbar"><h3 class="grow">${esc(b.artist_name)} · ${esc(b.event)}</h3><span class="badge ${SCLASS[b.status]}">${STATUS[b.status]}</span></div>
@@ -163,8 +162,12 @@ async function showBooking(id) {
   mountAlerts($("#alBox"), b);
   if ($("#dlBox")) mountDeal($("#dlBox"), b, async () => { await loadBookings(); showBooking(b.id); });
   const ta = $("#msgForm textarea");
-  if (nego && pkLink) $("#insertPk").onclick = () => {
-    ta.value = (ta.value ? ta.value + "\n\n" : "") + `Press kit ${b.artist_name}: ${pkLink}`; ta.focus();
+  if (nego && pkLink) $("#insertPk").onclick = async () => {
+    // un lien propre à ce booking : il expire tout seul à la fin de l'événement, ou si le booking est annulé
+    const { data, error } = await sb.rpc("floriqa_pk_link_for_booking", { p_booking: b.id });
+    if (error) return toast("Error: " + error.message, "err");
+    if (data.state === "no_date") toast("No event date found for this booking: the link won't open until a date is set.", "err");
+    ta.value = (ta.value ? ta.value + "\n\n" : "") + `Press kit ${b.artist_name} (valid for this event only): ${SITE}presskit.html?k=${data.token}`; ta.focus();
   };
   $$("#msgForm [data-send]").forEach((btn) => btn.onclick = async () => {
     const body = ta.value.trim();
@@ -416,7 +419,7 @@ function renderPresskitList() {
     <div class="list-item ${a.id === pkSel ? "sel" : ""}" data-id="${a.id}">
       <div style="display:flex;gap:.7rem;align-items:center">
         ${(a.card_url || a.photo_url) ? `<img class="thumb" src="${esc(media(a.card_url || a.photo_url))}" alt="">` : `<div class="thumb"></div>`}
-        <div><b>${esc(a.name)}</b><div class="muted">${(a.floriqa_presskit_files || []).length} file(s)${a.floriqa_presskits ? (a.floriqa_presskits.enabled === false ? " · link off" : " · link on") : " · no link yet"}</div></div></div>
+        <div><b>${esc(a.name)}</b><div class="muted">${(a.floriqa_presskit_files || []).length} file(s)${a.floriqa_presskits ? (a.floriqa_presskits.enabled === false ? " · off" : "") : " · not activated"}</div></div></div>
       ${pkReqs.filter((r) => r.artist_id === a.id && r.status === "pending_admin").length ? `<span class="badge in_progress">${pkReqs.filter((r) => r.artist_id === a.id && r.status === "pending_admin").length}</span>` : ""}</div>`).join("") || `<p class="muted">No artist.</p>`;
   $$("#pkList .list-item").forEach((el) => el.onclick = () => openPresskit(el.dataset.id));
 }
@@ -462,14 +465,12 @@ function openPresskit(id) {
   $("#pkDetail").innerHTML = `
     <div class="toolbar"><h3 class="grow">${esc(a.name)} — press kit</h3></div>
     ${reqHtml}
-    <h3 style="font-size:1rem">🔒 Private link for promoters</h3>
-    <p class="muted" style="margin:.3rem 0 .8rem">Secret page: only people with the link can open it.</p>
+    <h3 style="font-size:1rem">🔒 Promoters' links</h3>
+    <p class="muted" style="margin:.3rem 0 .8rem">Each promoter gets their own link, made from their booking (Bookings tab → “Insert press-kit link”). A link works only while the booking is valid and stops by itself the day after the event, at noon (Tunis time) — it follows date changes, and stops at once if the booking is cancelled. An expired link sends the visitor to the artist's booking form.</p>
     ${pk ? `
-      <div class="toolbar"><input type="text" readonly value="${esc(pkLink)}" id="pkLink" class="grow" style="max-width:520px">
-        <button class="btn small" id="pkCopy">Copy</button><a class="btn small" target="_blank" href="${esc(pkLink)}">Open ↗</a></div>
-      <div class="toolbar"><span class="badge ${pk.enabled ? "accepted" : "declined"}">${pk.enabled ? "Active" : "Disabled"}</span>
-        <button class="btn small" id="pkToggle">${pk.enabled ? "Disable link" : "Enable link"}</button>
-        <button class="btn small danger" id="pkRegen">New link (old one stops working)</button></div>
+      <div id="pkLinks" style="margin-bottom:.8rem"><p class="muted">Loading links…</p></div>
+      <div class="toolbar"><span class="badge ${pk.enabled ? "accepted" : "declined"}">${pk.enabled ? "Press kit on" : "Press kit off"}</span>
+        <button class="btn small" id="pkToggle">${pk.enabled ? "Turn off all links" : "Turn links back on"}</button></div>
       <label class="field"><span>Message at the top of the private page (optional — the terms of use are always shown automatically)</span><textarea id="pkMsg" style="min-height:60px">${esc(pk.message || "")}</textarea></label>
       <button class="btn small" id="pkMsgSave">Save message</button>
       <h4 style="margin:1.2rem 0 .6rem">Private files</h4>
@@ -496,23 +497,41 @@ function openPresskit(id) {
           ${fo.id ? `<label class="pk-drop" data-drop="${fo.id}">Drop photos and videos here, or <u>choose files</u><input type="file" multiple hidden accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.key,.zip"></label>` : ""}
         </details>`; }).join("") || `<p class="muted">No private files yet. Create a folder, then drop photos and videos into it.</p>`}</div>
       <div class="progress hidden" id="pkProg"><i></i></div>`
-    : `<button class="btn primary" id="pkCreate">Create private link</button>`}
+    : `<button class="btn primary" id="pkCreate">Activate the press kit</button>`}
   `;
   wirePkRequests();
   const newToken = () => crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
   if (!pk) {
     $("#pkCreate").onclick = async () => {
       const { error } = await sb.from("floriqa_presskits").insert({ artist_id: a.id, token: newToken() });
-      toast(error ? "Error: " + error.message : "Private link created.", error ? "err" : "ok"); pkRefresh();
+      toast(error ? "Error: " + error.message : "Press kit activated.", error ? "err" : "ok"); pkRefresh();
     };
     return;
   }
-  $("#pkCopy").onclick = async () => { await navigator.clipboard.writeText(pkLink).catch(() => $("#pkLink").select()); toast("Link copied."); };
   $("#pkToggle").onclick = async () => { await sb.from("floriqa_presskits").update({ enabled: !pk.enabled, updated_at: new Date().toISOString() }).eq("artist_id", a.id); pkRefresh(); };
-  $("#pkRegen").onclick = async () => {
-    if (!confirm("Create a new link? The old link will stop working for everyone.")) return;
-    await sb.from("floriqa_presskits").update({ token: newToken(), updated_at: new Date().toISOString() }).eq("artist_id", a.id); toast("New link created."); pkRefresh();
-  };
+  (async () => {
+    const box = $("#pkLinks"); if (!box) return;
+    const { data, error } = await sb.rpc("floriqa_pk_links_of", { p_artist: a.id });
+    if (error) { box.innerHTML = `<p class="muted">Error: ${esc(error.message)}</p>`; return; }
+    const ST = { active: ["accepted", "Active"], ended: ["archived", "Event over"], cancelled: ["declined", "Booking cancelled"], revoked: ["declined", "Revoked"], disabled: ["declined", "Press kit off"], no_date: ["new", "No event date"] };
+    const day = (d) => d ? new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
+    box.innerHTML = (data || []).map((l) => { const st = ST[l.info.state] || ["", l.info.state]; const url = `${SITE}presskit.html?k=${l.token}`; return `
+      <div class="file-row" data-lid="${l.id}" style="align-items:center">
+        <div class="grow"><b>${esc(l.organization || l.promoter || "Promoter")}</b> <span class="muted">· ${esc(l.event || "")} · event ends ${day(l.info.ends)}</span></div>
+        <span class="badge ${st[0]}">${st[1]}</span>
+        <div class="actions">${l.info.state === "active" ? `<button class="btn small" data-lcopy="${esc(url)}">Copy</button><a class="btn small" target="_blank" href="${esc(url)}">Open ↗</a><button class="btn small danger" data-lrev>Revoke</button>` : ""}
+          ${l.info.state === "revoked" ? `<button class="btn small" data-lnew="${l.booking_id}">New link</button>` : ""}</div></div>`; }).join("") || `<p class="muted">No link yet. Create one from a booking.</p>`;
+    $$("[data-lcopy]", box).forEach((b) => b.onclick = () => Floriqa.copyText(b.dataset.lcopy));
+    $$("[data-lrev]", box).forEach((b) => b.onclick = async () => {
+      if (!confirm("Revoke this link? The promoter won't be able to open the press kit anymore.")) return;
+      const { error } = await sb.from("floriqa_presskit_links").update({ revoked_at: new Date().toISOString() }).eq("id", b.closest("[data-lid]").dataset.lid);
+      if (error) return toast("Error: " + error.message, "err"); toast("Link revoked."); pkRefresh();
+    });
+    $$("[data-lnew]", box).forEach((b) => b.onclick = async () => {
+      const { error } = await sb.rpc("floriqa_pk_link_for_booking", { p_booking: b.dataset.lnew, p_renew: true });
+      if (error) return toast("Error: " + error.message, "err"); toast("New link created — the old one no longer works."); pkRefresh();
+    });
+  })();
   $("#pkMsgSave").onclick = async () => { await sb.from("floriqa_presskits").update({ message: $("#pkMsg").value.trim() || null }).eq("artist_id", a.id); toast("Message saved."); };
   // ----- fichiers privés : dossiers, envoi groupé -----
   if (pk) {

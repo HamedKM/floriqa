@@ -139,6 +139,8 @@ async function openBooking(id) {
         <dt>Hospitality</dt><dd>${yn(b.hospitality, b.hospitality_details)}</dd>
       </dl></details>
     <div id="rmView"></div>
+    ${["negotiating", "confirmed"].includes(b.status) ? `<div class="pg-note" style="margin-top:1rem"><b>Press kit link for this promoter</b> — personal to this booking, it stops working by itself once the event is over, or if the booking is cancelled.
+      <div style="margin-top:.5rem"><button class="btn small" type="button" id="pkGet">Copy the press kit link</button></div></div>` : ""}
     <hr class="sep">
     ${(msgs || []).map((m) => `
       <div class="comment ${m.author_kind === "artist" ? "note-me" : m.author_kind === "manager" ? "note-mgr" : m.author_kind === "note" ? "note-int" : ""}">
@@ -150,6 +152,13 @@ async function openBooking(id) {
       <button class="btn primary" type="submit">Send to my Floriqa Agent</button>
     </form>`;
   if (b.status === "confirmed" || b.status === "completed") showRoadmap(b);
+  if ($("#pkGet")) $("#pkGet").onclick = async () => {
+    const { data, error } = await sb.rpc("floriqa_pk_link_for_booking", { p_booking: b.id });
+    if (error) return toast("Error: " + error.message, "err");
+    if (data.state === "disabled") return toast("The press kit is turned off by Floriqa for now.", "err");
+    if (data.state === "no_date") toast("No event date found yet: the link will open once the date is set.", "err");
+    Floriqa.copyText(`${location.origin}${location.pathname.replace(/panel\/.*$/, "")}presskit.html?k=${data.token}`);
+  };
   $("#noteForm").onsubmit = async (e) => {
     e.preventDefault();
     const body = e.target.body.value.trim(); if (!body) return;
