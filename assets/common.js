@@ -515,8 +515,8 @@ window.Floriqa.previewList = (items, index, getUrls) => {
     const dl = w.querySelector(".pv-dl"); dl.hidden = !u?.download; if (u?.download) dl.href = u.download;
     if (!u?.url) { body.innerHTML = `<p>Could not open this file.</p>`; return; }
     const k = kindOf(it.name);
-    body.innerHTML = k === "img" ? `<img src="${esc(u.url)}" alt="">` : k === "video" ? `<video src="${esc(u.url)}" controls autoplay playsinline></video>`
-      : k === "audio" ? `<audio src="${esc(u.url)}" controls autoplay></audio>` : k === "pdf" ? `<iframe src="${esc(u.url)}"></iframe>`
+    body.innerHTML = k === "img" ? `<img src="${esc(u.url)}" alt="">` : k === "video" ? `<video src="${esc(u.url)}" controls playsinline preload="metadata"></video>`
+      : k === "audio" ? `<audio src="${esc(u.url)}" controls preload="metadata"></audio>` : k === "pdf" ? `<iframe src="${esc(u.url)}"></iframe>`
       : `<p>No preview for this file.<br><a class="btn" href="${esc(u.download || u.url)}">⤓ Download</a></p>`;
   };
   const go = (d) => { if (!many) return; i = (i + d + items.length) % items.length; show(); };
