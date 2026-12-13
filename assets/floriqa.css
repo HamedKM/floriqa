@@ -160,11 +160,12 @@ body.app .mobile-menu { background: rgba(0,0,0,.35); }
 .badge.archived { background: rgba(255,255,255,.14); color: #ddd; }
 .list-item { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .8rem 1rem; border-radius: 10px; background: rgba(255,255,255,.05); margin-bottom: .5rem; cursor: pointer; border: 1px solid transparent; }
 .list-item:hover, .list-item.sel { border-color: rgba(255,255,255,.25); }
-.list-item.pk-li { display: block; }
-.pk-li-top { display: flex; justify-content: space-between; align-items: center; gap: .6rem; }
+.list-item.pk-li, #bkList .list-item.pk-li { display: block; padding: 1rem 1.25rem; }
+.pk-li-sub { opacity: .85; }
+.pk-li-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .pk-li-top b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pk-li .badge { white-space: nowrap; flex: none; }
-.pk-li-sub { display: flex; justify-content: space-between; gap: .6rem; font-size: .85rem; margin-top: .25rem; }
+.pk-li-sub { display: flex; justify-content: space-between; gap: 1rem; font-size: .85rem; margin-top: .45rem; }
 .pk-li-sub span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pk-li-sub span:last-child { flex: none; }
 .kv { display: grid; grid-template-columns: 170px 1fr; gap: .45rem 1rem; font-size: .92rem; }
