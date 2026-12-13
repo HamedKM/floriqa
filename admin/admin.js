@@ -569,8 +569,8 @@ function openPresskit(id) {
       if ($("[data-pkok]", d)) { $("[data-pkok]", d).onclick = () => decide(true); $("[data-pkno]", d).onclick = () => decide(false); }
     });
   };
-  const myReqs = pkReqs.filter((r) => r.artist_id === id).slice(0, 8);
-  const reqHtml = `<h3 style="font-size:1rem;margin-bottom:.5rem">Change requests from the artist</h3>
+  const myReqs = pkReqs.filter((r) => r.artist_id === id && ["pending_admin", "awaiting_artists"].includes(r.status));
+  const reqHtml = !myReqs.length ? "" : `<h3 style="font-size:1rem;margin-bottom:.5rem">Change request waiting</h3>
     ${myReqs.map((r) => `<details class="pk-folder" ${r.status === "pending_admin" ? "open" : ""} data-pkr="${r.id}">
       <summary><span class="grow"><b>${r.add_files.length ? `+${r.add_files.length} file(s)` : ""}${r.add_files.length && r.removed.length ? " · " : ""}${r.removed.length ? `−${r.removed.length} file(s)` : ""}</b>
         <span class="muted">· ${fmtDate(r.created_at)} · ${esc(r.requested_email || "")}</span></span><span class="badge ${RCLASS[r.status]}">${RSTATUS[r.status]}</span></summary>
@@ -581,7 +581,7 @@ function openPresskit(id) {
       ${r.removed.length ? `<div class="muted" style="font-size:.85rem">To remove:</div><div class="pk-grid">${r.removed.map((x) => `<div class="pk-tile" style="outline:2px solid #e57373"><div class="pk-prev">${x.category === "photo" ? `<img loading="lazy" data-sign="${esc(x.storage_path)}" alt="">` : `<span>📄</span>`}</div><div class="pk-name">${esc(x.name)}</div></div>`).join("")}</div>` : ""}
       ${r.status === "pending_admin" ? `<div class="toolbar" style="margin:0"><input type="text" data-pknote placeholder="Note to the artist (optional)" class="grow" style="max-width:340px"><button class="btn primary small" data-pkok>Approve</button><button class="btn danger small" data-pkno>Reject</button></div>`
         : r.admin_note ? `<p class="muted">Note: ${esc(r.admin_note)}</p>` : ""}
-    </details>`).join("") || `<p class="muted">No request from this artist.</p>`}
+    </details>`).join("")}
     <hr class="sep">`;
   $("#pkDetail").innerHTML = `
     <div class="toolbar"><h3 class="grow">${esc(a.name)} — press kit</h3></div>
@@ -843,16 +843,17 @@ $("#rqFilter").onchange = renderRequests;
 function openPage(id, reqId) {
   pgSel = id; renderRequests();
   const a = artists.find((x) => x.id === id); if (!a) return;
-  const reqs = requests.filter((r) => r.artist_id === id);
+  // seulement les demandes en attente (pas l'historique)
+  const reqs = requests.filter((r) => r.artist_id === id && (["pending_admin", "awaiting_artists"].includes(r.status) || r.id === reqId));
   const summary = (r) => Object.keys(r.proposed || {}).filter((k) => k !== "card_url" && k !== "name").map((k) => FIELDS.find((f) => f[0] === k)?.[1] || k).join(" · ");
   $("#pgDetail").innerHTML = `
     <div class="toolbar"><h3 class="grow">${esc(a.name)} — page</h3><a class="btn small" target="_blank" href="../artist.html?a=${esc(a.slug)}">View public page ↗</a></div>
-    <h4 style="margin:.4rem 0 .5rem">Change requests</h4>
-    <div>${reqs.slice(0, 8).map((r) => `<div class="pg-req-row ${r.id === reqId ? "sel" : ""}" data-rid="${r.id}">
+    ${reqs.length ? `<h4 style="margin:.4rem 0 .5rem">Change request waiting</h4>
+    <div>${reqs.map((r) => `<div class="pg-req-row ${r.id === reqId ? "sel" : ""}" data-rid="${r.id}">
         <span class="grow"><b>${esc(summary(r)) || "—"}</b> <span class="muted">· ${fmtDate(r.created_at)} · ${esc(r.requested_email || "")}</span></span>
-        <span class="badge ${RCLASS[r.status]}">${RSTATUS[r.status]}</span></div>`).join("") || `<p class="muted">No request from this artist.</p>`}</div>
+        <span class="badge ${RCLASS[r.status]}">${RSTATUS[r.status]}</span></div>`).join("")}</div>
     <div id="rqDetail" style="margin-top:.8rem"></div>
-    <hr class="sep">
+    <hr class="sep">` : ""}
     <h4 style="margin-bottom:.3rem">Edit the page yourself</h4>
     <p class="muted" style="margin-bottom:.8rem">Same page as on floriqa.xyz. Your changes go live when you press <b>Publish</b>. The square photo of the artists list is set in the Artists tab.</p>
     <div class="pg-stage"><div id="pgAdminEditor"></div></div>`;
