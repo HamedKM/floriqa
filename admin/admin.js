@@ -638,6 +638,25 @@ function openPresskit(id) {
   if (pk) mountPkStudio(a, pkFolders, pkFiles, pkRefresh);
 }
 // ----- outils fichiers du press kit -----
+// dossier du press kit pour un fichier importé (nom du fichier + dossier de l'ordinateur + format de la vidéo)
+const pkVertical = (file) => new Promise((res) => {
+  const v = document.createElement("video"); v.preload = "metadata"; const done = (x) => { URL.revokeObjectURL(v.src); res(x); };
+  v.onloadedmetadata = () => done(v.videoHeight > v.videoWidth); v.onerror = () => done(null); setTimeout(() => done(null), 8000); v.src = URL.createObjectURL(file);
+});
+async function pkGuessFolder(f, folders) {
+  const path = (f.webkitRelativePath || f.name).toLowerCase(), name = f.name.toLowerCase(), cat = catOf(f);
+  const has = (n) => folders.find((x) => x.name.toLowerCase() === n.toLowerCase())?.name || n;
+  if (/legal|juridi|contra[ct]|\bcin\b|passport|passeport|identit|registre|ministry|minist[eè]re/.test(path)) return has("Legal documents");
+  if (cat === "video" || /\.(mp4|mov|m4v|webm)$/.test(name)) {
+    if (/reel|story|stories|vertical|9[ ._:x-]?16|tiktok|short/.test(name)) return has("Videos 9:16");
+    if (/16[ ._:x-]?9|horizontal|landscape|youtube/.test(name)) return has("Videos 16:9");
+    return has((await pkVertical(f)) ? "Videos 9:16" : "Videos 16:9");
+  }
+  if (cat === "audio") return has(/\bset\b|mix|live|recorded|boiler|podcast/.test(path) ? "Recorded sets" : "Music");
+  if (cat === "photo") return has(/edit|design|graphi|cutout|d[ée]tour|transparent|logo|png/.test(path.replace(/\.png$/, "")) ? "Photos for designers" : "Communication photos");
+  if (/press ?kit|bio|presentation|pr[ée]sentation|epk|rider/.test(path) || /\.(pdf|pptx?|key|docx?)$/.test(name)) return has("Presentation & biography");
+  return has("Other documents");
+}
 const isImg = (x) => x.category === "photo" || /\.(jpe?g|png|webp|heic|gif)$/i.test(x.name);
 const isVid = (x) => x.category === "video" || /\.(mp4|mov|m4v|webm)$/i.test(x.name);
 const catOf = (f) => f.type.startsWith("image/") ? "photo" : f.type.startsWith("video/") ? "video" : f.type.startsWith("audio/") ? "audio"
@@ -1096,13 +1115,26 @@ function mountPkStudio(a, folders, files, refresh) {
       if (error) return toast("Error: " + error.message, "err"); toast("Folder created."); refresh();
     };
     if ($("[data-dir]", box)) $("[data-dir]", box).onchange = async (e) => {
-      const fl = [...e.target.files].filter((f) => !f.name.startsWith(".")); e.target.value = ""; if (!fl.length) return;
-      // un dossier Floriqa par dossier de l'ordinateur (les sous-dossiers deviennent « Dossier / Sous-dossier »)
-      const groups = {}; fl.forEach((f) => { const parts = (f.webkitRelativePath || f.name).split("/"); parts.pop(); (groups[parts.join(" / ") || "Upload"] ||= []).push(f); });
+      const fl = [...e.target.files].filter((f) => !f.name.startsWith(".") && f.size > 0); e.target.value = ""; if (!fl.length) return;
+      // chaque fichier est rangé dans le bon dossier du press kit (photos, vidéos 9:16 / 16:9, musique, sets, documents…)
+      toast("Sorting the files…");
+      const plan = await Promise.all(fl.map(async (f) => ({ f, to: await pkGuessFolder(f, folders) })));
+      const big = plan.filter((x) => x.f.size > MAX), ok = plan.filter((x) => x.f.size <= MAX);
+      const by = {}; ok.forEach((x) => (by[x.to] ||= []).push(x.f));
+      const w = document.createElement("div"); w.className = "confirm-overlay"; w.style.alignItems = "flex-start"; w.style.overflow = "auto";
+      w.innerHTML = `<div class="card confirm-box" style="width:min(620px,100%);margin:2rem auto"><h3>Import into ${esc(a.name)}'s press kit</h3>
+        <p class="muted" style="margin:.4rem 0 .8rem">Each file goes to the folder below (sorted by its name, its folder on your computer and, for videos, its format).</p>
+        ${Object.entries(by).map(([to, g]) => `<div class="pp-perf"><b>${Floriqa.pkFolderIcon(to)} ${esc(to)}</b> <span class="muted">· ${g.length} file${g.length > 1 ? "s" : ""}, ${fmtSize(g.reduce((t, f) => t + f.size, 0))}</span>
+          <div class="muted" style="font-size:.8rem;margin:.2rem 0 .5rem">${g.map((f) => esc(f.name)).join(", ")}</div></div>`).join("")}
+        ${big.length ? `<p style="color:#b5651d;margin-top:.6rem"><b>Not imported — larger than 50 MB (${big.length}):</b> ${big.map((x) => esc(x.f.name)).join(", ")}</p>` : ""}
+        <div class="toolbar" style="justify-content:flex-end;margin-top:1rem"><button class="btn" data-no>Cancel</button><button class="btn primary" data-yes ${ok.length ? "" : "disabled"}>Import ${ok.length} file${ok.length > 1 ? "s" : ""}</button></div></div>`;
+      document.body.appendChild(w);
+      const go = await new Promise((r) => { $("[data-no]", w).onclick = () => r(false); $("[data-yes]", w).onclick = () => r(true); });
+      w.remove(); if (!go) return;
       let sort = folders.at(-1)?.sort || 0;
-      for (const [name, g] of Object.entries(groups)) {
+      for (const [name, g] of Object.entries(by)) {
         let f = folders.find((x) => x.name.toLowerCase() === name.toLowerCase());
-        if (!f) { const { data, error } = await sb.from("floriqa_presskit_folders").insert({ artist_id: a.id, name: name.slice(0, 120), sort: ++sort }).select().single(); if (error) { toast("Error: " + error.message, "err"); continue; } f = data; }
+        if (!f) { const { data, error } = await sb.from("floriqa_presskit_folders").insert({ artist_id: a.id, name: name.slice(0, 120), sort: ++sort }).select().single(); if (error) { toast("Error: " + error.message, "err"); continue; } f = data; folders.push(f); }
         await uploadPk(a, g, f.id);
       }
       refresh();
