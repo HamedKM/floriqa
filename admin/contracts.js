@@ -231,7 +231,7 @@ async function mountDeal(box, b, reload) {
       <select data-p="type">${TYPES.map((t) => `<option ${(p.type || asked[i]?.type || TYPES[0]) === t ? "selected" : ""}>${v(t)}</option>`).join("")}</select></label>`;
   const perfRow = (p = {}, i = 0) => `<div class="ct-perf dl-perf dl-perf-fixed ${TYPES.length > 1 ? "dl-perf-typed" : ""} ${pOff.includes(i) ? "dl-perf-off" : ""} ${bOff.includes(i) ? "dl-b2b-off" : ""}" data-i="${i}">
       <label class="field"><span>Date 🔒</span><input type="text" data-p="date" value="${v(p.date)}" readonly class="dl-fixed" tabindex="-1"></label>
-      <label class="field"><span>Set time 🔒</span><input type="text" data-p="time" value="${v(p.time)}" readonly class="dl-fixed" tabindex="-1"></label>
+      <label class="field"><span>Set time</span><input type="text" data-p="time" value="${v(p.time)}" placeholder="e.g. 1:00 AM – 3:00 AM"></label>
       <label class="field"><span>Duration 🔒</span><input type="text" data-p="duration" value="${v(p.duration)}" readonly class="dl-fixed" tabindex="-1"></label>
       <label class="field"><span>B2B with 🔒</span><input type="text" data-p="b2b" value="${v(p.b2b)}" readonly class="dl-fixed" tabindex="-1"></label>${typeSel(p, i)}</div>`;
   const tr = d.travel || {};
@@ -495,27 +495,29 @@ async function mountDeal(box, b, reload) {
           else { replyRemove(re); toast("B2B kept."); }
           sync(r); form.dispatchEvent(new Event("change", { bubbles: true })); }; }
       sync(r);
-      // ↻ sur l'horaire et la durée : 1er clic = on peut écrire une contre-proposition ; 2e clic (valeur changée) = phrase dans la réponse
-      [["time", "Set time"], ["duration", "Duration"]].forEach(([k]) => {
-        const inp = r.querySelector(`[data-p="${k}"]`), span = inp?.closest(".field")?.querySelector(":scope > span"); if (!span) return;
-        const orig = asked[+r.dataset.i]?.[k] ?? inp.value; inp.dataset.orig = orig;
-        const unlock = () => { inp.readOnly = false; inp.tabIndex = 0; inp.classList.remove("dl-fixed"); inp.classList.add("dl-counter"); };
-        if (inp.value.trim() !== orig) unlock();
-        const rb = mkBtn("↻", k === "time" ? "Renegotiate the set time: type the time you propose, then press here again to add it to your reply" : "Renegotiate the duration: type the duration you propose, then press here again to add it to your reply");
-        span.appendChild(rb);
-        rb.onclick = (e) => { e.preventDefault(); e.stopPropagation();
-          if (inp.readOnly) { unlock(); inp.focus(); inp.select(); return toast(`Type the ${k === "time" ? "set time" : "duration"} you propose, then press ↻ again.`); }
-          const now = inp.value.trim();
-          if (!now || now === orig) { inp.focus(); return toast(`The ${k === "time" ? "set time" : "duration"} is still the promoter's: change it first.`, "err"); }
-          const dt = val(r, "date"), ot = asked[+r.dataset.i]?.time || val(r, "time");
-          const key = k === "time" ? (askLang() ? `Regarding the set time of the performance on ${dt} (${orig})` : `Concernant l'horaire de la performance du ${dt} (${orig})`)
-            : (askLang() ? `Regarding the duration of the performance on ${dt} (${ot})` : `Concernant la durée de la performance du ${dt} (${ot})`);
-          const t = k === "time"
-            ? (askLang() ? `${key}:\nThis time slot is not ideal for the artist. We would rather suggest ${now}. Would that work for you?` : `${key} :\nCe créneau n'est pas idéal pour l'artiste. Nous vous proposons plutôt ${now}. Est-ce possible de votre côté ?`)
-            : (askLang() ? `${key}:\nWe would rather suggest a ${now} set instead of ${orig}. Would that work for you?` : `${key} :\nNous vous proposons plutôt un set de ${now} au lieu de ${orig}. Est-ce possible de votre côté ?`);
-          if (replyInsert(t, { replace: new RegExp("^" + reEsc(key)) })) toast("Counter-proposal added to your reply."); else toast("Open the conversation first.", "err");
-          form.dispatchEvent(new Event("change", { bubbles: true })); };
-      });
+      // horaire modifiable (contre-proposition) ; la durée, verrouillée, se calcule à partir de l'horaire ; ↻ = phrase dans la réponse
+      {
+        const inp = r.querySelector('[data-p="time"]'), du = r.querySelector('[data-p="duration"]'), span = inp?.closest(".field")?.querySelector(":scope > span");
+        if (inp && span) {
+          const i0 = +r.dataset.i, orig = asked[i0]?.time ?? inp.value, origDur = asked[i0]?.duration ?? du?.value ?? "";
+          inp.dataset.orig = orig; if (du) du.dataset.orig = origDur;
+          const mins = (t) => { const m = String(t).trim().match(/^(\d{1,2})(?::(\d{2}))?\s*([AaPp][Mm])?$/); if (!m) return null; let h = +m[1] % (m[3] ? 12 : 24); if (m[3] && /p/i.test(m[3])) h += 12; return h * 60 + (+m[2] || 0); };
+          const durOf = (t) => { const [a1, b1] = String(t).split(/\s*[–—-]\s*/); const x = mins(a1 || ""), y = mins(b1 || ""); if (x == null || y == null) return null; let d = y - x; if (d <= 0) d += 1440; return `${Math.floor(d / 60)} h${d % 60 ? " " + String(d % 60).padStart(2, "0") : ""}`; };
+          const mark = () => { const ch = inp.value.trim() !== orig; inp.classList.toggle("dl-counter", ch); if (du) { const d = ch ? durOf(inp.value) : null; du.value = ch ? (d || origDur) : origDur; } };
+          inp.addEventListener("input", mark); mark();
+          const rb = mkBtn("↻", "Renegotiate the set time: type the time you propose, then press here to add it to your reply (the duration follows)");
+          span.appendChild(rb);
+          rb.onclick = (e) => { e.preventDefault(); e.stopPropagation();
+            const now = inp.value.trim();
+            if (!now || now === orig) { inp.focus(); inp.select(); return toast("Type the set time you propose first, then press ↻.", "err"); }
+            const dt = val(r, "date"), nd = du?.value && du.value !== origDur ? ` (${du.value})` : "";
+            const key = askLang() ? `Regarding the set time of the performance on ${dt} (${orig})` : `Concernant l'horaire de la performance du ${dt} (${orig})`;
+            const t = askLang() ? `${key}:\nThis time slot is not ideal for the artist. We would rather suggest ${now}${nd}. Would that work for you?`
+              : `${key} :\nCe créneau n'est pas idéal pour l'artiste. Nous vous proposons plutôt ${now}${nd}. Est-ce possible de votre côté ?`;
+            if (replyInsert(t, { replace: new RegExp("^" + reEsc(key)) })) toast("Counter-proposal added to your reply."); else toast("Open the conversation first.", "err");
+            form.dispatchEvent(new Event("change", { bubbles: true })); };
+        }
+      }
     });
   }
   refreshReneg(); form.addEventListener("change", () => setTimeout(refreshReneg));
