@@ -322,6 +322,11 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       ...(() => {
         const mBud = d.meal_mode === "budget", nm = d.meals ?? 1, det = d.hospitality ? T(` Précisions : ${d.hospitality}`, ` Details: ${d.hospitality}`) : "";
         const mealsFr = nm > 1 ? `${nTxt(nm)} repas chauds` : "un repas chaud", mealsEn = nm > 1 ? `${nTxt(nm)} hot meals` : "one hot meal";
+        if (d.meal_mode === "artist") return [
+          T(`Le Promoteur fournit ${nTxt(d.drink_tickets ?? 10)} tickets de boissons dès l'arrivée de l'Artiste.${det}`, `The Promoter provides ${nTxt(d.drink_tickets ?? 10)} drink tickets from the Artist's arrival.${det}`),
+          T("Comme convenu entre les parties, les repas de l'Artiste sont à sa charge ; le Promoteur ne fournit pas de repas.", "As agreed between the parties, the Artist's meals are at the Artist's own expense; the Promoter does not provide meals."),
+          T("Cette clause relève uniquement du Promoteur, et non de la direction de l'établissement. L'Artiste est libre d'utiliser ou de distribuer les tickets.", "This clause is the sole responsibility of the Promoter, not of the venue management. The Artist may use or give away the tickets freely."),
+        ];
         if (mBud && tot.mealB) return [
           T(`Le Promoteur fournit ${nTxt(d.drink_tickets ?? 10)} tickets de boissons dès l'arrivée de l'Artiste.${det}`, `The Promoter provides ${nTxt(d.drink_tickets ?? 10)} drink tickets from the Artist's arrival.${det}`),
           T(`Comme convenu entre les parties, le Promoteur ne fournit pas de repas : à la place, il verse à l'Artiste un **budget repas** de ${money(num(d.meal_value), f.cur)} par repas pour ${mealsFr.replace(" chauds", "").replace(" chaud", "")}, soit **${money(tot.mealB, f.cur)}**, inclus dans les paiements (voir l'échéancier de paiement). L'Artiste est libre de se restaurer où il le souhaite.`,
