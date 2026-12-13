@@ -142,9 +142,7 @@ async function openBooking(id) {
         <dt>Line-up</dt><dd>${esc(b.lineup || "—")}</dd>
         <dt>City / Country</dt><dd>${esc(b.city)}, ${esc(b.country)}</dd>
         <dt>Social</dt><dd>${b.social_link ? `<a target="_blank" rel="noopener" href="${esc(/^https?:/.test(b.social_link) ? b.social_link : "https://" + b.social_link)}">${esc(b.social_link)}</a>` : "—"}</dd>
-        <dt>B2B</dt><dd>${esc(b.b2b || "No")}</dd>
-        <dt>Duration</dt><dd>${esc(b.duration || "—")}${/^[0-9.,]+$/.test(b.duration || "") ? " h" : ""}</dd>
-        <dt>Time</dt><dd>${esc(b.perf_time || "—")}</dd>
+        <dt>Performance(s)</dt><dd>${Floriqa.perfsHtml(b)}</dd>
         <dt>Net fee</dt><dd><b>${esc(b.fee)}${/^[0-9.,\s]+$/.test(b.fee || "") ? " €" : ""}</b></dd>
         <dt>Transport</dt><dd>${yn(b.transport, b.transport_details)}</dd>
         <dt>Accommodation</dt><dd>${yn(b.accommodation, b.accommodation_details)}</dd>

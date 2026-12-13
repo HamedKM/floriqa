@@ -596,3 +596,8 @@ body.app.light .rp-card { background: #fff; border-color: rgba(26,31,41,.13); bo
 .rp-txt { flex: 1; min-width: 0; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .rp-x { border: 0; background: none; color: inherit; opacity: .45; font-size: 1.1rem; line-height: 1; cursor: pointer; padding: 0 .2rem; }
 .rp-x:hover { opacity: 1; }
+/* ---------- détails d'une demande : une carte par performance ---------- */
+.pf-list { display: flex; flex-direction: column; gap: .5rem; }
+.pf { padding: .55rem .75rem; border-radius: 10px; background: rgba(127,127,127,.09); border-left: 3px solid rgba(201,182,255,.85); line-height: 1.45; }
+.pf-h { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; opacity: .6; margin-bottom: .1rem; }
+.pf .muted { font-size: .88rem; }

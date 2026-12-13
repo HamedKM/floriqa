@@ -566,13 +566,7 @@ async function mountDeal(box, b, reload) {
 }
 
 // ---------- booking -> données du contrat ----------
-function parsePerformances(b) {
-  const split = (v) => String(v || "").split(/;\s*/).filter(Boolean);
-  const times = split(b.perf_time), durs = split(b.duration), b2bs = split(b.b2b);
-  if (times.length <= 1) return [{ date: b.dates || "", time: b.perf_time || "", duration: b.duration || "", b2b: b.b2b || "" }];
-  const pick = (list, day) => (list.find((x) => x.startsWith(day + ":")) || "").slice(day.length + 1).trim();
-  return times.map((t) => { const i = t.indexOf(": "); const day = i > 0 ? t.slice(0, i) : ""; return { date: day, time: i > 0 ? t.slice(i + 2) : t, duration: pick(durs, day), b2b: pick(b2bs, day) }; });
-}
+function parsePerformances(b) { return Floriqa.parsePerformances(b); }
 async function prefill(b, a, bill) {
   bill = bill || {};
   const dest = b.country_code || codeOf(b.country), home = a?.residence_code || bill.residence_code || "TN";
