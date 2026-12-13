@@ -645,4 +645,4 @@ body.app:not(.light) .pt-opt:has(input:checked) { background: rgba(201,182,255,.
 body.app.light .dl-form .dl-block, body.app.light .dl-form .dl-block.filled { background: #fff !important; }
 body.app:not(.light) .dl-form .dl-block, body.app:not(.light) .dl-form .dl-block.filled { background: rgba(0,0,0,.35) !important; }
 .ag-seal { height: 150px; background: #fff !important; } .ag-seal img { max-height: 130px; }
-.ct-paper .ct-sigimg { justify-content: flex-end; padding-right: 1rem; }
+.ct-paper .ct-sigimg { justify-content: flex-start; padding-right: 0; gap: 0; }
