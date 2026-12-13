@@ -586,3 +586,13 @@ body.app.light .ss-pop { background: #fff; border-color: rgba(26,31,41,.14); }
 .ss-opt.cur::before { content: "✓ "; }
 .ss-none { padding: .5rem .6rem; opacity: .6; font-size: .9rem; }
 @media (max-width: 900px) { .bk-bar .ss { grid-column: auto; } }
+/* ---------- réponse au promoteur : paragraphes en cartes déplaçables ---------- */
+.rp-cards { display: flex; flex-direction: column; gap: .4rem; }
+.rp-hint { font-size: .78rem; }
+.rp-card { display: flex; align-items: flex-start; gap: .55rem; padding: .55rem .6rem; border-radius: 10px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); font-size: .88rem; cursor: grab; user-select: none; position: relative; transition: box-shadow .15s; }
+body.app.light .rp-card { background: #fff; border-color: rgba(26,31,41,.13); box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+.rp-card.drag { cursor: grabbing; z-index: 5; box-shadow: 0 10px 26px rgba(0,0,0,.18); border-color: rgba(201,182,255,.9); transition: none; }
+.rp-grip { opacity: .45; font-size: 1rem; line-height: 1.2; touch-action: none; cursor: grab; padding: 0 .1rem; }
+.rp-txt { flex: 1; min-width: 0; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.rp-x { border: 0; background: none; color: inherit; opacity: .45; font-size: 1.1rem; line-height: 1; cursor: pointer; padding: 0 .2rem; }
+.rp-x:hover { opacity: 1; }

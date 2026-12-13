@@ -418,14 +418,19 @@ async function mountDeal(box, b, reload) {
     const list = names.length > 1 ? names.slice(0, -1).join(", ") + (L ? " and " : " et ") + names[names.length - 1] : names[0];
     return L ? `The conditions offered for ${list} (not covered) are not favourable for a collaboration with the artist we represent. Could you please review ${names.length > 1 ? "these points" : "this point"}?`
       : `Les conditions proposées pour ${list} (non pris en charge) ne sont pas favorables à une collaboration avec l'artiste que nous représentons. Pourriez-vous revoir ${names.length > 1 ? "ces points" : "ce point"} ?`; };
+  const RENEG_RE = /^(Les conditions proposées pour|The conditions offered for) /; window.dealRenegRe = RENEG_RE;
   const num = (x) => +String(x ?? "").replace(/[^\d.,]/g, "").replace(",", ".") || 0;
   const mkBtn = (label, title) => { const x = document.createElement("button"); x.type = "button"; x.className = "dl-reneg"; x.textContent = label; x.title = title; return x; };
   Object.keys(RENEG).forEach((k) => {
     const el = form[k], span = el?.closest(".field")?.querySelector(":scope > span"); if (!span) return;
     const rb = mkBtn("↻ Renegotiate", "We don't accept this condition: adds a renegotiation sentence to your reply");
-    rb.onclick = (e) => { e.preventDefault(); e.stopPropagation(); const t = renegLine([k]);
+    rb.onclick = (e) => { e.preventDefault(); e.stopPropagation();
+      // une seule phrase de renégociation : on reprend les sujets déjà renégociés (s'ils sont encore sur « No ») + celui-ci
+      const prev = (window.replyBlocks?.() || []).filter((x) => RENEG_RE.test(x)).join(" ").toLowerCase();
+      const items = Object.keys(RENEG).filter((j) => j === k || (form[j]?.value === "no" && RENEG[j].some((n) => prev.includes(`${n.toLowerCase()}`))));
+      const t = renegLine(items);
       if ($("#msgForm textarea[name=body]")?.value.includes(t)) return toast("Already in your reply.");
-      if (replyInsert(t)) toast("Renegotiation added to your reply."); else toast("Open the conversation first.", "err"); };
+      if (replyInsert(t, { replace: RENEG_RE })) toast("Renegotiation added to your reply."); else toast("Open the conversation first.", "err"); };
     span.appendChild(rb); el._reneg = rb;
   });
   const refreshReneg = () => Object.keys(RENEG).forEach((k) => { const rb = form[k]?._reneg; if (rb) rb.hidden = form[k].value !== "no"; });
@@ -440,7 +445,7 @@ async function mountDeal(box, b, reload) {
         const M = (x) => FloriqaContract.money(x, cur);
         const t = askLang() ? `Regarding the fee: ${was ? `the offer of ${M(was)}` : "the offer"} does not allow us to confirm the date for the artist we represent. We propose a net fee of ${M(now)}.`
           : `Concernant le cachet : ${was ? `l'offre de ${M(was)}` : "l'offre"} ne nous permet pas de confirmer la date pour l'artiste que nous représentons. Nous vous proposons un cachet net de ${M(now)}.`;
-        if (replyInsert(t)) toast("Fee renegotiation added to your reply."); else toast("Open the conversation first.", "err"); }; }
+        if (replyInsert(t, { replace: /^(Concernant le cachet|Regarding the fee)/ })) toast("Fee renegotiation added to your reply."); else toast("Open the conversation first.", "err"); }; }
   }
   refreshReneg(); form.addEventListener("change", () => setTimeout(refreshReneg));
   refreshAsk(); form.addEventListener("input", () => setTimeout(refreshAsk)); form.addEventListener("change", () => setTimeout(refreshAsk));

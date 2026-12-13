@@ -142,6 +142,7 @@ async function showBooking(id) {
       extra: (m) => m.email_status === "failed" ? `<div class="muted" style="color:#ffb3ba">${esc(m.email_error || "")}</div>` : "",
       leftForm: `<div class="cv-form cv-reply-promoter">
         ${nego ? `<textarea name="body" placeholder="Message to ${esc(b.promoter || "the promoter")} — sent by e-mail…" data-greet="${esc(replyGreet(b))}" data-sign="${esc(replySign())}">${esc(replyTemplate(b))}</textarea>
+          <div class="rp-cards" id="rpCards" hidden></div>
           <div class="toolbar"><button class="btn primary" type="button" data-send="promoter">Send to the promoter</button>
             <button class="btn" type="button" id="askAll" title="Adds every question of the Deal terms not asked yet (follow-up questions wait for the first answer)">Add all open questions</button>
             <button class="btn" type="button" id="renegAll" title="Adds one sentence renegotiating transport, accommodation and hospitality marked 'No'">Renegotiate all</button></div>`
@@ -176,7 +177,7 @@ async function showBooking(id) {
     if (typeof window.dealRenegAll !== "function") return toast("Open the Deal terms first.", "err");
     const t = window.dealRenegAll(); if (!t) return toast("Nothing to renegotiate: transport, accommodation and meals are not set to 'No'.");
     if ($("#msgForm textarea[name=body]")?.value.includes(t)) return toast("Already in your reply.");
-    replyInsert(t); toast("Renegotiation added to your reply.");
+    replyInsert(t, { replace: window.dealRenegRe }); toast("Renegotiation added to your reply.");
   };
   if ($("#askAll")) $("#askAll").onclick = () => {
     if (typeof window.dealOpenQuestions !== "function") return toast("Open the Deal terms first.", "err");
@@ -188,6 +189,7 @@ async function showBooking(id) {
     toast(`${todo.length} question(s) added to your reply.`);
   };
   { const ta = $("#msgForm textarea[name=body]"); // curseur entre « Hello … » et la signature
+    if (ta && $("#rpCards")) replyCards(ta, $("#rpCards"));
     if (ta) ta.addEventListener("focus", () => { if (ta.value === replyTemplate(b)) { const at = replyGreet(b).length + 2; setTimeout(() => ta.setSelectionRange(at, at), 0); } }); }
   $("#noteSend").dataset.send = "note";
   $$("#msgForm [data-send]").forEach((btn) => btn.onclick = async () => {
@@ -969,14 +971,64 @@ async function loadStorage() {
 function replyGreet(b) { return `Hello ${(b.promoter || "").trim() || "there"},`; }
 function replySign() { return `${me?.display_name || ""}\nFloriqa`.trim(); }
 function replyTemplate(b) { return `${replyGreet(b)}\n\n\n\n${replySign()}`; }
-// ajoute un texte dans la réponse, avant la signature si elle est encore là
-function replyInsert(text) {
-  const ta = $("#msgForm textarea[name=body]"); if (!ta) return false;
-  const sign = ta.dataset.sign || "", v = ta.value, i = sign ? v.lastIndexOf(sign) : -1;
-  if (i >= 0 && !v.slice(i + sign.length).trim()) {
-    const head = v.slice(0, i).replace(/\s+$/, ""), greet = ta.dataset.greet || "";
-    ta.value = `${head}${head === greet ? "\n\n" : "\n"}${text}\n\n${sign}`;
-  } else ta.value = (v.trim() ? v.replace(/\s+$/, "") + "\n" : "") + text;
+// la réponse est vue comme : « Hello … », des paragraphes séparés par une ligne vide, la signature
+const REPLY_SPLIT = /^(- |Les conditions proposées pour |The conditions offered for |Concernant le cachet|Regarding the fee)/;
+function replyParse(ta) {
+  const v = ta.value, g = ta.dataset.greet || "", sg = ta.dataset.sign || "";
+  const greet = g && v.trimStart().startsWith(g) ? g : "", rest = greet ? v.trimStart().slice(g.length) : v;
+  const t = rest.replace(/\s+$/, ""), sign = sg && t.endsWith(sg) ? sg : "", mid = sign ? t.slice(0, -sg.length) : t;
+  const blocks = [];
+  mid.split(/\n[ \t]*\n/).forEach((p) => {
+    let cur = [];
+    p.split("\n").forEach((l) => { if (REPLY_SPLIT.test(l.trim()) && cur.join("").trim()) { blocks.push(cur.join("\n").trim()); cur = []; } cur.push(l); });
+    if (cur.join("").trim()) blocks.push(cur.join("\n").trim());
+  });
+  return { greet, blocks, sign };
+}
+function replyWrite(ta, { greet, blocks, sign }) {
+  const parts = [greet, ...blocks, sign].filter(Boolean);
+  ta.value = blocks.length ? parts.join("\n\n") : greet && sign ? `${greet}\n\n\n\n${sign}` : parts.join("\n\n");
   ta.dispatchEvent(new Event("input", { bubbles: true }));
+}
+// ajoute un paragraphe avant la signature ; o.replace (expression) : remplace le(s) paragraphe(s) déjà là sur le même sujet
+function replyInsert(text, o = {}) {
+  const ta = $("#msgForm textarea[name=body]"); if (!ta) return false;
+  const r = replyParse(ta), hit = o.replace ? r.blocks.map((x, i) => o.replace.test(x) ? i : -1).filter((i) => i >= 0) : [];
+  if (hit.length) { r.blocks[hit[0]] = text; r.blocks = r.blocks.filter((x, i) => !hit.slice(1).includes(i)); }
+  else r.blocks.push(text);
+  replyWrite(ta, r);
   return true;
+}
+window.replyBlocks = () => { const ta = $("#msgForm textarea[name=body]"); return ta ? replyParse(ta).blocks : []; };
+// « pancartes » sous la réponse : un paragraphe par carte, on les glisse pour changer l'ordre
+function replyCards(ta, box) {
+  const draw = () => {
+    const r = replyParse(ta);
+    box.hidden = r.blocks.length < 2;
+    box.innerHTML = r.blocks.length < 2 ? "" : `<div class="rp-hint muted">Drag the cards to reorder your message</div>` + r.blocks.map((x, i) =>
+      `<div class="rp-card" data-i="${i}"><span class="rp-grip" title="Drag to move">⠿</span><span class="rp-txt">${esc(x)}</span><button type="button" class="rp-x" title="Remove from the reply">×</button></div>`).join("");
+  };
+  box.addEventListener("click", (e) => { const x = e.target.closest(".rp-x"); if (!x) return;
+    const r = replyParse(ta); r.blocks.splice(+x.parentElement.dataset.i, 1); replyWrite(ta, r); });
+  box.addEventListener("pointerdown", (e) => {
+    const card = e.target.closest(".rp-card"); if (!card || e.target.closest(".rp-x")) return;
+    if (e.pointerType !== "mouse" && !e.target.closest(".rp-grip")) return;
+    e.preventDefault(); card.classList.add("drag");
+    const sy = e.clientY, t0 = card.offsetTop; let moved = false;
+    const mv = (ev) => {
+      moved = true;
+      const after = [...box.querySelectorAll(".rp-card:not(.drag)")].find((c) => { const r = c.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; });
+      if (after) { if (card.nextElementSibling !== after) box.insertBefore(card, after); } else if (box.lastElementChild !== card) box.appendChild(card);
+      card.style.transform = `translateY(${ev.clientY - sy - (card.offsetTop - t0)}px)`;
+    };
+    const up = () => {
+      removeEventListener("pointermove", mv); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
+      card.classList.remove("drag"); card.style.transform = "";
+      if (!moved) return;
+      const r = replyParse(ta), order = [...box.querySelectorAll(".rp-card")].map((c) => +c.dataset.i);
+      r.blocks = order.map((i) => r.blocks[i]).filter((x) => x != null); replyWrite(ta, r);
+    };
+    addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+  });
+  ta.addEventListener("input", draw); draw();
 }
