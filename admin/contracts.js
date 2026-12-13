@@ -1102,14 +1102,14 @@ async function inkClean(url, color) {
   }
   // signature : bords lissés (pas d'ondulations) -> flou léger de la forme, puis seuil net = trait droit et propre
   if (color) {
-    const R = Math.max(1, Math.round(Math.max(w, h) / 450));
-    for (let pass = 0; pass < 2; pass++) {
+    const R = Math.max(2, Math.round(Math.max(w, h) / 260));
+    for (let pass = 0; pass < 3; pass++) {
       const t = Float32Array.from(al);
       for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) { let sum = 0, m = 0; for (let k = -R; k <= R; k++) { const q = xx + k; if (q >= 0 && q < w) { sum += t[y * w + q]; m++; } } al[y * w + xx] = sum / m; }
       const t2 = Float32Array.from(al);
       for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) { let sum = 0, m = 0; for (let k = -R; k <= R; k++) { const q = y + k; if (q >= 0 && q < h) { sum += t2[q * w + xx]; m++; } } al[y * w + xx] = sum / m; }
     }
-    for (let i = 0; i < n; i++) { let a = (al[i] - 0.3) / 0.22; a = a <= 0 ? 0 : a >= 1 ? 1 : a * a * (3 - 2 * a); al[i] = a; }
+    for (let i = 0; i < n; i++) { let a = (al[i] - 0.34) / 0.18; a = a <= 0 ? 0 : a >= 1 ? 1 : a * a * (3 - 2 * a); al[i] = a; }
   }
   // tampon : léger masque de netteté
   if (!color) { const t = Float32Array.from(al), amt = 0.8;
