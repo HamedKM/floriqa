@@ -625,3 +625,10 @@ body.app.light .rp-card { background: #fff; border-color: rgba(26,31,41,.13); bo
 @media (max-width: 760px) { .bk-split { grid-template-columns: 1fr; } }
 .dl-reneg { padding: 0 .45rem; border-radius: 7px; font-size: .85rem; line-height: 1.35; font-weight: 700; }
 .dl-form input.dl-counter { border-color: #c0392b !important; background: rgba(192,57,43,.05) !important; }
+/* fiche artiste : types de performance en pastilles */
+.pt-chk { display: flex; flex-wrap: wrap; gap: .5rem; margin: .35rem 0 .4rem; }
+.pt-opt { display: inline-flex; align-items: center; gap: .45rem; padding: .45rem .85rem; border-radius: 999px; border: 1px solid rgba(127,127,127,.35); background: rgba(127,127,127,.06); cursor: pointer; font-size: .92rem; user-select: none; transition: background .15s, border-color .15s; }
+.pt-opt:hover { border-color: rgba(127,127,127,.6); }
+.pt-opt input { margin: 0; width: auto; accent-color: #223a5c; }
+.pt-opt:has(input:checked) { background: rgba(34,58,92,.1); border-color: #223a5c; font-weight: 600; }
+body.app:not(.light) .pt-opt:has(input:checked) { background: rgba(201,182,255,.18); border-color: rgba(201,182,255,.9); }
