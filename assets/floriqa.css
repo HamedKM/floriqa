@@ -745,3 +745,7 @@ body.app:not(.light) .pks-folder, body.app:not(.light) .pks-item { background: r
 .pks-item .pk-act { display: flex; gap: .3rem; margin-top: .35rem; flex-wrap: wrap; }
 .pks-pend { color: #8a6412; font-size: .76rem; }
 .pg-bar.pk-pending { border: 2px solid #e0b84a; background: #fffaf0; }
+.pg-src { position: absolute; z-index: 600; display: flex; flex-direction: column; min-width: 210px; padding: .35rem; border-radius: 12px; background: #fff; color: #1a1f29; box-shadow: 0 10px 30px rgba(0,0,0,.18); border: 1px solid rgba(26,31,41,.1); }
+.pg-src button { border: 0; background: none; text-align: left; padding: .6rem .75rem; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer; color: inherit; }
+.pg-src button:hover { background: rgba(34,58,92,.08); }
+.pg-pkpick { width: min(860px, 100%); margin: 2rem auto; }

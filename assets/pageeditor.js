@@ -19,6 +19,71 @@
     i.onchange = () => res([...i.files]); i.click();
   });
 
+  // ---------- source des fichiers : ordinateur ou press kit ----------
+  const KINDS = {
+    image: { test: (x) => x.category === "photo" || /\.(jpe?g|png|webp|gif|heic)$/i.test(x.name), label: "photos" },
+    audio: { test: (x) => x.category === "audio" || /\.(mp3|wav|aiff?|flac|m4a)$/i.test(x.name), label: "tracks" },
+    video: { test: (x) => x.category === "video" || /\.(mp4|mov|m4v|webm)$/i.test(x.name), label: "videos" },
+  };
+  // petit menu « From my computer / From the press kit » sous le bouton cliqué
+  const sourceMenu = (btn) => new Promise((res) => {
+    const m = document.createElement("div"); m.className = "pg-src";
+    m.innerHTML = `<button type="button" data-s="pc">💻 From my computer</button><button type="button" data-s="pk">🗂️ From the press kit</button>`;
+    document.body.appendChild(m);
+    const r = btn.getBoundingClientRect();
+    m.style.top = `${r.bottom + window.scrollY + 6}px`; m.style.left = `${Math.max(8, Math.min(r.left + window.scrollX, window.scrollX + innerWidth - m.offsetWidth - 8))}px`;
+    const done = (v) => { m.remove(); document.removeEventListener("mousedown", out, true); res(v); };
+    const out = (e) => { if (!m.contains(e.target)) done(null); };
+    setTimeout(() => document.addEventListener("mousedown", out, true));
+    $$("[data-s]", m).forEach((b) => b.onclick = () => done(b.dataset.s));
+  });
+  // fenêtre de choix dans le press kit : dossiers en vignettes, puis fichiers à cocher
+  const pickPressKit = (pk, kind, multiple) => new Promise(async (res) => {
+    const K = KINDS[kind];
+    const w = document.createElement("div"); w.className = "confirm-overlay"; w.style.alignItems = "flex-start"; w.style.overflow = "auto";
+    w.innerHTML = `<div class="card confirm-box pg-pkpick"><p class="muted">Loading the press kit…</p></div>`;
+    document.body.appendChild(w);
+    const box = $(".pg-pkpick", w), done = (v) => { w.remove(); res(v); };
+    w.onclick = (e) => { if (e.target === w) done(null); };
+    let data; try { data = await pk.load(); } catch { data = null; }
+    if (!data) { toast("Could not load the press kit.", "err"); return done(null); }
+    const files = (data.files || []).filter(K.test), sel = new Set();
+    let cur = null;
+    const draw = () => {
+      const folders = [...(data.folders || []), { id: "", name: "Not in a folder" }].map((f) => ({ ...f, n: files.filter((x) => (x.folder_id || "") === f.id).length })).filter((f) => f.n);
+      const list = cur === null ? [] : files.filter((x) => (x.folder_id || "") === cur), fo = (data.folders || []).find((f) => f.id === cur);
+      box.innerHTML = `<div class="toolbar" style="margin:0 0 .6rem"><h3 class="grow" style="margin:0">Choose ${multiple ? K.label : K.label.replace(/s$/, "")} from the press kit</h3>
+          <button class="btn" type="button" data-no>Cancel</button><button class="btn primary" type="button" data-ok ${sel.size ? "" : "disabled"}>${sel.size ? `Add ${sel.size}` : "Add"}</button></div>
+        ${Floriqa.pkCrumbs(cur === null ? "" : (fo ? `${Floriqa.pkFolderIcon(fo.name)} ${fo.name}` : "🗂️ Not in a folder"))}
+        <div class="pks-grid">${cur === null
+          ? folders.map((f) => Floriqa.pkFolderTile({ ...f, id: f.id || "none" }, f.n)).join("") || `<p class="muted pks-empty">No ${K.label} in the press kit yet.</p>`
+          : list.map((x) => `<div class="pks-item ${sel.has(x.id) ? "on" : ""}" data-id="${x.id}"><div class="pks-prev">${Floriqa.pkPrev(x)}</div><div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div></div>`).join("")}</div>`;
+      const imgs = $$("img[data-sign]", box); if (imgs.length) pk.sign(imgs.map((i) => i.dataset.sign)).then((u) => u.forEach((x, k) => { if (x) imgs[k].src = x; }));
+      $("[data-no]", box).onclick = () => done(null);
+      $("[data-crumb]", box).onclick = () => { cur = null; draw(); };
+      $$(".pks-folder", box).forEach((el) => el.onclick = () => { cur = el.dataset.folder === "none" ? "" : el.dataset.folder; draw(); });
+      $$(".pks-item", box).forEach((el) => el.onclick = () => { const id = el.dataset.id; if (!multiple) sel.clear(); sel.has(id) ? sel.delete(id) : sel.add(id); draw(); });
+      $("[data-ok]", box).onclick = async () => {
+        const b = $("[data-ok]", box); b.disabled = true; b.textContent = "Loading…";
+        const out = [];
+        for (const x of files.filter((y) => sel.has(y.id))) { const f = await pk.file(x); if (f) out.push(f); }
+        done(out);
+      };
+    };
+    draw();
+  });
+  // photo HD du press kit -> taille raisonnable pour le site
+  const shrink = async (file, max = 2200) => {
+    try {
+      const bmp = await createImageBitmap(file), k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      if (k === 1 && file.size < 1.5e6) return file;
+      const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.88));
+      return blob ? new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
+    } catch { return file; }
+  };
+
   // données d'un artiste (ligne floriqa_artists + relations) -> objet page
   function pageOf(a) {
     const by = (x, y) => x.sort - y.sort;
@@ -126,9 +191,17 @@
     });
 
     const on = (sel, fn) => $$(sel, pv).forEach((b) => b.onclick = () => fn(b));
+    // bouton « Add » : depuis l'ordinateur, ou depuis le press kit de l'artiste
+    const getFiles = async (btn, kind, accept, multiple) => {
+      const src = o.pressKit ? await sourceMenu(btn) : "pc";
+      if (!src) return [];
+      if (src === "pc") return pick(accept, multiple);
+      const fl = (await pickPressKit(o.pressKit, kind, multiple)) || [];
+      return kind === "image" ? Promise.all(fl.map((f) => shrink(f))) : fl;
+    };
     const wire = () => {
-      on("[data-pen]", async () => {
-        let [f] = await pick("image/*"); if (!f) return;
+      on("[data-pen]", async (b) => {
+        let [f] = await getFiles(b, "image", "image/*", false); if (!f) return;
         f = await Floriqa.cropImage(f, { aspect: 1, title: "Crop — page photo" }); if (!f) return;
         busy(true); const u = await o.upload(f); busy(false); if (u) { draft.photo_url = u; render(); }
       });
@@ -150,20 +223,20 @@
       on("[data-tren]", (b) => { const t = draft.tracks[+b.dataset.tren], n = prompt("Track title:", t.title); if (n && n.trim()) { t.title = n.trim().slice(0, 120); render(); } });
       on("[data-vdel]", (b) => { if (confirm("Remove this video from the page?")) { draft.videos.splice(+b.dataset.vdel, 1); render(); } });
       on("[data-gdel]", (b) => { draft.gallery.splice(+b.dataset.gdel, 1); render(); });
-      on("[data-addtrack]", async () => {
-        const files = await pick("audio/*", true); if (!files.length) return;
+      on("[data-addtrack]", async (b) => {
+        const files = await getFiles(b, "audio", "audio/*", true); if (!files.length) return;
         busy(true, `Uploading ${files.length} track${files.length > 1 ? "s" : ""}…`);
         for (const f of files) { const u = await o.upload(f); if (u) draft.tracks.push({ title: fileTitle(f.name), audio_url: u }); }
         busy(false); render();
       });
-      on("[data-addvideo]", async () => {
-        const files = await pick("video/*", true); if (!files.length) return;
+      on("[data-addvideo]", async (b) => {
+        const files = await getFiles(b, "video", "video/*", true); if (!files.length) return;
         busy(true, "Uploading video…");
         for (const f of files) { const vert = await isVerticalVideo(f); const u = await o.upload(f); if (u) draft.videos.push({ title: fileTitle(f.name), video_url: u, vertical: vert }); }
         busy(false); render();
       });
-      on("[data-addphoto]", async () => {
-        const files = await pick("image/*", true); if (!files.length) return;
+      on("[data-addphoto]", async (b) => {
+        const files = await getFiles(b, "image", "image/*", true); if (!files.length) return;
         busy(true);
         for (const f of files) { const u = await o.upload(f); if (u) draft.gallery.push(u); }
         busy(false); render();

@@ -252,6 +252,13 @@ async function loadPage() {
   };
   Floriqa.pageEditor($("#pgEditor"), {
     cur, start, upload, pendingIncluded: mine.length > 0,
+    pressKit: {
+      load: async () => { const [{ data: folders }, { data: files }] = await Promise.all([
+        sb.from("floriqa_presskit_folders").select("*").eq("artist_id", artist.id).order("sort"), sb.from("floriqa_presskit_files").select("*").eq("artist_id", artist.id).order("sort")]);
+        return { folders: folders || [], files: files || [] }; },
+      sign: async (paths) => ((await sb.storage.from(PKB).createSignedUrls(paths, 3600)).data || []).map((d) => d.signedUrl),
+      file: async (x) => { const { data, error } = await sb.storage.from(PKB).download(x.storage_path); if (error || !data) { toast(`Could not load "${x.name}".`, "err"); return null; } return new File([data], x.name, { type: data.type || "" }); },
+    },
     publicUrl: `../artist.html?a=${a.slug}`,
     nameNote: "To change your artist name, write to your Floriqa Agent.",
     onSend: async (changed) => {
@@ -315,16 +322,11 @@ const PKB = "floriqa-presskit";
 const pkCat = (f) => f.type.startsWith("image/") ? "photo" : f.type.startsWith("video/") ? "video" : f.type.startsWith("audio/") ? "audio"
   : /\.(pdf|pptx?|key|docx?)$/i.test(f.name) ? "presentation" : "other";
 const pkIcon = (c) => c === "video" ? "🎬" : c === "audio" ? "🎵" : c === "presentation" ? "📄" : "📎";
-let pkStaged = [], pkRemove = new Set(), pkArtist = null, pkNoteVal = "", pkOpen = null;
+let pkArtist = null, pkOpen = null;
+// chaque ajout / retrait part tout de suite chez Floriqa pour validation (plus de bouton « Send for approval »)
 async function loadPresskit() {
   const pane = $("#pkPane");
-  if (pkArtist !== artist.id) {
-    pkArtist = artist.id; pkOpen = null;
-    // fichiers ajoutés mais pas encore envoyés : gardés même si la page est rechargée
-    let saved = {}; try { saved = JSON.parse(localStorage.getItem("flq-pk-" + artist.id) || "{}"); } catch {}
-    pkStaged = saved.staged || []; pkRemove = new Set(saved.remove || []); pkNoteVal = saved.note || "";
-  }
-  try { localStorage.setItem("flq-pk-" + artist.id, JSON.stringify({ staged: pkStaged.map(({ preview, ...x }) => x), remove: [...pkRemove], note: pkNoteVal })); } catch {}
+  if (pkArtist !== artist.id) { pkArtist = artist.id; pkOpen = null; }
   const [{ data: folders }, { data: files }, { data: reqs }] = await Promise.all([
     sb.from("floriqa_presskit_folders").select("*").eq("artist_id", artist.id).order("sort").order("name"),
     sb.from("floriqa_presskit_files").select("*").eq("artist_id", artist.id).order("sort"),
@@ -332,37 +334,35 @@ async function loadPresskit() {
   ]);
   const open = (reqs || []).filter((r) => ["awaiting_artists", "pending_admin"].includes(r.status));
   const waitRemove = new Set(open.flatMap((r) => r.remove_ids || []));
+  const waitAdd = open.flatMap((r) => (r.add_files || []).map((x) => ({ ...x, st: r.status })));
   const isMember = artist.kind === "member";
-  const groups = [...(folders || []), ...((files || []).some((f) => !f.folder_id) || !(folders || []).length ? [{ id: "", name: (folders || []).length ? "Not in a folder" : "Press kit" }] : [])];
+  const groups = [...(folders || []), ...((files || []).some((f) => !f.folder_id) || waitAdd.some((x) => !x.folder_id) || !(folders || []).length ? [{ id: "", name: (folders || []).length ? "Not in a folder" : "Press kit" }] : [])];
+  if (pkOpen !== null && !groups.some((g) => g.id === pkOpen)) pkOpen = null;
   const sumReq = (r) => [r.add_files.length ? `+${r.add_files.length} file${r.add_files.length > 1 ? "s" : ""}` : "", r.removed.length ? `−${r.removed.length} file${r.removed.length > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
+  const waitTxt = (st) => st === "awaiting_artists" ? "Waiting for the artist" : "Waiting for Floriqa";
   const tile = (f) => {
-    const rm = pkRemove.has(f.id), wait = waitRemove.has(f.id);
-    return `<div class="pks-item ${rm ? "rm" : ""}" data-fid="${f.id}">
+    const wait = waitRemove.has(f.id);
+    return `<div class="pks-item ${wait ? "rm" : ""}" data-fid="${f.id}">
       <div class="pks-prev">${Floriqa.pkPrev(f)}</div>
       <div class="pks-name" title="${esc(f.name)}">${esc(f.name)}</div>
-      ${wait ? `<span class="pks-flag wait">Removal requested</span>` : rm ? `<span class="pks-flag rm">Will be removed</span>` : ""}
+      ${wait ? `<span class="pks-flag wait">Removal waiting for approval</span>` : ""}
       <div class="muted pks-size">${fmtSize(f.size_bytes)}</div>
-      <div class="pk-act"><button class="btn small" data-dl title="Download">↓</button>${wait ? "" : `<button class="btn small ${rm ? "" : "danger"}" data-rmt>${rm ? "Keep" : "Remove"}</button>`}</div></div>`;
+      <div class="pk-act"><button class="btn small" data-dl title="Download">↓</button>${wait ? "" : `<button class="btn small danger" data-rmt>Remove</button>`}</div></div>`;
   };
-  const staged = (x, i) => `<div class="pks-item new"><div class="pks-prev">${Floriqa.pkPrev(x)}</div>
-      <div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div><span class="pks-flag new">New</span><div class="muted pks-size">${fmtSize(x.size_bytes)}</div>
-      <div class="pk-act"><button class="btn small danger" data-unstage="${i}">×</button></div></div>`;
-  if (pkOpen !== null && !groups.some((g) => g.id === pkOpen)) pkOpen = null;
-  const n = pkStaged.length + pkRemove.size;
+  const pending = (x) => `<div class="pks-item"><div class="pks-prev">${Floriqa.pkPrev(x)}</div>
+      <div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div><span class="pks-flag wait">${waitTxt(x.st)}</span><div class="muted pks-size">${fmtSize(x.size_bytes)}</div></div>`;
+  const inG = (g) => (files || []).filter((f) => (f.folder_id || "") === g.id), wG = (g) => waitAdd.filter((x) => (x.folder_id || "") === g.id);
   pane.innerHTML = `
-    <div class="pg-bar card ${n ? "pk-pending" : ""}">
+    <div class="pg-bar card">
       <div class="grow"><b>Your press kit</b>
-        <div class="muted">${n ? `${pkStaged.length ? `${pkStaged.length} file(s) to add` : ""}${pkStaged.length && pkRemove.size ? " · " : ""}${pkRemove.size ? `${pkRemove.size} file(s) to remove` : ""} — not sent yet` : "What promoters receive with the private press-kit link. Add or remove files, then send them for approval."}</div></div>
-      <button class="btn primary" id="pkSend" ${n ? "" : "disabled"}>Send for approval</button>
+        <div class="muted">What promoters receive with the private press-kit link. Each file you add or remove is sent to Floriqa for approval right away.</div></div>
     </div>
-    ${n ? `<input type="text" id="pkNote" class="pk-note" value="${esc(pkNoteVal)}" placeholder="Note for Floriqa (optional, e.g. new live photos from Dec. 2026)" style="margin-bottom:1rem">` : ""}
     ${(() => {
-      const inG = (g) => (files || []).filter((f) => (f.folder_id || "") === g.id), stG = (g) => pkStaged.map((x, i) => [x, i]).filter(([x]) => (x.folder_id || "") === g.id);
-      if (pkOpen === null) return Floriqa.pkCrumbs("") + `<div class="pks-grid">${groups.map((g) => { const st = stG(g).length, rm = inG(g).filter((f) => pkRemove.has(f.id)).length;
-        return Floriqa.pkFolderTile({ ...g, id: g.id || "none" }, inG(g).length, { extra: st || rm ? `<br><b class="pks-pend">${[st ? `${st} to add` : "", rm ? `${rm} to remove` : ""].filter(Boolean).join(" · ")} — not sent yet</b>` : "" }); }).join("")}</div>`;
-      const g = groups.find((x) => x.id === pkOpen), list = inG(g), st = stG(g);
+      if (pkOpen === null) return Floriqa.pkCrumbs("") + `<div class="pks-grid">${groups.map((g) => { const w = wG(g).length, rm = inG(g).filter((f) => waitRemove.has(f.id)).length;
+        return Floriqa.pkFolderTile({ ...g, id: g.id || "none" }, inG(g).length, { extra: w || rm ? `<br><b class="pks-pend">${[w ? `${w} to add` : "", rm ? `${rm} to remove` : ""].filter(Boolean).join(" · ")} — waiting for approval</b>` : "" }); }).join("")}</div>`;
+      const g = groups.find((x) => x.id === pkOpen);
       return Floriqa.pkCrumbs(`${g.id ? Floriqa.pkFolderIcon(g.name) : "🗂️"} ${g.name}`, `<label class="btn small primary">＋ Add files<input type="file" multiple hidden data-addf accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.key,.zip"></label>`)
-        + `<div class="pks-grid" data-drop="${g.id}">${list.map(tile).join("")}${st.map(([x, i]) => staged(x, i)).join("")}
+        + `<div class="pks-grid" data-drop="${g.id}">${inG(g).map(tile).join("")}${wG(g).map(pending).join("")}
           <label class="pks-drop"><b>＋</b>Drop files to add here<u>or choose files</u><input type="file" multiple hidden accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.key,.zip"></label></div>
           <div class="progress hidden" data-prog="${g.id}" style="margin-top:.6rem"><i></i></div>`;
     })()}
@@ -374,30 +374,35 @@ async function loadPresskit() {
           <div class="pg-req-top"><span>${fmtDate(r.created_at)}</span><span class="badge ${RCLASS[r.status]}">${RSTATUS[r.status]}</span></div>
           <div class="pg-req-what">${esc(sumReq(r))}</div>${r.requested_email && r.requested_email !== me.email ? `<div class="muted pg-req-by">by ${esc(r.requested_email)}</div>` : ""}</div>`).join("") || `<p class="muted">No requests yet.</p>`}</div>
     </div>`;
-  // vignettes privées
+  // vignettes privées (fichiers du press kit et fichiers en attente)
   const imgs = $$("img[data-sign]", pane);
   if (imgs.length) sb.storage.from(PKB).createSignedUrls(imgs.map((i) => i.dataset.sign), 3600).then(({ data }) => (data || []).forEach((d, k) => { if (d.signedUrl) imgs[k].src = d.signedUrl; }));
+  const submit = async (add, remove) => {
+    const { error } = await sb.rpc("floriqa_pk_submit", { p_artist: artist.id, p_add: add, p_remove: remove, p_note: null });
+    if (error) { toast("Error: " + error.message, "err"); return false; }
+    toast(isMember || artist.edit_approval === "none" ? "Sent to Floriqa for approval." : "Sent for approval."); return true;
+  };
   $$("[data-fid]", pane).forEach((el) => {
     const f = files.find((x) => x.id === el.dataset.fid);
     $("[data-dl]", el).onclick = async () => { const { data } = await sb.storage.from(PKB).createSignedUrl(f.storage_path, 600, { download: f.name }); if (data) location.href = data.signedUrl; };
-    if ($("[data-rmt]", el)) $("[data-rmt]", el).onclick = () => { pkRemove.has(f.id) ? pkRemove.delete(f.id) : pkRemove.add(f.id); loadPresskit(); };
-  });
-  $$("[data-unstage]", pane).forEach((b) => b.onclick = async () => {
-    const [x] = pkStaged.splice(+b.dataset.unstage, 1);
-    await sb.storage.from(PKB).remove([x.storage_path]); loadPresskit();
+    if ($("[data-rmt]", el)) $("[data-rmt]", el).onclick = async () => {
+      if (!confirm(`Ask Floriqa to remove "${f.name}" from the press kit?`)) return;
+      if (await submit([], [f.id])) loadPresskit();
+    };
   });
   const add = async (fileList, folderId) => {
     const list = [...fileList].filter((f) => f.size <= MAX || (toast(`"${f.name}" is larger than 50 MB.`, "err"), false));
     if (!list.length) return;
     const prog = $(`[data-prog="${folderId}"]`, pane), bar = $("i", prog); prog.classList.remove("hidden");
-    let done = 0;
+    let done = 0; const up = [];
     for (const f of list) {
       const path = `${artist.id}/requests/${crypto.randomUUID()}-${safeName(f.name)}`;
       const { error } = await sb.storage.from(PKB).upload(path, f, { contentType: f.type || "application/octet-stream" });
       if (error) toast(`Upload failed for "${f.name}": ${error.message}`, "err");
-      else pkStaged.push({ name: f.name, storage_path: path, size_bytes: f.size, category: pkCat(f), folder_id: folderId || null, preview: f.type.startsWith("image/") ? URL.createObjectURL(f) : null });
+      else up.push({ name: f.name, storage_path: path, size_bytes: f.size, category: pkCat(f), folder_id: folderId || null });
       bar.style.width = Math.round(++done / list.length * 100) + "%";
     }
+    if (up.length && !(await submit(up, []))) await sb.storage.from(PKB).remove(up.map((x) => x.storage_path));
     loadPresskit();
   };
   $$(".pks-folder", pane).forEach((el) => el.onclick = () => { pkOpen = el.dataset.folder === "none" ? "" : el.dataset.folder; loadPresskit(); });
@@ -410,12 +415,6 @@ async function loadPresskit() {
     z.ondragleave = (e) => { if (!z.contains(e.relatedTarget)) z.classList.remove("over"); };
     z.ondrop = (e) => { e.preventDefault(); z.classList.remove("over"); add(e.dataTransfer.files, fid); };
   });
-  if ($("#pkNote")) $("#pkNote").oninput = (e) => pkNoteVal = e.target.value;
-  if ($("#pkSend")) $("#pkSend").onclick = async () => {
-    const { error } = await sb.rpc("floriqa_pk_submit", { p_artist: artist.id, p_add: pkStaged.map(({ preview, ...x }) => x), p_remove: [...pkRemove], p_note: $("#pkNote")?.value || null });
-    if (error) return toast("Error: " + error.message, "err");
-    pkStaged = []; pkRemove = new Set(); pkNoteVal = ""; toast("Sent to Floriqa for approval."); loadPresskit();
-  };
   $$("[data-pkr]", pane).forEach((el) => el.onclick = () => showPkRequest((reqs || []).find((r) => r.id === el.dataset.pkr)));
 }
 function showPkRequest(r) {

@@ -771,6 +771,11 @@ function openPage(id, reqId) {
   if (reqId) showRequest(reqId);
   Floriqa.pageEditor($("#pgAdminEditor"), {
     cur: Floriqa.pageOf(a), upload: (f) => uploadPublic(f, a.slug),
+    pressKit: {
+      load: async () => ({ folders: a.floriqa_presskit_folders || [], files: a.floriqa_presskit_files || [] }),
+      sign: async (paths) => ((await sb.storage.from(PK).createSignedUrls(paths, 3600)).data || []).map((d) => d.signedUrl),
+      file: pkFile,
+    },
     title: `${esc(a.name)}'s page`, sendLabel: "Publish", idleText: "Edit anything below, then press Publish to put it online.",
     onSend: async (changed) => {
       if (!confirm("Publish these changes on floriqa.xyz now?")) return false;
