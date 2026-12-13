@@ -257,13 +257,13 @@ async function mountDeal(box, b, reload) {
         const t = (k, l, val, ph = "") => `<label class="field"><span>${l}</span><input type="text" name="${k}" value="${v(val)}" placeholder="${v(ph)}"></label>`;
         return `<div class="row2"><label class="field"><span>The promoter is <small class="muted">· chosen in the booking form, change it if they made a mistake</small></span><select name="pl_kind"><option value="company" ${per ? "" : "selected"}>An organisation</option><option value="person" ${per ? "selected" : ""}>An individual</option></select></label><span></span></div>
         <div data-pl="company" ${per ? "hidden" : ""}>
-          <div class="row2">${t("pl_company", "Organisation name", L.company || (per ? "" : b.organization))}${t("pl_tax_id", "Tax ID / registration number", L.tax_id, "matricule fiscal")}</div>
+          <div class="row2"><label class="field"><span>Organisation name 🔒</span><input type="text" name="pl_company" value="${v(b.promoter_info?.company || b.organization)}" readonly class="dl-fixed" tabindex="-1"></label>${t("pl_tax_id", "Tax ID / registration number", L.tax_id, "matricule fiscal")}</div>
           ${t("pl_address", "Registered address", L.address)}
           ${(() => { const rn = b.promoter_info?.rep_name || (b.promoter && b.promoter !== b.organization ? b.promoter : "");
             return `<div class="row2"><label class="field"><span>Signatory's full name 🔒</span><input type="text" name="pl_rep_name" value="${v(rn)}" readonly class="dl-fixed" tabindex="-1" placeholder="Filled in by the promoter in the contract"></label><span></span></div>`; })()}
         </div>
         <div data-pl="person" ${per ? "" : "hidden"}>
-          <div class="row2">${t("pl_full_name", "Full name", L.full_name || (per ? b.organization : ""))}${t("pl_p_address", "Address", L.kind === "person" ? L.address : "")}</div>
+          <div class="row2"><label class="field"><span>Full name 🔒</span><input type="text" name="pl_full_name" value="${v(b.promoter_info?.full_name || b.organization)}" readonly class="dl-fixed" tabindex="-1"></label>${t("pl_p_address", "Address", L.kind === "person" ? L.address : "")}</div>
           <div class="row2"><label class="field"><span>ID document</span><select name="pl_id_type"><option value="CIN" ${L.id_type === "CIN" ? "selected" : ""}>CIN</option><option value="passeport" ${L.id_type !== "CIN" ? "selected" : ""}>Passport</option></select></label>${t("pl_id_number", "ID / passport number", L.id_number)}</div>
         </div>
         <p class="muted dl-hint">Left empty, the promoter fills these in when completing the contract.</p>`; })()}
