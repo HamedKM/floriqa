@@ -455,7 +455,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       if (x.kv) return `<table class="ct-kv">${x.kv.map(([k, v]) => `<tr><td>${esc(k)}</td><td><b>${esc(blank(v))}</b></td></tr>`).join("")}</table>`;
       if (x.rider) return `<pre class="ct-rider">${esc(x.rider)}</pre>`;
       if (x.pagebreak) return `<hr class="ct-break">`;
-      if (x.sign) return `<div class="ct-sign">${x.sign.map((s) => `<div><b>${esc(s.title)}</b>${s.lines.filter(Boolean).map((l) => `<div>${esc(l)}</div>`).join("")}${s.images && (s.images.signature || s.images.stamp) ? `<div class="ct-sigimg">${s.images.signature ? `<img src="${s.images.signature}" alt="">` : ""}${s.images.stamp ? `<img src="${s.images.stamp}" alt="">` : ""}</div>` : s.signed ? `<div class="ct-signed">✓</div>` : `<div class="ct-sigbox"></div>`}</div>`).join("")}</div>`;
+      if (x.sign) return `<div class="ct-sign">${x.sign.map((s) => `<div><b>${esc(s.title)}</b>${s.lines.filter(Boolean).map((l) => `<div>${esc(l)}</div>`).join("")}${s.images && s.images.seal ? `<div class="ct-sigimg"><img src="${s.images.seal}" alt=""></div>` : s.signed ? `<div class="ct-signed">✓</div>` : `<div class="ct-sigbox"></div>`}</div>`).join("")}</div>`;
       return "";
     }).join("");
   }
@@ -486,7 +486,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       else if (x.kv) content.push({ table: { widths: [170, "*"], body: x.kv.map(([k, v]) => [{ text: clean(k), color: "#444" }, { text: clean(blank(v)), bold: true }]) }, layout: "noBorders", margin: [0, 0, 0, 8] });
       else if (x.rider) content.push({ text: clean(x.rider), fontSize: 9, margin: [8, 0, 0, 8] });
       else if (x.pagebreak) content.push({ text: "", pageBreak: "after" });
-      else if (x.sign) content.push({ columns: x.sign.map((s) => ({ stack: [{ text: clean(s.title), bold: true, margin: [0, 0, 0, 4] }, ...s.lines.filter(Boolean).map((l) => ({ text: clean(l), fontSize: 9, color: s.signed && /lectroni/.test(l) ? "#1d6b3a" : "#000" })), ...(s.images && (s.images.signature || s.images.stamp) ? [{ columns: [s.images.signature ? { image: s.images.signature, fit: [120, 60], width: 125 } : { text: "", width: 0 }, s.images.stamp ? { image: s.images.stamp, fit: [90, 70], width: "auto" } : { text: "" }], margin: [0, 6, 0, 0] }] : [{ text: " ", margin: [0, s.signed ? 10 : 50, 0, 0] }])] })), margin: [0, 24, 0, 0], unbreakable: true });
+      else if (x.sign) content.push({ columns: x.sign.map((s) => ({ stack: [{ text: clean(s.title), bold: true, margin: [0, 0, 0, 4] }, ...s.lines.filter(Boolean).map((l) => ({ text: clean(l), fontSize: 9, color: s.signed && /lectroni/.test(l) ? "#1d6b3a" : "#000" })), ...(s.images && s.images.seal ? [{ image: s.images.seal, fit: [190, 85], margin: [0, 4, 0, 0] }] : [{ text: " ", margin: [0, s.signed ? 10 : 50, 0, 0] }])] })), margin: [0, 24, 0, 0], unbreakable: true });
     }
     const doc = {
       pageSize: "A4", pageMargins: [40, 40, 40, 50], content,

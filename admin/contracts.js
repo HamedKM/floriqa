@@ -1061,7 +1061,76 @@ function agencyImages(fresh) {
     const bl = await r.blob();
     return await new Promise((res) => { const f = new FileReader(); f.onload = () => res(String(f.result)); f.onerror = () => res(""); f.readAsDataURL(bl); });
   };
-  return _agImg = Promise.all([one("signature"), one("stamp")]).then(([signature, stamp]) => ({ signature, stamp })).catch(() => ({ signature: "", stamp: "" }));
+  return _agImg = Promise.all([one("signature"), one("stamp")]).then(async ([sigRaw, stampRaw]) => {
+    const [sig, st] = await Promise.all([inkClean(sigRaw, "#1b2a4a"), inkClean(stampRaw, null)]);
+    return { signature: sig?.url || "", stamp: st?.url || "", seal: sealMerge(sig, st) };
+  }).catch(() => ({ signature: "", stamp: "" }));
+}
+// photo -> encre seule sur fond transparent (papier retiré, couleur d'encre unie), recadrée
+async function inkClean(url, color) {
+  if (!url) return null;
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+  const k = Math.min(1, 900 / Math.max(img.width, img.height)), w = Math.round(img.width * k), h = Math.round(img.height * k);
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h), p = d.data, n = w * h;
+  // fond du papier estimé localement (ombres, lumière inégale de la photo) : pixel le plus clair de chaque case, lissé
+  const cs = Math.max(8, Math.round(Math.min(w, h) / 18)), gw = Math.ceil(w / cs), gh = Math.ceil(h / cs), G = new Float32Array(gw * gh * 3);
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    const L = []; for (let y = gy * cs; y < Math.min(h, (gy + 1) * cs); y += 2) for (let xx = gx * cs; xx < Math.min(w, (gx + 1) * cs); xx += 2) { const i = (y * w + xx) * 4; L.push([0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2], i]); }
+    L.sort((u, v) => v[0] - u[0]); const top = L.slice(0, Math.max(1, Math.floor(L.length * 0.2)));
+    let sr = 0, sg = 0, sb = 0; top.forEach(([, i]) => { sr += p[i]; sg += p[i + 1]; sb += p[i + 2]; });
+    const j = (gy * gw + gx) * 3; G[j] = sr / top.length; G[j + 1] = sg / top.length; G[j + 2] = sb / top.length;
+  }
+  const S = new Float32Array(G.length);
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) for (let ch = 0; ch < 3; ch++) {
+    let t = 0, m = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const yy = gy + dy, xx = gx + dx; if (yy < 0 || xx < 0 || yy >= gh || xx >= gw) continue; t += Math.max(G[(yy * gw + xx) * 3 + ch], 0); m++; }
+    S[(gy * gw + gx) * 3 + ch] = t / m;
+  }
+  const bgAt = (xx, y, ch) => { const fx = Math.min(gw - 1.001, Math.max(0, xx / cs - 0.5)), fy = Math.min(gh - 1.001, Math.max(0, y / cs - 0.5)), x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0, x1 = Math.min(gw - 1, x0 + 1), y1 = Math.min(gh - 1, y0 + 1), q = (a, b) => S[(b * gw + a) * 3 + ch];
+    return (q(x0, y0) * (1 - tx) + q(x1, y0) * tx) * (1 - ty) + (q(x0, y1) * (1 - tx) + q(x1, y1) * tx) * ty; };
+  // écart au papier (seulement ce qui est plus sombre) -> opacité de l'encre
+  const lo = color ? 14 : 30, span = color ? 40 : 60;
+  const al = new Float32Array(n); let ir = 0, ig = 0, ib = 0, iw = 0;
+  for (let i = 0; i < n; i++) {
+    const xx = i % w, y = (i / w) | 0, R = bgAt(xx, y, 0), Gg = bgAt(xx, y, 1), B = bgAt(xx, y, 2);
+    const dr = R - p[i * 4], dg = Gg - p[i * 4 + 1], db = B - p[i * 4 + 2];
+    const dist = Math.sqrt(Math.max(0, dr) ** 2 + Math.max(0, dg) ** 2 + Math.max(0, db) ** 2);
+    const a = Math.max(0, Math.min(1, (dist - lo) / span)); al[i] = a;
+    if (a > 0.7) { ir += p[i * 4] * a; ig += p[i * 4 + 1] * a; ib += p[i * 4 + 2] * a; iw += a; }
+  }
+  if (color) { // traits de signature fins : légèrement épaissis
+    const t = Float32Array.from(al);
+    for (let y = 1; y < h - 1; y++) for (let xx = 1; xx < w - 1; xx++) { const i = y * w + xx; al[i] = Math.max(t[i], 0.85 * Math.max(t[i - 1], t[i + 1], t[i - w], t[i + w])); }
+  }
+  let [r, g, b] = color ? [parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16)] : iw ? [ir / iw, ig / iw, ib / iw] : [30, 60, 160];
+  if (!color) { // encre du tampon : couleur plus franche
+    const mx = Math.max(r, g, b, 1), f = Math.min(1.6, 200 / mx); r = Math.min(255, r * f * 0.85); g = Math.min(255, g * f * 0.85); b = Math.min(255, b * f);
+  }
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let i = 0; i < n; i++) {
+    p[i * 4] = r; p[i * 4 + 1] = g; p[i * 4 + 2] = b; p[i * 4 + 3] = Math.round(al[i] * 255);
+    if (al[i] > 0.5) { const xx = i % w, yy = (i / w) | 0; if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+  }
+  x.putImageData(d, 0, 0);
+  if (x1 <= x0 || y1 <= y0) return null;
+  const pad = 6; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+  const o = document.createElement("canvas"); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+  o.getContext("2d").drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+  return { canvas: o, url: o.toDataURL("image/png") };
+}
+// signature posée sur le tampon, comme signée à la main sur le contrat
+function sealMerge(sig, st) {
+  if (!sig && !st) return "";
+  if (!sig || !st) return (sig || st).url;
+  const S = st.canvas, G = sig.canvas, H = S.height;
+  const gh = H * 1.05, gw = G.width * (gh / G.height);
+  const gx = S.width * 0.45, gy = H * 0.05;
+  const c = document.createElement("canvas"); c.width = Math.ceil(Math.max(S.width, gx + gw)); c.height = Math.ceil(Math.max(H, gy + gh));
+  const x = c.getContext("2d");
+  x.globalAlpha = 0.92; x.drawImage(S, 0, (c.height - H) / 2);
+  x.globalAlpha = 1; x.globalCompositeOperation = "multiply"; x.drawImage(G, gx, gy, gw, gh);
+  return c.toDataURL("image/png");
 }
 async function previewContract(c) {
   if (!c.agency_images) c = { ...c, agency_images: await agencyImages() };

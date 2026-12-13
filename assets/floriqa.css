@@ -632,7 +632,7 @@ body.app.light .rp-card { background: #fff; border-color: rgba(26,31,41,.13); bo
 .pt-opt input { margin: 0; width: auto; accent-color: #223a5c; }
 .pt-opt:has(input:checked) { background: rgba(34,58,92,.1); border-color: #223a5c; font-weight: 600; }
 body.app:not(.light) .pt-opt:has(input:checked) { background: rgba(201,182,255,.18); border-color: rgba(201,182,255,.9); }
-.ct-paper .ct-sigimg { display: flex; align-items: center; gap: .8rem; margin-top: .5rem; } .ct-paper .ct-sigimg img { max-height: 70px; max-width: 140px; object-fit: contain; }
+.ct-paper .ct-sigimg { display: flex; align-items: center; gap: .8rem; margin-top: .5rem; } .ct-paper .ct-sigimg img { max-height: 110px; max-width: 260px; object-fit: contain; }
 #account { display: flex; flex-direction: column; gap: 1.2rem; } #account > * { margin-top: 0 !important; margin-bottom: 0 !important; }
 .cd-h { margin: 1rem 0 .4rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; opacity: .65; }
 .ag-prev { height: 110px; display: flex; align-items: center; justify-content: center; border: 1px dashed rgba(127,127,127,.4); border-radius: 10px; background: repeating-conic-gradient(rgba(127,127,127,.08) 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
@@ -644,3 +644,4 @@ body.app:not(.light) .pt-opt:has(input:checked) { background: rgba(201,182,255,.
 /* champ qui bloque l'envoi : reste blanc (pas vert) tant qu'un vrai choix manque */
 body.app.light .dl-form .dl-block, body.app.light .dl-form .dl-block.filled { background: #fff !important; }
 body.app:not(.light) .dl-form .dl-block, body.app:not(.light) .dl-form .dl-block.filled { background: rgba(0,0,0,.35) !important; }
+.ag-seal { height: 150px; background: #fff !important; } .ag-seal img { max-height: 130px; }
