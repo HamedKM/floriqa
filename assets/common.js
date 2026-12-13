@@ -487,3 +487,21 @@ window.Floriqa.pkStore = (client) => {
   };
 };
 window.Floriqa.PK_MAX = 5 * 1024 * 1024 * 1024; // 5 Go par fichier
+
+// ---------- aperçu d'un fichier dans la page (photo, vidéo, musique, PDF) : ✕ ou Échap pour fermer ----------
+window.Floriqa.preview = (url, name = "", { download = null } = {}) => {
+  const esc = window.Floriqa.esc, n = String(name).toLowerCase();
+  const kind = /\.(jpe?g|png|webp|gif|heic)$/.test(n) ? "img" : /\.(mp4|mov|m4v|webm)$/.test(n) ? "video" : /\.(mp3|wav|aiff?|flac|m4a)$/.test(n) ? "audio" : /\.pdf$/.test(n) ? "pdf" : "other";
+  const w = document.createElement("div"); w.className = "pv-overlay";
+  w.innerHTML = `<div class="pv-top"><span class="pv-name">${esc(name)}</span><span class="pv-grow"></span>
+      ${download ? `<a class="btn small" href="${esc(download)}" download>⤓ Download</a>` : ""}<button class="pv-x" type="button" title="Close (Esc)">✕</button></div>
+    <div class="pv-body">${kind === "img" ? `<img src="${esc(url)}" alt="">` : kind === "video" ? `<video src="${esc(url)}" controls autoplay playsinline></video>`
+      : kind === "audio" ? `<audio src="${esc(url)}" controls autoplay></audio>` : kind === "pdf" ? `<iframe src="${esc(url)}"></iframe>`
+      : `<p>No preview for this file.<br><a class="btn" href="${esc(download || url)}" target="_blank" rel="noopener">Open the file</a></p>`}</div>`;
+  const close = () => { w.querySelectorAll("video,audio").forEach((m) => m.pause()); w.remove(); document.removeEventListener("keydown", key); };
+  const key = (e) => { if (e.key === "Escape") close(); };
+  w.querySelector(".pv-x").onclick = close;
+  w.addEventListener("click", (e) => { if (e.target === w || e.target.classList.contains("pv-body")) close(); });
+  document.addEventListener("keydown", key);
+  document.body.appendChild(w);
+};

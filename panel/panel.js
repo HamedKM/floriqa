@@ -385,6 +385,9 @@ async function loadPresskit() {
   $$("[data-fid]", pane).forEach((el) => {
     const f = files.find((x) => x.id === el.dataset.fid);
     $("[data-dl]", el).onclick = async () => { const { data } = await PKS.createSignedUrl(f.storage_path, 600, { download: f.name }); if (data) location.href = data.signedUrl; };
+    // clic sur la vignette : aperçu dans la page (✕ pour fermer)
+    $(".pks-prev", el).style.cursor = "pointer";
+    $(".pks-prev", el).onclick = async () => { const [{ data }, { data: dl }] = await Promise.all([PKS.createSignedUrl(f.storage_path, 3600), PKS.createSignedUrl(f.storage_path, 3600, { download: f.name })]); if (data) Floriqa.preview(data.signedUrl, f.name, { download: dl?.signedUrl }); };
     if ($("[data-rmt]", el)) $("[data-rmt]", el).onclick = async () => {
       if (!confirm(`Ask Floriqa to remove "${f.name}" from the press kit?`)) return;
       if (await submit([], [f.id])) loadPresskit();

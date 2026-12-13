@@ -1204,7 +1204,10 @@ function mountPkStudio(a, folders, files, refresh) {
     });
     $$(".pks-item", box).forEach((el) => el.onclick = async (e) => {
       const x = list.find((y) => y.id === el.dataset.id);
-      if (e.target.closest("[data-open]")) { const { data } = await PKS.createSignedUrl(x.storage_path, 600); if (data) window.open(data.signedUrl, "_blank"); return; }
+      if (e.target.closest("[data-open]")) {
+        const [{ data }, { data: dl }] = await Promise.all([PKS.createSignedUrl(x.storage_path, 3600), PKS.createSignedUrl(x.storage_path, 3600, { download: x.name })]);
+        if (data) Floriqa.preview(data.signedUrl, x.name, { download: dl?.signedUrl }); return;
+      }
       pkPick.has(x.id) ? pkPick.delete(x.id) : pkPick.add(x.id); draw();
     });
     if ($("[data-all]", box)) $("[data-all]", box).onclick = (e) => { e.preventDefault(); if (pkPick.size === list.length) pkPick.clear(); else list.forEach((x) => pkPick.add(x.id)); draw(); };
