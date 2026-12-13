@@ -219,7 +219,8 @@ async function mountDeal(box, b, reload) {
   const sel = (name, l, opts, val) => `<label class="field"><span>${l}</span><select name="${name}">${opts.map(([k, t]) => `<option value="${k}" ${String(val ?? opts[0][0]) === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
   const chk = (k, l, on) => `<label class="field dl-chk"><input type="checkbox" name="${k}" ${on ? "checked" : ""}> <span>${l}</span></label>`;
   const by = (k, l, o) => sel(k + "_by", `${l} paid by`, [["artist", "The artist"], ["promoter", "The promoter"]], o?.by === "promoter" ? "promoter" : "artist");
-  const perfRow = (p = {}) => `<div class="ct-perf dl-perf dl-perf-fixed">
+  const pOff = deal.contract?.perf_off || [], bOff = deal.contract?.b2b_off || [];
+  const perfRow = (p = {}, i = 0) => `<div class="ct-perf dl-perf dl-perf-fixed ${pOff.includes(i) ? "dl-perf-off" : ""} ${bOff.includes(i) ? "dl-b2b-off" : ""}" data-i="${i}">
       <label class="field"><span>Date 🔒</span><input type="text" data-p="date" value="${v(p.date)}" readonly class="dl-fixed" tabindex="-1"></label>
       <label class="field"><span>Set time 🔒</span><input type="text" data-p="time" value="${v(p.time)}" readonly class="dl-fixed" tabindex="-1"></label>
       <label class="field"><span>Duration 🔒</span><input type="text" data-p="duration" value="${v(p.duration)}" readonly class="dl-fixed" tabindex="-1"></label>
@@ -447,6 +448,43 @@ async function mountDeal(box, b, reload) {
           : `Concernant le cachet : ${was ? `l'offre de ${M(was)}` : "l'offre"} ne nous permet pas de confirmer la date pour l'artiste que nous représentons. Nous vous proposons un cachet net de ${M(now)}.`;
         if (replyInsert(t, { replace: /^(Concernant le cachet|Regarding the fee)/ })) toast("Fee renegotiation added to your reply."); else toast("Open the conversation first.", "err"); }; }
   }
+  { // plusieurs sets : on peut en refuser un (×) ; un B2B : on peut le refuser (le set reste en solo)
+    const rows = $$(".ct-perf", form), multi = rows.length > 1;
+    const val = (r, k) => r.querySelector(`[data-p="${k}"]`)?.value.trim() || "";
+    const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const when = (r) => [val(r, "date"), val(r, "time"), val(r, "duration")].filter(Boolean);
+    const perfKey = (r) => askLang() ? `Regarding the performance proposed on ${val(r, "date")}` : `Concernant la performance proposée le ${val(r, "date")}`;
+    const perfLine = (r) => { const [dt, ...rest] = when(r), x = rest.length ? ` (${rest.join(", ")})` : "";
+      return askLang() ? `${perfKey(r)}${x}: this format is not really what the artist usually offers, so we would rather not keep it, so that the artist can give their very best on the other ${rows.length > 2 ? "performances" : "performance"}. We would be happy to confirm the rest of the proposal.`
+        : `${perfKey(r)}${x} : ce format ne correspond pas vraiment à ce que l'artiste a l'habitude de proposer, nous préférons donc ne pas la retenir, afin que l'artiste puisse donner le meilleur sur ${rows.length > 2 ? "les autres performances" : "l'autre performance"}. Nous serions ravis de confirmer le reste de la proposition.`; };
+    const b2bKey = (r) => askLang() ? `Regarding the B2B with ${val(r, "b2b")}` : `Concernant le B2B avec ${val(r, "b2b")}`;
+    const b2bLine = (r) => { const x = [val(r, "date"), val(r, "time")].filter(Boolean).join(", ");
+      return askLang() ? `${b2bKey(r)}${x ? ` planned on ${x}` : ""}: the artist prefers to play solo, as it is the format in which their universe comes across best. Could you consider this set as a solo set?`
+        : `${b2bKey(r)}${x ? ` prévu le ${x}` : ""} : l'artiste préfère jouer en solo, c'est le format dans lequel son univers s'exprime le mieux. Pourriez-vous envisager ce set en solo ?`; };
+    const sync = (r) => {
+      const pb = r._pBtn, bb = r._bBtn, off = r.classList.contains("dl-perf-off"), boff = r.classList.contains("dl-b2b-off");
+      if (pb) { pb.textContent = off ? "↺ Keep" : "×"; pb.title = off ? "Keep this performance after all (removes the sentence from your reply)" : "Decline this performance: removed from the contract, a polite sentence is added to your reply"; }
+      if (bb) { bb.textContent = boff ? "↺ Keep B2B" : "× Decline B2B"; bb.hidden = off; }
+    };
+    rows.forEach((r) => {
+      if (multi) { const pb = document.createElement("button"); pb.type = "button"; pb.className = "dl-perf-x"; r.appendChild(pb); r._pBtn = pb;
+        pb.onclick = (e) => { e.preventDefault(); e.stopPropagation();
+          const re = new RegExp("^" + reEsc(perfKey(r)));
+          if (r.classList.toggle("dl-perf-off")) {
+            if (rows.every((x) => x.classList.contains("dl-perf-off"))) { r.classList.remove("dl-perf-off"); return toast("At least one performance must stay. To refuse everything, use Decline on the request.", "err"); }
+            replyInsert(perfLine(r), { replace: re }) ? toast("Performance declined: sentence added to your reply.") : toast("Performance removed from the contract.");
+          } else { replyRemove(re); toast("Performance kept."); }
+          sync(r); form.dispatchEvent(new Event("change", { bubbles: true })); }; }
+      if (val(r, "b2b")) { const span = r.querySelector('[data-p="b2b"]').closest(".field").querySelector(":scope > span");
+        const bb = document.createElement("button"); bb.type = "button"; bb.className = "dl-b2b-x"; span.appendChild(bb); r._bBtn = bb;
+        bb.onclick = (e) => { e.preventDefault(); e.stopPropagation();
+          const re = new RegExp("^" + reEsc(b2bKey(r)));
+          if (r.classList.toggle("dl-b2b-off")) replyInsert(b2bLine(r), { replace: re }) ? toast("B2B declined: sentence added to your reply.") : toast("B2B removed from the contract.");
+          else { replyRemove(re); toast("B2B kept."); }
+          sync(r); form.dispatchEvent(new Event("change", { bubbles: true })); }; }
+      sync(r);
+    });
+  }
   refreshReneg(); form.addEventListener("change", () => setTimeout(refreshReneg));
   refreshAsk(); form.addEventListener("input", () => setTimeout(refreshAsk)); form.addEventListener("change", () => setTimeout(refreshAsk));
   const paint = () => {
@@ -489,7 +527,13 @@ async function mountDeal(box, b, reload) {
     o.travel = tm === "artist" ? { by: "artist" } : tm === "budget" ? { by: "promoter", mode: "budget", budget: g("travel_budget").replace(/[^\d.,]/g, "").replace(",", ".") }
       : { by: "promoter", mode: "tickets", means, travelers: Number(g("travelers") || 1), class: g("travel_class"), baggage: means.includes("plane") ? g("baggage") : "" };
     o.transport = { by: o.travel.by };
-    o.performances = $$(".ct-perf", form).map((r) => Object.fromEntries($$("[data-p]", r).map((i) => [i.dataset.p, i.value.trim()]))).filter((p) => p.date || p.time);
+    // performances refusées (×) : retirées du contrat ; B2B refusé : le set reste, en solo
+    const rows = $$(".ct-perf", form);
+    o.perf_off = rows.filter((r) => r.classList.contains("dl-perf-off")).map((r) => +r.dataset.i);
+    o.b2b_off = rows.filter((r) => r.classList.contains("dl-b2b-off")).map((r) => +r.dataset.i);
+    o.performances = rows.filter((r) => !r.classList.contains("dl-perf-off"))
+      .map((r) => { const x = Object.fromEntries($$("[data-p]", r).map((i) => [i.dataset.p, i.value.trim()])); if (r.classList.contains("dl-b2b-off")) x.b2b = ""; return x; })
+      .filter((p) => p.date || p.time);
     const negotiated = {
       recording: { mode: g("rec_mode"), terms: g("rec_terms"), fee: g("rec_fee") },
       promoter_media: g("media") !== "no",

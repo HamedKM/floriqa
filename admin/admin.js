@@ -972,7 +972,7 @@ function replyGreet(b) { return `Hello ${(b.promoter || "").trim() || "there"},`
 function replySign() { return `${me?.display_name || ""}\nFloriqa`.trim(); }
 function replyTemplate(b) { return `${replyGreet(b)}\n\n\n\n${replySign()}`; }
 // la réponse est vue comme : « Hello … », des paragraphes séparés par une ligne vide, la signature
-const REPLY_SPLIT = /^(- |Les conditions proposées pour |The conditions offered for |Concernant le cachet|Regarding the fee)/;
+const REPLY_SPLIT = /^(- |Les conditions proposées pour |The conditions offered for |Concernant le cachet|Regarding the fee|Concernant la performance proposée|Regarding the performance proposed|Concernant le B2B|Regarding the B2B)/;
 function replyParse(ta) {
   const v = ta.value, g = ta.dataset.greet || "", sg = ta.dataset.sign || "";
   const greet = g && v.trimStart().startsWith(g) ? g : "", rest = greet ? v.trimStart().slice(g.length) : v;
@@ -999,6 +999,7 @@ function replyInsert(text, o = {}) {
   replyWrite(ta, r);
   return true;
 }
+function replyRemove(re) { const ta = $("#msgForm textarea[name=body]"); if (!ta) return false; const r = replyParse(ta), n = r.blocks.length; r.blocks = r.blocks.filter((x) => !re.test(x)); if (r.blocks.length !== n) replyWrite(ta, r); return true; }
 window.replyBlocks = () => { const ta = $("#msgForm textarea[name=body]"); return ta ? replyParse(ta).blocks : []; };
 // « pancartes » sous la réponse : un paragraphe par carte, on les glisse pour changer l'ordre
 function replyCards(ta, box) {
