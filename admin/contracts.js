@@ -629,7 +629,7 @@ async function mountDeal(box, b, reload) {
   form.addEventListener("input", sync); form.addEventListener("change", sync); sync();
   $("#dlPreview", box).onclick = () => {
     const { deal: dl } = read(), { contract, ...neg } = dl;
-    previewContract({ number: "(draft)", lang: contract.lang, data: { ...contract, deal: neg }, billing: bill, promoter: {}, booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: a?.name || b.artist_name });
+    previewContract({ number: "(draft)", lang: contract.lang, data: { ...contract, deal: neg }, billing: bill, promoter: promoterOf(b), booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: a?.name || b.artist_name });
   };
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -645,6 +645,12 @@ async function mountDeal(box, b, reload) {
   };
 }
 
+// infos légales du promoteur saisies dans le formulaire de booking (société ou personne) -> partie « Promoteur » du contrat
+function promoterOf(b) {
+  const i = b.promoter_info || { kind: "company", company: b.organization || "", rep_name: b.promoter || "" };
+  const name = i.kind === "person" ? i.full_name : i.rep_name;
+  return { ...i, company: i.company || b.organization || "", contact_name: b.promoter || name || "", contact_phone: b.phone || "" };
+}
 // ---------- booking -> données du contrat ----------
 function parsePerformances(b) { return Floriqa.parsePerformances(b); }
 async function prefill(b, a, bill) {
@@ -729,7 +735,7 @@ async function mountContract(box, b, a) {
       if (!contract.fee_amount || !isFinite(+contract.fee_amount)) return toast("Enter the net fee in the Deal terms first.", "err");
       const { data: num } = await sb.rpc("floriqa_contract_number");
       const { error } = await sb.from("floriqa_contracts").insert({ booking_id: b.id, artist_id: b.artist_id, number: num, data: { ...contract, deal: neg }, billing: bill || {}, status: "draft", lang, created_by: user.id, commission_pct: contract.commission_pct === 10 ? 10 : 15,
-        promoter: { ...(b.promoter_info || { kind: "company", company: b.organization || "", rep_name: b.promoter || "" }), contact_name: b.promoter || "", contact_phone: b.phone || "" } });
+        promoter: promoterOf(b) });
       if (error) return toast("Error: " + error.message, "err");
       toast("Draft contract created from the deal terms."); reload();
     };
