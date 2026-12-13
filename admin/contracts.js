@@ -267,7 +267,7 @@ async function mountDeal(box, b, reload) {
       <p class="muted dl-hint" id="dlMoney"></p>
 
       <h4>Access &amp; hospitality</h4>
-      <div class="row3">${inp("guests", "Guest list (people)", d.guests, "number", 'min="0"')}${inp("passes", "Team passes", d.passes, "number", 'min="0"')}${inp("drink_tickets", "Free drink tokens", d.drink_tickets, "number", 'min="0"')}</div>
+      <div class="row3">${inp("guests", "Guest list (people)", sv.guests, "number", 'min="0"')}${inp("passes", "Team passes", sv.passes, "number", 'min="0"')}${inp("drink_tickets", "Free drink tokens", sv.drink_tickets, "number", 'min="0"')}</div>
       ${sel("meal_mode", "Meals", [["", "— Choose —"], ["provided", "Promoter provides the meals"], ["budget", "Meal budget instead (paid with the fee)"], ["artist", "Paid by the artist"]], ["provided", "budget", "artist"].includes(d.meal_mode) ? d.meal_mode : "")}
       <div class="row2">${inp("meals", "Number of meals", d.meals, "number", 'min="0"')}<label class="field"><span>Budget per meal (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="meal_value" value="${v(String(d.meal_value ?? "").replace(/[^\d.,]/g, ""))}" inputmode="decimal"></label></div>
       ${inp("hospitality", "Hospitality details (optional)", d.hospitality)}
@@ -605,6 +605,8 @@ async function mountContract(box, b, a) {
       const { d } = await dealData(b), { contract, ...neg } = { ...(b.deal || {}), contract: d };
       { const und = ["travel_mode", "acc_mode", "dressing_mode", "rec_mode", "sp_allowed"].filter((k) => Array.isArray(contract.decided) && !contract.decided.includes(k));
         if (und.length && !confirm(`Not decided yet in the Deal terms: ${und.map((k) => ({ travel_mode: "transport", acc_mode: "accommodation", dressing_mode: "dressing room", rec_mode: "recording", sp_allowed: "sponsors" })[k]).join(", ")}. The contract will use the default options. Continue?`)) return; }
+      { const empty = [["guests", "guest list"], ["passes", "team passes"], ["drink_tickets", "drink tokens"]].filter(([k]) => b.deal?.contract?.[k] == null || b.deal?.contract?.[k] === "").map(([, l]) => l);
+        if (empty.length && !confirm(`Not filled in the Deal terms: ${empty.join(", ")}. The contract will use the default numbers. Continue?`)) return; }
       if (!contract.meal_mode && !confirm("Meals are not chosen yet in the Deal terms: the contract will say the promoter provides one hot meal. Continue?")) return;
       const lang = contract.lang; delete contract.lang;
       if (!contract.fee_amount || !isFinite(+contract.fee_amount)) return toast("Enter the net fee in the Deal terms first.", "err");
