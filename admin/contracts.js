@@ -308,7 +308,9 @@ async function mountDeal(box, b, reload) {
     drink_tickets: () => { const n = +form.drink_tickets.value || 0; return [`Tickets de boissons pour l'artiste : ${n}.`, `Drink tickets for the artist: ${n}.`]; },
     meal_mode: ["Fournissez-vous des repas chauds à l'artiste, ou un budget repas à la place ?", "Will you provide hot meals for the artist, or a meal budget instead?"],
     meals: ["Combien de repas sont prévus ?", "How many meals are planned?"],
-    meal_value: ["Quel est le budget prévu par repas ?", "What is the budget per meal?"],
+    meal_value: () => { const v = String(form.meal_value.value || "").replace(/[^\d.,]/g, "").replace(",", "."), n = +form.meals.value || 1; if (!v) return null;
+      const m = FloriqaContract.money(+v, form.fee_currency.value), t = FloriqaContract.money(+v * n, form.fee_currency.value);
+      return [`Budget repas : ${m} par repas pour ${n} repas, soit ${t}, inclus dans les paiements.`, `Meal budget: ${m} per meal for ${n} meal(s), i.e. ${t}, included in the payments.`]; },
     hospitality: () => { const t = String(form.hospitality.value || "").trim();
       return t ? [`Hospitalité demandée pour l'artiste : ${t}.`, `Hospitality requested for the artist: ${t}.`] : null; },
     dressing_mode: ["Y a-t-il une loge pour l'artiste : privée, partagée avec d'autres artistes, ou aucune ?", "Is there a dressing room for the artist: private, shared with other artists, or none?"],
@@ -317,13 +319,18 @@ async function mountDeal(box, b, reload) {
       const fr = m === "shared" ? "La loge partagée" : "La loge", en = m === "shared" ? "The shared dressing room" : "The dressing room";
       return [`${fr} de l'artiste doit comprendre : ${t}.`, `${en} for the artist must include: ${t}.`]; },
     travel_mode: ["Pour le transport, réservez-vous et envoyez-vous les billets, ou versez-vous un budget transport ?", "For transport, will you book and send the tickets, or give a travel budget?"],
-    travel_budget: ["Quel est le montant du budget transport ?", "What is the amount of the travel budget?"],
+    travel_budget: () => { const v = String(form.travel_budget.value || "").replace(/[^\d.,]/g, "").replace(",", "."); if (!v) return null;
+      const m = FloriqaContract.money(+v, form.fee_currency.value);
+      return [`Budget transport : ${m}, payé à la signature ; l'artiste réserve lui-même son trajet.`, `Travel budget: ${m}, paid at signature; the artist books the journey.`]; },
     means: ["Quels moyens de transport sont possibles (avion, train, voiture, bus, bateau) ?", "Which means of transport are possible (plane, train, car, bus, boat)?"],
     travelers: ["Pour combien de personnes prenez-vous en charge le voyage ?", "For how many people do you cover the travel?"],
     travel_class: ["Dans quelle classe sont les billets ?", "In which class are the tickets?"],
     baggage: ["Un bagage en soute est-il inclus pour le matériel ?", "Is a checked bag included for the equipment?"],
     acc_mode: ["Pour l'hébergement, le réservez-vous ou versez-vous un budget hébergement ?", "For accommodation, will you book it or give an accommodation budget?"],
-    accommodation_details: ["Merci de préciser l'hébergement : hôtel, nombre de chambres et de nuits, ou montant du budget.", "Please detail the accommodation: hotel, number of rooms and nights, or the budget amount."],
+    accommodation_details: () => { const t = String(form.accommodation_details.value || "").trim(), am = form.acc_mode.value; if (!t) return null;
+      if (am === "budget") { const m = FloriqaContract.money(+t.replace(/[^\d.,]/g, "").replace(",", "."), form.fee_currency.value);
+        return [`Budget hébergement : ${m}, payé à la signature ; l'artiste réserve lui-même.`, `Accommodation budget: ${m}, paid at signature; the artist books it.`]; }
+      return [`Hébergement à réserver par vos soins : ${t}.`, `Accommodation to be booked by you: ${t}.`]; },
     visa_needed: ["Pouvez-vous envoyer la lettre d'invitation et tous les documents nécessaires au visa de l'artiste ?", "Can you send the invitation letter and all documents needed for the artist's visa?"],
     visa_days: ["Combien de jours avant l'événement pouvez-vous envoyer les documents pour le visa ?", "How many days before the event can you send the visa documents?"],
     rec_mode: ["Prévoyez-vous d'enregistrer ou de diffuser le set (audio, vidéo, live) ?", "Do you plan to record or broadcast the set (audio, video, live)?"],
