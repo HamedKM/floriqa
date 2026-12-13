@@ -49,7 +49,7 @@
     .form .seg input { display: none; }
     .form .seg label:has(input:checked) { background: #fff; color: var(--navy); }
   </style>
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797123688" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797124196" />
 </head>
 <body>
   <main class="page">
@@ -109,17 +109,14 @@
         <span class="switch"><input type="checkbox" id="t_transport" checked><span class="slider"></span></span>
         <span class="title">+ Transport</span>
       </label>
-      <div class="toggle-content" id="c_transport"><input type="text" name="transport_details" placeholder="Driver or reimbursement?" maxlength="300"></div>
       <label class="toggle-line" data-for="accommodation">
         <span class="switch"><input type="checkbox" id="t_accommodation" checked><span class="slider"></span></span>
         <span class="title">+ Accommodation</span>
       </label>
-      <div class="toggle-content" id="c_accommodation"><input type="text" name="accommodation_details" placeholder="Lodging or reimbursement?" maxlength="300"></div>
       <label class="toggle-line" data-for="hospitality">
         <span class="switch"><input type="checkbox" id="t_hospitality" checked><span class="slider"></span></span>
         <span class="title">+ Hospitality</span>
       </label>
-      <div class="toggle-content" id="c_hospitality"><input type="text" name="hospitality_details" placeholder="Hospitality details..." maxlength="300"></div>
 
       <!-- piège anti-robots : reste vide pour les humains -->
       <input type="text" name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
@@ -135,8 +132,8 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797123688"></script>
-  <script src="assets/common.js?v=1797123688"></script>
+  <script src="assets/config.js?v=1797124196"></script>
+  <script src="assets/common.js?v=1797124196"></script>
   <script>
     const { sb, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Affair" });
@@ -181,7 +178,7 @@
       const key = line.dataset.for;
       const box = document.getElementById("t_" + key);
       const content = document.getElementById("c_" + key);
-      const update = () => { line.classList.toggle("off", !box.checked); content.classList.toggle("hidden", !box.checked); };
+      const update = () => { line.classList.toggle("off", !box.checked); content?.classList.toggle("hidden", !box.checked); };
       box.addEventListener("change", update); update();
     });
 
@@ -395,9 +392,9 @@
           : { kind: "company", company: v("organization"), address: v("org_address"), tax_id: v("org_tax_id"), rep_name: v("promoter"), rep_role: v("rep_role") },
         event: v("event"), capacity: v("capacity"), venue: v("venue"), dates: v("dates"), lineup: v("lineup"), country: v("country"), country_code: form.country.dataset.code || null, event_days: eventDays, city: v("city"),
         social_link: v("social_link"), b2b: v("b2b"), duration: v("duration"), perf_time: v("perf_time"), fee: v("fee") ? `${v("fee").replace(/\s+/g, " ")} ${CUR}` : null, fee_currency: CUR,
-        transport: t("transport"), transport_details: t("transport") ? v("transport_details") : null,
-        accommodation: t("accommodation"), accommodation_details: t("accommodation") ? v("accommodation_details") : null,
-        hospitality: t("hospitality"), hospitality_details: t("hospitality") ? v("hospitality_details") : null,
+        transport: t("transport"), transport_details: null,
+        accommodation: t("accommodation"), accommodation_details: null,
+        hospitality: t("hospitality"), hospitality_details: null,
       };
 
       const btn = document.getElementById("sendBtn");
