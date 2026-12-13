@@ -49,7 +49,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     const accB = acc.by === "promoter" && acc.mode === "budget" ? num(acc.details) : 0;
     const recF = rec.mode && rec.mode !== "none" ? num(rec.fee) : 0;
     // budget repas (au lieu des repas) : réparti comme le cachet entre avance et solde
-    const mealB = d.meal_mode === "budget" ? Math.round(num(d.meal_value) * (d.meals ?? 1) * 100) / 100 : 0;
+    const mealB = d.meal_mode === "budget" ? Math.round(num(d.meal_value) * 100) / 100 : 0; // budget repas global
     const mealDep = f.pct >= 100 ? mealB : Math.round(mealB * f.pct) / 100, mealRest = Math.round((mealB - mealDep) * 100) / 100;
     const artist = [[T("Cachet net de l'Artiste", "Artist's net fee"), f.amount], [T("Frais de visa", "Visa fees"), visa], [T("Budget transport", "Transport budget"), trB],
       [T("Budget hébergement", "Accommodation budget"), accB], [T("Budget repas", "Meal budget"), mealB], [T("Supplément enregistrement", "Recording fee"), recF]].filter((x, i) => i === 0 || x[1]);
@@ -329,8 +329,8 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
         ];
         if (mBud && tot.mealB) return [
           T(`Le Promoteur fournit ${nTxt(d.drink_tickets ?? 10)} tickets de boissons dès l'arrivée de l'Artiste.${det}`, `The Promoter provides ${nTxt(d.drink_tickets ?? 10)} drink tickets from the Artist's arrival.${det}`),
-          T(`Comme convenu entre les parties, le Promoteur ne fournit pas de repas : à la place, il verse à l'Artiste un **budget repas** de ${money(num(d.meal_value), f.cur)} par repas pour ${mealsFr.replace(" chauds", "").replace(" chaud", "")}, soit **${money(tot.mealB, f.cur)}**, inclus dans les paiements (voir l'échéancier de paiement). L'Artiste est libre de se restaurer où il le souhaite.`,
-            `As agreed between the parties, the Promoter does not provide meals: instead, it pays the Artist a **meal budget** of ${money(num(d.meal_value), f.cur)} per meal for ${mealsEn.replace(" hot", "")}, i.e. **${money(tot.mealB, f.cur)}**, included in the payments (see the payment schedule). The Artist is free to eat wherever they wish.`),
+          T(`Comme convenu entre les parties, le Promoteur ne fournit pas de repas : à la place, il verse à l'Artiste un **budget repas de ${money(tot.mealB, f.cur)}**, inclus dans les paiements (voir l'échéancier de paiement). L'Artiste est libre de se restaurer où il le souhaite.`,
+            `As agreed between the parties, the Promoter does not provide meals: instead, it pays the Artist a **meal budget of ${money(tot.mealB, f.cur)}**, included in the payments (see the payment schedule). The Artist is free to eat wherever they wish.`),
           T("Cette clause relève uniquement du Promoteur, et non de la direction de l'établissement. L'Artiste est libre d'utiliser ou de distribuer les tickets.", "This clause is the sole responsibility of the Promoter, not of the venue management. The Artist may use or give away the tickets freely."),
         ];
         return [

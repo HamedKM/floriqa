@@ -269,7 +269,7 @@ async function mountDeal(box, b, reload) {
       <h4>Access &amp; hospitality</h4>
       <div class="row3">${inp("guests", "Guest list (people)", sv.guests, "number", 'min="0"')}${inp("passes", "Team passes", sv.passes, "number", 'min="0"')}${inp("drink_tickets", "Free drink tokens", sv.drink_tickets, "number", 'min="0"')}</div>
       ${sel("meal_mode", "Meals", [["", "— Choose —"], ["provided", "Promoter provides the meals"], ["budget", "Meal budget instead (paid with the fee)"], ["artist", "Paid by the artist"]], ["provided", "budget", "artist"].includes(d.meal_mode) ? d.meal_mode : "")}
-      <div class="row2">${inp("meals", "Number of meals", d.meals, "number", 'min="0"')}<label class="field"><span>Budget per meal (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="meal_value" value="${v(String(d.meal_value ?? "").replace(/[^\d.,]/g, ""))}" inputmode="decimal"></label></div>
+      <div class="row2">${inp("meals", "Number of meals", d.meals, "number", 'min="0"')}<label class="field"><span>Meal budget (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="meal_value" value="${v(String(d.meal_value ?? "").replace(/[^\d.,]/g, ""))}" inputmode="decimal"></label></div>
       ${inp("hospitality", "Hospitality details (optional)", d.hospitality)}
       <div class="row2">${sel("dressing_mode", "Dressing room", [["", "— Choose —"], ["none", "No dressing room"], ["private", "Private dressing room"], ["shared", "Shared dressing room"]], cv("dressing_mode"))}${inp("dressing_details", "Dressing room details (optional)", d.dressing?.details, "text", 'placeholder="mirror, water, towels, sofa…"')}</div>
 
@@ -315,9 +315,9 @@ async function mountDeal(box, b, reload) {
     drink_tickets: () => { const n = +form.drink_tickets.value || 0; return [`Tickets de boissons pour l'artiste : ${n}.`, `Drink tickets for the artist: ${n}.`]; },
     meal_mode: ["Fournissez-vous des repas chauds à l'artiste, ou un budget repas à la place ?", "Will you provide hot meals for the artist, or a meal budget instead?"],
     meals: ["Combien de repas sont prévus ?", "How many meals are planned?"],
-    meal_value: () => { const v = String(form.meal_value.value || "").replace(/[^\d.,]/g, "").replace(",", "."), n = +form.meals.value || 1; if (!v) return null;
-      const m = FloriqaContract.money(+v, form.fee_currency.value), t = FloriqaContract.money(+v * n, form.fee_currency.value);
-      return [`Budget repas : ${m} par repas pour ${n} repas, soit ${t}, inclus dans les paiements.`, `Meal budget: ${m} per meal for ${n} meal(s), i.e. ${t}, included in the payments.`]; },
+    meal_value: () => { const v = String(form.meal_value.value || "").replace(/[^\d.,]/g, "").replace(",", "."); if (!v) return null;
+      const m = FloriqaContract.money(+v, form.fee_currency.value);
+      return [`Budget repas : ${m}, inclus dans les paiements.`, `Meal budget: ${m}, included in the payments.`]; },
     hospitality: () => { const t = String(form.hospitality.value || "").trim();
       return t ? [`Hospitalité demandée pour l'artiste : ${t}.`, `Hospitality requested for the artist: ${t}.`] : null; },
     dressing_mode: ["Y a-t-il une loge pour l'artiste : privée, partagée avec d'autres artistes, ou aucune ?", "Is there a dressing room for the artist: private, shared with other artists, or none?"],
@@ -476,7 +476,7 @@ async function mountDeal(box, b, reload) {
     lock(form.rec_terms, ["", "none"].includes(form.rec_mode.value)); lock(form.rec_fee, ["", "none"].includes(form.rec_mode.value));
     lock(form.sp_details, form.sp_allowed.value !== "yes");
     lock(form.dressing_details, ["", "none"].includes(form.dressing_mode.value));
-    lock(form.meals, !form.meal_mode.value || form.meal_mode.value === "artist"); lock(form.meal_value, form.meal_mode.value !== "budget");
+    lock(form.meals, form.meal_mode.value !== "provided"); lock(form.meal_value, form.meal_mode.value !== "budget");
     const tm = form.travel_mode.value;
     lock(form.travel_budget, tm !== "budget"); lock(form.travelers, tm !== "tickets");
     const ms = $$("[name=means]:checked", form).map((x) => x.value);
