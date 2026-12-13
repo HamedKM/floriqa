@@ -588,6 +588,7 @@ function openPresskit(id) {
     <div class="toolbar"><h3 class="grow">${esc(a.name)} — press kit</h3></div>
     ${reqHtml}
     <h3 style="font-size:1rem">🔒 Promoters with access</h3>
+    <p class="muted" style="margin:.3rem 0 .4rem">Two separate links per booking: <b>📁 Press kit</b> (everything except legal documents — for designers and social media) and <b>⚖️ Legal documents</b> (only the Legal documents folder — for hotel, travel and visa).</p>
     <p class="muted" style="margin:.3rem 0 .8rem">Each promoter gets their own link, made from their booking (Bookings tab → “Insert press-kit link”). A link works only while the booking is valid and stops by itself the day after the event, at noon (Tunis time) — it follows date changes, and stops at once if the booking is cancelled. An expired link sends the visitor to the page of all Floriqa artists.</p>
     ${pk ? `
       <div id="pkLinks" style="margin-bottom:.8rem"><p class="muted">Loading links…</p></div>
@@ -618,10 +619,10 @@ function openPresskit(id) {
     const act = (data || []).filter((l) => l.info.state === "active");
     box.innerHTML = (act.length ? `<p style="margin:0 0 .5rem"><b>${act.length} promoter${act.length > 1 ? "s" : ""} with an active link</b></p>` : "") + act.map((l) => { const st = ST[l.info.state] || ["", l.info.state]; const url = `${SITE}presskit.html?k=${l.token}`; return `
       <div class="file-row" data-lid="${l.id}" style="align-items:center">
-        <div class="grow"><b>${esc(l.organization || l.promoter || "Promoter")}</b> <span class="muted">· ${esc(l.event || "")} · event ends ${day(l.info.ends)}</span></div>
+        <div class="grow"><b>${esc(l.organization || l.promoter || "Promoter")}</b> <span class="badge ${l.kind === "legal" ? "in_progress" : "new"}">${l.kind === "legal" ? "⚖️ Legal documents" : "📁 Press kit"}</span> <span class="muted">· ${esc(l.event || "")} · event ends ${day(l.info.ends)}</span></div>
         <span class="badge ${st[0]}">${st[1]}</span>
         <div class="actions">${l.info.state === "active" ? `<button class="btn small" data-lcopy="${esc(url)}">Copy</button><a class="btn small" target="_blank" href="${esc(url)}">Open ↗</a><button class="btn small danger" data-lrev>Revoke</button>` : ""}
-          ${l.info.state === "revoked" ? `<button class="btn small" data-lnew="${l.booking_id}">New link</button>` : ""}</div></div>`; }).join("") || `<p class="muted">No promoter has an active link right now.</p>`;
+          ${l.info.state === "revoked" ? `<button class="btn small" data-lnew="${l.booking_id}" data-lkind="${l.kind}">New link</button>` : ""}</div></div>`; }).join("") || `<p class="muted">No promoter has an active link right now.</p>`;
     $$("[data-lcopy]", box).forEach((b) => b.onclick = () => Floriqa.copyText(b.dataset.lcopy));
     $$("[data-lrev]", box).forEach((b) => b.onclick = async () => {
       if (!confirm("Revoke this link? The promoter won't be able to open the press kit anymore.")) return;
@@ -629,7 +630,7 @@ function openPresskit(id) {
       if (error) return toast("Error: " + error.message, "err"); toast("Link revoked."); pkRefresh();
     });
     $$("[data-lnew]", box).forEach((b) => b.onclick = async () => {
-      const { error } = await sb.rpc("floriqa_pk_link_for_booking", { p_booking: b.dataset.lnew, p_renew: true });
+      const { error } = await sb.rpc("floriqa_pk_link_for_booking", { p_booking: b.dataset.lnew, p_renew: true, p_kind: b.dataset.lkind || "presskit" });
       if (error) return toast("Error: " + error.message, "err"); toast("New link created — the old one no longer works."); pkRefresh();
     });
   })();
@@ -1087,7 +1088,7 @@ function mountPkStudio(a, folders, files, refresh) {
       ${cur && list.length ? `<div class="pks-bar"><span><b>${n}</b> selected · <a href="#" data-all>${n === list.length ? "Unselect all" : "Select all"}</a></span><span class="grow"></span>
         <button class="btn small" type="button" data-bmove ${n ? "" : "disabled"}>📁 Move</button><button class="btn small" type="button" data-bdl ${n ? "" : "disabled"}>⤓ Download</button><button class="btn small danger" type="button" data-bdel ${n ? "" : "disabled"}>Delete</button></div>` : ""}
       <div class="pks-grid" ${cur && cur !== "none" ? `data-drop="${cur}"` : ""}>
-        ${!cur ? [...folders, ...(loose.length ? [{ id: "none", name: "Not in a folder" }] : [])].map((f) => Floriqa.pkFolderTile(f, count(f.id), { acts: f.id !== "none" })).join("") || `<p class="muted pks-empty">No folder yet.</p>`
+        ${!cur ? [...folders, ...(loose.length ? [{ id: "none", name: "Not in a folder" }] : [])].map((f) => Floriqa.pkFolderTile(f, count(f.id), { acts: f.id !== "none", extra: f.legal ? `<br><b class="pks-pend">⚖️ Legal documents link only</b>` : "" })).join("") || `<p class="muted pks-empty">No folder yet.</p>`
         : list.map((x) => `<div class="pks-item ${pkPick.has(x.id) ? "on" : ""}" data-id="${x.id}" title="Click to select">
             <div class="pks-prev">${Floriqa.pkPrev(x)}</div><div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div><div class="muted pks-size">${fmtSize(x.size_bytes)}</div>
             <button class="pks-open" type="button" data-open title="Open">⤢</button></div>`).join("")

@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Press kit – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797189968" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797190248" />
   <style>
     .pk-sec { margin-top: 1.5rem; padding: 1.2rem; }
     .pk-sec h2 { font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 1rem; }
@@ -31,8 +31,8 @@
 <body>
   <main class="page" id="content"><div class="glass soon">Loading…</div></main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797189968"></script>
-  <script src="assets/common.js?v=1797189968"></script>
+  <script src="assets/config.js?v=1797190248"></script>
+  <script src="assets/common.js?v=1797190248"></script>
   <script>
     const { esc, media, buildChrome, fmtSize, cfg } = Floriqa;
     buildChrome({});
@@ -74,7 +74,38 @@
           ${ot.map((f) => `<div class="dl-row"><span>${esc(f.name)} <span class="muted">· ${fmtSize(f.size_bytes)}</span></span><button data-dl="${esc(f.storage_path)}" data-name="${esc(f.name)}">Download</button></div>`).join("")}
         </div>`;
       }).join("");
-      document.title = `${a.name} – Press kit – Floriqa`;
+      const legal = pk.kind === "legal";
+      document.title = `${a.name} – ${legal ? "Legal documents" : "Press kit"} – Floriqa`;
+      // lien « documents juridiques » : seulement ces documents (hôtel, billets, visa, accès au lieu), avec leurs conditions
+      if (legal) {
+        const day = (l) => new Date(pk.ends + "T12:00:00").toLocaleDateString(l, { day: "numeric", month: "long", year: "numeric" });
+        el.innerHTML = `
+        <div class="glass pk-legal">
+          <h2>Terms of use · Conditions d'utilisation</h2>
+          <div class="pk-legal-cols">
+            <div lang="en">
+              <p class="muted" style="margin-bottom:.4rem">This link is personal to ${esc(pk.event ? "the event “" + pk.event + "”" : "your event")} and stops working once the event is over (${day("en-GB")}).</p>
+              <p><b>These legal documents of ${esc(a.name)} are shared only with a promoter who has a valid booking contract signed through Floriqa, to prepare the artist's performance</b> (hotel and travel bookings, visa, access to the venue).</p>
+              <ul>
+                <li>They must not be stored, kept, copied or shared with anyone who does not need them for these bookings.</li>
+                <li>They must be deleted once the bookings are made, and in any case after the event.</li>
+                <li>Any other use is forbidden and may lead to legal action by the artist and by Floriqa, the artist's booking agency.</li>
+              </ul>
+            </div>
+            <div lang="fr">
+              <p class="muted" style="margin-bottom:.4rem">Ce lien est propre à ${esc(pk.event ? "l'événement « " + pk.event + " »" : "votre événement")} et cesse de fonctionner dès la fin de l'événement (${day("fr-FR")}).</p>
+              <p><b>Ces documents juridiques de ${esc(a.name)} sont transmis uniquement à un promoteur ayant un contrat de booking valide signé via Floriqa, pour préparer la performance de l'artiste</b> (réservations d'hôtel et de transport, visa, accès au lieu).</p>
+              <ul>
+                <li>Ils ne doivent être ni enregistrés, ni conservés, ni copiés, ni transmis à une personne qui n'en a pas besoin pour ces réservations.</li>
+                <li>Ils doivent être supprimés une fois les réservations faites, et en tout cas après l'événement.</li>
+                <li>Toute autre utilisation est interdite et peut donner lieu à des poursuites de la part de l'artiste et de Floriqa, son agence de représentation.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="artist-head" style="margin:1.4rem 0 1rem"><h1>${esc(a.name)}</h1><p class="tag">Legal documents</p></div>
+        ${folderHtml || `<div class="glass pk-sec"><p class="muted">No document has been added yet. Please contact Floriqa.</p></div>`}`;
+      } else {
 
       const by = (x, y) => x.sort - y.sort;
       const tracks = (a.floriqa_tracks || []).sort(by), vids = (a.floriqa_videos || []).sort(by), photos = (a.floriqa_artist_photos || []).sort(by);
@@ -93,7 +124,6 @@
               <p class="muted" style="margin-bottom:.4rem">This link is personal to ${esc(pk.event ? "the event “" + pk.event + "”" : "your event")} and stops working once the event is over (${new Date(pk.ends + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}).</p>
               <p><b>This press kit may only be used by a promoter who has a valid booking contract with ${esc(a.name)}, signed through Floriqa.</b> Any use of this link or of its content without permission or without an active contract is forbidden and may lead to legal action by the artist and by Floriqa, the artist's booking agency.</p>
               <ul>
-                <li><b>Legal documents</b> must not be stored or kept. They may only be used to prepare the artist's performance.</li>
                 <li><b>Photos and videos</b> may only be used to promote the event in which the artist performs.</li>
                 <li>The right to use this link and all of its content <b>ends as soon as the event is over</b>.</li>
               </ul>
@@ -102,7 +132,6 @@
               <p class="muted" style="margin-bottom:.4rem">Ce lien est propre à ${esc(pk.event ? "l'événement « " + pk.event + " »" : "votre événement")} et cesse de fonctionner dès la fin de l'événement (${new Date(pk.ends + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}).</p>
               <p><b>Ce press kit ne peut être utilisé que par un promoteur ayant un contrat de booking valide avec ${esc(a.name)}, signé via Floriqa.</b> Toute utilisation de ce lien ou de son contenu sans autorisation ou sans contrat actif est interdite et peut donner lieu à des poursuites judiciaires de la part de l'artiste et de Floriqa, son agence de représentation.</p>
               <ul>
-                <li><b>Les documents juridiques</b> ne doivent pas être enregistrés ni conservés. Ils servent uniquement à préparer la performance de l'artiste.</li>
                 <li><b>Les photos et vidéos</b> ne peuvent être utilisées que pour la promotion de l'événement auquel l'artiste participe.</li>
                 <li>Le droit d'utiliser ce lien et l'ensemble de son contenu <b>prend fin dès que l'événement est terminé</b>.</li>
               </ul>
@@ -138,6 +167,7 @@
         ${Object.entries(groups).map(([c, list]) => `<div class="glass pk-sec"><h2>${CAT[c]}</h2>${list.map((f) => `
           <div class="dl-row"><span>${esc(f.name)} <span class="muted">· ${fmtSize(f.size_bytes)}</span></span><button data-dl="${esc(f.storage_path)}" data-name="${esc(f.name)}">Download</button></div>`).join("")}</div>`).join("")}
       `;
+      }
 
       // photos et vidéos privées : aperçu par liens temporaires (demandés en une fois), téléchargement HD
       const signEls = [...el.querySelectorAll("[data-photo], [data-vsrc]")];

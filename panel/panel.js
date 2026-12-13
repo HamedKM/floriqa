@@ -166,8 +166,8 @@ async function openBooking(id) {
       style: (m) => ({ artist: "border-left:3px solid #f9e6b3;background:rgba(249,230,179,.08)", manager: "border-left:3px solid #d3ecf7", note: "border-left:3px solid #c9b6ff;background:rgba(201,182,255,.08)" })[m.author_kind] || "",
       notePlaceholder: "Note to your Floriqa Agent — the promoter never sees it…",
     })}</div>
-    ${["negotiating", "confirmed"].includes(b.status) ? `<hr class="sep"><div class="pg-note"><b>Press kit link for this promoter</b> — personal to this booking, it stops working by itself once the event is over, or if the booking is cancelled.
-      <div style="margin-top:.5rem"><button class="btn small" type="button" id="pkGet">Copy the press kit link</button></div></div>` : ""}`;
+    ${["negotiating", "confirmed"].includes(b.status) ? `<hr class="sep"><div class="pg-note"><b>Links for this promoter</b> — two separate links, personal to this booking: the <b>press kit</b> (for their designers and social media) and the <b>legal documents</b> (for hotel, travel and visa). Both stop working by themselves once the event is over, or if the booking is cancelled.
+      <div style="margin-top:.5rem;display:flex;gap:.5rem;flex-wrap:wrap"><button class="btn small" type="button" data-pkget="presskit" title="Photos, videos, music, presentation — for designers and social media">Copy the press kit link</button><button class="btn small" type="button" data-pkget="legal" title="Only the legal documents — for hotel, travel and visa">Copy the legal documents link</button></div></div>` : ""}`;
   if (b.status === "confirmed" || b.status === "completed") showRoadmap(b);
   Floriqa.mountDocs($("#docView"), b.id, { edit: false });
   $$("#ppAsk [data-pp]").forEach((bt) => bt.onclick = async () => {
@@ -181,13 +181,13 @@ async function openBooking(id) {
     if (m) mail({ type: "message", id: m.id });
     toast(yes ? "Accepted — your Floriqa Agent is told." : "Declined — your Floriqa Agent is told."); await loadBookings(); openBooking(id);
   });
-  if ($("#pkGet")) $("#pkGet").onclick = async () => {
-    const { data, error } = await sb.rpc("floriqa_pk_link_for_booking", { p_booking: b.id });
+  $$("[data-pkget]").forEach((bt) => bt.onclick = async () => {
+    const { data, error } = await sb.rpc("floriqa_pk_link_for_booking", { p_booking: b.id, p_kind: bt.dataset.pkget });
     if (error) return toast("Error: " + error.message, "err");
     if (data.state === "disabled") return toast("The press kit is turned off by Floriqa for now.", "err");
     if (data.state === "no_date") toast("No event date found yet: the link will open once the date is set.", "err");
     Floriqa.copyText(`${location.origin}${location.pathname.replace(/panel\/.*$/, "")}presskit.html?k=${data.token}`);
-  };
+  });
   Floriqa.convoWire($("#noteForm"), msgs);
   $("#noteSend").onclick = async () => {
     const ta = $("#noteForm textarea"), about = $("#noteForm").dataset.about || null;

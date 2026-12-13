@@ -784,7 +784,7 @@ function mountSentContract(box, b, c, a, reload) {
       <button class="btn" type="button" id="scPdf">View the contract</button>
       ${c.status !== "signed" ? `<button class="btn primary" type="button" id="scOn">Contract signed + payment received</button>` : ""}
       <span class="grow"></span>
-      ${c.status === "signed" ? `<button class="btn" type="button" id="scPk">Send the press-kit link</button><button class="btn" type="button" id="scPost">Postpone or cancel</button>` : ""}
+      ${c.status === "signed" ? `<button class="btn" type="button" id="scPk" data-kind="presskit" title="Photos, videos, music, presentation — for the promoter's designers and community manager">Send the press-kit link</button><button class="btn" type="button" id="scLegal" data-kind="legal" title="Only the Legal documents folder — for hotel, travel and visa bookings">Send the legal documents link</button><button class="btn" type="button" id="scPost">Postpone or cancel</button>` : ""}
       <button class="btn danger" type="button" id="scReneg">Renegotiate the contract</button>
     </div>
     ${(c.data?.amendments || []).map((u, i) => `<div class="pp-upd">📄 <b>Update n° ${u.n}</b> — new date ${esc(ppList(u.to))} <span class="muted">(was ${esc(ppList(u.from))}) · sent ${fmtDate(u.at)}</span>
@@ -821,17 +821,22 @@ function mountSentContract(box, b, c, a, reload) {
     await sb.from("floriqa_bookings").update({ status: "confirmed", hold_until: null, artist_approval: null }).eq("id", b.id);
     toast("Contract active, booking confirmed."); reload();
   };
-  if ($("#scPk", box)) $("#scPk", box).onclick = async () => {
-    const { data, error } = await sb.rpc("floriqa_pk_link_for_booking", { p_booking: b.id });
+  // deux liens indépendants : press kit (graphistes, community manager) et documents juridiques (hôtel, billets, visa)
+  $$("#scPk, #scLegal", box).forEach((bt) => bt.onclick = async () => {
+    const legal = bt.dataset.kind === "legal";
+    const { data, error } = await sb.rpc("floriqa_pk_link_for_booking", { p_booking: b.id, p_kind: bt.dataset.kind });
     if (error) return toast("Error: " + error.message, "err");
     const link = `${SITE}presskit.html?k=${data.token}`, who = (b.promoter || "").trim();
-    const text = en ? `Hello ${who},\n\nHere is ${b.artist_name}'s press kit for your event (photos, videos, biography):\n${link}\nThe link stays valid until the end of the event.\n\n${replySign()}`
-      : `Bonjour ${who},\n\nVoici le dossier de presse de ${b.artist_name} pour votre événement (photos, vidéos, biographie) :\n${link}\nLe lien reste valable jusqu'à la fin de l'événement.\n\n${replySign()}`;
-    const ok = await Floriqa.confirmBox({ title: "📁 Send the press-kit link", text: `This e-mail will be sent to <b>${esc(b.promoter || "")}</b> (${esc(b.email)}).${data.state === "no_date" ? " <b>No event date found: the link won't open until a date is set.</b>" : ""}`, ok: "Send the link" }, text);
+    const text = legal
+      ? (en ? `Hello ${who},\n\nHere are ${b.artist_name}'s legal documents for your bookings (hotel, travel, visa):\n${link}\nPlease use them only for these bookings and delete them afterwards. The link stays valid until the end of the event.\n\n${replySign()}`
+        : `Bonjour ${who},\n\nVoici les documents juridiques de ${b.artist_name} pour vos réservations (hôtel, transport, visa) :\n${link}\nMerci de les utiliser uniquement pour ces réservations et de les supprimer ensuite. Le lien reste valable jusqu'à la fin de l'événement.\n\n${replySign()}`)
+      : (en ? `Hello ${who},\n\nHere is ${b.artist_name}'s press kit for your event (photos, videos, music, biography), to share with your designers and social media team:\n${link}\nThe link stays valid until the end of the event.\n\n${replySign()}`
+        : `Bonjour ${who},\n\nVoici le dossier de presse de ${b.artist_name} pour votre événement (photos, vidéos, musique, biographie), à transmettre à vos graphistes et à votre community manager :\n${link}\nLe lien reste valable jusqu'à la fin de l'événement.\n\n${replySign()}`);
+    const ok = await Floriqa.confirmBox({ title: legal ? "⚖️ Send the legal documents link" : "📁 Send the press-kit link", text: `This e-mail will be sent to <b>${esc(b.promoter || "")}</b> (${esc(b.email)}).${data.state === "no_date" ? " <b>No event date found: the link won't open until a date is set.</b>" : ""}`, ok: "Send the link" }, text);
     if (!ok) return;
     const r = await say(text); if (!r) return;
-    toast(r.ok ? "Press-kit link sent." : "Saved, but the e-mail failed.", r.ok ? "ok" : "err"); reload();
-  };
+    toast(r.ok ? (legal ? "Legal documents link sent." : "Press-kit link sent.") : "Saved, but the e-mail failed.", r.ok ? "ok" : "err"); reload();
+  });
   $("#scReneg", box).onclick = async () => {
     const who = (b.promoter || "").trim();
     const text = en ? `Hello ${who},\n\nThe contract n° ${c.number}${v > 1 ? ` (version ${v})` : ""} we sent you on ${new Date(c.data?.sent_at || c.updated_at).toLocaleDateString("en-GB")} is no longer valid: please do not sign it. We will send you an updated version shortly.\n\n${replySign()}`
