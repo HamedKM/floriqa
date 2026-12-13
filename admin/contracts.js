@@ -259,7 +259,8 @@ async function mountDeal(box, b, reload) {
         <div data-pl="company" ${per ? "hidden" : ""}>
           <div class="row2">${t("pl_company", "Organisation name", L.company || (per ? "" : b.organization))}${t("pl_tax_id", "Tax ID / registration number", L.tax_id, "matricule fiscal")}</div>
           ${t("pl_address", "Registered address", L.address)}
-          <div class="row2">${t("pl_rep_name", "Signatory's full name", L.rep_name)}<span></span></div>
+          ${(() => { const rn = b.promoter_info?.rep_name || (b.promoter && b.promoter !== b.organization ? b.promoter : "");
+            return `<div class="row2"><label class="field"><span>Signatory's full name 🔒</span><input type="text" name="pl_rep_name" value="${v(rn)}" readonly class="dl-fixed" tabindex="-1" placeholder="Filled in by the promoter in the contract"></label><span></span></div>`; })()}
         </div>
         <div data-pl="person" ${per ? "" : "hidden"}>
           <div class="row2">${t("pl_full_name", "Full name", L.full_name || (per ? b.organization : ""))}${t("pl_p_address", "Address", L.kind === "person" ? L.address : "")}</div>
