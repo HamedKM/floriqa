@@ -360,9 +360,6 @@ async function mountDeal(box, b, reload) {
       return [`Dress code / thème accepté par l'artiste : ${d}.`, `Dress code / theme accepted by the artist: ${d}.`]; },
     sp_allowed: ["Des marques ou des sponsors sont-ils associés à l'événement ?", "Are any brands or sponsors linked to the event?"],
     sp_details: ["Quelles marques ou quels sponsors exactement ?", "Which brands or sponsors exactly?"],
-    billing_position: ["Où l'artiste apparaîtra-t-il sur l'affiche (tête d'affiche, position dans le line-up) ?", "Where will the artist appear on the poster (headliner, position in the line-up)?"],
-    ex_km: ["Demandez-vous une exclusivité ? Si oui, sur quelle distance (km) ?", "Do you require an exclusivity? If yes, within what distance (km)?"],
-    ex_days: ["Sur combien de jours avant et après l'événement porte l'exclusivité ?", "How many days before and after the event does the exclusivity cover?"],
     extra: ["Y a-t-il une condition particulière ou un ajout à la fiche technique à inclure dans le contrat ?", "Is there any special condition or addition to the technical rider you need in the contract?"],
   };
   const askLang = () => (form.lang?.value === "en" ? 1 : 0);
