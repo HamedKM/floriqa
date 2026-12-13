@@ -261,7 +261,7 @@ async function mountDeal(box, b, reload) {
 
       <h4>Access &amp; hospitality</h4>
       <div class="row3">${inp("guests", "Guest list (people)", d.guests, "number", 'min="0"')}${inp("passes", "Team passes", d.passes, "number", 'min="0"')}${inp("drink_tickets", "Free drink tokens", d.drink_tickets, "number", 'min="0"')}</div>
-      ${sel("meal_mode", "Meals", [["provided", "Promoter provides the meals"], ["budget", "Meal budget instead (paid with the fee)"]], d.meal_mode === "budget" ? "budget" : "provided")}
+      ${sel("meal_mode", "Meals", [["", "— Choose —"], ["provided", "Promoter provides the meals"], ["budget", "Meal budget instead (paid with the fee)"]], ["provided", "budget"].includes(d.meal_mode) ? d.meal_mode : "")}
       <div class="row2">${inp("meals", "Number of meals", d.meals, "number", 'min="0"')}<label class="field"><span>Budget per meal (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="meal_value" value="${v(String(d.meal_value ?? "").replace(/[^\d.,]/g, ""))}" inputmode="decimal"></label></div>
       ${inp("hospitality", "Hospitality details (optional)", d.hospitality)}
       <div class="row2">${sel("dressing_mode", "Dressing room", [["none", "No dressing room"], ["private", "Private dressing room"], ["shared", "Shared dressing room"]], d.dressing?.mode || "none")}${inp("dressing_details", "Dressing room details (optional)", d.dressing?.details, "text", 'placeholder="mirror, water, towels, sofa…"')}</div>
@@ -362,7 +362,7 @@ async function mountDeal(box, b, reload) {
     const o = { ...d };
     ["event", "capacity", "venue", "event_dates", "lineup", "city", "country", "perf_type", "fee_currency", "offer_extra", "meal_value", "hospitality", "billing_line", "extra", "lang"].forEach((k) => o[k] = g(k));
     ["arrival_minutes", "deposit_pct", "balance_days", "guests", "passes", "drink_tickets", "meals", "cancel_days", "visa_days"].forEach((k) => o[k] = n(k));
-    o.meal_mode = g("meal_mode") === "budget" ? "budget" : "provided";
+    o.meal_mode = ["provided", "budget"].includes(g("meal_mode")) ? g("meal_mode") : "";
     // 10 jours minimum pour le solde et pour le délai d'annulation à 100 %
     o.balance_days = Math.max(10, +o.balance_days || 0); o.cancel_days = Math.max(10, +o.cancel_days || 0);
     o.fee_amount = g("fee_amount").replace(/\s/g, "").replace(",", ".");
@@ -418,7 +418,7 @@ async function mountDeal(box, b, reload) {
     lock(form.rec_terms, form.rec_mode.value === "none"); lock(form.rec_fee, form.rec_mode.value === "none");
     lock(form.sp_details, form.sp_allowed.value !== "yes");
     lock(form.dressing_details, form.dressing_mode.value === "none");
-    lock(form.meal_value, form.meal_mode.value !== "budget");
+    lock(form.meals, !form.meal_mode.value); lock(form.meal_value, form.meal_mode.value !== "budget");
     const tm = form.travel_mode.value;
     lock(form.travel_budget, tm !== "budget"); lock(form.travelers, tm !== "tickets");
     const ms = $$("[name=means]:checked", form).map((x) => x.value);
@@ -545,6 +545,7 @@ async function mountContract(box, b, a) {
         !confirm("The artist's billing details (real name, RIB) are missing — the contract will show blanks. Fill them in Artists → Billing & contract. Continue anyway?")) return;
       if (!b.deal?.contract && !confirm("The deal terms have never been saved: the contract will use the values pre-filled from the request. Continue?")) return;
       const { d } = await dealData(b), { contract, ...neg } = { ...(b.deal || {}), contract: d };
+      if (!contract.meal_mode && !confirm("Meals are not chosen yet in the Deal terms: the contract will say the promoter provides one hot meal. Continue?")) return;
       const lang = contract.lang; delete contract.lang;
       if (!contract.fee_amount || !isFinite(+contract.fee_amount)) return toast("Enter the net fee in the Deal terms first.", "err");
       const { data: num } = await sb.rpc("floriqa_contract_number");
