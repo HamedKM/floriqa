@@ -161,18 +161,19 @@ window.Floriqa.convo = (msgs, o) => {
   const kids = {}; int.forEach((m) => { const p = byId[m.about]; if (p && !isExt(p)) (kids[p.id] ||= []).push(m); });
   const roots = int.filter((m) => !(byId[m.about] && !isExt(byId[m.about])));
   const onMsg = {}; int.forEach((m) => { const p = byId[m.about]; if (p && isExt(p)) onMsg[p.id] = (onMsg[p.id] || 0) + 1; });
+  const att = (m) => (m.attachments || []).length ? `<div class="cv-atts">${m.attachments.map((x) => `<a href="#" class="cv-att" data-path="${esc(x.path)}" data-name="${esc(x.name)}">📎 ${esc(x.name)}${x.size ? ` <span class="muted">(${window.Floriqa.fmtSize ? window.Floriqa.fmtSize(x.size) : ""})</span>` : ""}</a>`).join("")}</div>` : "";
   const cut = (t, n = 80) => (t || "").length > n ? t.slice(0, n) + "…" : t || "";
   const note = (m, depth) => `<div class="cv-note cv-pick ${depth ? "cv-reply" : ""}" data-mid="${m.id}" data-t="${esc(m.created_at || "")}" tabindex="0" style="${o.style ? o.style(m) : ""}">
       ${!depth && byId[m.about] ? `<a href="#" class="cv-on" data-go="${m.about}">↳ on “${esc(cut(byId[m.about].body, 60))}”</a>` : ""}
       <div class="meta"><span><b>${esc(m.author_name || "")}</b> · ${o.label(m)}</span><span>${fmt(m.created_at)}</span></div>
-      <div class="body">${esc(m.body)}</div>
+      <div class="body">${esc(m.body)}</div>${att(m)}
       ${(kids[m.id] || []).map((k) => note(k, depth + 1)).join("")}
     </div>`;
   return `<div class="cv-split">
     <section class="cv-ext"><h3>Conversation with the promoter</h3>
       ${ext.map((m) => `<div class="comment cv-pick" data-mid="${m.id}" data-t="${esc(m.created_at || "")}" tabindex="0" style="${o.style ? o.style(m) : ""}">
         <div class="meta"><span><b>${esc(m.author_name || "")}</b> · ${o.label(m)}</span><span>${o.meta ? o.meta(m) : fmt(m.created_at)}</span></div>
-        <div class="body">${esc(m.body)}</div>${o.extra ? o.extra(m) : ""}
+        <div class="body">${esc(m.body)}</div>${att(m)}${o.extra ? o.extra(m) : ""}
         ${onMsg[m.id] ? `<div class="cv-count">📝 ${onMsg[m.id]} note${onMsg[m.id] > 1 ? "s" : ""}</div>` : ""}</div>`).join("") || `<p class="muted">No messages with the promoter yet.</p>`}
       ${o.leftForm || ""}
     </section>
@@ -202,6 +203,13 @@ window.Floriqa.convoWire = (root, msgs) => {
     if (e.target.closest("a,button,textarea,input")) return;
     e.stopPropagation();
     set(root.dataset.about === el.dataset.mid ? null : el.dataset.mid);
+  });
+  // pièces jointes (contrat envoyé, contrat signé et preuves de paiement reçus par e-mail)
+  root.querySelectorAll(".cv-att").forEach((a) => a.onclick = async (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const { data, error } = await window.Floriqa.sb.storage.from("floriqa-contracts").createSignedUrl(a.dataset.path, 600, { download: a.dataset.name });
+    if (error || !data?.signedUrl) return window.Floriqa.toast("This file can't be opened from here.", "err");
+    window.open(data.signedUrl, "_blank");
   });
   root.querySelectorAll("[data-go]").forEach((a) => a.onclick = (e) => {
     e.preventDefault(); e.stopPropagation();

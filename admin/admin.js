@@ -45,6 +45,7 @@ async function boot() {
   if (m.is_super) loadAdmins();
   mountProspectsTab(); loadProspects();
   accountSettings($("#account"), { name: m.name, email: user.email, redirect: location.origin + location.pathname, fixedEmail: m.is_manager });
+  if (m.is_super) mountAgencySign();
   loadStorage();
   const qs = new URLSearchParams(location.search);
   if (qs.get("b")) showBooking(qs.get("b"));
@@ -126,14 +127,19 @@ async function showBooking(id) {
     ...(b.description ? [["Description", `<span style="white-space:pre-wrap">${esc(b.description)}</span>`]] : []), ["Performance(s)", Floriqa.perfsHtml(b)], ["Net fee", `<b>${esc(b.fee)}${/^[0-9.,\s]+$/.test(b.fee || "") ? " €" : ""}</b>`],
     ["Transport", yn(b.transport, b.transport_details)], ["Accommodation", yn(b.accommodation, b.accommodation_details)], ["Hospitality", yn(b.hospitality, b.hospitality_details)],
   ];
-  const { data: msgs } = await sb.from("floriqa_messages").select("*").eq("booking_id", id).order("created_at");
+  const [{ data: msgs }, { data: ctr }] = await Promise.all([
+    sb.from("floriqa_messages").select("*").eq("booking_id", id).order("created_at"),
+    sb.from("floriqa_contracts").select("*").eq("booking_id", id).maybeSingle(),
+  ]);
+  // contrat envoyé : « Request details » devient « Contract details » (ce qui a été envoyé au promoteur)
+  const sentCt = ctr && ["sent", "completed", "signed"].includes(ctr.status) ? ctr : null;
+  const details = sentCt ? contractDetailsHtml(sentCt, b, rows) : `<details open><summary class="muted" style="cursor:pointer;margin-bottom:.6rem">Request details</summary><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></details>`;
   const nego = canNegotiate(b.artist_id);
-  const pkLink = b.artist_id && artist?.floriqa_presskits?.enabled !== false ? true : null;
 
   $("#bkDetail").innerHTML = `
     <div class="toolbar"><h3 class="grow">${esc(b.artist_name)} · ${esc(b.event)}</h3><span class="badge ${SCLASS[b.status]}">${STATUS[b.status]}</span></div>
     <div id="alBox"></div>
-    <details open><summary class="muted" style="cursor:pointer;margin-bottom:.6rem">Request details</summary><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></details>
+    ${details}
     <hr class="sep">
     <div id="msgForm">${Floriqa.convo(msgs, {
       label: (m) => `${KIND[m.author_kind][0]}${KIND[m.author_kind][1] && m.author_kind !== "note" ? ` <i>(${KIND[m.author_kind][1]})</i>` : ""}`,
@@ -152,7 +158,6 @@ async function showBooking(id) {
     <hr class="sep">
     ${b.artist_id && nego ? `<div id="dlBox"></div><hr class="sep">` : ""}
     <div id="ctBox"></div>
-    <hr class="sep">
     <div class="row2">
       <label class="field"><span>Status</span>
         <select id="bkStatus">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${k === b.status ? "selected" : ""}>${l}</option>`).join("")}</select></label>
@@ -160,19 +165,11 @@ async function showBooking(id) {
         : `<label class="field"><span>Link this request to an artist (not linked yet)</span>
         <select id="bkArtist"><option value="">—</option>${artists.filter((a) => myArtist(a.id)).map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join("")}</select></label>`}
     </div>
-    <div class="toolbar"><button class="btn" id="bkSave">Save</button><span class="grow"></span>${me.is_super ? `<button class="btn danger" id="bkDel">Delete</button>` : ""}</div>
-    ${nego && pkLink ? `<hr class="sep"><div class="toolbar"><span class="muted grow">📁 Press kit for this promoter (link valid for this event only)</span><button class="btn small" type="button" id="insertPk">Copy press-kit link</button></div>` : ""}`;
+    ${me.is_super ? `<div class="toolbar"><span class="grow"></span><button class="btn danger" id="bkDel">Delete</button></div>` : ""}`;
 
   mountContract($("#ctBox"), b, artist);
   mountAlerts($("#alBox"), b);
   if ($("#dlBox")) mountDeal($("#dlBox"), b, async () => { await loadBookings(); showBooking(b.id); });
-  if (nego && pkLink) $("#insertPk").onclick = async () => {
-    // un lien propre à ce booking : il expire tout seul à la fin de l'événement, ou si le booking est annulé
-    const { data, error } = await sb.rpc("floriqa_pk_link_for_booking", { p_booking: b.id });
-    if (error) return toast("Error: " + error.message, "err");
-    if (data.state === "no_date") toast("No event date found for this booking: the link won't open until a date is set.", "err");
-    Floriqa.copyText(`${SITE}presskit.html?k=${data.token}`);
-  };
   Floriqa.convoWire($("#msgForm"), msgs);
   if ($("#renegAll")) $("#renegAll").onclick = () => {
     if (typeof window.dealRenegAll !== "function") return toast("Open the Deal terms first.", "err");
@@ -233,17 +230,65 @@ async function showBooking(id) {
     } else toast("Internal note added.");
     showBooking(id);
   });
-  $("#bkSave").onclick = async () => {
+  // statut / artiste : enregistrés dès qu'on les change
+  const autosave = async () => {
     const { error } = await sb.from("floriqa_bookings").update({ status: $("#bkStatus").value, ...($("#bkArtist") ? { artist_id: $("#bkArtist").value || null } : {}) }).eq("id", id);
     if (error) return toast("Could not save.", "err");
     toast("Saved."); await loadBookings(); showBooking(id);
   };
+  $("#bkStatus").onchange = autosave;
+  if ($("#bkArtist")) $("#bkArtist").onchange = autosave;
   if (me.is_super) $("#bkDel").onclick = async () => {
     if (!confirm("Permanently delete this request and its whole conversation?")) return;
     const { error } = await sb.from("floriqa_bookings").delete().eq("id", id);
     if (error) return toast("Could not delete.", "err");
     bkSel = null; $("#bkDetail").innerHTML = `<p class="muted">Deleted.</p>`; loadBookings();
   };
+}
+
+// Réglages : signature et tampon de l'agence, ajoutés en bas de chaque contrat envoyé (côté Agence)
+async function mountAgencySign() {
+  let box = $("#agSignBox");
+  if (!box) { box = document.createElement("div"); box.id = "agSignBox"; box.className = "card"; $("#account").appendChild(box); }
+  const imgs = await agencyImages(true);
+  const slot = (k, label, hint) => `<div class="ag-slot"><b>${label}</b><p class="muted" style="margin:.2rem 0 .5rem">${hint}</p>
+      <div class="ag-prev">${imgs[k] ? `<img src="${imgs[k]}" alt="">` : `<span class="muted">Not added yet</span>`}</div>
+      <div class="toolbar" style="margin-top:.5rem"><label class="btn small">${imgs[k] ? "Replace" : "Upload"}<input type="file" accept="image/png,image/jpeg" data-k="${k}" hidden></label>
+      ${imgs[k] ? `<button class="btn small danger" type="button" data-del="${k}">Remove</button>` : ""}</div></div>`;
+  box.innerHTML = `<h3 style="margin-bottom:.3rem">Contract signature &amp; stamp</h3>
+    <p class="muted" style="margin-bottom:.9rem">Added at the bottom of every contract you send, on the agency's side. Use a PNG with a transparent background if possible. Both are needed to send a contract.</p>
+    <div class="row2">${slot("signature", "Signature", "Your handwritten signature, scanned or photographed.")}${slot("stamp", "Stamp", "Société MineBeat's company stamp.")}</div>`;
+  $$("input[type=file]", box).forEach((inp) => inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    if (f.size > 2 * 1024 * 1024) return toast("Image too large (2 MB max).", "err");
+    const { error } = await sb.storage.from("floriqa-contracts").upload(`agency/${inp.dataset.k}`, f, { upsert: true, contentType: f.type });
+    if (error) return toast("Upload failed: " + error.message, "err");
+    toast("Saved."); mountAgencySign();
+  });
+  $$("[data-del]", box).forEach((x) => x.onclick = async () => {
+    if (!confirm("Remove this image? Contracts can't be sent without it.")) return;
+    const { error } = await sb.storage.from("floriqa-contracts").remove([`agency/${x.dataset.del}`]);
+    if (error) return toast("Error: " + error.message, "err");
+    mountAgencySign();
+  });
+}
+
+// « Contract details » : contact du promoteur + tous les tableaux du contrat envoyé (sans le texte des articles)
+function contractDetailsHtml(c, b, rows) {
+  const keep = rows.filter(([k]) => ["Received", "Artist", "Floriqa Agents", "Phone", "E-mail"].includes(k));
+  let parts = [];
+  try {
+    const B = FloriqaContract.build({ ...c, booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: b.artist_name });
+    let head = "", shown = "";
+    for (const x of B) {
+      if (x.sign) break;
+      if (x.h) head = x.h;
+      if (x.kv && x.kv.length) parts.push(`${head !== shown ? `<h4 class="cd-h">${esc(shown = head)}</h4>` : ""}<dl class="kv">${x.kv.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(String(v ?? "-")).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")}</dd>`).join("")}</dl>`);
+    }
+  } catch (e) { parts = [`<p class="muted">Could not read the contract.</p>`]; }
+  const v = c.data?.version || 1;
+  return `<details open><summary class="muted" style="cursor:pointer;margin-bottom:.6rem">Contract details — n° ${esc(c.number)}${v > 1 ? ` (version ${v})` : ""}, sent ${c.data?.sent_at ? fmtDate(c.data.sent_at) : ""}</summary>
+    <dl class="kv">${keep.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>${parts.join("")}</details>`;
 }
 
 // =============== ARTISTS ===============

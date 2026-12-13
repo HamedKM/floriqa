@@ -216,7 +216,9 @@ async function dealData(b) {
 async function mountDeal(box, b, reload) {
   const { d, a, bill, base } = await dealData(b);
   const deal = b.deal || {}, rec = deal.recording || {}, dr = deal.dress || {}, sp = deal.sponsor || {}, ex = deal.exclusivity || {};
-  const { data: ct } = await sb.from("floriqa_contracts").select("id,status").eq("booking_id", b.id).maybeSingle();
+  const { data: ct } = await sb.from("floriqa_contracts").select("*").eq("booking_id", b.id).maybeSingle();
+  // contrat envoyé : la configuration est figée (renégocier la rouvre)
+  if (ct && ["sent", "completed", "signed"].includes(ct.status)) return mountSentContract(box, b, ct, a, reload);
   const v = (x) => esc(x ?? "");
   const inp = (k, l, val, type = "text", extra = "") => `<label class="field"><span>${l}</span><input type="${type}" name="${k}" value="${v(val)}" ${extra}></label>`;
   // infos fixes, venant de la demande : affichées mais non modifiables
@@ -332,7 +334,9 @@ async function mountDeal(box, b, reload) {
       <p class="muted dl-hint" id="dlCancelHint">Cancellation by the promoter: before the balance due date (Balance paid … days before the event) the artist keeps the deposit; from that date the full fee is owed.</p>
       <label class="field"><span>Technical rider (appendix 1) 🔒 — from the artist's profile</span><textarea readonly class="dl-fixed dl-rider" tabindex="-1" placeholder="No technical rider in this artist's profile yet (Artists → Billing & contract).">${v(bill.rider)}</textarea></label>
       <label class="field"><span>Special conditions / additions to the rider (optional)</span><textarea name="extra" placeholder="e.g. 1 extra monitor on stage, a table for the controller…">${v(d.extra)}</textarea></label>
-      <div class="toolbar"><button class="btn primary" type="submit">Save deal terms</button><button class="btn" type="button" id="dlPreview">Preview the contract</button></div>
+      <div class="toolbar"><button class="btn primary" type="submit">Save deal terms</button><button class="btn" type="button" id="dlPreview">Preview the contract</button>
+        <button class="btn primary dl-send" type="button" id="dlSend" disabled>Send the contract</button></div>
+      <p class="muted dl-missing" id="dlMissing"></p>
     </form></details>`;
   const form = $("#dlForm", box);
   // (+) à côté de chaque choix : ajoute la question correspondante dans la réponse au promoteur
@@ -662,6 +666,74 @@ async function mountDeal(box, b, reload) {
     const { deal: dl } = read(), { contract, ...neg } = dl;
     previewContract({ number: "(draft)", lang: contract.lang, data: { ...contract, deal: neg }, billing: bill, promoter: promoterOf(b, contract.promoter_legal), booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: a?.name || b.artist_name });
   };
+  // ---------- « Send the contract » : actif seulement quand tout est rempli ----------
+  const NAMES = { travel_mode: "transport", acc_mode: "accommodation", meal_mode: "meals", dressing_mode: "dressing room", rec_mode: "recording", sp_allowed: "sponsors",
+    meals: "number of meals", rec_terms: "recording use", sp_details: "sponsor names", pl_address: "promoter's address", pl_tax_id: "promoter's tax ID",
+    pl_rep_name: "signatory's real name", pl_full_name: "promoter's real name", pl_id_number: "promoter's ID number" };
+  let imgs = null; agencyImages().then((x) => { imgs = x; checkSend(); });
+  const missing = () => {
+    const out = [];
+    if (!num(form.fee_amount?.value)) out.push("net fee");
+    ["travel_mode", "acc_mode", "meal_mode", "dressing_mode", "rec_mode", "sp_allowed"].forEach((k) => {
+      const x = form[k]; if (!x || x.disabled) return;
+      if (!x.value) out.push(`${NAMES[k]} (not chosen)`); else if (x.value === "no" && ["travel_mode", "acc_mode", "meal_mode"].includes(k)) out.push(`${NAMES[k]} (still "No")`);
+    });
+    [["guests", "guest list"], ["passes", "team passes"], ["drink_tickets", "drink tickets"]].forEach(([k, l]) => { if (form[k] && String(form[k].value).trim() === "") out.push(l); });
+    [...(window.dealOpenQuestions?.() || []), ...(window.dealPromoterQuestions?.() || [])].forEach((x) => { if (!["travel_mode", "acc_mode", "meal_mode", "dressing_mode", "rec_mode", "sp_allowed"].includes(x.k)) out.push(NAMES[x.k] || x.k); });
+    if (!bill?.legal_name || !(bill?.rib || bill?.iban)) out.push("artist's billing (real name, RIB) in Artists");
+    if (imgs && (!imgs.signature || !imgs.stamp)) out.push("agency signature and stamp in Settings");
+    return [...new Set(out)];
+  };
+  const checkSend = () => {
+    const btn = $("#dlSend", box); if (!btn) return;
+    const m = missing(); btn.disabled = !!m.length || !imgs;
+    btn.title = m.length ? "Fill in everything first" : "E-mail the contract, signed by the agency, to the promoter";
+    $("#dlMissing", box).textContent = m.length ? `To send the contract, still missing: ${m.join(", ")}.` : "";
+  };
+  form.addEventListener("input", () => setTimeout(checkSend)); form.addEventListener("change", () => setTimeout(checkSend)); setTimeout(checkSend);
+  $("#dlSend", box).onclick = async () => {
+    if (missing().length) return checkSend();
+    const { deal: dl, hold } = read(), { contract, ...neg } = dl, lang = contract.lang;
+    const en = lang === "en", version = (ct?.data?.version || 0) + 1, now = new Date().toISOString();
+    const tot = FloriqaContract.totals({ ...contract, deal: neg, commission_pct: contract.commission_pct }, lang), cur = tot.cur, M = (n) => FloriqaContract.money(n, cur);
+    const pay = tot.full
+      ? (en ? `the full fee (${M(tot.atSign)}${tot.is15 ? ", agency share included" : ""})` : `la totalité du cachet (${M(tot.atSign)}${tot.is15 ? ", part de l'Agence comprise" : ""})`)
+      : (en ? `the deposit (${M(tot.atSign)}${tot.is15 ? ", agency share included" : ""})` : `l'avance (${M(tot.atSign)}${tot.is15 ? ", part de l'Agence comprise" : ""})`);
+    const who = (b.promoter || "").trim(), sign = replySign();
+    const text = en
+      ? `Hello ${who},\n\nPlease find attached the contract for ${b.artist_name} (${b.event}, ${b.dates}), already signed by our agency.\n\nThe contract becomes active once we receive, in reply to this e-mail, the contract signed by you together with the proof of payment of ${pay}. Until then, the date is not reserved.\n\n${sign}`
+      : `Bonjour ${who},\n\nVeuillez trouver ci-joint le contrat pour ${b.artist_name} (${b.event}, ${b.dates}), déjà signé par notre agence.\n\nLe contrat devient actif dès que nous recevons, en réponse à cet e-mail, le contrat signé de votre part accompagné de la preuve de paiement de ${pay}. D'ici là, la date n'est pas réservée.\n\n${sign}`;
+    const ok = await Floriqa.confirmBox({ title: "📄 Send the contract", text: `The contract${version > 1 ? ` (version ${version})` : ""}, signed by the agency with its stamp, will be e-mailed as a PDF to <b>${esc(b.promoter || "")}</b> (${esc(b.email)}). The deal terms are then locked.`, ok: "Send the contract" }, text);
+    if (!ok) return;
+    const btn = $("#dlSend", box); btn.disabled = true; btn.textContent = "Sending…";
+    const fail = (m) => { toast(m, "err"); btn.textContent = "Send the contract"; checkSend(); };
+    // 1. deal terms enregistrés
+    { const { error } = await sb.from("floriqa_bookings").update({ deal: dl, hold_until: hold }).eq("id", b.id); if (error) return fail("Error: " + error.message); }
+    // 2. contrat (créé ou mis à jour) signé par l'agence
+    delete contract.lang;
+    const row = { data: { ...contract, deal: neg, version, sent_at: now }, billing: bill || {}, lang, commission_pct: contract.commission_pct === 10 ? 10 : 15,
+      promoter: promoterOf(b, contract.promoter_legal), status: "sent", agency_sign: { name: me.display_name || user.email, at: now }, promoter_sign: null, updated_at: now };
+    let c = ct;
+    if (c) { const r = await sb.from("floriqa_contracts").update(row).eq("id", c.id).select().single(); if (r.error) return fail("Error: " + r.error.message); c = r.data; }
+    else {
+      const { data: number } = await sb.rpc("floriqa_contract_number");
+      const r = await sb.from("floriqa_contracts").insert({ ...row, booking_id: b.id, artist_id: b.artist_id, number, created_by: user.id }).select().single();
+      if (r.error) return fail("Error: " + r.error.message); c = r.data;
+    }
+    // 3. PDF signé (signature + tampon) joint au message
+    let file;
+    try { file = await FloriqaContract.pdf({ ...c, booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: a?.name || b.artist_name, agency_images: imgs }, { blob: true }); }
+    catch (err) { return fail("PDF failed: " + (err?.message || err)); }
+    const name = file.name.replace(/\.pdf$/, version > 1 ? `-v${version}.pdf` : ".pdf"), path = `${c.id}/sent-v${version}-${Date.now()}.pdf`;
+    { const { error } = await sb.storage.from("floriqa-contracts").upload(path, file.blob, { contentType: "application/pdf", upsert: true }); if (error) return fail("Upload failed: " + error.message); }
+    const { data: m, error: e2 } = await sb.from("floriqa_messages").insert({ booking_id: b.id, author_kind: "manager", visibility: "external", author: user.id, author_name: me.display_name, body: text,
+      attachments: [{ name, path, size: file.blob.size, type: "application/pdf" }] }).select().single();
+    if (e2) return fail("Error: " + e2.message);
+    const r = await mail({ type: "message", id: m.id });
+    if (b.status === "new") await sb.from("floriqa_bookings").update({ status: "negotiating" }).eq("id", b.id);
+    toast(r?.ok ? "Contract sent to the promoter." : "Contract saved, but the e-mail failed: " + (r?.error || ""), r?.ok ? "ok" : "err");
+    reload();
+  };
   form.onsubmit = async (e) => {
     e.preventDefault();
     const { deal: dl, hold } = read();
@@ -673,6 +745,58 @@ async function mountDeal(box, b, reload) {
       await sb.from("floriqa_contracts").update({ data: { ...contract, deal: neg }, lang, billing: bill, commission_pct: contract.commission_pct === 10 ? 10 : 15, updated_at: new Date().toISOString() }).eq("id", ct.id);
     }
     toast("Deal terms saved."); reload();
+  };
+}
+
+// ---------- contrat envoyé : actions (presskit, renégocier, activer) ----------
+function mountSentContract(box, b, c, a, reload) {
+  const v = c.data?.version || 1, en = c.lang === "en";
+  const st = c.status === "signed" ? "Active — signed and payment received" : "Sent — waiting for the signed contract and the payment";
+  box.innerHTML = `<div class="dl-sentbox">
+    <div class="toolbar"><h3 class="grow" style="margin:0">Contract n° ${esc(c.number)}${v > 1 ? ` <span class="muted">(version ${v})</span>` : ""}</h3><span class="badge ${c.status === "signed" ? "accepted" : "in_progress"}">${esc(st)}</span></div>
+    <p class="muted" style="margin:.3rem 0 .7rem">Sent ${c.data?.sent_at ? fmtDate(c.data.sent_at) : ""} to ${esc(b.email)}. The configuration is locked; the full terms are in “Contract details” at the top.${c.status !== "signed" ? " When the promoter replies with the signed contract and the proof of payment (attachments in the conversation), activate it." : ""}</p>
+    <div class="toolbar">
+      <button class="btn" type="button" id="scPdf">View the contract</button>
+      ${c.status !== "signed" ? `<button class="btn primary" type="button" id="scOn">Contract signed + payment received</button>` : ""}
+      <span class="grow"></span>
+      ${c.status === "signed" ? `<button class="btn" type="button" id="scPk">Send the press-kit link</button>` : ""}
+      <button class="btn danger" type="button" id="scReneg">Renegotiate the contract</button>
+    </div></div>`;
+  const ctx = { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email };
+  $("#scPdf", box).onclick = () => previewContract({ ...c, booking: ctx, artist: a?.name || b.artist_name });
+  const say = async (text) => {
+    const { data: m, error } = await sb.from("floriqa_messages").insert({ booking_id: b.id, author_kind: "manager", visibility: "external", author: user.id, author_name: me.display_name, body: text }).select().single();
+    if (error) { toast("Error: " + error.message, "err"); return null; }
+    return await mail({ type: "message", id: m.id });
+  };
+  if ($("#scOn", box)) $("#scOn", box).onclick = async () => {
+    const ok = await Floriqa.confirmBox({ title: "✅ Activate the contract", text: `Confirm you received the contract <b>signed by the promoter</b> AND the <b>proof of payment</b>${+c.data?.deposit_pct >= 100 ? " of the full fee" : " of the deposit"}. The booking becomes Confirmed.`, ok: "Activate the contract" });
+    if (!ok) return;
+    await sb.from("floriqa_contracts").update({ status: "signed", updated_at: new Date().toISOString(), commission_due: c.commission_due || commissionDue(c, b) }).eq("id", c.id);
+    await sb.from("floriqa_bookings").update({ status: "confirmed", hold_until: null }).eq("id", b.id);
+    toast("Contract active, booking confirmed."); reload();
+  };
+  if ($("#scPk", box)) $("#scPk", box).onclick = async () => {
+    const { data, error } = await sb.rpc("floriqa_pk_link_for_booking", { p_booking: b.id });
+    if (error) return toast("Error: " + error.message, "err");
+    const link = `${SITE}presskit.html?k=${data.token}`, who = (b.promoter || "").trim();
+    const text = en ? `Hello ${who},\n\nHere is ${b.artist_name}'s press kit for your event (photos, videos, biography):\n${link}\nThe link stays valid until the end of the event.\n\n${replySign()}`
+      : `Bonjour ${who},\n\nVoici le dossier de presse de ${b.artist_name} pour votre événement (photos, vidéos, biographie) :\n${link}\nLe lien reste valable jusqu'à la fin de l'événement.\n\n${replySign()}`;
+    const ok = await Floriqa.confirmBox({ title: "📁 Send the press-kit link", text: `This e-mail will be sent to <b>${esc(b.promoter || "")}</b> (${esc(b.email)}).${data.state === "no_date" ? " <b>No event date found: the link won't open until a date is set.</b>" : ""}`, ok: "Send the link" }, text);
+    if (!ok) return;
+    const r = await say(text); if (!r) return;
+    toast(r.ok ? "Press-kit link sent." : "Saved, but the e-mail failed.", r.ok ? "ok" : "err"); reload();
+  };
+  $("#scReneg", box).onclick = async () => {
+    const who = (b.promoter || "").trim();
+    const text = en ? `Hello ${who},\n\nThe contract n° ${c.number}${v > 1 ? ` (version ${v})` : ""} we sent you on ${new Date(c.data?.sent_at || c.updated_at).toLocaleDateString("en-GB")} is no longer valid: please do not sign it. We will send you an updated version shortly.\n\n${replySign()}`
+      : `Bonjour ${who},\n\nLe contrat n° ${c.number}${v > 1 ? ` (version ${v})` : ""} que nous vous avons envoyé le ${new Date(c.data?.sent_at || c.updated_at).toLocaleDateString("fr-FR")} n'est plus valable : merci de ne pas le signer. Nous vous enverrons très bientôt une version mise à jour.\n\n${replySign()}`;
+    const ok = await Floriqa.confirmBox({ title: "↻ Renegotiate the contract", text: `The promoter will be told by e-mail that the contract sent is <b>no longer valid</b>.${c.status === "signed" ? " <b>This contract is already active: the booking goes back to “In negotiation”.</b>" : ""} The deal terms open again, pre-filled with the last version.`, ok: "Renegotiate" }, text);
+    if (!ok) return;
+    const r = await say(text); if (!r) return;
+    await sb.from("floriqa_contracts").update({ status: "draft", agency_sign: null, promoter_sign: null, updated_at: new Date().toISOString() }).eq("id", c.id);
+    if (c.status === "signed") await sb.from("floriqa_bookings").update({ status: "negotiating" }).eq("id", b.id);
+    toast(r.ok ? "Promoter informed: the contract is open again." : "Contract reopened, but the e-mail failed.", r.ok ? "ok" : "err"); reload();
   };
 }
 
@@ -720,6 +844,11 @@ async function mountContract(box, b, a) {
   if (!box) return;
   if (!b.artist_id) { box.innerHTML = `<h3>Contract</h3><p class="muted">Link this request to an artist first.</p>`; return; }
   const { data: c } = await sb.from("floriqa_contracts").select("*").eq("booking_id", b.id).maybeSingle();
+  // nouveau processus : envoi / renégociation / activation dans les Deal terms ; ici seulement le suivi d'un contrat actif
+  if (!c || c.status !== "signed") { box.innerHTML = ""; return; }
+  box.innerHTML = `<h3>After signature</h3><div id="cmBox" style="margin-top:.6rem"></div><div id="rmBox" style="margin-top:.8rem"></div><hr class="sep">`;
+  { const reload = () => mountContract(box, b, a); mountRoadmap($("#rmBox", box), c, reload); mountCommission($("#cmBox", box), c, b, reload); }
+  return;
   const link = c ? `${SITE}contract.html?k=${c.token}` : "";
   const bkInfo = { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email };
   const full = c ? { ...c, booking: bkInfo, artist: a?.name || b.artist_name } : null;
@@ -911,7 +1040,21 @@ function mountRoadmap(box, c, reload) {
 
 // ---------- formulaire du contrat ----------
 // aperçu du contrat dans la page, avec bouton PDF
-function previewContract(c) {
+// tampon et signature de l'agence (Réglages) : images ajoutées en bas du contrat, côté Agence
+let _agImg = null;
+function agencyImages(fresh) {
+  if (_agImg && !fresh) return _agImg;
+  const one = async (k) => {
+    const { data } = await sb.storage.from("floriqa-contracts").createSignedUrl(`agency/${k}`, 300);
+    if (!data?.signedUrl) return "";
+    const r = await fetch(data.signedUrl); if (!r.ok) return "";
+    const bl = await r.blob();
+    return await new Promise((res) => { const f = new FileReader(); f.onload = () => res(String(f.result)); f.onerror = () => res(""); f.readAsDataURL(bl); });
+  };
+  return _agImg = Promise.all([one("signature"), one("stamp")]).then(([signature, stamp]) => ({ signature, stamp })).catch(() => ({ signature: "", stamp: "" }));
+}
+async function previewContract(c) {
+  if (!c.agency_images) c = { ...c, agency_images: await agencyImages() };
   const w = document.createElement("div");
   w.className = "confirm-overlay";
   w.style.alignItems = "flex-start"; w.style.overflow = "auto"; w.style.zIndex = "500";
