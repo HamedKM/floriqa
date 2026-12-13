@@ -1160,20 +1160,22 @@ function sealMerge(sig, st, rnd) {
   const sign = () => (rnd() < 0.5 ? -1 : 1), rad = (deg) => (deg * Math.PI) / 180;
   // tampon et signature pivotent chacun de 0 à 7°, dans un sens au hasard ; signature : glisse de -5 % à +5 %, grandit de 0 à 6 %
   const [rotS, rotG, slide, grow] = rnd ? [sign() * rad(rnd() * 7), sign() * rad(rnd() * 7), (rnd() * 2 - 1) * 0.05, 1 + rnd() * 0.06] : [0, 0, 0, 1];
+  // légère déformation de la signature : inclinaison (± 4°) et étirement largeur / hauteur (± 4 %)
+  const [skew, stretch] = rnd ? [Math.tan(rad((rnd() * 2 - 1) * 4)), 1 + (rnd() * 2 - 1) * 0.04] : [0, 1];
   // la signature fait 2,1 × la hauteur du tampon ; on ne l'agrandit jamais au-delà de sa taille réelle : c'est le tampon qui s'adapte
   const f = Math.min(1, G.height / (S0.height * 2.1 * grow)), sw = S0.width * f, H = S0.height * f;
   const gh = H * 2.1 * grow, gw = G.width * (gh / G.height);
   const cxS = sw / 2, cyS = H / 2; // centre du tampon (repère sans marge)
   const cxG = sw * (0.24 + slide) + gw / 2, cyG = H * 0.6;
   const box = (w, h, r) => [Math.abs(w * Math.cos(r)) + Math.abs(h * Math.sin(r)), Math.abs(w * Math.sin(r)) + Math.abs(h * Math.cos(r))];
-  const [bsw, bsh] = box(sw, H, rotS), [bgw, bgh] = box(gw, gh, rotG);
+  const [bsw, bsh] = box(sw, H, rotS), [bgw0, bgh] = box(gw * stretch + Math.abs(skew) * gh, gh, rotG), bgw = bgw0;
   const minX = Math.min(cxS - bsw / 2, cxG - bgw / 2), maxX = Math.max(cxS + bsw / 2, cxG + bgw / 2);
   const minY = Math.min(cyS - bsh / 2, cyG - bgh / 2), maxY = Math.max(cyS + bsh / 2, cyG + bgh / 2);
   const c = document.createElement("canvas"); c.width = Math.ceil(maxX - minX) + 2; c.height = Math.ceil(maxY - minY) + 2;
   const x = c.getContext("2d"); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
-  const put = (img, cx, cy, w, h, r, alpha, mode) => { x.save(); x.globalAlpha = alpha; x.globalCompositeOperation = mode; x.translate(cx - minX + 1, cy - minY + 1); x.rotate(r); x.drawImage(img, -w / 2, -h / 2, w, h); x.restore(); };
+  const put = (img, cx, cy, w, h, r, alpha, mode, sk = 0, st = 1) => { x.save(); x.globalAlpha = alpha; x.globalCompositeOperation = mode; x.translate(cx - minX + 1, cy - minY + 1); x.rotate(r); x.transform(st, 0, sk, 1, 0, 0); x.drawImage(img, -w / 2, -h / 2, w, h); x.restore(); };
   put(S0, cxS, cyS, sw, H, rotS, 0.92, "source-over");
-  put(G, cxG, cyG, gw, gh, rotG, 1, "multiply");
+  put(G, cxG, cyG, gw, gh, rotG, 1, "multiply", skew, stretch);
   return c.toDataURL("image/png");
 }
 async function previewContract(c) {
