@@ -732,7 +732,7 @@ async function mountDeal(box, b, reload) {
     }
     // 3. PDF signé (signature + tampon) joint au message
     let file;
-    try { file = await FloriqaContract.pdf({ ...c, booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: a?.name || b.artist_name, agency_images: imgs }, { blob: true }); }
+    try { file = await FloriqaContract.pdf({ ...c, booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: a?.name || b.artist_name, agency_images: sealFor(imgs, `${c.number}-v${version}`) }, { blob: true }); }
     catch (err) { return fail("PDF failed: " + (err?.message || err)); }
     const name = file.name.replace(/\.pdf$/, version > 1 ? `-v${version}.pdf` : ".pdf"), path = `${c.id}/sent-v${version}-${Date.now()}.pdf`;
     { const { error } = await sb.storage.from("floriqa-contracts").upload(path, file.blob, { contentType: "application/pdf", upsert: true }); if (error) return fail("Upload failed: " + error.message); }
@@ -1065,7 +1065,7 @@ function agencyImages(fresh) {
   };
   return _agImg = Promise.all([one("signature"), one("stamp")]).then(async ([sigRaw, stampRaw]) => {
     const [sig, st] = await Promise.all([inkClean(sigRaw, "#1e3190"), inkClean(stampRaw, null)]);
-    return { signature: sig?.url || "", stamp: st?.url || "", seal: sealMerge(sig, st) };
+    return { signature: sig?.url || "", stamp: st?.url || "", seal: sealMerge(sig, st), _sig: sig, _st: st };
   }).catch(() => ({ signature: "", stamp: "" }));
 }
 // photo -> encre seule sur fond transparent (papier retiré, couleur d'encre unie), recadrée
@@ -1143,22 +1143,41 @@ async function inkClean(url, color) {
   return { canvas: o, url: o.toDataURL("image/png") };
 }
 // signature posée sur le tampon, comme signée à la main sur le contrat
-function sealMerge(sig, st) {
+// variations propres à chaque contrat (même contrat = même rendu) : rotations, glissement et taille de la signature
+function seededRandom(seed) {
+  let h = 1779033703 ^ String(seed).length;
+  for (let i = 0; i < String(seed).length; i++) { h = Math.imul(h ^ String(seed).charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+  return () => { h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+}
+function sealFor(imgs, seed) {
+  if (!imgs) return imgs;
+  return { ...imgs, seal: sealMerge(imgs._sig, imgs._st, seededRandom(seed ?? Math.random())) };
+}
+function sealMerge(sig, st, rnd) {
   if (!sig && !st) return "";
   if (!sig || !st) return (sig || st).url;
   const S0 = st.canvas, G = sig.canvas;
-  // la signature fait 2,1 × la hauteur du tampon ; on ne l'agrandit jamais (pas de pixels) : c'est le tampon qui s'adapte
-  const f = Math.min(1, G.height / (S0.height * 2.1)), sw = S0.width * f, H = S0.height * f;
-  const gh = H * 2.1, gw = G.width * (gh / G.height);
-  const gx = sw * 0.24, gy = -H * 0.45, top = Math.max(0, -gy);
-  const c = document.createElement("canvas"); c.width = Math.ceil(Math.max(sw, gx + gw)); c.height = Math.ceil(Math.max(top + H, top + gy + gh));
+  const sign = () => (rnd() < 0.5 ? -1 : 1), rad = (deg) => (deg * Math.PI) / 180;
+  // tampon et signature pivotent chacun de 0 à 7°, dans un sens au hasard ; signature : glisse de -5 % à +5 %, grandit de 0 à 6 %
+  const [rotS, rotG, slide, grow] = rnd ? [sign() * rad(rnd() * 7), sign() * rad(rnd() * 7), (rnd() * 2 - 1) * 0.05, 1 + rnd() * 0.06] : [0, 0, 0, 1];
+  // la signature fait 2,1 × la hauteur du tampon ; on ne l'agrandit jamais au-delà de sa taille réelle : c'est le tampon qui s'adapte
+  const f = Math.min(1, G.height / (S0.height * 2.1 * grow)), sw = S0.width * f, H = S0.height * f;
+  const gh = H * 2.1 * grow, gw = G.width * (gh / G.height);
+  const cxS = sw / 2, cyS = H / 2; // centre du tampon (repère sans marge)
+  const cxG = sw * (0.24 + slide) + gw / 2, cyG = H * 0.6;
+  const box = (w, h, r) => [Math.abs(w * Math.cos(r)) + Math.abs(h * Math.sin(r)), Math.abs(w * Math.sin(r)) + Math.abs(h * Math.cos(r))];
+  const [bsw, bsh] = box(sw, H, rotS), [bgw, bgh] = box(gw, gh, rotG);
+  const minX = Math.min(cxS - bsw / 2, cxG - bgw / 2), maxX = Math.max(cxS + bsw / 2, cxG + bgw / 2);
+  const minY = Math.min(cyS - bsh / 2, cyG - bgh / 2), maxY = Math.max(cyS + bsh / 2, cyG + bgh / 2);
+  const c = document.createElement("canvas"); c.width = Math.ceil(maxX - minX) + 2; c.height = Math.ceil(maxY - minY) + 2;
   const x = c.getContext("2d"); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
-  x.globalAlpha = 0.92; x.drawImage(S0, 0, top, sw, H);
-  x.globalAlpha = 1; x.globalCompositeOperation = "multiply"; x.drawImage(G, gx, top + gy, gw, gh);
+  const put = (img, cx, cy, w, h, r, alpha, mode) => { x.save(); x.globalAlpha = alpha; x.globalCompositeOperation = mode; x.translate(cx - minX + 1, cy - minY + 1); x.rotate(r); x.drawImage(img, -w / 2, -h / 2, w, h); x.restore(); };
+  put(S0, cxS, cyS, sw, H, rotS, 0.92, "source-over");
+  put(G, cxG, cyG, gw, gh, rotG, 1, "multiply");
   return c.toDataURL("image/png");
 }
 async function previewContract(c) {
-  if (!c.agency_images) c = { ...c, agency_images: await agencyImages() };
+  if (!c.agency_images) c = { ...c, agency_images: sealFor(await agencyImages(), c.number && c.number !== "(draft)" ? `${c.number}-v${c.data?.version || 1}` : null) };
   const w = document.createElement("div");
   w.className = "confirm-overlay";
   w.style.alignItems = "flex-start"; w.style.overflow = "auto"; w.style.zIndex = "500";
