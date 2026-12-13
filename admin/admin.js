@@ -646,6 +646,8 @@ const pkVertical = (file) => new Promise((res) => {
 async function pkGuessFolder(f, folders) {
   const path = (f.webkitRelativePath || f.name).toLowerCase(), name = f.name.toLowerCase(), cat = catOf(f);
   const has = (n) => folders.find((x) => x.name.toLowerCase() === n.toLowerCase())?.name || n;
+  // un press kit ou une bio rangé par erreur dans « documents juridiques » reste une présentation
+  if (/press ?kit|\bbio|presentation|pr[ée]sentation|\bepk\b|rider/.test(name)) return has("Presentation & biography");
   if (/legal|juridi|contra[ct]|\bcin\b|passport|passeport|identit|registre|ministry|minist[eè]re/.test(path)) return has("Legal documents");
   if (cat === "video" || /\.(mp4|mov|m4v|webm)$/.test(name)) {
     if (/reel|story|stories|vertical|9[ ._:x-]?16|tiktok|short/.test(name)) return has("Videos 9:16");
