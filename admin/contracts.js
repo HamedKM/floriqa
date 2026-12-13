@@ -336,8 +336,10 @@ async function mountDeal(box, b, reload) {
       if (am === "budget") { const m = FloriqaContract.money(+t.replace(/[^\d.,]/g, "").replace(",", "."), form.fee_currency.value);
         return [`Budget hébergement : ${m}, payé à la signature ; l'artiste réserve lui-même.`, `Accommodation budget: ${m}, paid at signature; the artist books it.`]; }
       return [`Hébergement à réserver par vos soins : ${t}.`, `Accommodation to be booked by you: ${t}.`]; },
-    visa_needed: ["Pouvez-vous envoyer la lettre d'invitation et tous les documents nécessaires au visa de l'artiste ?", "Can you send the invitation letter and all documents needed for the artist's visa?"],
-    visa_days: ["Combien de jours avant l'événement pouvez-vous envoyer les documents pour le visa ?", "How many days before the event can you send the visa documents?"],
+    visa_needed: () => form.visa_needed.checked
+      ? ["Un visa est nécessaire pour l'artiste : merci de nous envoyer la lettre d'invitation et tous les documents demandés pour la demande de visa.", "The artist needs a visa: please send us the invitation letter and all documents required for the visa application."]
+      : ["L'artiste n'a pas besoin de visa pour cet événement.", "The artist does not need a visa for this event."],
+    visa_days: () => { const n = +form.visa_days.value || 45; return [`Les documents pour le visa doivent nous parvenir au moins ${n} jours avant l'événement.`, `The visa documents must reach us at least ${n} days before the event.`]; },
     visa_fee: () => { const v = String(form.visa_fee?.value || "").replace(/[^\d.,]/g, "").replace(",", "."); if (!v) return null;
       const m = FloriqaContract.money(+v, form.fee_currency.value);
       return [`Frais de visa : ${m}, en plus du cachet, payés à la signature avec l'avance de l'artiste.`, `Visa fees: ${m}, on top of the fee, paid at signature together with the artist's deposit.`]; },
