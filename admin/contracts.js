@@ -1124,12 +1124,13 @@ function sealMerge(sig, st) {
   if (!sig && !st) return "";
   if (!sig || !st) return (sig || st).url;
   const S = st.canvas, G = sig.canvas, H = S.height;
-  const gh = H * 1.05, gw = G.width * (gh / G.height);
-  const gx = S.width * 0.45, gy = H * 0.05;
-  const c = document.createElement("canvas"); c.width = Math.ceil(Math.max(S.width, gx + gw)); c.height = Math.ceil(Math.max(H, gy + gh));
+  const gh = H * 2.1, gw = G.width * (gh / G.height);
+  const gx = S.width * 0.35, gy = -H * 0.45;
+  // la signature (2 × la hauteur du tampon) dépasse en haut et en bas : le tampon reste centré
+  const top = Math.max(0, -gy), c = document.createElement("canvas"); c.width = Math.ceil(Math.max(S.width, gx + gw)); c.height = Math.ceil(Math.max(top + H, top + gy + gh));
   const x = c.getContext("2d");
-  x.globalAlpha = 0.92; x.drawImage(S, 0, (c.height - H) / 2);
-  x.globalAlpha = 1; x.globalCompositeOperation = "multiply"; x.drawImage(G, gx, gy, gw, gh);
+  x.globalAlpha = 0.92; x.drawImage(S, 0, top);
+  x.globalAlpha = 1; x.globalCompositeOperation = "multiply"; x.drawImage(G, gx, top + gy, gw, gh);
   return c.toDataURL("image/png");
 }
 async function previewContract(c) {
