@@ -352,8 +352,12 @@ async function mountDeal(box, b, reload) {
     media: () => form.media.value === "no"
       ? ["L'artiste ne peut pas être filmé ni photographié pour la promotion de l'événement.", "The artist may not be filmed or photographed for the event's promotion."]
       : ["Votre équipe peut filmer et photographier l'artiste pendant sa performance, uniquement pour la promotion de l'événement ; merci de nous transmettre ces contenus.", "Your team may film and photograph the artist during the performance, for the event's promotion only; please share these contents with us."],
-    dress_mode: ["Y a-t-il un thème ou un dress code imposé ?", "Is there a theme or a mandatory dress code?"],
-    dress_desc: ["Pouvez-vous décrire le thème ou le dress code ?", "Could you describe the theme or dress code?"],
+    dress_mode: () => { const d = String(form.dress_desc.value || "").trim();
+      return form.dress_mode.value === "accepted"
+        ? [`L'artiste accepte le dress code / thème de l'événement${d ? ` : ${d}` : ""}.`, `The artist accepts the event's dress code / theme${d ? `: ${d}` : ""}.`]
+        : ["L'artiste n'est tenu à aucun dress code ni thème : il choisit librement sa tenue.", "The artist is not bound by any dress code or theme and chooses their own outfit."]; },
+    dress_desc: () => { const d = String(form.dress_desc.value || "").trim(); if (!d) return null;
+      return [`Dress code / thème accepté par l'artiste : ${d}.`, `Dress code / theme accepted by the artist: ${d}.`]; },
     sp_allowed: ["Des marques ou des sponsors sont-ils associés à l'événement ?", "Are any brands or sponsors linked to the event?"],
     sp_details: ["Quelles marques ou quels sponsors exactement ?", "Which brands or sponsors exactly?"],
     billing_position: ["Où l'artiste apparaîtra-t-il sur l'affiche (tête d'affiche, position dans le line-up) ?", "Where will the artist appear on the poster (headliner, position in the line-up)?"],
