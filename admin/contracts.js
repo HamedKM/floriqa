@@ -393,6 +393,7 @@ async function mountDeal(box, b, reload) {
     return out.filter((x) => !(PARENT[x.k] && keys.has(PARENT[x.k])));
   };
   Object.keys(ASK).forEach((k) => {
+    if (typeof ASK[k] === "function") return; // ce qu'on décide nous-mêmes : pas de bouton (+)
     const el = form.querySelector(`[name="${k}"]`); if (!el) return;
     const field = el.closest(".field") || el.closest(".dl-means-f"); const span = field?.querySelector(":scope > span"); if (!span) return;
     const bt = document.createElement("button"); bt.type = "button"; bt.className = "dl-ask"; bt.textContent = "+"; bt.title = typeof ASK[k] === "function" ? "Tell the promoter what you chose (adds it to your reply)" : "Add this question to your reply to the promoter";
