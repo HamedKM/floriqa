@@ -258,7 +258,11 @@ async function mountAgencySign() {
   box.innerHTML = `<h3 style="margin-bottom:.3rem">Contract signature &amp; stamp</h3>
     <p class="muted" style="margin-bottom:.9rem">Added at the bottom of every contract you send, on the agency's side. Use a PNG with a transparent background if possible. Both are needed to send a contract.</p>
     <div class="row2">${slot("signature", "Signature", "Your handwritten signature, scanned or photographed.")}${slot("stamp", "Stamp", "Société MineBeat's company stamp.")}</div>
-    ${imgs.seal ? `<div style="margin-top:1rem"><b>On the contract</b><p class="muted" style="margin:.2rem 0 .5rem">Paper background removed automatically, signature placed over the stamp.</p><div class="ag-prev ag-seal"><img src="${imgs.seal}" alt=""></div></div>` : ""}`;
+    <div class="ag-result"><b>Result on the contract</b>
+      <p class="muted" style="margin:.2rem 0 .6rem">Both photos combined: paper removed, signature in pen blue placed over the stamp, as it appears at the bottom of every contract.</p>
+      ${imgs.seal ? `<div class="ag-paper"><div class="ag-paper-txt"><b>Pour l'Agence / For the Agency</b><div>Société MineBeat (Floriqa)</div><div>Hamed Khalil Maaref</div></div><img src="${imgs.seal}" alt=""></div>`
+        : `<div class="ag-paper ag-empty muted">Add the signature and the stamp to see the result.</div>`}
+    </div>`;
   $$("input[type=file]", box).forEach((inp) => inp.onchange = async () => {
     let f = inp.files[0]; if (!f) return;
     // image réduite automatiquement (800 px de large max, PNG : la transparence est gardée)
