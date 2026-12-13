@@ -415,7 +415,8 @@ async function mountDeal(box, b, reload) {
   const askable = (k) => {
     if (typeof ASK[k] === "function") return false;
     const el = form.querySelector(`[name="${k}"]`); if (!el || el.disabled || el.closest("[hidden]") || el.closest(".field")?.classList.contains("dl-off")) return false;
-    return !String(el.value || "").trim();
+    // « No — not provided by the promoter » n'est pas une décision : la question reste posable
+    return !String(el.value || "").trim() || el.value === "no";
   };
   const refreshAsk = () => Object.keys(ASK).forEach((k) => {
     if (typeof ASK[k] === "function") return;

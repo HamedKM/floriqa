@@ -641,3 +641,6 @@ body.app:not(.light) .pt-opt:has(input:checked) { background: rgba(201,182,255,.
 .dl-missing { font-size: .85rem; margin-top: .3rem; }
 .cv-atts { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; } .cv-att { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .6rem; border-radius: 8px; background: rgba(127,127,127,.12); font-size: .85rem; text-decoration: none; color: inherit; } .cv-att:hover { background: rgba(127,127,127,.22); }
 .dl-form input.dl-block, .dl-form select.dl-block, .dl-form textarea.dl-block { border: 3px double #c0392b !important; }
+/* champ qui bloque l'envoi : reste blanc (pas vert) tant qu'un vrai choix manque */
+body.app.light .dl-form .dl-block, body.app.light .dl-form .dl-block.filled { background: #fff !important; }
+body.app:not(.light) .dl-form .dl-block, body.app:not(.light) .dl-form .dl-block.filled { background: rgba(0,0,0,.35) !important; }
