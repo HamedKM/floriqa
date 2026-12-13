@@ -145,6 +145,7 @@ async function showBooking(id) {
           <div class="rp-cards" id="rpCards" hidden></div>
           <div class="toolbar"><button class="btn primary" type="button" data-send="promoter">Send to the promoter</button>
             <button class="btn" type="button" id="askAll" title="Adds every question of the Deal terms not asked yet (follow-up questions wait for the first answer)">Add all open questions</button>
+            <button class="btn" type="button" id="askLegal" title="Adds the questions about the promoter's legal details still missing for the contract (address, tax ID, real name, ID number) — usually when you are about to sign">Ask legal details</button>
             <button class="btn" type="button" id="renegAll" title="Adds one sentence renegotiating transport, accommodation and hospitality marked 'No'">Renegotiate all</button></div>`
         : `<p class="muted msg-off">${b.artist_id ? `Only this artist's Floriqa Agents answer the promoter${me.is_super ? ` (add <b>${MGMT}</b> to the artist to negotiate yourself)` : ""}.` : "Link an artist below to answer the promoter."}</p>`}</div>`,
     })}</div>
@@ -178,6 +179,15 @@ async function showBooking(id) {
     const t = window.dealRenegAll(); if (!t) return toast("Nothing to renegotiate: transport, accommodation and meals are not set to 'No'.");
     if ($("#msgForm textarea[name=body]")?.value.includes(t)) return toast("Already in your reply.");
     replyInsert(t, { replace: window.dealRenegRe }); toast("Renegotiation added to your reply.");
+  };
+  if ($("#askLegal")) $("#askLegal").onclick = () => {
+    if (typeof window.dealPromoterQuestions !== "function") return toast("Open the Deal terms first.", "err");
+    const sent = (msgs || []).filter((m) => m.author_kind === "manager").map((m) => m.body || "").join("\n");
+    const ta = $("#msgForm textarea[name=body]"); if (!ta) return;
+    const todo = window.dealPromoterQuestions().filter((x) => !x.all.some((t) => sent.includes(t)) && !ta.value.includes(x.q));
+    if (!todo.length) return toast("No legal detail left to ask: everything is filled in (or already asked).");
+    todo.forEach((x) => replyInsert("- " + x.q));
+    toast(`${todo.length} legal question(s) added to your reply.`);
   };
   if ($("#askAll")) $("#askAll").onclick = () => {
     if (typeof window.dealOpenQuestions !== "function") return toast("Open the Deal terms first.", "err");

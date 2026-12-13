@@ -419,10 +419,12 @@ async function mountDeal(box, b, reload) {
     const on = askable(k); bt.disabled = !on; bt.classList.toggle("dl-ask-off", !on);
     bt.title = on ? "Add this question to your reply to the promoter" : "Already decided: nothing to ask";
   });
+  // infos légales du promoteur : demandées à part (bouton « Ask the promoter's legal details »), au moment de signer
+  window.dealPromoterQuestions = () => Object.keys(ASK).filter((k) => k.startsWith("pl_") && askable(k)).map((k) => ({ k, q: ASK[k][askLang()], all: ASK[k] }));
   window.dealOpenQuestions = () => {
     const out = [];
     Object.keys(ASK).forEach((k) => {
-      if (!askable(k)) return;
+      if (k.startsWith("pl_") || !askable(k)) return;
       out.push({ k, q: ASK[k][askLang()], all: ASK[k] });
     });
     const keys = new Set(out.map((x) => x.k));
