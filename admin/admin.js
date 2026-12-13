@@ -588,13 +588,11 @@ function openPresskit(id) {
     <div class="toolbar"><h3 class="grow">${esc(a.name)} — press kit</h3></div>
     ${reqHtml}
     <h3 style="font-size:1rem">🔒 Promoters with access</h3>
-    <p class="muted" style="margin:.3rem 0 .4rem">Two separate links per booking: <b>📁 Press kit</b> (everything except legal documents — for designers and social media) and <b>⚖️ Legal documents</b> (only the Legal documents folder — for hotel, travel and visa).</p>
-    <p class="muted" style="margin:.3rem 0 .8rem">Each promoter gets their own link, made from their booking (Bookings tab → “Insert press-kit link”). A link works only while the booking is valid and stops by itself the day after the event, at noon (Tunis time) — it follows date changes, and stops at once if the booking is cancelled. An expired link sends the visitor to the page of all Floriqa artists.</p>
     ${pk ? `
       <div id="pkLinks" style="margin-bottom:.8rem"><p class="muted">Loading links…</p></div>
       <div class="toolbar"><span class="badge ${pk.enabled ? "accepted" : "declined"}">${pk.enabled ? "Press kit on" : "Press kit off"}</span>
         <button class="btn small" id="pkToggle">${pk.enabled ? "Turn off all links" : "Turn links back on"}</button></div>
-      <label class="field"><span>Message at the top of the private page (optional — the terms of use are always shown automatically)</span><textarea id="pkMsg" style="min-height:60px">${esc(pk.message || "")}</textarea></label>
+      <label class="field"><span>Message at the top of the private page</span><textarea id="pkMsg" style="min-height:150px">${esc(pk.message || pkDefaultMsg(a.name))}</textarea></label>
       <button class="btn small" id="pkMsgSave">Save message</button>
       <div id="pkStudio"></div>
       <div class="progress hidden" id="pkProg"><i></i></div>`
@@ -622,7 +620,7 @@ function openPresskit(id) {
         <div class="grow"><b>${esc(l.organization || l.promoter || "Promoter")}</b> <span class="badge ${l.kind === "legal" ? "in_progress" : "new"}">${l.kind === "legal" ? "⚖️ Legal documents" : "📁 Press kit"}</span> <span class="muted">· ${esc(l.event || "")} · event ends ${day(l.info.ends)}</span></div>
         <span class="badge ${st[0]}">${st[1]}</span>
         <div class="actions">${l.info.state === "active" ? `<button class="btn small" data-lcopy="${esc(url)}">Copy</button><a class="btn small" target="_blank" href="${esc(url)}">Open ↗</a><button class="btn small danger" data-lrev>Revoke</button>` : ""}
-          ${l.info.state === "revoked" ? `<button class="btn small" data-lnew="${l.booking_id}" data-lkind="${l.kind}">New link</button>` : ""}</div></div>`; }).join("") || `<p class="muted">No promoter has an active link right now.</p>`;
+          ${l.info.state === "revoked" ? `<button class="btn small" data-lnew="${l.booking_id}" data-lkind="${l.kind}">New link</button>` : ""}</div></div>`; }).join("");
     $$("[data-lcopy]", box).forEach((b) => b.onclick = () => Floriqa.copyText(b.dataset.lcopy));
     $$("[data-lrev]", box).forEach((b) => b.onclick = async () => {
       if (!confirm("Revoke this link? The promoter won't be able to open the press kit anymore.")) return;
@@ -1169,6 +1167,13 @@ function pkFolderReorder(box, folders) {
     };
     addEventListener("pointermove", mv, { passive: false }); addEventListener("pointerup", up); addEventListener("pointercancel", up);
   }));
+}
+
+// message prévu en haut de la page privée du press kit (anglais + français)
+function pkDefaultMsg(name) {
+  return `This press kit is shared with you for your event only. Photos and videos of ${name} may only be used to promote the event in which ${name} performs, and only while your booking contract is active. Any other use is forbidden.
+
+Ce press kit vous est transmis uniquement pour votre événement. Les photos et vidéos de ${name} ne peuvent être utilisées que pour la promotion de l'événement auquel ${name} participe, et seulement pendant la durée de votre contrat de booking. Toute autre utilisation est interdite.`;
 }
 
 // ---------- press kit : espace « studio » (comme le Studio de Quiet Sense) ----------
