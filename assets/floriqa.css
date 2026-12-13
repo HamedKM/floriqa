@@ -787,3 +787,5 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .pks-pick:hover { border-color: #223a5c; }
 .pks-item.on .pks-pick { background: #223a5c; border-color: #223a5c; }
 .pks-item.on::after { display: none; }
+.pks-folder.drag { z-index: 5; box-shadow: 0 12px 30px rgba(0,0,0,.18); cursor: grabbing; transition: none; opacity: .95; pointer-events: none; }
+.pks-folder[data-drop] { touch-action: none; }

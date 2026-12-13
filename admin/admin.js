@@ -1137,6 +1137,40 @@ function replyCards(ta, box) {
   ta.addEventListener("input", draw); draw();
 }
 
+// glisser-déposer pour changer l'ordre des dossiers (l'ordre est enregistré et vu partout, aussi par les promoteurs)
+function pkFolderReorder(box, folders) {
+  const grid = $(".pks-grid", box); if (!grid) return;
+  grid.querySelectorAll(".pks-folder[data-drop]").forEach((tile) => tile.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || e.target.closest("button")) return;
+    const sx = e.clientX, sy = e.clientY; let on = false;
+    const mv = (ev) => {
+      if (!on) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; on = true; tile.classList.add("drag"); }
+      ev.preventDefault();
+      tile.style.transform = "";
+      const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".pks-folder[data-drop]");
+      if (over && over !== tile && over.parentNode === grid) {
+        const r = over.getBoundingClientRect(), afterIt = ev.clientX > r.left + r.width / 2;
+        grid.insertBefore(tile, afterIt ? over.nextElementSibling : over);
+      }
+      const r1 = tile.getBoundingClientRect();
+      tile.style.transform = `translate(${ev.clientX - (r1.left + r1.width / 2)}px, ${ev.clientY - (r1.top + r1.height / 2)}px)`;
+    };
+    const up = async () => {
+      removeEventListener("pointermove", mv); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
+      if (!on) return;
+      tile.classList.remove("drag"); tile.style.transform = "";
+      grid.addEventListener("click", (c) => { c.stopPropagation(); c.preventDefault(); }, { capture: true, once: true }); // pas d'ouverture du dossier en le lâchant
+      const ids = [...grid.querySelectorAll(".pks-folder[data-drop]")].map((t) => t.dataset.drop);
+      const changed = ids.map((id, i) => ({ id, sort: i + 1 })).filter(({ id, sort }) => folders.find((f) => f.id === id)?.sort !== sort);
+      changed.forEach(({ id, sort }) => { const f = folders.find((x) => x.id === id); if (f) f.sort = sort; });
+      folders.sort((x, y) => x.sort - y.sort);
+      const res = await Promise.all(changed.map(({ id, sort }) => sb.from("floriqa_presskit_folders").update({ sort }).eq("id", id)));
+      if (res.some((r) => r.error)) toast("Could not save the new order.", "err"); else if (changed.length) toast("Folder order saved.");
+    };
+    addEventListener("pointermove", mv, { passive: false }); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+  }));
+}
+
 // ---------- press kit : espace « studio » (comme le Studio de Quiet Sense) ----------
 // racine : un dossier = une vignette ; dossier ouvert : les fichiers en grille, sélection, déplacer / télécharger / supprimer
 const pkCur = {}, pkPick = new Set();
@@ -1185,6 +1219,7 @@ function mountPkStudio(a, folders, files, refresh) {
       }
       go(el.dataset.folder);
     });
+    if (!cur) pkFolderReorder(box, folders);
     if ($("[data-fnew]", box)) $("[data-fnew]", box).onclick = async () => {
       const name = prompt("Name of the new folder (e.g. Live photos 2026):"); if (!name || !name.trim()) return;
       const { error } = await sb.from("floriqa_presskit_folders").insert({ artist_id: a.id, name: name.trim().slice(0, 120), sort: (folders.at(-1)?.sort || 0) + 1 });
