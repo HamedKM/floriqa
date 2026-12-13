@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Contract – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797167194" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797167250" />
   <style>
     .ct-wrap { max-width: 860px; margin: 0 auto; }
     .ct-box { padding: 1.3rem 1.4rem; margin-bottom: 1.2rem; }
@@ -33,9 +33,9 @@
 <body>
   <main class="page"><div class="ct-wrap" id="content"><div class="glass soon">Loading…</div></div></main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797167194"></script>
-  <script src="assets/common.js?v=1797167194"></script>
-  <script src="assets/contract.js?v=1797167194"></script>
+  <script src="assets/config.js?v=1797167250"></script>
+  <script src="assets/common.js?v=1797167250"></script>
+  <script src="assets/contract.js?v=1797167250"></script>
   <script>
     const { esc, buildChrome, cfg, toast } = Floriqa;
     buildChrome({});
@@ -170,7 +170,6 @@
             <input name="full_name" placeholder="Full name" value="${v("full_name", bk.promoter)}">
             <div class="row2"><select name="id_type"><option ${p.id_type === "CIN" ? "selected" : ""}>CIN</option><option ${p.id_type !== "CIN" ? "selected" : ""}>passeport</option></select>
               <input name="id_number" placeholder="ID / passport number" value="${v("id_number")}"></div>
-            <input name="p_address" placeholder="Address" value="${v("address")}">
           </div>
           <p class="lbl">Who takes care of the artist on the day?</p>
           <div class="row2"><input name="contact_name" placeholder="Contact person's name" value="${v("contact_name", bk.promoter)}">
@@ -184,7 +183,7 @@
         const g = (k) => String(f[k]?.value || "").trim();
         const kind = f.kind.value;
         return kind === "person"
-          ? { kind, full_name: g("full_name"), id_type: g("id_type"), id_number: g("id_number"), address: g("p_address"), contact_name: g("contact_name"), contact_phone: g("contact_phone") }
+          ? { kind, full_name: g("full_name"), id_type: g("id_type"), id_number: g("id_number"), contact_name: g("contact_name"), contact_phone: g("contact_phone") }
           : { kind, company: g("company"), address: g("address"), tax_id: g("tax_id"), rep_name: g("rep_name"), contact_name: g("contact_name"), contact_phone: g("contact_phone") };
       };
       const sync = () => {
@@ -197,7 +196,7 @@
       f.onsubmit = async (e) => {
         e.preventDefault();
         const data = read();
-        const need = data.kind === "person" ? ["full_name", "id_number", "address"] : ["company", "address", "tax_id", "rep_name"];
+        const need = data.kind === "person" ? ["full_name", "id_number"] : ["company", "address", "tax_id", "rep_name"];
         need.push("contact_name", "contact_phone");
         const miss = need.find((k) => !data[k]);
         if (miss) { const i = f[miss === "address" && data.kind === "person" ? "p_address" : miss]; i?.focus(); return toast("Please fill in all the fields.", "err"); }

@@ -116,7 +116,7 @@ async function showBooking(id) {
     ["Received", fmtDate(b.created_at)], ["Artist", esc(b.artist_name)],
     ["Floriqa Agents", managersOf(b.artist_id).length ? managersOf(b.artist_id).map(esc).join(", ") : `<span style="color:#ffb3ba">none — assign one in the artist's profile</span>`],
     ...(b.promoter_info?.kind === "person"
-      ? [["Promoter (individual)", esc(b.promoter_info.full_name || b.promoter)], ...(b.promoter_info.address ? [["Address", esc(b.promoter_info.address)]] : []), ...(b.promoter_info.id_number ? [["ID", esc(`${b.promoter_info.id_type || ""} ${b.promoter_info.id_number}`.trim())]] : [])]
+      ? [["Promoter (individual)", esc(b.promoter_info.full_name || b.promoter)], ...(b.promoter_info.id_number ? [["ID", esc(`${b.promoter_info.id_type || ""} ${b.promoter_info.id_number}`.trim())]] : [])]
       : [["Organisation", esc(b.organization)], ...(b.promoter_info?.address ? [["Registered address", esc(b.promoter_info.address)]] : []), ...(b.promoter_info?.tax_id ? [["Tax ID", esc(b.promoter_info.tax_id)]] : []),
          ...(b.promoter && b.promoter !== b.organization ? [["Promoter", esc(b.promoter)]] : [])]),
     ["Phone", `<a href="tel:${esc(b.phone)}">${esc(b.phone)}</a>`], ["E-mail", `${esc(b.email)} <button class="btn small" id="prFlag" style="margin-left:.5rem">Notes &amp; blacklist</button>`],

@@ -133,8 +133,8 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       `**${AGENCY.name}**, operating as a booking agency under the name **Floriqa**, located at ${AGENCY.address}, tax ID ${AGENCY.taxId}, represented by Mr ${AGENCY.rep}, ${AGENCY.repRole.en}, acting as the booking agency of **${blank(b.legal_name)}**${idTxt}, known under the stage name **${artist}**${minTxt}, hereinafter "**the Artist**".`));
     par(T("Ci-après dénommée « **l'Agence** », d'une part,", "Hereinafter \"**the Agency**\", on the one hand,"));
     par(T("**Et :**", "**And:**"));
-    if (p.kind === "person") par(T(`**${blank(p.full_name)}**, titulaire du ${blank(p.id_type, "passeport / CIN")} n° ${blank(p.id_number)}, demeurant ${blank(p.address)}, en sa qualité de Promoteur.`,
-      `**${blank(p.full_name)}**, holder of ${blank(p.id_type, "passport / ID")} no. ${blank(p.id_number)}, residing at ${blank(p.address)}, acting as Promoter.`));
+    if (p.kind === "person") par(T(`**${blank(p.full_name)}**, titulaire du ${blank(p.id_type, "passeport / CIN")} n° ${blank(p.id_number)}, en sa qualité de Promoteur.`,
+      `**${blank(p.full_name)}**, holder of ${blank(p.id_type, "passport / ID")} no. ${blank(p.id_number)}, acting as Promoter.`));
     else par(T(`**${blank(p.company)}**, sise ${blank(p.address)}, titulaire du matricule fiscal n° ${blank(p.tax_id)}, représentée par **${blank(p.rep_name)}**.`,
       `**${blank(p.company)}**, located at ${blank(p.address)}, tax ID ${blank(p.tax_id)}, represented by **${blank(p.rep_name)}**.`));
     par(T("Ci-après dénommé(e) « **le Promoteur** », d'autre part.", "Hereinafter \"**the Promoter**\", on the other hand."));

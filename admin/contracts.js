@@ -263,7 +263,7 @@ async function mountDeal(box, b, reload) {
             return `<div class="row2"><label class="field"><span>Signatory's full name 🔒</span><input type="text" name="pl_rep_name" value="${v(rn)}" readonly class="dl-fixed" tabindex="-1" placeholder="Filled in by the promoter in the contract"></label><span></span></div>`; })()}
         </div>
         <div data-pl="person" ${per ? "" : "hidden"}>
-          <div class="row2"><label class="field"><span>Full name 🔒</span><input type="text" name="pl_full_name" value="${v(b.promoter_info?.full_name || b.organization)}" readonly class="dl-fixed" tabindex="-1"></label>${t("pl_p_address", "Address", L.kind === "person" ? L.address : "")}</div>
+          <div class="row2"><label class="field"><span>Full name 🔒</span><input type="text" name="pl_full_name" value="${v(b.promoter_info?.full_name || b.organization)}" readonly class="dl-fixed" tabindex="-1"></label><span></span></div>
           <div class="row2"><label class="field"><span>ID document</span><select name="pl_id_type"><option value="CIN" ${L.id_type === "CIN" ? "selected" : ""}>CIN</option><option value="passeport" ${L.id_type !== "CIN" ? "selected" : ""}>Passport</option></select></label>${t("pl_id_number", "ID / passport number", L.id_number)}</div>
         </div>
         <p class="muted dl-hint">Left empty, the promoter fills these in when completing the contract.</p>`; })()}
@@ -581,7 +581,7 @@ async function mountDeal(box, b, reload) {
     // performances refusées (×) : retirées du contrat ; B2B refusé : le set reste, en solo
     const rows = $$(".ct-perf", form);
     o.promoter_legal = g("pl_kind") === "person"
-      ? { kind: "person", full_name: g("pl_full_name"), address: g("pl_p_address"), id_type: g("pl_id_type"), id_number: g("pl_id_number") }
+      ? { kind: "person", full_name: g("pl_full_name"), id_type: g("pl_id_type"), id_number: g("pl_id_number") }
       : { kind: "company", company: g("pl_company"), address: g("pl_address"), tax_id: g("pl_tax_id"), rep_name: g("pl_rep_name") };
     o.perf_type = TYPES.length < 2 ? TYPES[0] : "";
     o.perf_edit = Object.fromEntries(rows.map((r) => { const e = {}; ["time", "duration"].forEach((k) => { const i = r.querySelector(`[data-p="${k}"]`); if (i?.dataset.orig != null && i.value.trim() !== i.dataset.orig) e[k] = i.value.trim(); }); return [r.dataset.i, e]; }).filter(([, e]) => Object.keys(e).length));
