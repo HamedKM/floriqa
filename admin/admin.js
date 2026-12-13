@@ -1137,7 +1137,9 @@ function replyCards(ta, box) {
 
 // glisser-déposer pour changer l'ordre des dossiers (l'ordre est enregistré et vu partout, aussi par les promoteurs)
 function pkFolderReorder(box, folders) {
-  const grid = $(".pks-grid", box); if (!grid) return;
+  $$(".pks-grid", box).forEach((grid) => pkGridReorder(grid, folders));
+}
+function pkGridReorder(grid, folders) {
   grid.querySelectorAll(".pks-folder[data-drop]").forEach((tile) => tile.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || e.target.closest("button")) return;
     const sx = e.clientX, sy = e.clientY; let on = false;
@@ -1159,7 +1161,8 @@ function pkFolderReorder(box, folders) {
       tile.classList.remove("drag"); tile.style.transform = "";
       grid.addEventListener("click", (c) => { c.stopPropagation(); c.preventDefault(); }, { capture: true, once: true }); // pas d'ouverture du dossier en le lâchant
       const ids = [...grid.querySelectorAll(".pks-folder[data-drop]")].map((t) => t.dataset.drop);
-      const changed = ids.map((id, i) => ({ id, sort: i + 1 })).filter(({ id, sort }) => folders.find((f) => f.id === id)?.sort !== sort);
+      const slots = ids.map((id) => folders.find((f) => f.id === id)?.sort ?? 0).sort((x, y) => x - y).map((v, i, arr) => i && v <= arr[i - 1] ? arr[i - 1] + 1 : v);
+      const changed = ids.map((id, i) => ({ id, sort: slots[i] })).filter(({ id, sort }) => folders.find((f) => f.id === id)?.sort !== sort);
       changed.forEach(({ id, sort }) => { const f = folders.find((x) => x.id === id); if (f) f.sort = sort; });
       folders.sort((x, y) => x.sort - y.sort);
       const res = await Promise.all(changed.map(({ id, sort }) => sb.from("floriqa_presskit_folders").update({ sort }).eq("id", id)));
@@ -1198,13 +1201,17 @@ function mountPkStudio(a, folders, files, refresh) {
           : `<button class="btn small" type="button" data-fnew>＋ New folder</button><label class="btn small">📁 Import a folder from your computer<input type="file" data-dir webkitdirectory multiple hidden></label>`)}
       ${cur && list.length ? `<div class="pks-bar"><span><b>${n}</b> selected · <a href="#" data-all>${n === list.length ? "Unselect all" : "Select all"}</a></span><span class="grow"></span>
         <button class="btn small" type="button" data-bmove ${n ? "" : "disabled"}>📁 Move</button><button class="btn small" type="button" data-bdl ${n ? "" : "disabled"}>⤓ Download</button><button class="btn small danger" type="button" data-bdel ${n ? "" : "disabled"}>Delete</button></div>` : ""}
-      <div class="pks-grid" ${cur && cur !== "none" ? `data-drop="${cur}"` : ""}>
-        ${!cur ? [...folders, ...(loose.length ? [{ id: "none", name: "Not in a folder" }] : [])].map((f) => Floriqa.pkFolderTile(f, count(f.id), { acts: f.id !== "none", extra: f.legal ? `<br><b class="pks-pend">⚖️ Legal documents link only</b>` : "" })).join("") || `<p class="muted pks-empty">No folder yet.</p>`
-        : list.map((x) => `<div class="pks-item ${pkPick.has(x.id) ? "on" : ""}" data-id="${x.id}" title="Click to open">
+      ${!cur ? (() => { // deux blocs : 1 · press kit (lien press kit), 2 · documents légaux (lien documents légaux)
+        const tile = (f) => Floriqa.pkFolderTile(f, count(f.id), { acts: f.id !== "none" });
+        const pkF = [...folders.filter((f) => !f.legal), ...(loose.length ? [{ id: "none", name: "Not in a folder" }] : [])], lgF = folders.filter((f) => f.legal);
+        return `<h4 class="pks-block">1 · Press kit</h4><div class="pks-grid">${pkF.map(tile).join("") || `<p class="muted pks-empty">No folder yet.</p>`}</div>
+          <h4 class="pks-block">2 · Legal documents</h4><div class="pks-grid">${lgF.map(tile).join("") || `<p class="muted pks-empty">No folder yet.</p>`}</div>`;
+      })() : `<div class="pks-grid" ${cur !== "none" ? `data-drop="${cur}"` : ""}>
+        ${list.map((x) => `<div class="pks-item ${pkPick.has(x.id) ? "on" : ""}" data-id="${x.id}" title="Click to open">
             <div class="pks-prev">${Floriqa.pkPrev(x)}</div><div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div><div class="muted pks-size">${fmtSize(x.size_bytes)}</div>
             <button class="pks-pick" type="button" data-pick title="Select">${pkPick.has(x.id) ? "✓" : ""}</button></div>`).join("")
           + (cur !== "none" ? `<label class="pks-drop"><b>＋</b>Drop photos, videos or music here<u>or choose files</u><input type="file" multiple hidden data-add accept="${PK_ACCEPT}"></label>` : list.length ? "" : `<p class="muted pks-empty">Empty.</p>`)}
-      </div>`;
+      </div>`}`;
     signThumbs(box); wire(list);
   };
   const go = (id) => { cur = id || null; pkPick.clear(); draw(); };
