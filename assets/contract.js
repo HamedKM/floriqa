@@ -486,7 +486,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       else if (x.kv) content.push({ table: { widths: [170, "*"], body: x.kv.map(([k, v]) => [{ text: clean(k), color: "#444" }, { text: clean(blank(v)), bold: true }]) }, layout: "noBorders", margin: [0, 0, 0, 8] });
       else if (x.rider) content.push({ text: clean(x.rider), fontSize: 9, margin: [8, 0, 0, 8] });
       else if (x.pagebreak) content.push({ text: "", pageBreak: "after" });
-      else if (x.sign) content.push({ columns: x.sign.map((s) => ({ stack: [{ text: clean(s.title), bold: true, margin: [0, 0, 0, 4] }, ...s.lines.filter(Boolean).map((l) => ({ text: clean(l), fontSize: 9, color: s.signed && /lectroni/.test(l) ? "#1d6b3a" : "#000" })), ...(s.images && s.images.seal ? [{ image: s.images.seal, fit: [210, 120], margin: [0, 4, 0, 0] }] : [{ text: " ", margin: [0, s.signed ? 10 : 50, 0, 0] }])] })), margin: [0, 24, 0, 0], unbreakable: true });
+      else if (x.sign) content.push({ columns: x.sign.map((s) => ({ stack: [{ text: clean(s.title), bold: true, margin: [0, 0, 0, 4] }, ...s.lines.filter(Boolean).map((l) => ({ text: clean(l), fontSize: 9, color: s.signed && /lectroni/.test(l) ? "#1d6b3a" : "#000" })), ...(s.images && s.images.seal ? [{ image: s.images.seal, fit: [210, 120], alignment: "right", margin: [0, 4, 10, 0] }] : [{ text: " ", margin: [0, s.signed ? 10 : 50, 0, 0] }])] })), margin: [0, 24, 0, 0], unbreakable: true });
     }
     const doc = {
       pageSize: "A4", pageMargins: [40, 40, 40, 50], content,
