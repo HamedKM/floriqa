@@ -250,7 +250,6 @@ async function mountDeal(box, b, reload) {
       </div>
       <div class="row2">${inp("fee_amount", "Net fee", d.fee_amount, "text", 'inputmode="decimal"')}
         <label class="field"><span>Currency 🔒</span><input type="text" name="fee_currency" value="${v(d.fee_currency)}" readonly class="dl-fixed" tabindex="-1"></label></div>
-      <p class="muted dl-hint" id="dlOffer"></p>
       <div class="row2" id="dlAgency"><label class="field"><span>Agency share paid by the promoter (15 %) 🔒</span><input type="text" name="agency_share" readonly class="dl-fixed" tabindex="-1"></label><label class="field"><span>Total paid by the promoter at signature 🔒</span><input type="text" name="sign_total" readonly class="dl-fixed" tabindex="-1"></label></div>
       <div class="row2">${inp("deposit_pct", "Deposit (%)", d.deposit_pct, "number", 'min="0" max="100"')}
         <label class="field"><span>Balance (%) 🔒</span><input type="text" name="balance_pct" value="${v(100 - (+d.deposit_pct || 0))}" readonly class="dl-fixed" tabindex="-1"></label></div>
@@ -486,7 +485,6 @@ async function mountDeal(box, b, reload) {
         <div class="dl-sched"><b>Schedule</b><br>1. With the signed contract (proof attached): ${M(t.atSignArtist)} to the artist${t.is15 ? ` + ${M(t.ag)} to MineBeat = <b>${M(t.atSign)}</b>` : ""}<br>
         ${t.full ? "No second payment (100 % at signature)." : `2. ${bd ? `${bd} day${bd > 1 ? "s" : ""} before the event` : "On the day, before the performance"}: ${M(t.later)} to the artist`}</div></div>` : "";
     }
-    $("#dlOffer", box).textContent = d.offer_amount && d.offer_currency !== c.fee_currency ? `The promoter offered ${FloriqaContract.money(d.offer_amount, d.offer_currency)}.` : "";
     paint();
   };
   form.addEventListener("input", sync); form.addEventListener("change", sync); sync();
