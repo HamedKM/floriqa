@@ -1204,9 +1204,12 @@ function mountPkStudio(a, folders, files, refresh) {
     });
     $$(".pks-item", box).forEach((el) => el.onclick = async (e) => {
       const x = list.find((y) => y.id === el.dataset.id);
-      if (e.target.closest("[data-open]")) {
-        const [{ data }, { data: dl }] = await Promise.all([PKS.createSignedUrl(x.storage_path, 3600), PKS.createSignedUrl(x.storage_path, 3600, { download: x.name })]);
-        if (data) Floriqa.preview(data.signedUrl, x.name, { download: dl?.signedUrl }); return;
+      if (e.target.closest("[data-open]")) { // aperçu avec précédent / suivant dans le dossier
+        Floriqa.previewList(list, list.indexOf(x), async (f) => {
+          const [{ data }, { data: dl }] = await Promise.all([PKS.createSignedUrl(f.storage_path, 3600), PKS.createSignedUrl(f.storage_path, 3600, { download: f.name })]);
+          return { url: data?.signedUrl, download: dl?.signedUrl };
+        });
+        return;
       }
       pkPick.has(x.id) ? pkPick.delete(x.id) : pkPick.add(x.id); draw();
     });

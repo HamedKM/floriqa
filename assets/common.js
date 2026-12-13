@@ -489,20 +489,42 @@ window.Floriqa.pkStore = (client) => {
 };
 window.Floriqa.PK_MAX = 5 * 1024 * 1024 * 1024; // 5 Go par fichier
 
-// ---------- aperçu d'un fichier dans la page (photo, vidéo, musique, PDF) : ✕ ou Échap pour fermer ----------
-window.Floriqa.preview = (url, name = "", { download = null } = {}) => {
-  const esc = window.Floriqa.esc, n = String(name).toLowerCase();
-  const kind = /\.(jpe?g|png|webp|gif|heic)$/.test(n) ? "img" : /\.(mp4|mov|m4v|webm)$/.test(n) ? "video" : /\.(mp3|wav|aiff?|flac|m4a)$/.test(n) ? "audio" : /\.pdf$/.test(n) ? "pdf" : "other";
+// ---------- aperçu d'un fichier dans la page (photo, vidéo, musique, PDF) ----------
+// Floriqa.preview(url, name, { download }) pour un seul fichier, ou
+// Floriqa.previewList(items, index, getUrls) pour naviguer : ‹ › précédent / suivant, ⤓ télécharger, ✕ / Échap pour fermer
+window.Floriqa.preview = (url, name = "", { download = null } = {}) =>
+  window.Floriqa.previewList([{ name }], 0, async () => ({ url, download }));
+window.Floriqa.previewList = (items, index, getUrls) => {
+  const esc = window.Floriqa.esc;
+  const kindOf = (n) => (n = String(n).toLowerCase(), /\.(jpe?g|png|webp|gif|heic)$/.test(n) ? "img" : /\.(mp4|mov|m4v|webm)$/.test(n) ? "video" : /\.(mp3|wav|aiff?|flac|m4a)$/.test(n) ? "audio" : /\.pdf$/.test(n) ? "pdf" : "other");
   const w = document.createElement("div"); w.className = "pv-overlay";
-  w.innerHTML = `<div class="pv-top"><span class="pv-name">${esc(name)}</span><span class="pv-grow"></span>
-      ${download ? `<a class="btn small" href="${esc(download)}" download>⤓ Download</a>` : ""}<button class="pv-x" type="button" title="Close (Esc)">✕</button></div>
-    <div class="pv-body">${kind === "img" ? `<img src="${esc(url)}" alt="">` : kind === "video" ? `<video src="${esc(url)}" controls autoplay playsinline></video>`
-      : kind === "audio" ? `<audio src="${esc(url)}" controls autoplay></audio>` : kind === "pdf" ? `<iframe src="${esc(url)}"></iframe>`
-      : `<p>No preview for this file.<br><a class="btn" href="${esc(download || url)}" target="_blank" rel="noopener">Open the file</a></p>`}</div>`;
-  const close = () => { w.querySelectorAll("video,audio").forEach((m) => m.pause()); w.remove(); document.removeEventListener("keydown", key); };
-  const key = (e) => { if (e.key === "Escape") close(); };
-  w.querySelector(".pv-x").onclick = close;
-  w.addEventListener("click", (e) => { if (e.target === w || e.target.classList.contains("pv-body")) close(); });
+  w.innerHTML = `<div class="pv-body"></div>
+    <button class="pv-nav pv-prev" type="button" title="Previous (←)">‹</button><button class="pv-nav pv-next" type="button" title="Next (→)">›</button>
+    <div class="pv-bar"><span class="pv-name"></span><span class="pv-count"></span><span class="pv-grow"></span>
+      <a class="btn small pv-dl" download>⤓ Download</a><button class="btn small pv-close" type="button" title="Close (Esc)">✕ Close</button></div>`;
+  const body = w.querySelector(".pv-body"), many = items.length > 1;
+  w.querySelectorAll(".pv-nav").forEach((b) => (b.hidden = !many));
+  let i = index, token = 0;
+  const show = async () => {
+    const it = items[i], my = ++token;
+    w.querySelector(".pv-name").textContent = it.name || "";
+    w.querySelector(".pv-count").textContent = many ? `${i + 1} / ${items.length}` : "";
+    body.querySelectorAll("video,audio").forEach((m) => m.pause());
+    body.innerHTML = `<p class="muted">Loading…</p>`;
+    const u = await getUrls(it); if (my !== token) return;
+    const dl = w.querySelector(".pv-dl"); dl.hidden = !u?.download; if (u?.download) dl.href = u.download;
+    if (!u?.url) { body.innerHTML = `<p>Could not open this file.</p>`; return; }
+    const k = kindOf(it.name);
+    body.innerHTML = k === "img" ? `<img src="${esc(u.url)}" alt="">` : k === "video" ? `<video src="${esc(u.url)}" controls autoplay playsinline></video>`
+      : k === "audio" ? `<audio src="${esc(u.url)}" controls autoplay></audio>` : k === "pdf" ? `<iframe src="${esc(u.url)}"></iframe>`
+      : `<p>No preview for this file.<br><a class="btn" href="${esc(u.download || u.url)}">⤓ Download</a></p>`;
+  };
+  const go = (d) => { if (!many) return; i = (i + d + items.length) % items.length; show(); };
+  const close = () => { body.querySelectorAll("video,audio").forEach((m) => m.pause()); w.remove(); document.removeEventListener("keydown", key); };
+  const key = (e) => { if (e.key === "Escape") close(); else if (e.key === "ArrowLeft") go(-1); else if (e.key === "ArrowRight") go(1); };
+  w.querySelector(".pv-prev").onclick = () => go(-1); w.querySelector(".pv-next").onclick = () => go(1);
+  w.querySelector(".pv-close").onclick = close;
+  w.addEventListener("click", (e) => { if (e.target === w || e.target === body) close(); });
   document.addEventListener("keydown", key);
-  document.body.appendChild(w);
+  document.body.appendChild(w); show();
 };
