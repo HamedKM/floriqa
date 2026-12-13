@@ -253,7 +253,7 @@ async function mountDeal(box, b, reload) {
     ${locked ? `<p class="dl-warn">The promoter has already completed the contract: changes saved here won't modify it any more.</p>` : ""}
     <form id="dlForm" class="dl-form">
       <h4>Promoter (party to the contract)</h4>
-      ${(() => { const L = { ...(b.promoter_info || {}), ...(sv.promoter_legal || {}) }, per = (L.kind || b.promoter_info?.kind) === "person";
+      ${(() => { const L = { ...(sv.promoter_legal || {}) }, per = (L.kind || b.promoter_info?.kind) === "person";
         const t = (k, l, val, ph = "") => `<label class="field"><span>${l}</span><input type="text" name="${k}" value="${v(val)}" placeholder="${v(ph)}"></label>`;
         return `<div class="row2"><label class="field"><span>The promoter is <small class="muted">· chosen in the booking form, change it if they made a mistake</small></span><select name="pl_kind"><option value="company" ${per ? "" : "selected"}>An organisation</option><option value="person" ${per ? "selected" : ""}>An individual</option></select></label><span></span></div>
         <div data-pl="company" ${per ? "hidden" : ""}>
@@ -395,6 +395,11 @@ async function mountDeal(box, b, reload) {
       return [`Dress code / thème accepté par l'artiste : ${d}.`, `Dress code / theme accepted by the artist: ${d}.`]; },
     sp_allowed: ["Des marques ou des sponsors sont-ils associés à l'événement ?", "Are any brands or sponsors linked to the event?"],
     sp_details: ["Quelles marques ou quels sponsors exactement ?", "Which brands or sponsors exactly?"],
+    // infos légales du promoteur, demandées par message (pas dans le formulaire de booking)
+    pl_address: ["Pour établir le contrat, quelle est l'adresse du siège de votre société ?", "To draw up the contract, what is your company's registered address?"],
+    pl_tax_id: ["Pouvez-vous nous communiquer le matricule fiscal (numéro d'immatriculation) de votre société ?", "Could you send us your company's tax ID / registration number?"],
+    pl_rep_name: ["Qui signera le contrat au nom de votre société (nom complet) ?", "Who will sign the contract on behalf of your company (full name)?"],
+    pl_id_number: ["Pour établir le contrat, pouvez-vous nous communiquer votre numéro de CIN ou de passeport ?", "To draw up the contract, could you send us your ID card or passport number?"],
   };
   const askLang = () => (form.lang?.value === "en" ? 1 : 0);
   // questions (pas les informations) encore ouvertes : champ actif, et la question « parent » n'est pas posée en même temps
@@ -402,7 +407,7 @@ async function mountDeal(box, b, reload) {
   // une question n'est plus posable quand la réponse est déjà décidée (choix fait ou case remplie) ou que la case est bloquée
   const askable = (k) => {
     if (typeof ASK[k] === "function") return false;
-    const el = form.querySelector(`[name="${k}"]`); if (!el || el.disabled || el.closest(".field")?.classList.contains("dl-off")) return false;
+    const el = form.querySelector(`[name="${k}"]`); if (!el || el.disabled || el.closest("[hidden]") || el.closest(".field")?.classList.contains("dl-off")) return false;
     return !String(el.value || "").trim();
   };
   const refreshAsk = () => Object.keys(ASK).forEach((k) => {
@@ -535,7 +540,7 @@ async function mountDeal(box, b, reload) {
       }
     });
   }
-  if (form.pl_kind) { const pk = () => $$("[data-pl]", form).forEach((x) => { x.hidden = x.dataset.pl !== form.pl_kind.value; }); form.pl_kind.addEventListener("change", pk); }
+  if (form.pl_kind) { const pk = () => $$("[data-pl]", form).forEach((x) => { x.hidden = x.dataset.pl !== form.pl_kind.value; }); form.pl_kind.addEventListener("change", () => { pk(); setTimeout(refreshAsk); }); }
   refreshReneg(); form.addEventListener("change", () => setTimeout(refreshReneg));
   refreshAsk(); form.addEventListener("input", () => setTimeout(refreshAsk)); form.addEventListener("change", () => setTimeout(refreshAsk));
   const paint = () => {
@@ -669,7 +674,9 @@ async function mountDeal(box, b, reload) {
 // infos légales du promoteur saisies dans le formulaire de booking (société ou personne) -> partie « Promoteur » du contrat
 function promoterOf(b, legal) {
   const L = legal || b.deal?.contract?.promoter_legal || {}, clean = Object.fromEntries(Object.entries(L).filter(([, x]) => x != null && String(x).trim() !== ""));
-  const i = { ...(b.promoter_info || { kind: "company", company: b.organization || "", rep_name: b.promoter || "" }), ...clean };
+  const bi = b.promoter_info || {};
+  // du formulaire de booking on ne reprend que le type et le nom ; adresse, matricule, pièce d'identité : configuration du contrat
+  const i = { kind: bi.kind || "company", company: bi.company || b.organization || "", full_name: bi.full_name || (bi.kind === "person" ? b.organization : "") || "", rep_name: bi.rep_name || "", ...clean };
   const name = i.kind === "person" ? i.full_name : i.rep_name;
   return { ...i, company: i.company || b.organization || "", contact_name: b.promoter || name || "", contact_phone: b.phone || "" };
 }
