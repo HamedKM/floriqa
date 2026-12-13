@@ -360,7 +360,8 @@ async function mountDeal(box, b, reload) {
       return [`Dress code / thème accepté par l'artiste : ${d}.`, `Dress code / theme accepted by the artist: ${d}.`]; },
     sp_allowed: ["Des marques ou des sponsors sont-ils associés à l'événement ?", "Are any brands or sponsors linked to the event?"],
     sp_details: ["Quelles marques ou quels sponsors exactement ?", "Which brands or sponsors exactly?"],
-    extra: ["Y a-t-il une condition particulière ou un ajout à la fiche technique à inclure dans le contrat ?", "Is there any special condition or addition to the technical rider you need in the contract?"],
+    extra: () => { const t = String(form.extra.value || "").trim(); if (!t) return null;
+      return [`Conditions particulières / ajouts à la fiche technique : ${t}`, `Special conditions / additions to the technical rider: ${t}`]; },
   };
   const askLang = () => (form.lang?.value === "en" ? 1 : 0);
   Object.keys(ASK).forEach((k) => {
