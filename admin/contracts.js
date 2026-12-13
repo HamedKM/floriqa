@@ -1062,7 +1062,7 @@ function agencyImages(fresh) {
     return await new Promise((res) => { const f = new FileReader(); f.onload = () => res(String(f.result)); f.onerror = () => res(""); f.readAsDataURL(bl); });
   };
   return _agImg = Promise.all([one("signature"), one("stamp")]).then(async ([sigRaw, stampRaw]) => {
-    const [sig, st] = await Promise.all([inkClean(sigRaw, "#10182e"), inkClean(stampRaw, null)]);
+    const [sig, st] = await Promise.all([inkClean(sigRaw, "#1e3190"), inkClean(stampRaw, null)]);
     return { signature: sig?.url || "", stamp: st?.url || "", seal: sealMerge(sig, st) };
   }).catch(() => ({ signature: "", stamp: "" }));
 }
