@@ -137,7 +137,8 @@ async function showBooking(id) {
       extra: (m) => m.email_status === "failed" ? `<div class="muted" style="color:#ffb3ba">${esc(m.email_error || "")}</div>` : "",
       leftForm: `<div class="cv-form cv-reply-promoter">
         ${nego ? `<textarea name="body" placeholder="Message to ${esc(b.promoter || "the promoter")} — sent by e-mail…" data-greet="${esc(replyGreet(b))}" data-sign="${esc(replySign())}">${esc(replyTemplate(b))}</textarea>
-          <button class="btn primary" type="button" data-send="promoter">Send to the promoter</button>`
+          <div class="toolbar"><button class="btn primary" type="button" data-send="promoter">Send to the promoter</button>
+            <button class="btn" type="button" id="askAll" title="Adds every question of the Deal terms not asked yet (follow-up questions wait for the first answer)">Add all open questions</button></div>`
         : `<p class="muted msg-off">${b.artist_id ? `Only this artist's Floriqa Agents answer the promoter${me.is_super ? ` (add <b>${MGMT}</b> to the artist to negotiate yourself)` : ""}.` : "Link an artist below to answer the promoter."}</p>`}</div>`,
     })}</div>
     <hr class="sep">
@@ -165,6 +166,15 @@ async function showBooking(id) {
     Floriqa.copyText(`${SITE}presskit.html?k=${data.token}`);
   };
   Floriqa.convoWire($("#msgForm"), msgs);
+  if ($("#askAll")) $("#askAll").onclick = () => {
+    if (typeof window.dealOpenQuestions !== "function") return toast("Open the Deal terms first.", "err");
+    const sent = (msgs || []).filter((m) => m.author_kind === "manager").map((m) => m.body || "").join("\n");
+    const ta = $("#msgForm textarea[name=body]"); if (!ta) return;
+    const todo = window.dealOpenQuestions().filter((x) => !x.all.some((t) => sent.includes(t)) && !ta.value.includes(x.q));
+    if (!todo.length) return toast("No open question left to ask.");
+    todo.forEach((x) => replyInsert("- " + x.q));
+    toast(`${todo.length} question(s) added to your reply.`);
+  };
   { const ta = $("#msgForm textarea[name=body]"); // curseur entre « Hello … » et la signature
     if (ta) ta.addEventListener("focus", () => { if (ta.value === replyTemplate(b)) { const at = replyGreet(b).length + 2; setTimeout(() => ta.setSelectionRange(at, at), 0); } }); }
   $("#noteSend").dataset.send = "note";

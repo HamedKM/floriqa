@@ -364,6 +364,19 @@ async function mountDeal(box, b, reload) {
       return [`Conditions particulières / ajouts à la fiche technique : ${t}`, `Special conditions / additions to the technical rider: ${t}`]; },
   };
   const askLang = () => (form.lang?.value === "en" ? 1 : 0);
+  // questions (pas les informations) encore ouvertes : champ actif, et la question « parent » n'est pas posée en même temps
+  const PARENT = { meals: "meal_mode", rec_terms: "rec_mode", sp_details: "sp_allowed" };
+  window.dealOpenQuestions = () => {
+    const out = [];
+    Object.keys(ASK).forEach((k) => {
+      if (typeof ASK[k] === "function") return;
+      const el = form.querySelector(`[name="${k}"]`); if (!el || el.disabled) return;
+      const f = el.closest(".field"); if (f?.classList.contains("dl-off")) return;
+      out.push({ k, q: ASK[k][askLang()], all: ASK[k] });
+    });
+    const keys = new Set(out.map((x) => x.k));
+    return out.filter((x) => !(PARENT[x.k] && keys.has(PARENT[x.k])));
+  };
   Object.keys(ASK).forEach((k) => {
     const el = form.querySelector(`[name="${k}"]`); if (!el) return;
     const field = el.closest(".field") || el.closest(".dl-means-f"); const span = field?.querySelector(":scope > span"); if (!span) return;
