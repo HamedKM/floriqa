@@ -505,22 +505,42 @@ window.Floriqa.previewList = (items, index, getUrls) => {
   const body = w.querySelector(".pv-media"), many = items.length > 1;
   w.querySelectorAll(".pv-nav").forEach((b) => (b.hidden = !many));
   let i = index, token = 0;
+  // liens et lecteurs gardés en mémoire : les 2 fichiers suivants (et le précédent) se préchargent pour éviter l'attente
+  const urls = new Map(), els = new Map();
+  const urlOf = (j) => { if (!urls.has(j)) urls.set(j, Promise.resolve(getUrls(items[j])).catch(() => null)); return urls.get(j); };
+  const make = (k, url) => {
+    if (k === "img") { const e = new Image(); e.src = url; return e; }
+    const e = document.createElement(k); e.src = url; e.controls = true; e.preload = "auto"; if (k === "video") e.playsInline = true; e.load(); return e;
+  };
+  const elOf = async (j) => {
+    if (els.has(j)) return els.get(j);
+    const u = await urlOf(j), k = kindOf(items[j].name);
+    if (!u?.url || !["img", "video", "audio"].includes(k)) return null;
+    if (!els.has(j)) els.set(j, make(k, u.url));
+    return els.get(j);
+  };
+  const keep = (j) => { const n = items.length; return [0, 1, 2, -1].some((d) => (i + d + n) % n === j); };
+  const prefetch = () => {
+    for (const [j, e] of els) if (!keep(j)) { e.pause?.(); e.removeAttribute("src"); e.load?.(); els.delete(j); } // on libère les fichiers éloignés
+    if (many) [1, 2, -1].forEach((d) => elOf((i + d + items.length) % items.length));
+  };
   const show = async () => {
-    const it = items[i], my = ++token;
+    const it = items[i], my = ++token, k = kindOf(it.name);
     w.querySelector(".pv-name").textContent = it.name || "";
     w.querySelector(".pv-count").textContent = many ? `${i + 1} / ${items.length}` : "";
-    body.querySelectorAll("video,audio").forEach((m) => m.pause());
-    body.innerHTML = `<p class="muted">Loading…</p>`;
-    const u = await getUrls(it); if (my !== token) return;
+    body.querySelectorAll("video,audio").forEach((m) => { m.pause(); });
+    if (!els.has(i)) body.innerHTML = `<p class="muted">Loading…</p>`;
+    const u = await urlOf(i); if (my !== token) return;
     const dl = w.querySelector(".pv-dl"); dl.hidden = !u?.download; if (u?.download) dl.href = u.download;
     if (!u?.url) { body.innerHTML = `<p>Could not open this file.</p>`; return; }
-    const k = kindOf(it.name);
-    body.innerHTML = k === "img" ? `<img src="${esc(u.url)}" alt="">` : k === "video" ? `<video src="${esc(u.url)}" controls playsinline preload="metadata"></video>`
-      : k === "audio" ? `<audio src="${esc(u.url)}" controls preload="metadata"></audio>` : k === "pdf" ? `<iframe src="${esc(u.url)}"></iframe>`
-      : `<p>No preview for this file.<br><a class="btn" href="${esc(u.download || u.url)}">⤓ Download</a></p>`;
+    const e = await elOf(i); if (my !== token) return;
+    body.innerHTML = "";
+    if (e) { body.appendChild(e); if (k !== "img") { try { e.currentTime = 0; } catch {} e.play?.().catch(() => {}); } }
+    else body.innerHTML = k === "pdf" ? `<iframe src="${esc(u.url)}"></iframe>` : `<p>No preview for this file.<br><a class="btn" href="${esc(u.download || u.url)}">⤓ Download</a></p>`;
+    prefetch();
   };
   const go = (d) => { if (!many) return; i = (i + d + items.length) % items.length; show(); };
-  const close = () => { body.querySelectorAll("video,audio").forEach((m) => m.pause()); w.remove(); document.removeEventListener("keydown", key); };
+  const close = () => { token++; for (const e of els.values()) { e.pause?.(); e.removeAttribute("src"); e.load?.(); } els.clear(); w.remove(); document.removeEventListener("keydown", key); };
   const key = (e) => { if (e.key === "Escape") close(); else if (e.key === "ArrowLeft") go(-1); else if (e.key === "ArrowRight") go(1); };
   w.querySelector(".pv-prev").onclick = () => go(-1); w.querySelector(".pv-next").onclick = () => go(1);
   w.querySelector(".pv-close").onclick = close;
