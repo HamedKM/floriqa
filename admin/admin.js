@@ -669,27 +669,49 @@ async function signThumbs(root) {
   const { data } = await PKS.createSignedUrls(imgs.map((i) => i.dataset.sign), 3600);
   (data || []).forEach((d, k) => { if (d.signedUrl) imgs[k].src = d.signedUrl; });
 }
-async function uploadPk(a, files, folderId) {
-  files = files.filter((x) => x.size <= Floriqa.PK_MAX || (toast(`"${x.name}" is larger than 5 GB.`, "err"), false));
-  if (!files.length) return;
-  const box = $("#pkProg"), bar = $("#pkProg i"); box.classList.remove("hidden");
-  const total = files.reduce((t, f) => t + f.size, 0) || 1, sent = new Map(), paint = () => { bar.style.width = Math.round([...sent.values()].reduce((t, x) => t + x, 0) / total * 100) + "%"; };
+async function uploadPk(a, files, folderId) { return uploadPkItems(a, files.map((f) => ({ file: f, folderId }))); }
+// envoi vers OVH avec une fenêtre de progression bien visible (fichier en cours, nombre, Go, %)
+async function uploadPkItems(a, items) {
+  items = items.filter((x) => x.file.size <= Floriqa.PK_MAX || (toast(`"${x.file.name}" is larger than 5 GB.`, "err"), false));
+  if (!items.length) return;
+  const total = items.reduce((t, x) => t + x.file.size, 0) || 1, sent = new Map(), started = Date.now();
+  const w = document.createElement("div"); w.className = "up-panel";
+  w.innerHTML = `<div class="up-h"><b>Uploading to ${esc(a.name)}'s press kit</b><span class="up-pct">0 %</span></div>
+    <div class="up-bar"><i></i></div><div class="up-line muted"></div><div class="up-cur"></div>
+    <p class="up-warn">Keep this tab open until the end.</p>`;
+  document.body.appendChild(w);
+  const stay = (e) => { e.preventDefault(); e.returnValue = ""; }; window.addEventListener("beforeunload", stay);
+  let done = 0, ok = 0, failed = []; const current = new Set();
+  const paint = () => {
+    const bytes = [...sent.values()].reduce((t, x) => t + x, 0), p = Math.min(100, Math.floor(bytes / total * 100)), secs = (Date.now() - started) / 1000;
+    const eta = bytes > 0 && secs > 5 ? Math.round((total - bytes) / (bytes / secs) / 60) : null;
+    $(".up-pct", w).textContent = p + " %"; $(".up-bar i", w).style.width = p + "%";
+    $(".up-line", w).textContent = `${done} of ${items.length} files · ${mb(bytes)} of ${mb(total)}${eta != null ? ` · about ${eta < 1 ? "1 min" : eta + " min"} left` : ""}`;
+    $(".up-cur", w).innerHTML = [...current].map((n) => `<div>⬆ ${esc(n)}</div>`).join("");
+  };
+  paint();
   const { data: last } = await sb.from("floriqa_presskit_files").select("sort").eq("artist_id", a.id).order("sort", { ascending: false }).limit(1);
-  let sort = last?.[0]?.sort || 0, done = 0, ok = 0;
-  const queue = [...files];
+  let sort = last?.[0]?.sort || 0;
+  const queue = [...items];
   const worker = async () => {
     while (queue.length) {
-      const file = queue.shift(), mySort = ++sort;
+      const { file, folderId } = queue.shift(), mySort = ++sort;
+      current.add(file.name); paint();
       const path = `ovh/${a.id}/${crypto.randomUUID()}-${safeName(file.name)}`;
       const { error } = await PKS.upload(path, file, { contentType: file.type || "application/octet-stream", onProgress: (n) => { sent.set(file, n); paint(); } });
-      if (error) toast(`Upload failed for "${file.name}": ${error.message}`, "err");
+      if (error) failed.push(`${file.name} (${error.message})`);
       else if (!(await sb.from("floriqa_presskit_files").insert({ artist_id: a.id, folder_id: folderId || null, category: catOf(file), name: file.name, storage_path: path, size_bytes: file.size, sort: mySort })).error) ok++;
-      ++done; sent.set(file, file.size); paint();
+      else failed.push(file.name);
+      current.delete(file.name); ++done; sent.set(file, file.size); paint();
     }
   };
   await Promise.all([worker(), worker(), worker()]); // 3 envois en même temps
-  box.classList.add("hidden"); bar.style.width = "0";
-  toast(`${ok} of ${files.length} file(s) uploaded.`, ok === files.length ? "ok" : "err");
+  window.removeEventListener("beforeunload", stay);
+  $(".up-warn", w).remove(); $(".up-cur", w).innerHTML = failed.length ? `<div style="color:#c0392b">Failed (${failed.length}): ${failed.map(esc).join(", ")}</div>` : "";
+  $(".up-h b", w).textContent = failed.length ? `Done — ${ok} of ${items.length} files uploaded` : `✓ Done — ${ok} file${ok > 1 ? "s" : ""} uploaded`;
+  const close = document.createElement("button"); close.className = "btn small"; close.textContent = "Close"; close.onclick = () => w.remove(); w.appendChild(close);
+  if (!failed.length) setTimeout(() => w.remove(), 8000);
+  toast(`${ok} of ${items.length} file(s) uploaded.`, ok === items.length ? "ok" : "err");
 }
 async function pkFile(x) {
   const { data, error } = await PKS.download(x.storage_path);
@@ -987,8 +1009,8 @@ async function loadStorage() {
   const bar = (used, lim) => { const p = Math.min(100, used / lim * 100); return `<div class="st-bar ${p > 90 ? "crit" : p > 70 ? "warn" : ""}"><i style="width:${Math.max(p, 1)}%"></i></div>`; };
   const pct = (a, b) => Math.round(a / b * 100);
   box.innerHTML = `
-    <div class="toolbar" style="margin-bottom:.4rem"><h3 class="grow">Storage</h3><button class="btn small" id="stRefresh">Refresh</button></div>
-    <p class="muted" style="margin-bottom:1rem">Free Supabase plan, shared by Floriqa, EgoShot and Paradisme. Files above 50 MB can't be uploaded: use SwissTransfer links in rooms.</p>
+    <div class="toolbar" style="margin-bottom:.4rem"><h3 class="grow">Storage — Supabase</h3><button class="btn small" id="stRefresh">Refresh</button></div>
+    <p class="muted" style="margin-bottom:1rem">Free Supabase plan, shared by Floriqa, EgoShot and Paradisme (contracts, booking files, artist pages, rooms — press kits are on OVH above). Files above 50 MB can't be uploaded here: use SwissTransfer links in rooms.</p>
     <div style="margin-bottom:1rem"><b>Files</b> — ${mb(u.storage_bytes)} of ${mb(u.storage_limit)} (${pct(u.storage_bytes, u.storage_limit)} %) · ${mb(Math.max(0, u.storage_limit - u.storage_bytes))} left${bar(u.storage_bytes, u.storage_limit)}</div>
     <div style="margin-bottom:1.2rem"><b>Database</b> — ${mb(u.db_bytes)} of ${mb(u.db_limit)} (${pct(u.db_bytes, u.db_limit)} %)${bar(u.db_bytes, u.db_limit)}</div>
     <h4 style="margin-bottom:.4rem">By space</h4>
@@ -996,6 +1018,31 @@ async function loadStorage() {
     ${(u.largest || []).length ? `<h4 style="margin:1.2rem 0 .4rem">Largest Floriqa files</h4>
     <table class="st-table">${u.largest.map((f) => `<tr><td>${esc((f.name || "").split("/").pop().replace(/^[0-9a-f-]{36}-|^\d{10,}-/, ""))} <span class="muted">· ${esc(BUCKET_LABEL[f.bucket] || f.bucket)}</span></td><td>${mb(f.bytes || 0)}</td></tr>`).join("")}</table>` : ""}`;
   $("#stRefresh").onclick = loadStorage;
+  loadOvhStorage(box);
+}
+// stockage des press kits chez OVH (Object Storage, Gravelines) : espace utilisé, coût estimé, crédit prépayé
+const OVH_PK = { perGbMonthDT: 0.0071 * 3.38, creditDT: 35, bought: "2026-12-13", expires: "2028-01-13" };
+async function loadOvhStorage(box) {
+  const el = document.createElement("div"); el.className = "ovh-st"; box.prepend(el);
+  el.innerHTML = `<h3>Press kits — OVH storage</h3><p class="muted">Loading…</p>`;
+  let u; try { const r = await sb.functions.invoke("floriqa-pk", { body: { action: "usage" } }); if (r.error) throw r.error; u = r.data; } catch { el.innerHTML = `<h3>Press kits — OVH storage</h3><p class="muted">Could not reach the OVH storage.</p>`; return; }
+  u = { bytes: 0, files: 0, ...u }; const gb = u.bytes / 1073741824, month = gb * OVH_PK.perGbMonthDT;
+  const day = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const left = Math.max(0, (new Date(OVH_PK.expires) - new Date()) / (30.44 * 86400000)), covers = month > 0 ? OVH_PK.creditDT / month : Infinity;
+  const dt = (x) => x < 0.01 ? "< 0.01 DT" : x.toFixed(x < 10 ? 2 : 0) + " DT";
+  const rows = Object.entries(u.byArtist || {}).sort((a, b) => b[1] - a[1]).map(([id, n]) => `<tr><td>${esc(artists.find((x) => x.id === id)?.name || (id === "selftest" ? "Test files" : id))}</td><td>${mb(n)}</td></tr>`).join("");
+  el.innerHTML = `
+    <h3 style="margin-bottom:.3rem">Press kits — OVH storage</h3>
+    <p class="muted" style="margin-bottom:.8rem">OVH Object Storage, Gravelines (France), One Zone · container <b>floriqa-presskits</b>. No size limit: you pay only for what is stored (5 GB max per file). Downloads by promoters are free.</p>
+    <div class="ovh-kpi">
+      <div><b>${mb(u.bytes)}</b><span>used · ${u.files} file${u.files === 1 ? "" : "s"}</span></div>
+      <div><b>∞</b><span>space available</span></div>
+      <div><b>≈ ${dt(month)}</b><span>per month (excl. VAT)</span></div>
+      <div><b>${OVH_PK.creditDT} DT</b><span>prepaid credit · until ${day(OVH_PK.expires)}</span></div>
+    </div>
+    <p style="margin:.7rem 0 0;font-size:.9rem">${covers >= left ? `✓ At this size, the credit easily covers the period until ${day(OVH_PK.expires)} (unused credit is lost after that date).` : `⚠️ At this size, the credit lasts about <b>${Math.floor(covers)} months</b> — add credit in OVH (Public Cloud → your project → Buy cloud credit) before it runs out.`}</p>
+    ${rows ? `<h4 style="margin:1rem 0 .4rem">By artist</h4><table class="st-table"><tr><th>Artist</th><th>Size</th></tr>${rows}</table>` : ""}
+    <hr class="sep">`;
 }
 
 // ---------- réponse au promoteur : « Hello <promoteur>, » … « <agent> / Floriqa » (modifiable) ----------
@@ -1121,8 +1168,9 @@ function mountPkStudio(a, folders, files, refresh) {
     if ($("[data-dir]", box)) $("[data-dir]", box).onchange = async (e) => {
       const fl = [...e.target.files].filter((f) => !f.name.startsWith(".") && f.size > 0); e.target.value = ""; if (!fl.length) return;
       // chaque fichier est rangé dans le bon dossier du press kit (photos, vidéos 9:16 / 16:9, musique, sets, documents…)
-      toast("Sorting the files…");
+      const sorting = document.createElement("div"); sorting.className = "up-panel"; sorting.innerHTML = `<div class="up-h"><b>Reading ${fl.length} files…</b></div><div class="up-line muted">Sorting them into the right folders.</div>`; document.body.appendChild(sorting);
       const plan = await Promise.all(fl.map(async (f) => ({ f, to: await pkGuessFolder(f, folders) })));
+      sorting.remove();
       const big = plan.filter((x) => x.f.size > Floriqa.PK_MAX), ok = plan.filter((x) => x.f.size <= Floriqa.PK_MAX);
       const by = {}; ok.forEach((x) => (by[x.to] ||= []).push(x.f));
       const w = document.createElement("div"); w.className = "confirm-overlay"; w.style.alignItems = "flex-start"; w.style.overflow = "auto";
@@ -1135,12 +1183,15 @@ function mountPkStudio(a, folders, files, refresh) {
       document.body.appendChild(w);
       const go = await new Promise((r) => { $("[data-no]", w).onclick = () => r(false); $("[data-yes]", w).onclick = () => r(true); });
       w.remove(); if (!go) return;
-      let sort = folders.at(-1)?.sort || 0;
+      let sort = folders.at(-1)?.sort || 0; const items = [];
       for (const [name, g] of Object.entries(by)) {
         let f = folders.find((x) => x.name.toLowerCase() === name.toLowerCase());
         if (!f) { const { data, error } = await sb.from("floriqa_presskit_folders").insert({ artist_id: a.id, name: name.slice(0, 120), sort: ++sort }).select().single(); if (error) { toast("Error: " + error.message, "err"); continue; } f = data; folders.push(f); }
-        await uploadPk(a, g, f.id);
+        g.forEach((file) => items.push({ file, folderId: f.id }));
       }
+      // petits fichiers d'abord : les photos apparaissent vite, les grosses vidéos suivent
+      items.sort((x, y) => x.file.size - y.file.size);
+      await uploadPkItems(a, items);
       refresh();
     };
     $$("[data-add]", box).forEach((inp) => inp.onchange = async () => { const fl = [...inp.files]; inp.value = ""; if (fl.length) { await uploadPk(a, fl, cur === "none" ? null : cur); refresh(); } });
