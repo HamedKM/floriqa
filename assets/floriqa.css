@@ -623,3 +623,5 @@ body.app.light .rp-card { background: #fff; border-color: rgba(26,31,41,.13); bo
 .bk-split { grid-template-columns: var(--bk-left) minmax(0, 1fr); gap: var(--bk-gap); }
 @media (max-width: 900px) { .bk-bar { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 760px) { .bk-split { grid-template-columns: 1fr; } }
+.dl-reneg { padding: 0 .45rem; border-radius: 7px; font-size: .85rem; line-height: 1.35; font-weight: 700; }
+.dl-form input.dl-counter { border-color: #c0392b !important; background: rgba(192,57,43,.05) !important; }

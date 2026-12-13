@@ -977,7 +977,7 @@ function replyGreet(b) { return `Hello ${(b.promoter || "").trim() || "there"},`
 function replySign() { return `${me?.display_name || ""}\nFloriqa`.trim(); }
 function replyTemplate(b) { return `${replyGreet(b)}\n\n\n\n${replySign()}`; }
 // la réponse est vue comme : « Hello … », des paragraphes séparés par une ligne vide, la signature
-const REPLY_SPLIT = /^(- |Les conditions proposées pour |The conditions offered for |Concernant le cachet|Regarding the fee|Concernant la performance proposée|Regarding the performance proposed|Concernant le B2B|Regarding the B2B)/;
+const REPLY_SPLIT = /^(- |Les conditions proposées pour |The conditions offered for |Concernant le cachet|Regarding the fee|Concernant la performance proposée|Regarding the performance proposed|Concernant le B2B|Regarding the B2B|Concernant l'horaire de la performance|Regarding the set time|Concernant la durée de la performance|Regarding the duration)/;
 function replyParse(ta) {
   const v = ta.value, g = ta.dataset.greet || "", sg = ta.dataset.sign || "";
   const greet = g && v.trimStart().startsWith(g) ? g : "", rest = greet ? v.trimStart().slice(g.length) : v;

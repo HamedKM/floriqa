@@ -201,6 +201,8 @@ async function dealData(b) {
   const d = { ...base, ...saved };
   ["event", "capacity", "venue", "lineup", "city", "country", "event_dates", "lang", "international", "performances", "perf_type"].forEach((k) => { if (base[k] != null) d[k] = base[k]; });
   // type de chaque set : choisi dans la configuration du contrat (sinon celui demandé par le promoteur)
+  // contre-proposition d'horaire / de durée faite dans la configuration du contrat
+  if (saved.perf_edit) d.performances = d.performances.map((p, i) => saved.perf_edit[i] ? { ...p, ...saved.perf_edit[i] } : p);
   if (Array.isArray(saved.perf_choice)) d.performances = d.performances.map((p, i) => saved.perf_choice[i] ? { ...p, type: saved.perf_choice[i] } : p);
   if (d.arrival_minutes == null || d.arrival_minutes === "") d.arrival_minutes = 60;
   if (d.meals == null) d.meals = 1;
@@ -431,7 +433,7 @@ async function mountDeal(box, b, reload) {
   const mkBtn = (label, title) => { const x = document.createElement("button"); x.type = "button"; x.className = "dl-reneg"; x.textContent = label; x.title = title; return x; };
   Object.keys(RENEG).forEach((k) => {
     const el = form[k], span = el?.closest(".field")?.querySelector(":scope > span"); if (!span) return;
-    const rb = mkBtn("↻ Renegotiate", "We don't accept this condition: adds a renegotiation sentence to your reply");
+    const rb = mkBtn("↻", "Renegotiate: we don't accept this condition, adds a renegotiation sentence to your reply");
     rb.onclick = (e) => { e.preventDefault(); e.stopPropagation();
       // une seule phrase de renégociation : on reprend les sujets déjà renégociés (s'ils sont encore sur « No ») + celui-ci
       const prev = (window.replyBlocks?.() || []).filter((x) => RENEG_RE.test(x)).join(" ").toLowerCase();
@@ -445,7 +447,7 @@ async function mountDeal(box, b, reload) {
   window.dealRenegAll = () => { const items = Object.keys(RENEG).filter((k) => form[k]?.value === "no"); return items.length ? renegLine(items) : null; };
   { // cachet : il faut d'abord saisir le nouveau montant
     const span = form.fee_amount?.closest(".field")?.querySelector(":scope > span");
-    if (span) { const fb = mkBtn("↻ Renegotiate", "Enter the new net fee first, then add the renegotiation to your reply"); span.appendChild(fb);
+    if (span) { const fb = mkBtn("↻", "Renegotiate the fee: enter the new net fee first, then press here to add it to your reply"); span.appendChild(fb);
       fb.onclick = (e) => { e.preventDefault(); e.stopPropagation();
         const cur = form.fee_currency.value, now = num(form.fee_amount.value), was = num(base?.fee_amount);
         if (!now) return toast("Enter the new net fee first.", "err");
@@ -493,6 +495,27 @@ async function mountDeal(box, b, reload) {
           else { replyRemove(re); toast("B2B kept."); }
           sync(r); form.dispatchEvent(new Event("change", { bubbles: true })); }; }
       sync(r);
+      // ↻ sur l'horaire et la durée : 1er clic = on peut écrire une contre-proposition ; 2e clic (valeur changée) = phrase dans la réponse
+      [["time", "Set time"], ["duration", "Duration"]].forEach(([k]) => {
+        const inp = r.querySelector(`[data-p="${k}"]`), span = inp?.closest(".field")?.querySelector(":scope > span"); if (!span) return;
+        const orig = asked[+r.dataset.i]?.[k] ?? inp.value; inp.dataset.orig = orig;
+        const unlock = () => { inp.readOnly = false; inp.tabIndex = 0; inp.classList.remove("dl-fixed"); inp.classList.add("dl-counter"); };
+        if (inp.value.trim() !== orig) unlock();
+        const rb = mkBtn("↻", k === "time" ? "Renegotiate the set time: type the time you propose, then press here again to add it to your reply" : "Renegotiate the duration: type the duration you propose, then press here again to add it to your reply");
+        span.appendChild(rb);
+        rb.onclick = (e) => { e.preventDefault(); e.stopPropagation();
+          if (inp.readOnly) { unlock(); inp.focus(); inp.select(); return toast(`Type the ${k === "time" ? "set time" : "duration"} you propose, then press ↻ again.`); }
+          const now = inp.value.trim();
+          if (!now || now === orig) { inp.focus(); return toast(`The ${k === "time" ? "set time" : "duration"} is still the promoter's: change it first.`, "err"); }
+          const dt = val(r, "date"), ot = asked[+r.dataset.i]?.time || val(r, "time");
+          const key = k === "time" ? (askLang() ? `Regarding the set time of the performance on ${dt} (${orig})` : `Concernant l'horaire de la performance du ${dt} (${orig})`)
+            : (askLang() ? `Regarding the duration of the performance on ${dt} (${ot})` : `Concernant la durée de la performance du ${dt} (${ot})`);
+          const t = k === "time"
+            ? (askLang() ? `${key}:\nThis time slot is not ideal for the artist. We would rather suggest ${now}. Would that work for you?` : `${key} :\nCe créneau n'est pas idéal pour l'artiste. Nous vous proposons plutôt ${now}. Est-ce possible de votre côté ?`)
+            : (askLang() ? `${key}:\nWe would rather suggest a ${now} set instead of ${orig}. Would that work for you?` : `${key} :\nNous vous proposons plutôt un set de ${now} au lieu de ${orig}. Est-ce possible de votre côté ?`);
+          if (replyInsert(t, { replace: new RegExp("^" + reEsc(key)) })) toast("Counter-proposal added to your reply."); else toast("Open the conversation first.", "err");
+          form.dispatchEvent(new Event("change", { bubbles: true })); };
+      });
     });
   }
   refreshReneg(); form.addEventListener("change", () => setTimeout(refreshReneg));
@@ -540,6 +563,7 @@ async function mountDeal(box, b, reload) {
     // performances refusées (×) : retirées du contrat ; B2B refusé : le set reste, en solo
     const rows = $$(".ct-perf", form);
     o.perf_type = TYPES.length < 2 ? TYPES[0] : "";
+    o.perf_edit = Object.fromEntries(rows.map((r) => { const e = {}; ["time", "duration"].forEach((k) => { const i = r.querySelector(`[data-p="${k}"]`); if (i?.dataset.orig != null && i.value.trim() !== i.dataset.orig) e[k] = i.value.trim(); }); return [r.dataset.i, e]; }).filter(([, e]) => Object.keys(e).length));
     o.perf_choice = rows.map((r) => r.querySelector('[data-p="type"]')?.value || "");
     o.perf_off = rows.filter((r) => r.classList.contains("dl-perf-off")).map((r) => +r.dataset.i);
     o.b2b_off = rows.filter((r) => r.classList.contains("dl-b2b-off")).map((r) => +r.dataset.i);
