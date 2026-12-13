@@ -150,9 +150,9 @@ async function showBooking(id) {
         ${nego ? `<textarea name="body" placeholder="Message to ${esc(b.promoter || "the promoter")} — sent by e-mail…" data-greet="${esc(replyGreet(b))}" data-sign="${esc(replySign())}">${esc(replyTemplate(b))}</textarea>
           <div class="rp-cards" id="rpCards" hidden></div>
           <div class="toolbar"><button class="btn primary" type="button" data-send="promoter">Send to the promoter</button>
-            <button class="btn" type="button" id="askAll" title="Adds every question of the Deal terms not asked yet (follow-up questions wait for the first answer)">Add all open questions</button>
+            ${sentCt ? "" : `<button class="btn" type="button" id="askAll" title="Adds every question of the Deal terms not asked yet (follow-up questions wait for the first answer)">Add all open questions</button>
             <button class="btn" type="button" id="askLegal" title="Adds the questions about the promoter's legal details still missing for the contract (address, tax ID, real name, ID number) — usually when you are about to sign">Ask legal details</button>
-            <button class="btn" type="button" id="renegAll" title="Adds one sentence renegotiating transport, accommodation and hospitality marked 'No'">Renegotiate all</button></div>`
+            <button class="btn" type="button" id="renegAll" title="Adds one sentence renegotiating transport, accommodation and hospitality marked 'No'">Renegotiate all</button>`}</div>`
         : `<p class="muted msg-off">${b.artist_id ? `Only this artist's Floriqa Agents answer the promoter${me.is_super ? ` (add <b>${MGMT}</b> to the artist to negotiate yourself)` : ""}.` : "Link an artist below to answer the promoter."}</p>`}</div>`,
     })}</div>
     <hr class="sep">

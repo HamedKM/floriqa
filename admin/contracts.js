@@ -421,7 +421,7 @@ async function mountDeal(box, b, reload) {
     if (typeof ASK[k] === "function") return false;
     const el = form.querySelector(`[name="${k}"]`); if (!el || el.disabled || el.closest("[hidden]") || el.closest(".field")?.classList.contains("dl-off")) return false;
     // « No — not provided by the promoter » n'est pas une décision : la question reste posable
-    return !String(el.value || "").trim() || el.value === "no";
+    return !String(el.value || "").trim() || (el.value === "no" && ["travel_mode", "acc_mode", "meal_mode"].includes(k));
   };
   const refreshAsk = () => Object.keys(ASK).forEach((k) => {
     if (typeof ASK[k] === "function") return;
@@ -760,6 +760,8 @@ async function mountDeal(box, b, reload) {
 
 // ---------- contrat envoyé : actions (presskit, renégocier, activer) ----------
 function mountSentContract(box, b, c, a, reload) {
+  // contrat envoyé : plus de questions ni de renégociation ligne par ligne depuis la réponse
+  window.dealOpenQuestions = window.dealPromoterQuestions = window.dealRenegAll = null;
   const v = c.data?.version || 1, en = c.lang === "en";
   const st = c.status === "signed" ? "Active — signed and payment received" : "Sent — waiting for the signed contract and the payment";
   box.innerHTML = `<div class="dl-sentbox">
