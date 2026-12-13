@@ -587,7 +587,7 @@ function openPresskit(id) {
   $("#pkDetail").innerHTML = `
     <div class="toolbar"><h3 class="grow">${esc(a.name)} — press kit</h3></div>
     ${reqHtml}
-    <h3 style="font-size:1rem">🔒 Promoters' links</h3>
+    <h3 style="font-size:1rem">🔒 Promoters with access</h3>
     <p class="muted" style="margin:.3rem 0 .8rem">Each promoter gets their own link, made from their booking (Bookings tab → “Insert press-kit link”). A link works only while the booking is valid and stops by itself the day after the event, at noon (Tunis time) — it follows date changes, and stops at once if the booking is cancelled. An expired link sends the visitor to the page of all Floriqa artists.</p>
     ${pk ? `
       <div id="pkLinks" style="margin-bottom:.8rem"><p class="muted">Loading links…</p></div>
@@ -595,29 +595,7 @@ function openPresskit(id) {
         <button class="btn small" id="pkToggle">${pk.enabled ? "Turn off all links" : "Turn links back on"}</button></div>
       <label class="field"><span>Message at the top of the private page (optional — the terms of use are always shown automatically)</span><textarea id="pkMsg" style="min-height:60px">${esc(pk.message || "")}</textarea></label>
       <button class="btn small" id="pkMsgSave">Save message</button>
-      <h4 style="margin:1.2rem 0 .6rem">Private files</h4>
-      <div class="toolbar">
-        <input type="text" id="pkNewFolder" placeholder="New folder name (e.g. Live photos 2026)" style="max-width:320px">
-        <button class="btn small" id="pkFolderAdd">+ Create folder</button>
-        <label class="btn small">Upload a whole folder from your computer<input type="file" id="pkDir" webkitdirectory multiple hidden></label>
-      </div>
-      <div id="pkFolders">${[...pkFolders, ...(pkFiles.some((x) => !x.folder_id) ? [{ id: "", name: "Not in a folder" }] : [])].map((fo) => {
-        const list = pkFiles.filter((x) => (x.folder_id || "") === fo.id);
-        return `<details class="pk-folder" open data-fid="${fo.id}">
-          <summary><span class="grow">📁 <b>${esc(fo.name)}</b> <span class="muted">· ${list.length} file${list.length === 1 ? "" : "s"}</span></span>
-            ${fo.id ? `<button class="btn small" type="button" data-fren>Rename</button><button class="btn small danger" type="button" data-fdel>Delete folder</button>` : ""}</summary>
-          <div class="pk-grid">${list.map((x) => `
-            <div class="pk-tile" data-id="${x.id}">
-              <div class="pk-prev">${isImg(x) ? `<img loading="lazy" data-sign="${esc(x.storage_path)}" alt="">` : `<span>${isVid(x) ? "🎬" : x.category === "audio" ? "🎵" : "📄"}</span>`}</div>
-              <div class="pk-name" title="${esc(x.name)}">${esc(x.name)}</div>
-              <div class="muted pk-size">${fmtSize(x.size_bytes)}</div>
-              <div class="pk-act">
-                <select data-move title="Move to folder"><option value="">Move…</option>${pkFolders.filter((o) => o.id !== x.folder_id).map((o) => `<option value="${o.id}">${esc(o.name)}</option>`).join("")}${x.folder_id ? `<option value="none">Not in a folder</option>` : ""}</select>
-                <button class="btn small" type="button" data-dl title="Download">↓</button><button class="btn small danger" type="button" data-del title="Remove">×</button>
-              </div>
-            </div>`).join("") || `<p class="muted" style="grid-column:1/-1">Empty folder.</p>`}</div>
-          ${fo.id ? `<label class="pk-drop" data-drop="${fo.id}">Drop photos and videos here, or <u>choose files</u><input type="file" multiple hidden accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.key,.zip"></label>` : ""}
-        </details>`; }).join("") || `<p class="muted">No private files yet. Create a folder, then drop photos and videos into it.</p>`}</div>
+      <div id="pkStudio"></div>
       <div class="progress hidden" id="pkProg"><i></i></div>`
     : `<button class="btn primary" id="pkCreate">Activate the press kit</button>`}
   `;
@@ -637,12 +615,13 @@ function openPresskit(id) {
     if (error) { box.innerHTML = `<p class="muted">Error: ${esc(error.message)}</p>`; return; }
     const ST = { active: ["accepted", "Active"], ended: ["archived", "Event over"], cancelled: ["declined", "Booking cancelled"], revoked: ["declined", "Revoked"], disabled: ["declined", "Press kit off"], no_date: ["new", "No event date"] };
     const day = (d) => d ? new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
-    box.innerHTML = (data || []).map((l) => { const st = ST[l.info.state] || ["", l.info.state]; const url = `${SITE}presskit.html?k=${l.token}`; return `
+    const act = (data || []).filter((l) => l.info.state === "active");
+    box.innerHTML = (act.length ? `<p style="margin:0 0 .5rem"><b>${act.length} promoter${act.length > 1 ? "s" : ""} with an active link</b></p>` : "") + act.map((l) => { const st = ST[l.info.state] || ["", l.info.state]; const url = `${SITE}presskit.html?k=${l.token}`; return `
       <div class="file-row" data-lid="${l.id}" style="align-items:center">
         <div class="grow"><b>${esc(l.organization || l.promoter || "Promoter")}</b> <span class="muted">· ${esc(l.event || "")} · event ends ${day(l.info.ends)}</span></div>
         <span class="badge ${st[0]}">${st[1]}</span>
         <div class="actions">${l.info.state === "active" ? `<button class="btn small" data-lcopy="${esc(url)}">Copy</button><a class="btn small" target="_blank" href="${esc(url)}">Open ↗</a><button class="btn small danger" data-lrev>Revoke</button>` : ""}
-          ${l.info.state === "revoked" ? `<button class="btn small" data-lnew="${l.booking_id}">New link</button>` : ""}</div></div>`; }).join("") || `<p class="muted">No link yet. Create one from a booking.</p>`;
+          ${l.info.state === "revoked" ? `<button class="btn small" data-lnew="${l.booking_id}">New link</button>` : ""}</div></div>`; }).join("") || `<p class="muted">No promoter has an active link right now.</p>`;
     $$("[data-lcopy]", box).forEach((b) => b.onclick = () => Floriqa.copyText(b.dataset.lcopy));
     $$("[data-lrev]", box).forEach((b) => b.onclick = async () => {
       if (!confirm("Revoke this link? The promoter won't be able to open the press kit anymore.")) return;
@@ -655,78 +634,8 @@ function openPresskit(id) {
     });
   })();
   $("#pkMsgSave").onclick = async () => { await sb.from("floriqa_presskits").update({ message: $("#pkMsg").value.trim() || null }).eq("artist_id", a.id); toast("Message saved."); };
-  // ----- fichiers privés : dossiers, envoi groupé -----
-  if (pk) {
-    signThumbs($("#pkFolders"));
-    $("#pkFolderAdd").onclick = async () => {
-      const name = $("#pkNewFolder").value.trim(); if (!name) return $("#pkNewFolder").focus();
-      const { error } = await sb.from("floriqa_presskit_folders").insert({ artist_id: a.id, name, sort: (pkFolders.at(-1)?.sort || 0) + 1 });
-      if (error) return toast("Error: " + error.message, "err");
-      toast(`Folder "${name}" created.`); pkRefresh();
-    };
-    $("#pkNewFolder").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#pkFolderAdd").click(); } });
-    $("#pkDir").addEventListener("change", async (e) => {
-      const files = [...e.target.files].filter((f) => !f.name.startsWith(".")); e.target.value = "";
-      if (!files.length) return;
-      // un dossier Floriqa par dossier de l'ordinateur (les sous-dossiers deviennent « Dossier / Sous-dossier »)
-      const groups = {};
-      files.forEach((f) => { const parts = (f.webkitRelativePath || f.name).split("/"); parts.pop(); (groups[parts.join(" / ") || "Upload"] ||= []).push(f); });
-      let sort = pkFolders.at(-1)?.sort || 0;
-      for (const [name, list] of Object.entries(groups)) {
-        let fo = pkFolders.find((x) => x.name === name);
-        if (!fo) {
-          const { data, error } = await sb.from("floriqa_presskit_folders").insert({ artist_id: a.id, name: name.slice(0, 120), sort: ++sort }).select().single();
-          if (error) { toast("Error: " + error.message, "err"); continue; }
-          fo = data;
-        }
-        await uploadPk(a, list, fo.id);
-      }
-      pkRefresh();
-    });
-    $$("#pkFolders [data-drop]").forEach((zone) => {
-      const fid = zone.dataset.drop, inp = $("input", zone);
-      inp.addEventListener("change", async () => { const files = [...inp.files]; inp.value = ""; if (files.length) { await uploadPk(a, files, fid); pkRefresh(); } });
-      zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("over"); });
-      zone.addEventListener("dragleave", () => zone.classList.remove("over"));
-      zone.addEventListener("drop", async (e) => {
-        e.preventDefault(); zone.classList.remove("over");
-        const files = [...e.dataTransfer.files].filter((f) => f.size > 0 && !f.name.startsWith("."));
-        if (files.length) { await uploadPk(a, files, fid); pkRefresh(); }
-      });
-    });
-    $$("#pkFolders details[data-fid]").forEach((d) => {
-      const fo = pkFolders.find((x) => x.id === d.dataset.fid);
-      if (!fo) return;
-      $("[data-fren]", d).onclick = async (e) => {
-        e.preventDefault();
-        const name = prompt("New folder name:", fo.name); if (!name || !name.trim()) return;
-        await sb.from("floriqa_presskit_folders").update({ name: name.trim().slice(0, 120) }).eq("id", fo.id); pkRefresh();
-      };
-      $("[data-fdel]", d).onclick = async (e) => {
-        e.preventDefault();
-        const list = pkFiles.filter((x) => x.folder_id === fo.id);
-        if (!confirm(`Delete the folder "${fo.name}"${list.length ? ` and its ${list.length} file(s)` : ""}? This cannot be undone.`)) return;
-        if (list.length) { await sb.storage.from(PK).remove(list.map((x) => x.storage_path)); await sb.from("floriqa_presskit_files").delete().in("id", list.map((x) => x.id)); }
-        await sb.from("floriqa_presskit_folders").delete().eq("id", fo.id);
-        toast("Folder deleted."); pkRefresh();
-      };
-    });
-    $$("#pkFolders .pk-tile").forEach((tile) => {
-      const x = pkFiles.find((y) => y.id === tile.dataset.id);
-      $("[data-dl]", tile).onclick = async () => { const { data } = await sb.storage.from(PK).createSignedUrl(x.storage_path, 600, { download: x.name }); if (data) location.href = data.signedUrl; };
-      $("[data-del]", tile).onclick = async () => {
-        if (!confirm(`Remove "${x.name}"?`)) return;
-        await sb.storage.from(PK).remove([x.storage_path]); await sb.from("floriqa_presskit_files").delete().eq("id", x.id); pkRefresh();
-      };
-      $("[data-move]", tile).onchange = async (e) => {
-        const v = e.target.value; if (!v) return;
-        const { error } = await sb.from("floriqa_presskit_files").update({ folder_id: v === "none" ? null : v }).eq("id", x.id);
-        if (error) return toast("Error: " + error.message, "err");
-        pkRefresh();
-      };
-    });
-  }
-
+  // ----- fichiers privés : espace « studio » (dossiers en vignettes) -----
+  if (pk) mountPkStudio(a, pkFolders, pkFiles, pkRefresh);
 }
 // ----- outils fichiers du press kit -----
 const isImg = (x) => x.category === "photo" || /\.(jpe?g|png|webp|heic|gif)$/i.test(x.name);
@@ -1126,4 +1035,110 @@ function replyCards(ta, box) {
     addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", up);
   });
   ta.addEventListener("input", draw); draw();
+}
+
+// ---------- press kit : espace « studio » (comme le Studio de Quiet Sense) ----------
+// racine : un dossier = une vignette ; dossier ouvert : les fichiers en grille, sélection, déplacer / télécharger / supprimer
+const pkCur = {}, pkPick = new Set();
+const PK_ACCEPT = "image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.key,.zip";
+function mountPkStudio(a, folders, files, refresh) {
+  const box = $("#pkStudio"); if (!box) return;
+  const loose = files.filter((x) => !x.folder_id);
+  let cur = pkCur[a.id] || null;
+  if (cur && cur !== "none" && !folders.some((f) => f.id === cur)) cur = null;
+  if (cur === "none" && !loose.length) cur = null;
+  const count = (id) => id === "none" ? loose.length : files.filter((x) => x.folder_id === id).length;
+  const draw = () => {
+    pkCur[a.id] = cur;
+    const fo = folders.find((f) => f.id === cur), list = cur === "none" ? loose : cur ? files.filter((x) => x.folder_id === cur) : [];
+    [...pkPick].forEach((id) => { if (!list.some((x) => x.id === id)) pkPick.delete(id); });
+    const n = pkPick.size;
+    box.innerHTML = `<div class="pks-head"><h4>Private files</h4><span class="muted">What promoters download with their private link (empty folders are not shown to them).</span></div>
+      ${Floriqa.pkCrumbs(cur ? (fo ? `${Floriqa.pkFolderIcon(fo.name)} ${fo.name}` : "🗂️ Not in a folder") : "",
+        cur ? `<label class="btn small primary">＋ Add files<input type="file" multiple hidden data-add accept="${PK_ACCEPT}"></label>`
+          : `<button class="btn small" type="button" data-fnew>＋ New folder</button><label class="btn small">📁 Import a folder from your computer<input type="file" data-dir webkitdirectory multiple hidden></label>`)}
+      ${cur && list.length ? `<div class="pks-bar"><span><b>${n}</b> selected · <a href="#" data-all>${n === list.length ? "Unselect all" : "Select all"}</a></span><span class="grow"></span>
+        <button class="btn small" type="button" data-bmove ${n ? "" : "disabled"}>📁 Move</button><button class="btn small" type="button" data-bdl ${n ? "" : "disabled"}>⤓ Download</button><button class="btn small danger" type="button" data-bdel ${n ? "" : "disabled"}>Delete</button></div>` : ""}
+      <div class="pks-grid" ${cur && cur !== "none" ? `data-drop="${cur}"` : ""}>
+        ${!cur ? [...folders, ...(loose.length ? [{ id: "none", name: "Not in a folder" }] : [])].map((f) => Floriqa.pkFolderTile(f, count(f.id), { acts: f.id !== "none" })).join("") || `<p class="muted pks-empty">No folder yet.</p>`
+        : list.map((x) => `<div class="pks-item ${pkPick.has(x.id) ? "on" : ""}" data-id="${x.id}" title="Click to select">
+            <div class="pks-prev">${Floriqa.pkPrev(x)}</div><div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div><div class="muted pks-size">${fmtSize(x.size_bytes)}</div>
+            <button class="pks-open" type="button" data-open title="Open">⤢</button></div>`).join("")
+          + (cur !== "none" ? `<label class="pks-drop"><b>＋</b>Drop photos, videos or music here<u>or choose files</u><input type="file" multiple hidden data-add accept="${PK_ACCEPT}"></label>` : list.length ? "" : `<p class="muted pks-empty">Empty.</p>`)}
+      </div>`;
+    signThumbs(box); wire(list);
+  };
+  const go = (id) => { cur = id || null; pkPick.clear(); draw(); };
+  const wire = (list) => {
+    $("[data-crumb]", box).onclick = () => go(null);
+    $$(".pks-folder", box).forEach((el) => el.onclick = async (e) => {
+      const f = folders.find((x) => x.id === el.dataset.folder);
+      if (e.target.closest("[data-fren]")) {
+        const name = prompt("New folder name:", f.name); if (!name || !name.trim()) return;
+        await sb.from("floriqa_presskit_folders").update({ name: name.trim().slice(0, 120) }).eq("id", f.id); return refresh();
+      }
+      if (e.target.closest("[data-fdel]")) {
+        const inF = files.filter((x) => x.folder_id === f.id);
+        if (!confirm(`Delete the folder "${f.name}"${inF.length ? ` and its ${inF.length} file(s)` : ""}? This cannot be undone.`)) return;
+        if (inF.length) { await sb.storage.from(PK).remove(inF.map((x) => x.storage_path)); await sb.from("floriqa_presskit_files").delete().in("id", inF.map((x) => x.id)); }
+        await sb.from("floriqa_presskit_folders").delete().eq("id", f.id); toast("Folder deleted."); return refresh();
+      }
+      go(el.dataset.folder);
+    });
+    if ($("[data-fnew]", box)) $("[data-fnew]", box).onclick = async () => {
+      const name = prompt("Name of the new folder (e.g. Live photos 2026):"); if (!name || !name.trim()) return;
+      const { error } = await sb.from("floriqa_presskit_folders").insert({ artist_id: a.id, name: name.trim().slice(0, 120), sort: (folders.at(-1)?.sort || 0) + 1 });
+      if (error) return toast("Error: " + error.message, "err"); toast("Folder created."); refresh();
+    };
+    if ($("[data-dir]", box)) $("[data-dir]", box).onchange = async (e) => {
+      const fl = [...e.target.files].filter((f) => !f.name.startsWith(".")); e.target.value = ""; if (!fl.length) return;
+      // un dossier Floriqa par dossier de l'ordinateur (les sous-dossiers deviennent « Dossier / Sous-dossier »)
+      const groups = {}; fl.forEach((f) => { const parts = (f.webkitRelativePath || f.name).split("/"); parts.pop(); (groups[parts.join(" / ") || "Upload"] ||= []).push(f); });
+      let sort = folders.at(-1)?.sort || 0;
+      for (const [name, g] of Object.entries(groups)) {
+        let f = folders.find((x) => x.name.toLowerCase() === name.toLowerCase());
+        if (!f) { const { data, error } = await sb.from("floriqa_presskit_folders").insert({ artist_id: a.id, name: name.slice(0, 120), sort: ++sort }).select().single(); if (error) { toast("Error: " + error.message, "err"); continue; } f = data; }
+        await uploadPk(a, g, f.id);
+      }
+      refresh();
+    };
+    $$("[data-add]", box).forEach((inp) => inp.onchange = async () => { const fl = [...inp.files]; inp.value = ""; if (fl.length) { await uploadPk(a, fl, cur === "none" ? null : cur); refresh(); } });
+    // fichiers de l'ordinateur déposés sur un dossier (racine) ou dans le dossier ouvert
+    $$("[data-drop]", box).forEach((z) => {
+      z.ondragover = (e) => { if (![...e.dataTransfer.types].includes("Files")) return; e.preventDefault(); z.classList.add("over"); };
+      z.ondragleave = (e) => { if (!z.contains(e.relatedTarget)) z.classList.remove("over"); };
+      z.ondrop = async (e) => { e.preventDefault(); z.classList.remove("over"); const fl = [...e.dataTransfer.files].filter((f) => f.size > 0 && !f.name.startsWith(".")); if (fl.length) { await uploadPk(a, fl, z.dataset.drop); refresh(); } };
+    });
+    $$(".pks-item", box).forEach((el) => el.onclick = async (e) => {
+      const x = list.find((y) => y.id === el.dataset.id);
+      if (e.target.closest("[data-open]")) { const { data } = await sb.storage.from(PK).createSignedUrl(x.storage_path, 600); if (data) window.open(data.signedUrl, "_blank"); return; }
+      pkPick.has(x.id) ? pkPick.delete(x.id) : pkPick.add(x.id); draw();
+    });
+    if ($("[data-all]", box)) $("[data-all]", box).onclick = (e) => { e.preventDefault(); if (pkPick.size === list.length) pkPick.clear(); else list.forEach((x) => pkPick.add(x.id)); draw(); };
+    const picked = () => list.filter((x) => pkPick.has(x.id));
+    if ($("[data-bdl]", box)) $("[data-bdl]", box).onclick = async () => {
+      for (const x of picked()) {
+        const { data } = await sb.storage.from(PK).createSignedUrl(x.storage_path, 600, { download: x.name });
+        if (data) { const l = document.createElement("a"); l.href = data.signedUrl; l.download = x.name; document.body.appendChild(l); l.click(); l.remove(); await new Promise((r) => setTimeout(r, 400)); }
+      }
+    };
+    if ($("[data-bdel]", box)) $("[data-bdel]", box).onclick = async () => {
+      const p = picked(); if (!confirm(`Delete ${p.length} file(s)? This cannot be undone.`)) return;
+      await sb.storage.from(PK).remove(p.map((x) => x.storage_path)); await sb.from("floriqa_presskit_files").delete().in("id", p.map((x) => x.id));
+      pkPick.clear(); toast(`${p.length} file(s) deleted.`); refresh();
+    };
+    if ($("[data-bmove]", box)) $("[data-bmove]", box).onclick = () => {
+      const p = picked(), w = document.createElement("div"); w.className = "confirm-overlay";
+      w.innerHTML = `<div class="card confirm-box"><h3>Move ${p.length} file(s) to…</h3><div class="pks-move">${folders.filter((f) => f.id !== cur).map((f) => `<button class="btn" type="button" data-to="${f.id}">${Floriqa.pkFolderIcon(f.name)} ${esc(f.name)}</button>`).join("")}</div>
+        <div class="toolbar" style="justify-content:flex-end;margin-top:1rem"><button class="btn" data-no>Cancel</button></div></div>`;
+      document.body.appendChild(w);
+      $("[data-no]", w).onclick = () => w.remove(); w.onclick = (e) => { if (e.target === w) w.remove(); };
+      $$("[data-to]", w).forEach((b) => b.onclick = async () => {
+        const { error } = await sb.from("floriqa_presskit_files").update({ folder_id: b.dataset.to }).in("id", p.map((x) => x.id));
+        w.remove(); if (error) return toast("Error: " + error.message, "err");
+        pkPick.clear(); toast(`${p.length} file(s) moved.`); refresh();
+      });
+    };
+  };
+  draw();
 }

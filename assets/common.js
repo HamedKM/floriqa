@@ -415,3 +415,23 @@ window.Floriqa.saveAttachment = async (bookingId, att, messageId) => {
   if (error) { window.Floriqa.toast("Error: " + error.message, "err"); return false; }
   window.Floriqa.toast("Saved in the booking files."); return true;
 };
+
+// ---------- press kit « studio » : dossiers en vignettes, fil d'Ariane ----------
+window.Floriqa.pkFolderIcon = (name) => {
+  const n = String(name || "").toLowerCase();
+  return /legal|juridi/.test(n) ? "⚖️" : /9:16|vertical/.test(n) ? "📱" : /video|vidéo/.test(n) ? "🎬" : /recorded|set/.test(n) ? "🎧" : /music|musique|track/.test(n) ? "🎵"
+    : /designer/.test(n) ? "🎨" : /photo/.test(n) ? "📸" : /presentation|bio/.test(n) ? "📝" : "📁";
+};
+window.Floriqa.pkFolderTile = (f, count, { acts = false, extra = "" } = {}) => {
+  const esc = window.Floriqa.esc;
+  return `<div class="pks-folder" data-folder="${esc(f.id)}" ${f.id && f.id !== "none" ? `data-drop="${esc(f.id)}"` : ""} title="Open the folder">
+    <div class="pks-ico">${f.id === "none" ? "🗂️" : window.Floriqa.pkFolderIcon(f.name)}</div><div class="pks-fname">${esc(f.name)}</div>
+    <div class="muted pks-count">${count} file${count === 1 ? "" : "s"}${extra}</div>
+    ${acts ? `<div class="pks-acts"><button type="button" data-fren title="Rename">✎</button><button type="button" data-fdel title="Delete the folder">🗑</button></div>` : ""}</div>`;
+};
+window.Floriqa.pkCrumbs = (folderName, tools = "") => `<div class="pks-nav"><div class="pks-crumbs"><button type="button" class="pks-crumb ${folderName ? "" : "cur"}" data-crumb>🏠 Press kit</button>${folderName ? `<span class="sep">›</span><span class="pks-crumb cur">${window.Floriqa.esc(folderName)}</span>` : ""}</div><div class="pks-tools">${tools}</div></div>`;
+window.Floriqa.pkPrev = (x) => {
+  const esc = window.Floriqa.esc, img = x.category === "photo" || /\.(jpe?g|png|webp|heic|gif)$/i.test(x.name || ""), vid = x.category === "video" || /\.(mp4|mov|m4v|webm)$/i.test(x.name || "");
+  return x.preview ? `<img src="${x.preview}" alt="">` : img ? `<img loading="lazy" data-sign="${esc(x.storage_path)}" alt="">`
+    : `<span>${vid ? "🎬" : x.category === "audio" || /\.(mp3|wav|aiff?|flac|m4a)$/i.test(x.name || "") ? "🎵" : /\.pdf$/i.test(x.name || "") ? "📄" : "📎"}</span>`;
+};

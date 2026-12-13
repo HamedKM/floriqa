@@ -315,10 +315,10 @@ const PKB = "floriqa-presskit";
 const pkCat = (f) => f.type.startsWith("image/") ? "photo" : f.type.startsWith("video/") ? "video" : f.type.startsWith("audio/") ? "audio"
   : /\.(pdf|pptx?|key|docx?)$/i.test(f.name) ? "presentation" : "other";
 const pkIcon = (c) => c === "video" ? "🎬" : c === "audio" ? "🎵" : c === "presentation" ? "📄" : "📎";
-let pkStaged = [], pkRemove = new Set(), pkArtist = null, pkNoteVal = "";
+let pkStaged = [], pkRemove = new Set(), pkArtist = null, pkNoteVal = "", pkOpen = null;
 async function loadPresskit() {
   const pane = $("#pkPane");
-  if (pkArtist !== artist.id) { pkStaged = []; pkRemove = new Set(); pkNoteVal = ""; pkArtist = artist.id; }
+  if (pkArtist !== artist.id) { pkStaged = []; pkRemove = new Set(); pkNoteVal = ""; pkArtist = artist.id; pkOpen = null; }
   const [{ data: folders }, { data: files }, { data: reqs }] = await Promise.all([
     sb.from("floriqa_presskit_folders").select("*").eq("artist_id", artist.id).order("sort").order("name"),
     sb.from("floriqa_presskit_files").select("*").eq("artist_id", artist.id).order("sort"),
@@ -331,15 +331,17 @@ async function loadPresskit() {
   const sumReq = (r) => [r.add_files.length ? `+${r.add_files.length} file${r.add_files.length > 1 ? "s" : ""}` : "", r.removed.length ? `−${r.removed.length} file${r.removed.length > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
   const tile = (f) => {
     const rm = pkRemove.has(f.id), wait = waitRemove.has(f.id);
-    return `<div class="pk-tile ${rm ? "rm" : ""}" data-fid="${f.id}">
-      <div class="pk-prev">${f.category === "photo" ? `<img loading="lazy" data-sign="${esc(f.storage_path)}" alt="">` : `<span>${pkIcon(f.category)}</span>`}</div>
-      <div class="pk-name" title="${esc(f.name)}">${esc(f.name)}</div>
-      ${wait ? `<span class="pk-flag wait">Removal requested</span>` : rm ? `<span class="pk-flag rm">Will be removed</span>` : `<div class="muted pk-size">${fmtSize(f.size_bytes)}</div>`}
+    return `<div class="pks-item ${rm ? "rm" : ""}" data-fid="${f.id}">
+      <div class="pks-prev">${Floriqa.pkPrev(f)}</div>
+      <div class="pks-name" title="${esc(f.name)}">${esc(f.name)}</div>
+      ${wait ? `<span class="pks-flag wait">Removal requested</span>` : rm ? `<span class="pks-flag rm">Will be removed</span>` : ""}
+      <div class="muted pks-size">${fmtSize(f.size_bytes)}</div>
       <div class="pk-act"><button class="btn small" data-dl title="Download">↓</button>${wait ? "" : `<button class="btn small ${rm ? "" : "danger"}" data-rmt>${rm ? "Keep" : "Remove"}</button>`}</div></div>`;
   };
-  const staged = (x, i) => `<div class="pk-tile new"><div class="pk-prev">${x.preview ? `<img src="${x.preview}" alt="">` : `<span>${pkIcon(x.category)}</span>`}</div>
-      <div class="pk-name" title="${esc(x.name)}">${esc(x.name)}</div><span class="pk-flag new">New</span>
+  const staged = (x, i) => `<div class="pks-item new"><div class="pks-prev">${Floriqa.pkPrev(x)}</div>
+      <div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div><span class="pks-flag new">New</span><div class="muted pks-size">${fmtSize(x.size_bytes)}</div>
       <div class="pk-act"><button class="btn small danger" data-unstage="${i}">×</button></div></div>`;
+  if (pkOpen !== null && !groups.some((g) => g.id === pkOpen)) pkOpen = null;
   const n = pkStaged.length + pkRemove.size;
   pane.innerHTML = `
     <div class="pg-bar card">
@@ -348,13 +350,16 @@ async function loadPresskit() {
       <button class="btn primary" id="pkSend" ${n ? "" : "disabled"}>Send for approval</button>
     </div>
     ${n ? `<input type="text" id="pkNote" class="pk-note" value="${esc(pkNoteVal)}" placeholder="Note for Floriqa (optional, e.g. new live photos from Dec. 2026)" style="margin-bottom:1rem">` : ""}
-    ${groups.map((g) => {
-      const list = (files || []).filter((f) => (f.folder_id || "") === g.id), st = pkStaged.map((x, i) => [x, i]).filter(([x]) => (x.folder_id || "") === g.id);
-      return `<details class="pk-folder" open><summary><span class="grow">📁 <b>${esc(g.name)}</b> <span class="muted">· ${list.length} file${list.length === 1 ? "" : "s"}</span></span></summary>
-        <div class="pk-grid">${list.map(tile).join("")}${st.map(([x, i]) => staged(x, i)).join("")}${!list.length && !st.length ? `<p class="muted" style="grid-column:1/-1">Empty folder.</p>` : ""}</div>
-        <label class="pk-drop" data-drop="${g.id}">Drop files to add here, or <u>choose files</u><input type="file" multiple hidden accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.key,.zip"></label>
-        <div class="progress hidden" data-prog="${g.id}"><i></i></div></details>`;
-    }).join("")}
+    ${(() => {
+      const inG = (g) => (files || []).filter((f) => (f.folder_id || "") === g.id), stG = (g) => pkStaged.map((x, i) => [x, i]).filter(([x]) => (x.folder_id || "") === g.id);
+      if (pkOpen === null) return Floriqa.pkCrumbs("") + `<div class="pks-grid">${groups.map((g) => { const st = stG(g).length, rm = inG(g).filter((f) => pkRemove.has(f.id)).length;
+        return Floriqa.pkFolderTile({ ...g, id: g.id || "none" }, inG(g).length, { extra: st || rm ? ` · <b>${[st ? `+${st}` : "", rm ? `−${rm}` : ""].filter(Boolean).join(" ")}</b>` : "" }); }).join("")}</div>`;
+      const g = groups.find((x) => x.id === pkOpen), list = inG(g), st = stG(g);
+      return Floriqa.pkCrumbs(`${g.id ? Floriqa.pkFolderIcon(g.name) : "🗂️"} ${g.name}`, `<label class="btn small primary">＋ Add files<input type="file" multiple hidden data-addf accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.key,.zip"></label>`)
+        + `<div class="pks-grid" data-drop="${g.id}">${list.map(tile).join("")}${st.map(([x, i]) => staged(x, i)).join("")}
+          <label class="pks-drop"><b>＋</b>Drop files to add here<u>or choose files</u><input type="file" multiple hidden accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.key,.zip"></label></div>
+          <div class="progress hidden" data-prog="${g.id}" style="margin-top:.6rem"><i></i></div>`;
+    })()}
     <p class="muted" style="margin:.4rem 0 0">50 MB max per file. Bigger files: write to your Floriqa Agent.</p>
     <div class="card pg-reqs">
       <h3>Press kit requests</h3>
@@ -389,11 +394,14 @@ async function loadPresskit() {
     }
     loadPresskit();
   };
-  $$("[data-drop]", pane).forEach((z) => {
-    const fid = z.dataset.drop, inp = $("input", z);
+  $$(".pks-folder", pane).forEach((el) => el.onclick = () => { pkOpen = el.dataset.folder === "none" ? "" : el.dataset.folder; loadPresskit(); });
+  if ($("[data-crumb]", pane)) $("[data-crumb]", pane).onclick = () => { pkOpen = null; loadPresskit(); };
+  $$("[data-addf]", pane).forEach((inp) => inp.onchange = () => add(inp.files, pkOpen));
+  $$(".pks-grid[data-drop]", pane).forEach((z) => {
+    const fid = z.dataset.drop, inp = $(".pks-drop input", z);
     inp.onchange = () => add(inp.files, fid);
     z.ondragover = (e) => { e.preventDefault(); z.classList.add("over"); };
-    z.ondragleave = () => z.classList.remove("over");
+    z.ondragleave = (e) => { if (!z.contains(e.relatedTarget)) z.classList.remove("over"); };
     z.ondrop = (e) => { e.preventDefault(); z.classList.remove("over"); add(e.dataTransfer.files, fid); };
   });
   if ($("#pkNote")) $("#pkNote").oninput = (e) => pkNoteVal = e.target.value;
