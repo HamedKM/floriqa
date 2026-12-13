@@ -207,9 +207,11 @@ window.Floriqa.convoWire = (root, msgs) => {
   // pièces jointes (contrat envoyé, contrat signé et preuves de paiement reçus par e-mail)
   root.querySelectorAll(".cv-att").forEach((a) => a.onclick = async (e) => {
     e.preventDefault(); e.stopPropagation();
-    const { data, error } = await window.Floriqa.sb.storage.from("floriqa-contracts").createSignedUrl(a.dataset.path, 600, { download: a.dataset.name });
-    if (error || !data?.signedUrl) return window.Floriqa.toast("This file can't be opened from here.", "err");
-    window.open(data.signedUrl, "_blank");
+    // ouvert d'abord dans un nouvel onglet (on peut l'enregistrer depuis l'onglet)
+    const tab = window.open("about:blank", "_blank");
+    const { data, error } = await window.Floriqa.sb.storage.from("floriqa-contracts").createSignedUrl(a.dataset.path, 600);
+    if (error || !data?.signedUrl) { tab?.close(); return window.Floriqa.toast("This file can't be opened from here.", "err"); }
+    if (tab) tab.location.href = data.signedUrl; else window.open(data.signedUrl, "_blank");
   });
   root.querySelectorAll("[data-go]").forEach((a) => a.onclick = (e) => {
     e.preventDefault(); e.stopPropagation();
