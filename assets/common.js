@@ -162,7 +162,7 @@ window.Floriqa.convo = (msgs, o) => {
   const roots = int.filter((m) => !(byId[m.about] && !isExt(byId[m.about])));
   const onMsg = {}; int.forEach((m) => { const p = byId[m.about]; if (p && isExt(p)) onMsg[p.id] = (onMsg[p.id] || 0) + 1; });
   const cut = (t, n = 80) => (t || "").length > n ? t.slice(0, n) + "…" : t || "";
-  const note = (m, depth) => `<div class="cv-note cv-pick ${depth ? "cv-reply" : ""}" data-mid="${m.id}" tabindex="0" style="${o.style ? o.style(m) : ""}">
+  const note = (m, depth) => `<div class="cv-note cv-pick ${depth ? "cv-reply" : ""}" data-mid="${m.id}" data-t="${esc(m.created_at || "")}" tabindex="0" style="${o.style ? o.style(m) : ""}">
       ${!depth && byId[m.about] ? `<a href="#" class="cv-on" data-go="${m.about}">↳ on “${esc(cut(byId[m.about].body, 60))}”</a>` : ""}
       <div class="meta"><span><b>${esc(m.author_name || "")}</b> · ${o.label(m)}</span><span>${fmt(m.created_at)}</span></div>
       <div class="body">${esc(m.body)}</div>
@@ -170,7 +170,7 @@ window.Floriqa.convo = (msgs, o) => {
     </div>`;
   return `<div class="cv-split">
     <section class="cv-ext"><h3>Conversation with the promoter</h3>
-      ${ext.map((m) => `<div class="comment cv-pick" data-mid="${m.id}" tabindex="0" style="${o.style ? o.style(m) : ""}">
+      ${ext.map((m) => `<div class="comment cv-pick" data-mid="${m.id}" data-t="${esc(m.created_at || "")}" tabindex="0" style="${o.style ? o.style(m) : ""}">
         <div class="meta"><span><b>${esc(m.author_name || "")}</b> · ${o.label(m)}</span><span>${o.meta ? o.meta(m) : fmt(m.created_at)}</span></div>
         <div class="body">${esc(m.body)}</div>${o.extra ? o.extra(m) : ""}
         ${onMsg[m.id] ? `<div class="cv-count">📝 ${onMsg[m.id]} note${onMsg[m.id] > 1 ? "s" : ""}</div>` : ""}</div>`).join("") || `<p class="muted">No messages with the promoter yet.</p>`}
@@ -209,4 +209,26 @@ window.Floriqa.convoWire = (root, msgs) => {
     t.scrollIntoView({ behavior: "smooth", block: "center" }); t.classList.add("flash"); setTimeout(() => t.classList.remove("flash"), 1400);
   });
   set(null);
+  window.Floriqa.convoLayout(root);
+};
+// ordre chronologique entre les deux colonnes : un élément commence au plus tôt à mi-hauteur de l'élément précédent (l'autre colonne)
+window.Floriqa.convoLayout = (root) => {
+  const run = () => {
+    const L = [...root.querySelectorAll(".cv-ext > .comment[data-t]")], R = [...root.querySelectorAll(".cv-notes > .cv-note[data-t]")];
+    [...L, ...R].forEach((el) => { el.style.marginTop = ""; });
+    const ext = root.querySelector(".cv-ext"), int = root.querySelector(".cv-int");
+    if (!ext || !int || innerWidth <= 760 || Math.abs(ext.getBoundingClientRect().top - int.getBoundingClientRect().top) > 4) return; // colonnes empilées (mobile)
+    const items = [...L, ...R].sort((a, b) => String(a.dataset.t).localeCompare(String(b.dataset.t)));
+    let prev = null;
+    items.forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (prev && prev.parentElement !== el.parentElement) {
+        const p = prev.getBoundingClientRect(), need = p.top + p.height / 2;
+        if (r.top < need) el.style.marginTop = `${(parseFloat(getComputedStyle(el).marginTop) || 0) + (need - r.top)}px`;
+      }
+      prev = el;
+    });
+  };
+  requestAnimationFrame(run);
+  if (!root._cvResize) { root._cvResize = true; let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(run, 150); }); }
 };
