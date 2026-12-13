@@ -280,10 +280,17 @@ function contractDetailsHtml(c, b, rows) {
   try {
     const B = FloriqaContract.build({ ...c, booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: b.artist_name });
     let head = "", shown = "";
+    const seen = new Set(["artist", "artiste"]), seenVal = new Set();
     for (const x of B) {
       if (x.sign) break;
       if (x.h) head = x.h;
-      if (x.kv && x.kv.length) parts.push(`${head !== shown ? `<h4 class="cd-h">${esc(shown = head)}</h4>` : ""}<dl class="kv">${x.kv.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(String(v ?? "-")).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")}</dd>`).join("")}</dl>`);
+      // sans doublons (une info n'apparaît qu'une fois) ni coordonnées bancaires (toujours les mêmes)
+      const kv = (x.kv || []).filter(([k, v]) => { const key = String(k).trim().toLowerCase(), val = String(v ?? "").trim();
+        if (/^(titulaire|banque|rib|iban|bic|bic \/ swift|account holder|bank|swift|événement|event)$/i.test(key) || /^(titulaire|banque|rib|iban|bic)/i.test(key) || seen.has(key)) return false;
+        // même information déjà affichée ailleurs (ex. total = cachet, date de la performance = date de l'événement)
+        if (val.length >= 3 && [...seenVal].some((x) => x === val || (val.length >= 6 && x.includes(val)))) return false;
+        seen.add(key); if (val) seenVal.add(val); return true; });
+      if (kv.length) parts.push(`${head !== shown ? `<h4 class="cd-h">${esc(shown = head)}</h4>` : ""}<dl class="kv">${kv.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(String(v ?? "-")).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")}</dd>`).join("")}</dl>`);
     }
   } catch (e) { parts = [`<p class="muted">Could not read the contract.</p>`]; }
   const v = c.data?.version || 1;
