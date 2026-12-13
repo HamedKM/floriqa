@@ -520,9 +520,23 @@ window.Floriqa.previewList = (items, index, getUrls) => {
     return els.get(j);
   };
   const keep = (j) => { const n = items.length; return [0, 1, 2, -1].some((d) => (i + d + n) % n === j); };
-  const prefetch = () => {
-    for (const [j, e] of els) if (!keep(j)) { e.pause?.(); e.removeAttribute("src"); e.load?.(); els.delete(j); } // on libère les fichiers éloignés
-    if (many) [1, 2, -1].forEach((d) => elOf((i + d + items.length) % items.length));
+  // attend qu'un fichier soit assez chargé pour être lu sans coupure (ou 25 s max)
+  const ready = (e, my) => new Promise((res) => {
+    if (!e || (e.tagName === "IMG" ? e.complete : e.readyState >= 4)) return res();
+    const done = () => { clearTimeout(t); e.removeEventListener("canplaythrough", done); e.removeEventListener("load", done); e.removeEventListener("error", done); res(); };
+    const t = setTimeout(done, 25000);
+    e.addEventListener(e.tagName === "IMG" ? "load" : "canplaythrough", done); e.addEventListener("error", done);
+  });
+  // préchargement un par un, seulement quand le fichier regardé est prêt : il garde toute la connexion
+  const prefetch = async (my) => {
+    for (const [j, e] of els) if (!keep(j)) { e.pause?.(); e.removeAttribute("src"); e.load?.(); els.delete(j); }
+    if (!many) return;
+    for (const d of [1, 2]) {
+      if (my !== token) return;
+      const e = await elOf((i + d) % items.length);
+      if (my !== token) return;
+      await ready(e);
+    }
   };
   const show = async () => {
     const it = items[i], my = ++token, k = kindOf(it.name);
@@ -537,7 +551,8 @@ window.Floriqa.previewList = (items, index, getUrls) => {
     body.innerHTML = "";
     if (e) { body.appendChild(e); if (k !== "img") { try { e.currentTime = 0; } catch {} e.play?.().catch(() => {}); } }
     else body.innerHTML = k === "pdf" ? `<iframe src="${esc(u.url)}"></iframe>` : `<p>No preview for this file.<br><a class="btn" href="${esc(u.download || u.url)}">⤓ Download</a></p>`;
-    prefetch();
+    await ready(e); if (my !== token) return;
+    prefetch(my);
   };
   const go = (d) => { if (!many) return; i = (i + d + items.length) % items.length; show(); };
   const close = () => { token++; for (const e of els.values()) { e.pause?.(); e.removeAttribute("src"); e.load?.(); } els.clear(); w.remove(); document.removeEventListener("keydown", key); };
