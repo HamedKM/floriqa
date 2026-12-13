@@ -135,8 +135,8 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     par(T("**Et :**", "**And:**"));
     if (p.kind === "person") par(T(`**${blank(p.full_name)}**, titulaire du ${blank(p.id_type, "passeport / CIN")} n° ${blank(p.id_number)}, demeurant ${blank(p.address)}, en sa qualité de Promoteur.`,
       `**${blank(p.full_name)}**, holder of ${blank(p.id_type, "passport / ID")} no. ${blank(p.id_number)}, residing at ${blank(p.address)}, acting as Promoter.`));
-    else par(T(`**${blank(p.company)}**, sise ${blank(p.address)}, titulaire du matricule fiscal n° ${blank(p.tax_id)}, représentée par **${blank(p.rep_name)}**, en sa qualité de ${blank(p.rep_role, "Gérant(e)")}.`,
-      `**${blank(p.company)}**, located at ${blank(p.address)}, tax ID ${blank(p.tax_id)}, represented by **${blank(p.rep_name)}**, ${blank(p.rep_role, "Manager")}.`));
+    else par(T(`**${blank(p.company)}**, sise ${blank(p.address)}, titulaire du matricule fiscal n° ${blank(p.tax_id)}, représentée par **${blank(p.rep_name)}**.`,
+      `**${blank(p.company)}**, located at ${blank(p.address)}, tax ID ${blank(p.tax_id)}, represented by **${blank(p.rep_name)}**.`));
     par(T("Ci-après dénommé(e) « **le Promoteur** », d'autre part.", "Hereinafter \"**the Promoter**\", on the other hand."));
 
     // ===== Événement =====

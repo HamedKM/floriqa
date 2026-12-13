@@ -259,7 +259,7 @@ async function mountDeal(box, b, reload) {
         <div data-pl="company" ${per ? "hidden" : ""}>
           <div class="row2">${t("pl_company", "Organisation name", L.company || (per ? "" : b.organization))}${t("pl_tax_id", "Tax ID / registration number", L.tax_id, "matricule fiscal")}</div>
           ${t("pl_address", "Registered address", L.address)}
-          <div class="row2">${t("pl_rep_name", "Signatory's full name", L.rep_name)}${t("pl_rep_role", "Signatory's role", L.rep_role, "e.g. Manager")}</div>
+          <div class="row2">${t("pl_rep_name", "Signatory's full name", L.rep_name)}<span></span></div>
         </div>
         <div data-pl="person" ${per ? "" : "hidden"}>
           <div class="row2">${t("pl_full_name", "Full name", L.full_name || (per ? b.organization : ""))}${t("pl_p_address", "Address", L.kind === "person" ? L.address : "")}</div>
@@ -581,7 +581,7 @@ async function mountDeal(box, b, reload) {
     const rows = $$(".ct-perf", form);
     o.promoter_legal = g("pl_kind") === "person"
       ? { kind: "person", full_name: g("pl_full_name"), address: g("pl_p_address"), id_type: g("pl_id_type"), id_number: g("pl_id_number") }
-      : { kind: "company", company: g("pl_company"), address: g("pl_address"), tax_id: g("pl_tax_id"), rep_name: g("pl_rep_name"), rep_role: g("pl_rep_role") };
+      : { kind: "company", company: g("pl_company"), address: g("pl_address"), tax_id: g("pl_tax_id"), rep_name: g("pl_rep_name") };
     o.perf_type = TYPES.length < 2 ? TYPES[0] : "";
     o.perf_edit = Object.fromEntries(rows.map((r) => { const e = {}; ["time", "duration"].forEach((k) => { const i = r.querySelector(`[data-p="${k}"]`); if (i?.dataset.orig != null && i.value.trim() !== i.dataset.orig) e[k] = i.value.trim(); }); return [r.dataset.i, e]; }).filter(([, e]) => Object.keys(e).length));
     o.perf_choice = rows.map((r) => r.querySelector('[data-p="type"]')?.value || "");

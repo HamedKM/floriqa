@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Contract – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797167102" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797167145" />
   <style>
     .ct-wrap { max-width: 860px; margin: 0 auto; }
     .ct-box { padding: 1.3rem 1.4rem; margin-bottom: 1.2rem; }
@@ -33,9 +33,9 @@
 <body>
   <main class="page"><div class="ct-wrap" id="content"><div class="glass soon">Loading…</div></div></main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797167102"></script>
-  <script src="assets/common.js?v=1797167102"></script>
-  <script src="assets/contract.js?v=1797167102"></script>
+  <script src="assets/config.js?v=1797167145"></script>
+  <script src="assets/common.js?v=1797167145"></script>
+  <script src="assets/contract.js?v=1797167145"></script>
   <script>
     const { esc, buildChrome, cfg, toast } = Floriqa;
     buildChrome({});
@@ -164,8 +164,7 @@
             <input name="company" placeholder="Company name" value="${v("company", bk.organization)}">
             <input name="address" placeholder="Company address" value="${v("address")}">
             <input name="tax_id" placeholder="Tax ID (matricule fiscal)" value="${v("tax_id")}">
-            <div class="row2"><input name="rep_name" placeholder="Signed by (full name)" value="${v("rep_name", bk.promoter)}">
-              <input name="rep_role" placeholder="Role (e.g. Manager / Gérant)" value="${v("rep_role", "Gérant(e)")}"></div>
+            <input name="rep_name" placeholder="Signed by (full name)" value="${v("rep_name", bk.promoter)}">
           </div>
           <div data-for="person" class="hidden">
             <input name="full_name" placeholder="Full name" value="${v("full_name", bk.promoter)}">
@@ -186,7 +185,7 @@
         const kind = f.kind.value;
         return kind === "person"
           ? { kind, full_name: g("full_name"), id_type: g("id_type"), id_number: g("id_number"), address: g("p_address"), contact_name: g("contact_name"), contact_phone: g("contact_phone") }
-          : { kind, company: g("company"), address: g("address"), tax_id: g("tax_id"), rep_name: g("rep_name"), rep_role: g("rep_role"), contact_name: g("contact_name"), contact_phone: g("contact_phone") };
+          : { kind, company: g("company"), address: g("address"), tax_id: g("tax_id"), rep_name: g("rep_name"), contact_name: g("contact_name"), contact_phone: g("contact_phone") };
       };
       const sync = () => {
         f.querySelector('[data-for="company"]').classList.toggle("hidden", f.kind.value !== "company");
