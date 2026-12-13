@@ -699,8 +699,8 @@ async function uploadPkItems(a, items) {
       const path = `ovh/${a.id}/${crypto.randomUUID()}-${safeName(file.name)}`;
       const { error } = await PKS.upload(path, file, { contentType: file.type || "application/octet-stream", onProgress: (n) => { sent.set(file, n); paint(); } });
       if (error) failed.push(`${file.name} (${error.message})`);
-      else if (!(await sb.from("floriqa_presskit_files").insert({ artist_id: a.id, folder_id: folderId || null, category: catOf(file), name: file.name, storage_path: path, size_bytes: file.size, sort: mySort })).error) ok++;
-      else failed.push(file.name);
+      else { const { data: rec, error: e2 } = await sb.from("floriqa_presskit_files").insert({ artist_id: a.id, folder_id: folderId || null, category: catOf(file), name: file.name, storage_path: path, size_bytes: file.size, sort: mySort }).select().single();
+        if (e2) failed.push(file.name); else { ok++; if (/^image\//.test(file.type)) await Floriqa.pkMakeLight(sb, rec, file); } }
       current.delete(file.name); ++done; sent.set(file, file.size); paint();
     }
   };
@@ -739,7 +739,7 @@ function pickFromPresskit(list, folders, { multi, title }) {
     box.innerHTML = `<div class="toolbar" style="margin:0"><h3 class="grow">${esc(title)}</h3><button class="btn" data-cancel>Cancel</button><button class="btn primary" data-ok disabled>${multi ? "Add selected" : "Use this photo"}</button></div>
       <p class="muted" style="margin:0">${multi ? "Click photos to select them." : "Click a photo, then crop it."} They stay in the press kit; a copy goes on the public page.</p>
       <div style="flex:1;overflow:auto">${groups.map(([name, g]) => `<h4 style="margin:.6rem 0 .4rem">📁 ${esc(name)}</h4>
-        <div class="pk-pick">${g.map((x) => `<button type="button" data-id="${x.id}"><img loading="lazy" data-sign="${esc(x.storage_path)}" alt="${esc(x.name)}"></button>`).join("")}</div>`).join("")}</div>`;
+        <div class="pk-pick">${g.map((x) => `<button type="button" data-id="${x.id}"><img loading="lazy" data-sign="${esc(x.thumb_path || x.storage_path)}" alt="${esc(x.name)}"></button>`).join("")}</div>`).join("")}</div>`;
     document.body.appendChild(box);
     signThumbs(box);
     const sel = new Set(), ok = $("[data-ok]", box);
@@ -1185,6 +1185,10 @@ const pkCur = {}, pkPick = new Set();
 const PK_ACCEPT = "image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.key,.zip";
 function mountPkStudio(a, folders, files, refresh) {
   const box = $("#pkStudio"); if (!box) return;
+  Floriqa.pkLightAll(sb, files, (f) => { // la vignette affichée passe sur la petite version
+    const img = box.querySelector(`.pks-item[data-id="${f.id}"] img`); if (!img) return;
+    PKS.createSignedUrl(f.thumb_path, 3600).then(({ data }) => { if (data?.signedUrl) img.src = data.signedUrl; });
+  });
   const loose = files.filter((x) => !x.folder_id);
   let cur = pkCur[a.id] || null;
   if (cur && cur !== "none" && !folders.some((f) => f.id === cur)) cur = null;
@@ -1226,7 +1230,7 @@ function mountPkStudio(a, folders, files, refresh) {
       if (e.target.closest("[data-fdel]")) {
         const inF = files.filter((x) => x.folder_id === f.id);
         if (!confirm(`Delete the folder "${f.name}"${inF.length ? ` and its ${inF.length} file(s)` : ""}? This cannot be undone.`)) return;
-        if (inF.length) { await PKS.remove(inF.flatMap((x) => [x.storage_path, x.preview_path].filter(Boolean))); await sb.from("floriqa_presskit_files").delete().in("id", inF.map((x) => x.id)); }
+        if (inF.length) { await PKS.remove(inF.flatMap((x) => [x.storage_path, x.preview_path, x.thumb_path].filter(Boolean))); await sb.from("floriqa_presskit_files").delete().in("id", inF.map((x) => x.id)); }
         await sb.from("floriqa_presskit_folders").delete().eq("id", f.id); toast("Folder deleted."); return refresh();
       }
       go(el.dataset.folder);
@@ -1292,7 +1296,7 @@ function mountPkStudio(a, folders, files, refresh) {
     };
     if ($("[data-bdel]", box)) $("[data-bdel]", box).onclick = async () => {
       const p = picked(); if (!confirm(`Delete ${p.length} file(s)? This cannot be undone.`)) return;
-      await PKS.remove(p.flatMap((x) => [x.storage_path, x.preview_path].filter(Boolean))); await sb.from("floriqa_presskit_files").delete().in("id", p.map((x) => x.id));
+      await PKS.remove(p.flatMap((x) => [x.storage_path, x.preview_path, x.thumb_path].filter(Boolean))); await sb.from("floriqa_presskit_files").delete().in("id", p.map((x) => x.id));
       pkPick.clear(); toast(`${p.length} file(s) deleted.`); refresh();
     };
     if ($("[data-bmove]", box)) $("[data-bmove]", box).onclick = () => {

@@ -432,12 +432,39 @@ window.Floriqa.pkFolderTile = (f, count, { acts = false, extra = "" } = {}) => {
 window.Floriqa.pkCrumbs = (folderName, tools = "") => `<div class="pks-nav"><div class="pks-crumbs"><button type="button" class="pks-crumb ${folderName ? "" : "cur"}" data-crumb>🏠 Press kit</button>${folderName ? `<span class="sep">›</span><span class="pks-crumb cur">${window.Floriqa.esc(folderName)}</span>` : ""}</div><div class="pks-tools">${tools}</div></div>`;
 window.Floriqa.pkPrev = (x) => {
   const esc = window.Floriqa.esc, img = x.category === "photo" || /\.(jpe?g|png|webp|heic|gif)$/i.test(x.name || ""), vid = x.category === "video" || /\.(mp4|mov|m4v|webm)$/i.test(x.name || "");
-  return x.preview ? `<img src="${x.preview}" alt="">` : img ? `<img loading="lazy" data-sign="${esc(x.storage_path)}" alt="">`
+  return x.preview ? `<img src="${x.preview}" alt="">` : img ? `<img loading="lazy" data-sign="${esc(x.thumb_path || x.storage_path)}" alt="">`
     : `<span>${vid ? "🎬" : x.category === "audio" || /\.(mp3|wav|aiff?|flac|m4a)$/i.test(x.name || "") ? "🎵" : /\.pdf$/i.test(x.name || "") ? "📄" : "📎"}</span>`;
 };
 
 // ---------- fichiers des press kits : OVH Object Storage (chemins « ovh/… ») ou ancien stockage ----------
 // même façon de s'en servir que sb.storage.from(...) ; les nouveaux fichiers vont chez OVH (pas de limite de 50 Mo)
+// photos du press kit : petite vignette (600 px) + version d'aperçu (2000 px), faites dans le navigateur ; l'original reste pour le téléchargement
+window.Floriqa.pkMakeLight = async (client, rec, source = null) => {
+  if (!/\.(jpe?g|png|webp)$/i.test(rec.name || "") || !String(rec.storage_path).startsWith("ovh/")) return false;
+  const store = window.Floriqa.pkStore(client);
+  try {
+    let blob = source;
+    if (!blob) { const { data } = await store.createSignedUrl(rec.storage_path, 3600); if (!data?.signedUrl) return false; blob = await (await fetch(data.signedUrl)).blob(); }
+    const bmp = await createImageBitmap(blob, { imageOrientation: "from-image" });
+    const make = (max, q) => { const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+      return new Promise((r) => c.toBlob(r, "image/jpeg", q)); };
+    const artist = rec.storage_path.split("/")[1], t = `ovh/${artist}/thumbs/${rec.id}.jpg`, p = `ovh/${artist}/previews/${rec.id}.jpg`;
+    const [tb, pb] = [await make(600, .8), await make(2000, .85)];
+    const e1 = (await store.upload(t, tb, { contentType: "image/jpeg" })).error, e2 = (await store.upload(p, pb, { contentType: "image/jpeg" })).error;
+    if (e1 || e2) return false;
+    const { error } = await client.from("floriqa_presskit_files").update({ thumb_path: t, preview_path: p }).eq("id", rec.id);
+    if (!error) { rec.thumb_path = t; rec.preview_path = p; }
+    return !error;
+  } catch { return false; }
+};
+// en arrière-plan : les photos qui n'ont pas encore leurs versions légères (2 à la fois)
+window.Floriqa.pkLightAll = async (client, files, onDone) => {
+  const q = files.filter((f) => !f.thumb_path && /\.(jpe?g|png|webp)$/i.test(f.name || "") && String(f.storage_path).startsWith("ovh/") && !window.Floriqa._pkLightBusy?.has(f.id));
+  window.Floriqa._pkLightBusy ||= new Set(); q.forEach((f) => window.Floriqa._pkLightBusy.add(f.id));
+  const w = async () => { while (q.length) { const f = q.shift(); if (await window.Floriqa.pkMakeLight(client, f)) onDone && onDone(f); } };
+  await Promise.all([w(), w()]);
+};
 window.Floriqa.pkStore = (client) => {
   const sup = () => client.storage.from("floriqa-presskit"), isO = (p) => String(p || "").startsWith("ovh/");
   const fn = async (body) => { const { data, error } = await client.functions.invoke("floriqa-pk", { body }); if (error) throw error; return data || {}; };
