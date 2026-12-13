@@ -139,6 +139,7 @@ async function showBooking(id) {
 
   $("#bkDetail").innerHTML = `
     <div class="toolbar"><h3 class="grow">${esc(b.artist_name)} · ${esc(b.event)}</h3><span class="badge ${SCLASS[b.status]}">${STATUS[b.status]}</span></div>
+    ${b.status === "cancelled" && b.cancel_reason ? `<p class="muted" style="margin:-.3rem 0 .8rem">Cancelled — ${esc(b.cancel_reason)}</p>` : ""}
     <div id="alBox"></div>
     ${details}
     <hr class="sep">

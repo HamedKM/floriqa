@@ -79,7 +79,7 @@ let bookings = [], bkGroup = "negotiating", bkSel = null;
 
 async function loadBookings() {
   const { data } = await sb.from("floriqa_bookings")
-    .select("id,created_at,status,artist_name,promoter,organization,event,venue,dates,city,country,fee,duration,perf_time,b2b,perf_type,description,lineup,transport,transport_details,accommodation,accommodation_details,hospitality,hospitality_details, floriqa_messages(count)")
+    .select("id,created_at,status,artist_approval,event_days,artist_name,promoter,organization,event,venue,dates,city,country,fee,duration,perf_time,b2b,perf_type,description,lineup,transport,transport_details,accommodation,accommodation_details,hospitality,hospitality_details, floriqa_messages(count)")
     .eq("artist_id", artist.id).order("created_at", { ascending: false });
   bookings = data || [];
   const url = Floriqa.bookingUrl(artist.name, artist.slug);
@@ -149,6 +149,15 @@ async function openBooking(id) {
         <dt>Accommodation</dt><dd>${yn(b.accommodation, b.accommodation_details)}</dd>
         <dt>Hospitality</dt><dd>${yn(b.hospitality, b.hospitality_details)}</dd>
       </dl></details>
+    ${b.artist_approval?.state === "pending" ? (() => { const p = b.artist_approval.proposal || {}, f = p.from || {};
+      const pl = (l) => (l || []).map((x) => `${esc(x.date)}${x.time ? ` · ${esc(x.time)}` : ""}`).join("<br>");
+      return `<div class="pp-banner wait" id="ppAsk" style="margin-top:1rem"><b>The event is postponed — new proposal to accept</b>
+        <p class="muted" style="margin:.3rem 0 .6rem">The conditions change, so a new contract will be made. Floriqa sends it to the promoter only once you accept.</p>
+        <dl class="kv"><dt>New date(s)</dt><dd>${pl(p.perfs) || esc(p.dates || "")}</dd><dt>Venue</dt><dd>${esc(p.venue || "—")}${p.city ? `, ${esc(p.city)}` : ""}</dd>
+          ${p.what ? `<dt>What changes</dt><dd style="white-space:pre-wrap">${esc(p.what)}</dd>` : ""}
+          <dt>Before</dt><dd class="muted">${pl(f.perfs) || esc(f.dates || "")}<br>${esc(f.venue || "")}${f.city ? `, ${esc(f.city)}` : ""}</dd></dl>
+        <label class="field" style="margin-top:.6rem"><span>Comment for your Floriqa Agent (optional)</span><input type="text" id="ppNote"></label>
+        <div class="toolbar" style="margin:0"><button class="btn primary" type="button" data-pp="1">Accept the new proposal</button><button class="btn danger" type="button" data-pp="0">Decline</button></div></div>`; })() : ""}
     <div id="rmView"></div>
     <div id="docView" style="margin-top:1rem"></div>
     <hr class="sep">
@@ -161,6 +170,17 @@ async function openBooking(id) {
       <div style="margin-top:.5rem"><button class="btn small" type="button" id="pkGet">Copy the press kit link</button></div></div>` : ""}`;
   if (b.status === "confirmed" || b.status === "completed") showRoadmap(b);
   Floriqa.mountDocs($("#docView"), b.id, { edit: false });
+  $$("#ppAsk [data-pp]").forEach((bt) => bt.onclick = async () => {
+    const yes = bt.dataset.pp === "1", note = $("#ppNote").value.trim();
+    if (!confirm(yes ? "Accept the new date and conditions? Floriqa will then send the new contract to the promoter." : "Decline the new proposal? Your Floriqa Agent will be told.")) return;
+    const { error } = await sb.rpc("floriqa_artist_answer_proposal", { p_booking: b.id, p_accept: yes, p_note: note || null });
+    if (error) return toast("Error: " + error.message, "err");
+    const { data: m } = await sb.from("floriqa_messages").insert({ booking_id: id, author_kind: "artist", visibility: "internal", author: user.id,
+      author_name: `${artist.person}${artist.kind === "team" ? ` (${artist.name} team)` : ""}`, author_role: artist.kind,
+      body: `${yes ? "✓ I accept" : "✖ I decline"} the new proposal after the postponement.${note ? `\n${note}` : ""}` }).select().single();
+    if (m) mail({ type: "message", id: m.id });
+    toast(yes ? "Accepted — your Floriqa Agent is told." : "Declined — your Floriqa Agent is told."); await loadBookings(); openBooking(id);
+  });
   if ($("#pkGet")) $("#pkGet").onclick = async () => {
     const { data, error } = await sb.rpc("floriqa_pk_link_for_booking", { p_booking: b.id });
     if (error) return toast("Error: " + error.message, "err");

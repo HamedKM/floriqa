@@ -250,7 +250,7 @@ async function mountDeal(box, b, reload) {
   const cv = (k) => DECL.includes(k) ? "no" : DECIDED[k] ? DEF[k] : (BOOK_NO[k] && !Array.isArray(sv.decided) ? "no" : "");
   const home = a?.residence_code || bill.residence_code || "TN";
   const locked = ct && ["completed", "signed"].includes(ct.status);
-  box.innerHTML = `
+  box.innerHTML = `${ppBanner(b)}
     <details open><summary style="cursor:pointer"><h3 style="display:inline">Deal terms</h3> <span class="muted">— everything adjustable in the contract, pre-filled from the request. <span class="dl-legend">Filled</span></span></summary>
     ${locked ? `<p class="dl-warn">The promoter has already completed the contract: changes saved here won't modify it any more.</p>` : ""}
     <form id="dlForm" class="dl-form">
@@ -668,6 +668,7 @@ async function mountDeal(box, b, reload) {
     paint();
   };
   form.addEventListener("input", sync); form.addEventListener("change", sync); sync();
+  if ($("#ppCancelBtn", box)) $("#ppCancelBtn", box).onclick = () => openPostpone(b, ct, a, reload, "cancel");
   $("#dlPreview", box).onclick = () => {
     const { deal: dl } = read(), { contract, ...neg } = dl;
     previewContract({ number: "(draft)", lang: contract.lang, data: { ...contract, deal: neg }, billing: bill, promoter: promoterOf(b, contract.promoter_legal), booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: a?.name || b.artist_name });
@@ -689,6 +690,7 @@ async function mountDeal(box, b, reload) {
     [...(window.dealOpenQuestions?.() || []), ...(window.dealPromoterQuestions?.() || [])].forEach((x) => { if (!["travel_mode", "acc_mode", "meal_mode", "dressing_mode", "rec_mode", "sp_allowed"].includes(x.k)) add(NAMES[x.k] || x.k, form.querySelector(`[name="${x.k}"]`)); });
     if (!bill?.legal_name || !(bill?.rib || bill?.iban)) add("artist's billing (real name, RIB) in Artists");
     if (imgs && (!imgs.signature || !imgs.stamp)) add("agency signature and stamp in Settings");
+    if (b.artist_approval && b.artist_approval.state !== "accepted") add(`${b.artist_name}'s approval of the new proposal (in their panel)`);
     return out;
   };
   const checkSend = () => {
@@ -710,7 +712,11 @@ async function mountDeal(box, b, reload) {
       ? (en ? `the full fee (${M(tot.atSign)}${tot.is15 ? ", agency share included" : ""})` : `la totalité du cachet (${M(tot.atSign)}${tot.is15 ? ", part de l'Agence comprise" : ""})`)
       : (en ? `the deposit (${M(tot.atSign)}${tot.is15 ? ", agency share included" : ""})` : `l'avance (${M(tot.atSign)}${tot.is15 ? ", part de l'Agence comprise" : ""})`);
     const who = (b.promoter || "").trim(), sign = replySign();
-    const text = en
+    const pb = +contract.paid_before?.amount || 0, left = Math.max(0, Math.round((tot.atSign - pb) * 1000) / 1000);
+    const text = pb ? (en
+      ? `Hello ${who},\n\nPlease find attached the new contract for ${b.artist_name} (${b.event}, ${b.dates}), already signed by our agency. It replaces contract no. ${contract.paid_before.contract}; the sums already paid (${M(pb)}) are carried over.\n\nThe contract becomes active once we receive, in reply to this e-mail, the contract signed by you${left ? ` together with the proof of payment of the remaining ${M(left)}` : ""}.\n\n${sign}`
+      : `Bonjour ${who},\n\nVeuillez trouver ci-joint le nouveau contrat pour ${b.artist_name} (${b.event}, ${b.dates}), déjà signé par notre agence. Il remplace le contrat n° ${contract.paid_before.contract} ; les sommes déjà versées (${M(pb)}) sont conservées.\n\nLe contrat devient actif dès que nous recevons, en réponse à cet e-mail, le contrat signé de votre part${left ? `, accompagné de la preuve de paiement des ${M(left)} restants` : ""}.\n\n${sign}`)
+      : en
       ? `Hello ${who},\n\nPlease find attached the contract for ${b.artist_name} (${b.event}, ${b.dates}), already signed by our agency.\n\nThe contract becomes active once we receive, in reply to this e-mail, the contract signed by you together with the proof of payment of ${pay}. Until then, the date is not reserved.\n\n${sign}`
       : `Bonjour ${who},\n\nVeuillez trouver ci-joint le contrat pour ${b.artist_name} (${b.event}, ${b.dates}), déjà signé par notre agence.\n\nLe contrat devient actif dès que nous recevons, en réponse à cet e-mail, le contrat signé de votre part accompagné de la preuve de paiement de ${pay}. D'ici là, la date n'est pas réservée.\n\n${sign}`;
     const ok = await Floriqa.confirmBox({ title: "📄 Send the contract", text: `The contract${version > 1 ? ` (version ${version})` : ""}, signed by the agency with its stamp, will be e-mailed as a PDF to <b>${esc(b.promoter || "")}</b> (${esc(b.email)}). The deal terms are then locked.`, ok: "Send the contract" }, text);
@@ -778,9 +784,13 @@ function mountSentContract(box, b, c, a, reload) {
       <button class="btn" type="button" id="scPdf">View the contract</button>
       ${c.status !== "signed" ? `<button class="btn primary" type="button" id="scOn">Contract signed + payment received</button>` : ""}
       <span class="grow"></span>
-      ${c.status === "signed" ? `<button class="btn" type="button" id="scPk">Send the press-kit link</button>` : ""}
+      ${c.status === "signed" ? `<button class="btn" type="button" id="scPk">Send the press-kit link</button><button class="btn" type="button" id="scPost">Postpone or cancel</button>` : ""}
       <button class="btn danger" type="button" id="scReneg">Renegotiate the contract</button>
-    </div></div>`;
+    </div>
+    ${(c.data?.amendments || []).map((u, i) => `<div class="pp-upd">📄 <b>Update n° ${u.n}</b> — new date ${esc(ppList(u.to))} <span class="muted">(was ${esc(ppList(u.from))}) · sent ${fmtDate(u.at)}</span>
+      <span class="grow"></span><button class="btn small" type="button" data-upd-view="${i}">View</button>
+      ${u.signed ? `<span class="badge accepted">Signed by the promoter</span>` : `<button class="btn small primary" type="button" data-upd-ok="${i}">Signed update received</button>`}</div>`).join("")}
+    </div>`;
   const ctx = { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email };
   $("#scPdf", box).onclick = () => previewContract({ ...c, booking: ctx, artist: a?.name || b.artist_name });
   const say = async (text) => {
@@ -788,11 +798,27 @@ function mountSentContract(box, b, c, a, reload) {
     if (error) { toast("Error: " + error.message, "err"); return null; }
     return await mail({ type: "message", id: m.id });
   };
+  if ($("#scPost", box)) $("#scPost", box).onclick = () => openPostpone(b, c, a, reload);
+  $$("[data-upd-view]", box).forEach((x) => x.onclick = async () => {
+    const u = c.data.amendments[+x.dataset.updView];
+    const { data, error } = await sb.storage.from("floriqa-contracts").createSignedUrl(u.path, 600);
+    if (error) return toast("Error: " + error.message, "err");
+    window.open(data.signedUrl, "_blank");
+  });
+  $$("[data-upd-ok]", box).forEach((x) => x.onclick = async () => {
+    const i = +x.dataset.updOk, u = c.data.amendments[i];
+    const ok = await Floriqa.confirmBox({ title: "✅ Signed update received", text: `Confirm you received update n° ${u.n} <b>signed by the promoter</b> (save the signed copy from the conversation to the booking files with “＋ Save to files”).`, ok: "Confirm" });
+    if (!ok) return;
+    const am = c.data.amendments.map((y, j) => j === i ? { ...y, signed: true, signed_at: new Date().toISOString() } : y);
+    const { error } = await sb.from("floriqa_contracts").update({ data: { ...c.data, amendments: am }, updated_at: new Date().toISOString() }).eq("id", c.id);
+    if (error) return toast("Error: " + error.message, "err");
+    toast("Update marked as signed."); reload();
+  });
   if ($("#scOn", box)) $("#scOn", box).onclick = async () => {
     const ok = await Floriqa.confirmBox({ title: "✅ Activate the contract", text: `Confirm you received the contract <b>signed by the promoter</b> AND the <b>proof of payment</b>${+c.data?.deposit_pct >= 100 ? " of the full fee" : " of the deposit"}. The booking becomes Confirmed.`, ok: "Activate the contract" });
     if (!ok) return;
     await sb.from("floriqa_contracts").update({ status: "signed", updated_at: new Date().toISOString(), commission_due: c.commission_due || commissionDue(c, b) }).eq("id", c.id);
-    await sb.from("floriqa_bookings").update({ status: "confirmed", hold_until: null }).eq("id", b.id);
+    await sb.from("floriqa_bookings").update({ status: "confirmed", hold_until: null, artist_approval: null }).eq("id", b.id);
     toast("Contract active, booking confirmed."); reload();
   };
   if ($("#scPk", box)) $("#scPk", box).onclick = async () => {
@@ -1252,4 +1278,175 @@ function renderCalendar(box, list) {
       <span class="badge ${x.b.status === "confirmed" ? "accepted" : x.b.status === "new" ? "new" : "in_progress"}">${esc(x.b.status)}</span></div>`).join("")}`).join("")
     || `<p class="muted">No upcoming dates yet. (Exact dates are known for requests sent with the new form.)</p>`);
   $$("[data-cal]", box).forEach((x) => x.onclick = () => showBooking(x.dataset.cal));
+}
+
+// ---------- événement reporté ou annulé ----------
+// report, mêmes lieu et conditions -> mise à jour du contrat (avenant) signée par l'agence et envoyée au promoteur
+// report, lieu ou conditions qui changent -> retour en négociation, nouveau contrat ; l'artiste doit accepter les nouvelles conditions
+// annulation -> statut « Cancelled » avec la raison
+const pp24 = (t) => { const m = String(t || "").match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i); if (!m) return ""; const h = (+m[1] % 12) + (m[3].toUpperCase() === "PM" ? 12 : 0); return `${String(h).padStart(2, "0")}:${m[2]}`; };
+const pp12 = (v) => { const [h, m] = String(v).split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+const ppDay = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }); };
+const ppIso = (label) => { const t = Date.parse(String(label || "").replace(/^[A-Za-z]+,?\s*/, "") + " 12:00"); if (!isFinite(t)) return ""; const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+const ppDur = (a, z) => { const mn = (v) => { const [h, m] = v.split(":").map(Number); return h * 60 + m; }; let d = mn(z) - mn(a); if (d <= 0) d += 1440; return `${Math.floor(d / 60)} h${d % 60 ? " " + String(d % 60).padStart(2, "0") : ""}`; };
+const ppList = (list) => (list || []).map((x) => `${x.date}${x.time ? ` · ${x.time}` : ""}`).join(" / ");
+// champs de la demande recalculés depuis la liste des performances (même format que le formulaire de booking)
+function ppBookingFields(list) {
+  const multi = list.length > 1, pre = (x, v) => multi ? `${x.date}: ${v}` : v;
+  return {
+    dates: [...new Set(list.map((x) => x.date))].join(", "), event_days: [...new Set(list.map((x) => x.iso))].sort(),
+    perf_time: list.map((x) => pre(x, x.time)).join("; "), duration: list.map((x) => pre(x, x.duration)).join("; "),
+    perf_type: list.map((x) => pre(x, x.type || "—")).join("; "), b2b: !list.some((x) => x.b2b) ? "" : list.map((x) => pre(x, x.b2b || "—")).join("; "),
+  };
+}
+async function ppSeal(c) {
+  if (c.data?.seal_path) {
+    const { data } = await sb.storage.from("floriqa-contracts").createSignedUrl(c.data.seal_path, 300);
+    if (data?.signedUrl) try { const bl = await (await fetch(data.signedUrl)).blob(); return await new Promise((r) => { const f = new FileReader(); f.onload = () => r(String(f.result)); f.onerror = () => r(""); f.readAsDataURL(bl); }); } catch {}
+  }
+  return sealFor(await agencyImages(), `${c.number}-v${c.data?.version || 1}`)?.seal || "";
+}
+const CANCEL_REASONS = ["Cancelled by the promoter", "Force majeure", "Cancelled on the artist's side", "Postponed — new conditions declined by the artist", "Other"];
+
+function openPostpone(b, c, a, reload, start = "postpone") {
+  const en = (c?.lang || (b.deal?.contract?.lang)) === "en";
+  const perfs = (c?.data?.performances?.length ? c.data.performances : Floriqa.parsePerformances(b)).filter((x) => x.date || x.time);
+  const t0 = new Date(); t0.setDate(t0.getDate() + 1); const tomorrow = t0.toISOString().slice(0, 10);
+  const w = document.createElement("div");
+  w.className = "confirm-overlay"; w.style.alignItems = "flex-start"; w.style.overflow = "auto";
+  w.innerHTML = `<div class="card confirm-box pp-box" role="dialog" aria-modal="true">
+    <h3>Postpone or cancel the event</h3>
+    <div class="pp-tabs"><label><input type="radio" name="pp_mode" value="postpone" ${start === "postpone" ? "checked" : ""}> Postponed to a new date</label>
+      <label><input type="radio" name="pp_mode" value="cancel" ${start === "cancel" ? "checked" : ""}> Cancelled</label></div>
+    <div data-sec="postpone">
+      ${perfs.map((x, i) => { const [s, e] = String(x.time || "").split(/\s*[–—-]\s*(?=\d)/); return `<div class="pp-perf" data-i="${i}">
+        <div class="pp-was">${perfs.length > 1 ? `<b>Performance ${i + 1}</b> · ` : ""}was <b>${esc(x.date || "—")}</b>${x.time ? ` · ${esc(x.time)}` : ""}</div>
+        <div class="pp-row"><label class="field"><span>New date</span><input type="date" name="d" min="${tomorrow}" value=""></label>
+          <label class="field"><span>Starts</span><input type="time" name="s" value="${pp24(s)}"></label>
+          <label class="field"><span>Ends</span><input type="time" name="e" value="${pp24(e)}"></label></div></div>`; }).join("")}
+      <p class="pp-q">Same venue and same conditions?</p>
+      <div class="pp-tabs"><label><input type="radio" name="pp_same" value="yes" checked> Yes — only the date changes</label>
+        <label><input type="radio" name="pp_same" value="no"> No — the venue or conditions change</label></div>
+      <p class="muted pp-hint" data-hint="yes">A <b>contract update</b> (only the new date, everything else unchanged), signed and stamped by the agency, is e-mailed to the promoter. The booking stays confirmed; the sums already paid apply to the new date.</p>
+      <div data-hint="no">
+        <p class="muted pp-hint">The booking goes back to <b>In negotiation</b> with the current deal terms pre-filled. You agree the new conditions with the promoter, then send a <b>new contract</b>, which mentions the sums already paid. The artist must first accept the new proposal in their panel.</p>
+        <div class="row2"><label class="field"><span>Venue</span><input type="text" name="venue" value="${esc(b.venue || "")}"></label>
+          <label class="field"><span>City</span><input type="text" name="city" value="${esc(b.city || "")}"></label></div>
+        <label class="field"><span>Already paid by the promoter (${esc(c?.data?.fee_currency || "")})</span><input type="text" name="paid" inputmode="decimal" value="${c ? FloriqaContract.totals({ ...c.data, commission_pct: c.data?.commission_pct ?? c.commission_pct }, c.lang).atSign : ""}"></label>
+        <label class="field"><span>What changes — shown to the artist</span><textarea name="what" rows="3" placeholder="e.g. New venue: open-air stage, no dressing room, capacity 800"></textarea></label>
+      </div>
+      <label class="field" data-hint="yes"><span>Note in the update (optional)</span><input type="text" name="note" placeholder="e.g. Postponed because of the weather alert"></label>
+    </div>
+    <div data-sec="cancel">
+      <label class="field"><span>Reason</span><select name="reason">${CANCEL_REASONS.map((r) => `<option>${esc(r)}</option>`).join("")}</select></label>
+      <label class="field"><span>Details (internal — the artist's team sees it)</span><textarea name="cnote" rows="3"></textarea></label>
+      <p class="muted pp-hint">The booking becomes <b>Cancelled</b>. No e-mail is sent to the promoter: write to them in the conversation if needed. What happens to the sums already paid follows the contract.</p>
+    </div>
+    <div class="toolbar" style="justify-content:flex-end;margin-top:1rem"><button class="btn" data-no>Close</button><button class="btn primary" data-yes>Continue</button></div></div>`;
+  document.body.appendChild(w);
+  const q = (s) => w.querySelector(s), mode = () => q("[name=pp_mode]:checked").value, same = () => q("[name=pp_same]:checked").value === "yes";
+  const paint = () => {
+    q('[data-sec="postpone"]').style.display = mode() === "postpone" ? "" : "none"; q('[data-sec="cancel"]').style.display = mode() === "cancel" ? "" : "none";
+    w.querySelectorAll('[data-hint="yes"]').forEach((x) => x.style.display = same() ? "" : "none"); q('[data-hint="no"]').style.display = same() ? "none" : "";
+    q("[data-yes]").textContent = mode() === "cancel" ? "Cancel the booking" : same() ? "Prepare the contract update" : "Reopen the negotiation";
+    q("[data-yes]").classList.toggle("danger", mode() === "cancel"); q("[data-yes]").classList.toggle("primary", mode() !== "cancel");
+  };
+  w.addEventListener("change", paint); paint();
+  if (!c) { q('[name=pp_mode][value="postpone"]').disabled = true; }
+  const close = () => w.remove();
+  q("[data-no]").onclick = close; w.addEventListener("click", (e) => { if (e.target === w) close(); });
+  q("[data-yes]").onclick = async () => {
+    if (mode() === "cancel") return ppCancel(b, q("[name=reason]").value, q("[name=cnote]").value.trim(), close, reload);
+    const rows = [...w.querySelectorAll(".pp-perf")], neu = [];
+    for (const r of rows) {
+      const d = r.querySelector("[name=d]").value, s = r.querySelector("[name=s]").value, e = r.querySelector("[name=e]").value, x = perfs[+r.dataset.i];
+      if (!d) { r.querySelector("[name=d]").focus(); return toast("Choose the new date.", "err"); }
+      if (!s || !e) { r.querySelector("[name=s]").focus(); return toast("Choose when the set starts and ends.", "err"); }
+      neu.push({ iso: d, date: ppDay(d), time: `${pp12(s)} – ${pp12(e)}`, duration: ppDur(s, e), b2b: x.b2b || "", type: x.type || "" });
+    }
+    neu.sort((x, y) => (x.iso + x.time).localeCompare(y.iso + y.time));
+    const opts = { neu, old: perfs, note: q("[name=note]").value.trim(), venue: q("[name=venue]").value.trim(), city: q("[name=city]").value.trim(), paid: q("[name=paid]").value.replace(",", ".").replace(/[^\d.]/g, ""), what: q("[name=what]").value.trim() };
+    if (same()) ppUpdate(b, c, a, opts, close, reload, en); else ppRenegotiate(b, c, opts, close, reload, en);
+  };
+}
+
+const ppSay = async (b, text, extra = {}) => {
+  const { data: m, error } = await sb.from("floriqa_messages").insert({ booking_id: b.id, author: user.id, author_name: me.display_name, body: text, author_kind: "manager", visibility: "external", ...extra }).select().single();
+  if (error) { toast("Error: " + error.message, "err"); return null; }
+  return { m, r: await mail({ type: "message", id: m.id }) };
+};
+const ppDealReset = (b, neu) => ({ ...(b.deal || {}), contract: { ...(b.deal?.contract || {}), perf_choice: neu.map((x) => x.type || ""), perf_off: [], b2b_off: [], perf_edit: {} } });
+
+// mêmes conditions : mise à jour du contrat (avenant)
+async function ppUpdate(b, c, a, o, close, reload, en) {
+  const n = (c.data?.amendments?.length || 0) + 1, now = new Date().toISOString(), who = (b.promoter || "").trim();
+  const neuC = o.neu.map(({ iso, ...x }) => x);
+  const text = en
+    ? `Hello ${who},\n\nFollowing the postponement of ${b.event}, please find attached update no. ${n} to contract no. ${c.number}, already signed by our agency.\n\nThe performance moves from ${ppList(o.old)} to ${ppList(neuC)}. Everything else in the contract remains unchanged, and the sums already paid apply to the new date.\n\nPlease reply to this e-mail with the update signed by you.\n\n${replySign()}`
+    : `Bonjour ${who},\n\nSuite au report de ${b.event}, veuillez trouver ci-joint la mise à jour n° ${n} du contrat n° ${c.number}, déjà signée par notre agence.\n\nLa performance passe du ${ppList(o.old)} au ${ppList(neuC)}. Tout le reste du contrat reste inchangé, et les sommes déjà versées valent pour la nouvelle date.\n\nMerci de nous renvoyer, en réponse à cet e-mail, la mise à jour signée de votre part.\n\n${replySign()}`;
+  const ok = await Floriqa.confirmBox({ title: "📄 Send the contract update", text: `The update, signed by the agency with this contract's stamp, will be e-mailed as a PDF to <b>${esc(b.promoter || "")}</b> (${esc(b.email)}). The booking becomes <b>Confirmed</b> on the new date.`, ok: "Send the update" }, text);
+  if (!ok) return;
+  close(); toast("Preparing the update…");
+  const seal = await ppSeal(c);
+  const ctx = { ...c, booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: a?.name || b.artist_name, agency_images: seal ? { seal } : null };
+  const u = { n, old: o.old, neu: neuC, at: now, by: me.display_name || user.email, note: o.note, contract_date: c.data?.sent_at };
+  let file;
+  try { file = await FloriqaContract.pdf(ctx, { blob: true, blocks: FloriqaContract.amendment(ctx, u), name: `${en ? "Contract-update" : "Mise-a-jour-contrat"}-${c.number}-${n}.pdf` }); }
+  catch (err) { return toast("PDF failed: " + (err?.message || err), "err"); }
+  const path = `${c.id}/update-${n}-${Date.now()}.pdf`;
+  { const { error } = await sb.storage.from("floriqa-contracts").upload(path, file.blob, { contentType: "application/pdf", upsert: true }); if (error) return toast("Upload failed: " + error.message, "err"); }
+  const fields = ppBookingFields(o.neu);
+  const data = { ...c.data, performances: neuC, event_dates: fields.dates, amendments: [...(c.data?.amendments || []), { n, at: now, by: u.by, from: o.old, to: neuC, note: o.note, path, name: file.name, signed: false }] };
+  { const { error } = await sb.from("floriqa_contracts").update({ data, commission_due: commissionDue({ ...c, data }, { ...b, ...fields }), updated_at: now }).eq("id", c.id); if (error) return toast("Error: " + error.message, "err"); }
+  { const { error } = await sb.from("floriqa_bookings").update({ ...fields, status: "confirmed", deal: ppDealReset(b, o.neu), artist_approval: null,
+      postponements: [...(b.postponements || []), { at: now, by: u.by, mode: "update", n, from: o.old, to: neuC }] }).eq("id", b.id);
+    if (error) return toast("Error: " + error.message, "err"); }
+  const res = await ppSay(b, text, { attachments: [{ name: file.name, path, size: file.blob.size, type: "application/pdf" }] }); if (!res) return;
+  await sb.from("floriqa_booking_docs").insert({ booking_id: b.id, title: `Contract n° ${c.number} — update n° ${n} (new date ${fields.dates}), sent`, category: "contract", path, name: file.name, size: file.blob.size, type: "application/pdf", message_id: res.m.id });
+  toast(res.r?.ok ? "Update sent — the booking is confirmed on the new date." : "Update saved, but the e-mail failed.", res.r?.ok ? "ok" : "err"); reload();
+}
+
+// lieu ou conditions qui changent : nouveau contrat, après accord de l'artiste
+async function ppRenegotiate(b, c, o, close, reload, en) {
+  const now = new Date().toISOString(), who = (b.promoter || "").trim(), v = c.data?.version || 1, neuC = o.neu.map(({ iso, ...x }) => x);
+  const cur = c.data?.fee_currency || "", paid = +o.paid || 0, M = (x) => FloriqaContract.money(x, cur);
+  const text = en
+    ? `Hello ${who},\n\nFollowing the postponement of ${b.event} to ${ppList(neuC)}, the conditions of the performance change, so contract no. ${c.number} will be replaced by a new contract. We are reviewing the new conditions with ${b.artist_name} and will send you the new contract shortly.${paid ? `\n\nThe sums already paid (${M(paid)}) are carried over and will be deducted in the new contract.` : ""}\n\n${replySign()}`
+    : `Bonjour ${who},\n\nSuite au report de ${b.event} au ${ppList(neuC)}, les conditions de la performance changent : le contrat n° ${c.number} sera donc remplacé par un nouveau contrat. Nous étudions les nouvelles conditions avec ${b.artist_name} et vous enverrons le nouveau contrat très prochainement.${paid ? `\n\nLes sommes déjà versées (${M(paid)}) sont conservées et seront déduites dans le nouveau contrat.` : ""}\n\n${replySign()}`;
+  const ok = await Floriqa.confirmBox({ title: "↻ Reopen the negotiation", text: `This e-mail goes to <b>${esc(b.promoter || "")}</b> (${esc(b.email)}). The booking goes back to <b>In negotiation</b> and the deal terms open again. ${esc(b.artist_name)} is asked to accept the new proposal in their panel before the new contract can be sent.`, ok: "Send and reopen" }, text);
+  if (!ok) return;
+  close();
+  const fields = ppBookingFields(o.neu), deal = ppDealReset(b, o.neu);
+  deal.contract.paid_before = paid ? { amount: paid, cur, contract: `${c.number}${v > 1 ? ` (version ${v})` : ""}` } : null;
+  const proposal = { dates: fields.dates, perfs: neuC, venue: o.venue || b.venue, city: o.city || b.city, what: o.what, from: { dates: b.dates, perfs: o.old, venue: b.venue, city: b.city } };
+  { const { error } = await sb.from("floriqa_bookings").update({ ...fields, venue: proposal.venue, city: proposal.city, status: "negotiating", deal,
+      artist_approval: { state: "pending", at: now, by: me.display_name || user.email, proposal },
+      postponements: [...(b.postponements || []), { at: now, by: me.display_name || user.email, mode: "new_contract", from: o.old, to: neuC, venue_from: b.venue, venue_to: proposal.venue }] }).eq("id", b.id);
+    if (error) return toast("Error: " + error.message, "err"); }
+  await sb.from("floriqa_contracts").update({ status: "draft", agency_sign: null, promoter_sign: null, updated_at: now }).eq("id", c.id);
+  const res = await ppSay(b, text); if (!res) return;
+  // l'artiste (et son équipe) : note interne + notification
+  await ppSay(b, `New proposal after the postponement — please accept or decline it in your panel (Bookings → ${b.event}).\n\nNew date(s): ${ppList(neuC)}\nVenue: ${proposal.venue}${proposal.city ? `, ${proposal.city}` : ""}${o.what ? `\nWhat changes: ${o.what}` : ""}`, { author_kind: "note", visibility: "internal" });
+  toast(res.r?.ok ? "Promoter informed — waiting for the artist's answer." : "Saved, but the e-mail failed.", res.r?.ok ? "ok" : "err"); reload();
+}
+
+async function ppCancel(b, reason, note, close, reload) {
+  const ok = await Floriqa.confirmBox({ title: "✖ Cancel the booking", text: `The booking becomes <b>Cancelled</b> (${esc(reason)}). The artist's team is told in an internal note. No e-mail goes to the promoter.`, ok: "Cancel the booking" });
+  if (!ok) return;
+  close();
+  const { error } = await sb.from("floriqa_bookings").update({ status: "cancelled", cancel_reason: reason + (note ? ` — ${note}` : ""), artist_approval: null }).eq("id", b.id);
+  if (error) return toast("Error: " + error.message, "err");
+  await ppSay(b, `Booking cancelled — ${reason}.${note ? `\n${note}` : ""}`, { author_kind: "note", visibility: "internal" });
+  toast("Booking cancelled."); reload();
+}
+
+// bandeau dans les Deal terms : réponse de l'artiste à la nouvelle proposition
+function ppBanner(b) {
+  const ap = b.artist_approval; if (!ap) return "";
+  const p = ap.proposal || {};
+  const what = `${esc(p.dates || "")} · ${esc(p.venue || "")}${p.city ? `, ${esc(p.city)}` : ""}`;
+  if (ap.state === "pending") return `<div class="pp-banner wait">⏳ <b>Postponed — waiting for ${esc(b.artist_name)}'s answer</b> to the new proposal (${what}). The new contract can be sent once they accept it in their panel.</div>`;
+  if (ap.state === "accepted") return `<div class="pp-banner ok">✓ <b>${esc(b.artist_name)} accepted</b> the new proposal (${what}).${ap.note ? ` “${esc(ap.note)}”` : ""} Agree the terms with the promoter, then send the new contract.</div>`;
+  return `<div class="pp-banner no">✖ <b>${esc(b.artist_name)} declined</b> the new proposal (${what}).${ap.note ? ` “${esc(ap.note)}”` : ""}
+    <div class="toolbar" style="margin:.5rem 0 0"><button class="btn small danger" type="button" id="ppCancelBtn">Cancel the booking</button></div></div>`;
 }

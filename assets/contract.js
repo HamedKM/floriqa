@@ -204,6 +204,11 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       full ? null : T(`**${whenRest.charAt(0).toUpperCase() + whenRest.slice(1)}** : les ${100 - f.pct} % restants du cachet, soit **${money(f.rest, f.cur)}**${eqIn(f.rest)}${laterFr.length ? `, plus ${laterFr.join(", ")}, soit **${money(tot.later, f.cur)}**` : ""}, versés directement à l'Artiste.`,
         `**${whenRest.charAt(0).toUpperCase() + whenRest.slice(1)}**: the remaining ${100 - f.pct}% of the fee, i.e. **${money(f.rest, f.cur)}**${eqIn(f.rest)}${laterEn.length ? `, plus ${laterEn.join(", ")}, i.e. **${money(tot.later, f.cur)}**` : ""}, paid directly to the Artist.`),
     ]);
+    if (num(d.paid_before?.amount) > 0) {
+      const pb = d.paid_before, left = Math.max(0, Math.round((tot.atSign - num(pb.amount)) * 1000) / 1000);
+      par(T(`**Sommes déjà versées.** Le présent contrat remplace le contrat n° ${blank(pb.contract)} (événement reporté). Les sommes déjà versées au titre de ce contrat, soit **${money(pb.amount, pb.cur || f.cur)}**, restent acquises et sont déduites de ce qui est dû à la signature : ${left ? `il reste **${money(left, f.cur)}** à verser à la signature` : "**rien de plus n'est dû à la signature**"}.`,
+        `**Sums already paid.** This contract replaces contract no. ${blank(pb.contract)} (postponed event). The sums already paid under that contract, i.e. **${money(pb.amount, pb.cur || f.cur)}**, remain acquired and are deducted from what is due at signature: ${left ? `**${money(left, f.cur)}** remains to be paid at signature` : "**nothing more is due at signature**"}.`));
+    }
     par(T(`**Entrée en vigueur.** Le Promoteur reçoit le présent contrat déjà signé par l'Agence. Le contrat n'entre en vigueur que lorsque le Promoteur le renvoie **signé, accompagné en pièce jointe des preuves de paiement** de tout ce qui est dû à la signature${is15 ? " (paiement à l'Artiste et part de l'Agence)" : ""}, **les deux ensemble, le même jour**. Le contrat signé sans preuve de paiement, ou un paiement sans contrat signé, n'active pas le contrat : la date n'est pas réservée et l'Agence peut la proposer à d'autres.`,
       `**Entry into force.** The Promoter receives this contract already signed by the Agency. The contract enters into force only when the Promoter returns it **signed, with the proofs of payment attached** for everything due at signature${is15 ? " (payment to the Artist and Agency share)" : ""}, **both together, on the same day**. A signed contract without proof of payment, or a payment without a signed contract, does not activate the contract: the date is not reserved and the Agency may offer it to others.`));
     par(T("Virement sur le compte de l'Artiste :", "Bank transfer to the Artist's account:"));
@@ -434,6 +439,41 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     return B;
   }
 
+  // ---------- mise à jour du contrat (avenant) : report de date, tout le reste inchangé ----------
+  function amendment(c, u) {
+    const L = c.lang === "en" ? "en" : "fr", T = (fr, en) => (L === "en" ? en : fr);
+    const d = c.data || {}, p = c.promoter || {}, bk = c.booking || {};
+    const artist = c.artist || T("l'Artiste", "the Artist");
+    const promoterName = p.kind === "person" ? blank(p.full_name || bk.promoter) : blank(p.company || bk.organization);
+    const pl = (list) => (list || []).map((x, i) => `${list.length > 1 ? `${i + 1}. ` : ""}${blank(x.date)} · ${blank(x.time)}${x.duration ? ` (${x.duration})` : ""}`).join(" / ");
+    const signedOn = u.contract_date ? new Date(u.contract_date).toLocaleDateString(L === "en" ? "en-GB" : "fr-FR") : "";
+    const B = [];
+    B.push({ title: T("MISE À JOUR DU CONTRAT", "CONTRACT UPDATE"), number: `${c.number} — ${T("mise à jour", "update")} n° ${u.n}`, label: T("CONTRAT N°", "CONTRACT NO.") });
+    B.push({ h: T("ENTRE LES SOUSSIGNÉS :", "BETWEEN:") });
+    B.push({ p: T(`**${AGENCY.name}** (Floriqa), représentée par M. ${AGENCY.rep}, agissant pour **${artist}**, ci-après « **l'Agence** » ;`, `**${AGENCY.name}** (Floriqa), represented by Mr ${AGENCY.rep}, acting for **${artist}**, hereinafter "**the Agency**";`) });
+    B.push({ p: T(`**Et ${promoterName}**, ci-après « **le Promoteur** ».`, `**And ${promoterName}**, hereinafter "**the Promoter**".`) });
+    B.push({ h: T("Article 1 : Objet", "Article 1: Purpose") });
+    B.push({ p: T(`Conformément à l'article « Changements » du contrat de performance n° **${c.number}**${signedOn ? ` (envoyé le ${signedOn})` : ""}, les parties conviennent de reporter la performance de l'Artiste à l'événement **${blank(d.event)}**${d.venue ? ` (${d.venue}${d.city ? `, ${d.city}` : ""})` : ""}.`,
+      `In accordance with the "Changes" article of performance agreement no. **${c.number}**${signedOn ? ` (sent on ${signedOn})` : ""}, the parties agree to postpone the Artist's performance at the event **${blank(d.event)}**${d.venue ? ` (${d.venue}${d.city ? `, ${d.city}` : ""})` : ""}.`) });
+    B.push({ kv: [[T("Date(s) prévue(s) initialement", "Originally scheduled"), pl(u.old)], [T("Nouvelle(s) date(s)", "New date(s)"), pl(u.neu)]] });
+    B.push({ h: T("Article 2 : Conditions inchangées", "Article 2: Unchanged terms") });
+    B.push({ ol: [
+      T("Toutes les autres conditions du contrat restent inchangées et s'appliquent à la nouvelle date : lieu, cachet, conditions techniques, accueil, voyage et hébergement.", "All other terms of the agreement remain unchanged and apply to the new date: venue, fee, technical requirements, hospitality, travel and accommodation."),
+      T("Les sommes déjà versées restent acquises et valent pour la nouvelle date.", "Sums already paid remain acquired and apply to the new date."),
+      T("Les délais du contrat (solde, annulation, envoi des billets…) se calculent désormais à partir de la nouvelle date.", "The agreement's deadlines (balance, cancellation, sending of tickets…) are now counted from the new date."),
+      u.note ? T(`Précision : ${u.note}`, `Note: ${u.note}`) : null,
+    ].filter(Boolean) });
+    B.push({ h: T("Article 3 : Entrée en vigueur", "Article 3: Entry into force") });
+    B.push({ p: T("La présente mise à jour, déjà signée par l'Agence, entre en vigueur dès que le Promoteur la renvoie signée. Elle fait partie intégrante du contrat.", "This update, already signed by the Agency, comes into force as soon as the Promoter returns it signed. It forms an integral part of the agreement.") });
+    const ag = c.agency_sign;
+    B.push({ sign: [
+      { title: T("Pour le Promoteur", "For the Promoter"), signed: false, lines: [promoterName, p.kind === "person" ? "" : blank(p.rep_name, ""), T("« Lu et approuvé », lieu, date et signature", "\"Read and approved\", place, date and signature")] },
+      { title: T("Pour l'Agence", "For the Agency"), signed: true, images: c.agency_images, lines: [`${AGENCY.name} (Floriqa)`, `${AGENCY.rep}, ${AGENCY.repRole[L]}`,
+        T(`Signé électroniquement par ${(u.by || ag?.name || AGENCY.rep)} le ${fmtStamp(u.at, L)}`, `Electronically signed by ${(u.by || ag?.name || AGENCY.rep)} on ${fmtStamp(u.at, L)}`)] },
+    ] });
+    return B;
+  }
+
   // **gras** -> segments
   const clean = (s) => String(s).replace(/[  ]/g, " ");
   const rich = (s) => clean(s).split(/(\*\*[^*]+\*\*)/).filter(Boolean).map((t) => t.startsWith("**") ? { text: t.slice(2, -2), bold: true } : t);
@@ -441,8 +481,8 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
   const richHtml = (s) => esc(s).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
 
   // ---------- aperçu HTML ----------
-  function html(c) {
-    const B = build(c);
+  function html(c, blocks) {
+    const B = blocks || build(c);
     const head = `<div class="ct-head"><div><div class="ct-brand">${AGENCY.brand}</div><div class="ct-sub">${AGENCY.brandSub}</div></div>
       <div class="ct-agency"><b>${AGENCY.name}</b><br>${AGENCY.lines.map(esc).join("<br>")}</div></div>`;
     return head + B.map((x) => {
@@ -468,9 +508,9 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     s1.onload = () => { const s2 = document.createElement("script"); s2.src = "https://cdn.jsdelivr.net/npm/pdfmake@0.2.10/build/vfs_fonts.js"; s2.onload = res; s2.onerror = rej; document.head.appendChild(s2); };
     s1.onerror = () => { lib = null; rej(new Error("PDF tool could not load")); }; document.head.appendChild(s1);
   });
-  async function pdf(c, { open = false, blob = false } = {}) {
+  async function pdf(c, { open = false, blob = false, blocks = null, name: fname = null } = {}) {
     await loadPdf();
-    const B = build(c), content = [];
+    const B = blocks || build(c), content = [];
     content.push({ columns: [
       { stack: [{ text: AGENCY.brand, fontSize: 22, bold: true, characterSpacing: 4, color: "#223a5c" }, { text: AGENCY.brandSub, fontSize: 8, color: "#667" }] },
       { width: "auto", stack: [{ text: AGENCY.name, bold: true, fontSize: 9 }, ...AGENCY.lines.map((l) => ({ text: l, fontSize: 8, color: "#333" }))], alignment: "right" },
@@ -494,11 +534,11 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       footer: (cur, total) => ({ columns: [{ text: `${c.lang === "en" ? "Contract" : "Contrat"} n° ${c.number || ""} — ${c.artist || ""}`, fontSize: 7, color: "#888" }, { text: `${cur} / ${total}`, alignment: "right", fontSize: 7, color: "#888" }], margin: [40, 10, 40, 0] }),
       info: { title: `Contrat ${c.number || ""} ${c.artist || ""}` },
     };
-    const name = `${c.lang === "en" ? "Contract" : "Contrat"}-${c.number || "Floriqa"}-${String(c.artist || "").replace(/[^A-Za-z0-9]+/g, "_")}.pdf`;
+    const name = fname || `${c.lang === "en" ? "Contract" : "Contrat"}-${c.number || "Floriqa"}-${String(c.artist || "").replace(/[^A-Za-z0-9]+/g, "_")}.pdf`;
     const p = window.pdfMake.createPdf(doc);
     if (blob) return await new Promise((res) => p.getBlob((x) => res({ blob: x, name })));
     if (open) p.open(); else p.download(name);
   }
 
-  window.FloriqaContract = { build, html, pdf, feeParts, totals, money, AGENCY, DEFAULT_RIDER, preload: () => loadPdf().catch(() => {}) };
+  window.FloriqaContract = { build, amendment, html, pdf, feeParts, totals, money, AGENCY, DEFAULT_RIDER, preload: () => loadPdf().catch(() => {}) };
 })();
