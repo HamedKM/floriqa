@@ -338,6 +338,9 @@ async function mountDeal(box, b, reload) {
       return [`Hébergement à réserver par vos soins : ${t}.`, `Accommodation to be booked by you: ${t}.`]; },
     visa_needed: ["Pouvez-vous envoyer la lettre d'invitation et tous les documents nécessaires au visa de l'artiste ?", "Can you send the invitation letter and all documents needed for the artist's visa?"],
     visa_days: ["Combien de jours avant l'événement pouvez-vous envoyer les documents pour le visa ?", "How many days before the event can you send the visa documents?"],
+    visa_fee: () => { const v = String(form.visa_fee?.value || "").replace(/[^\d.,]/g, "").replace(",", "."); if (!v) return null;
+      const m = FloriqaContract.money(+v, form.fee_currency.value);
+      return [`Frais de visa : ${m}, en plus du cachet, payés à la signature avec l'avance de l'artiste.`, `Visa fees: ${m}, on top of the fee, paid at signature together with the artist's deposit.`]; },
     rec_mode: ["Prévoyez-vous d'enregistrer ou de diffuser le set (audio, vidéo, live) ?", "Do you plan to record or broadcast the set (audio, video, live)?"],
     rec_terms: ["Pour quel usage et pendant combien de temps l'enregistrement serait-il utilisé ?", "For what use and for how long would the recording be used?"],
     rec_fee: ["Proposez-vous un supplément pour cet enregistrement ?", "Do you offer an extra fee for this recording?"],
@@ -366,7 +369,7 @@ async function mountDeal(box, b, reload) {
       replyInsert(typeof ASK[k] === "function" ? q : "- " + q);
       toast(typeof ASK[k] === "function" ? "Added to your reply." : "Question added to your reply.");
     };
-    span.appendChild(bt);
+    span.appendChild(bt); el._ask = bt;
   });
   const paint = () => {
     $$("input:not([type=checkbox]):not(.dl-fixed),select,textarea", form).forEach((x) => x.classList.toggle("filled", String(x.value).trim() !== ""));
@@ -442,6 +445,7 @@ async function mountDeal(box, b, reload) {
     const am = form.acc_mode.value;
     lock(form.accommodation_details, am === "artist");
     $("#dlAccLbl", box).innerHTML = am === "budget" ? `Accommodation budget (<b class="dl-cur">${esc(c.fee_currency)}</b>)` : am === "booking" ? "Request (hotel, rooms, nights…)" : "Accommodation details";
+    { const ab = form.querySelector('[name="accommodation_details"]')?._ask; if (ab) $("#dlAccLbl", box).appendChild(ab); }
     form.accommodation_details.placeholder = am === "booking" ? "e.g. 4* hotel near the venue, 2 single rooms, 2 nights" : am === "budget" ? "e.g. 150" : "";
     form.accommodation_details.inputMode = am === "budget" ? "decimal" : "text";
     const is15 = c.commission_pct === 15, ag = Math.round((f.amount || 0) * 15) / 100;

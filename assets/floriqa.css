@@ -532,3 +532,6 @@ body.app:not(.light) .dl-form input[type=date] { background: rgba(0,0,0,.35); co
 .dl-ask { display: inline-flex; align-items: center; justify-content: center; width: 1.25rem; height: 1.25rem; margin-left: .4rem; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: none; color: inherit; font: inherit; font-size: .85rem; font-weight: 700; line-height: 1; cursor: pointer; opacity: .65; vertical-align: middle; }
 .dl-ask:hover { opacity: 1; }
 .dl-off .dl-ask { display: none; }
+
+/* Deal terms : libellés de même hauteur à gauche et à droite (avec ou sans bouton +) */
+.dl-form label.field:not(.dl-chk) > span, .dl-form .dl-means-f > span { display: flex; align-items: center; flex-wrap: wrap; min-height: 1.7rem; }
