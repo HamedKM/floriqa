@@ -116,14 +116,14 @@ async function showBooking(id) {
     ["Received", fmtDate(b.created_at)], ["Artist", esc(b.artist_name)],
     ["Floriqa Agents", managersOf(b.artist_id).length ? managersOf(b.artist_id).map(esc).join(", ") : `<span style="color:#ffb3ba">none — assign one in the artist's profile</span>`],
     ...(b.promoter_info?.kind === "person"
-      ? [["Promoter (individual)", esc(b.promoter_info.full_name || b.promoter)], ["Address", esc(b.promoter_info.address || "")], ["ID", esc(`${b.promoter_info.id_type || ""} ${b.promoter_info.id_number || ""}`.trim())]]
-      : [["Organisation", esc(b.organization)], ...(b.promoter_info ? [["Registered address", esc(b.promoter_info.address || "")], ["Tax ID", esc(b.promoter_info.tax_id || "")]] : []),
-         ["Promoter", esc(b.promoter) + (b.promoter_info?.rep_role ? ` <span class="muted">(${esc(b.promoter_info.rep_role)})</span>` : "")]]),
+      ? [["Promoter (individual)", esc(b.promoter_info.full_name || b.promoter)], ...(b.promoter_info.address ? [["Address", esc(b.promoter_info.address)]] : []), ...(b.promoter_info.id_number ? [["ID", esc(`${b.promoter_info.id_type || ""} ${b.promoter_info.id_number}`.trim())]] : [])]
+      : [["Organisation", esc(b.organization)], ...(b.promoter_info?.address ? [["Registered address", esc(b.promoter_info.address)]] : []), ...(b.promoter_info?.tax_id ? [["Tax ID", esc(b.promoter_info.tax_id)]] : []),
+         ...(b.promoter && b.promoter !== b.organization ? [["Promoter", esc(b.promoter) + (b.promoter_info?.rep_role ? ` <span class="muted">(${esc(b.promoter_info.rep_role)})</span>` : "")]] : [])]),
     ["Phone", `<a href="tel:${esc(b.phone)}">${esc(b.phone)}</a>`], ["E-mail", `${esc(b.email)} <button class="btn small" id="prFlag" style="margin-left:.5rem">Notes &amp; blacklist</button>`],
     ["Event", esc(b.event)], ["Capacity", esc(b.capacity || "—")], ["Venue", esc(b.venue)], ["Date(s)", esc(b.dates)], ["Line-up", esc(b.lineup)],
     ["City / Country", `${esc(b.city)}, ${esc(b.country)}`],
     ["Social", b.social_link ? `<a target="_blank" rel="noopener" href="${esc(/^https?:/.test(b.social_link) ? b.social_link : "https://" + b.social_link)}">${esc(b.social_link)}</a>` : "—"],
-    ["Performance(s)", Floriqa.perfsHtml(b)], ["Net fee", `<b>${esc(b.fee)}${/^[0-9.,\s]+$/.test(b.fee || "") ? " €" : ""}</b>`],
+    ...(b.description ? [["Description", `<span style="white-space:pre-wrap">${esc(b.description)}</span>`]] : []), ["Performance(s)", Floriqa.perfsHtml(b)], ["Net fee", `<b>${esc(b.fee)}${/^[0-9.,\s]+$/.test(b.fee || "") ? " €" : ""}</b>`],
     ["Transport", yn(b.transport, b.transport_details)], ["Accommodation", yn(b.accommodation, b.accommodation_details)], ["Hospitality", yn(b.hospitality, b.hospitality_details)],
   ];
   const { data: msgs } = await sb.from("floriqa_messages").select("*").eq("booking_id", id).order("created_at");

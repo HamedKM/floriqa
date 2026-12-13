@@ -252,6 +252,20 @@ async function mountDeal(box, b, reload) {
     <details open><summary style="cursor:pointer"><h3 style="display:inline">Deal terms</h3> <span class="muted">— everything adjustable in the contract, pre-filled from the request. <span class="dl-legend">Filled</span></span></summary>
     ${locked ? `<p class="dl-warn">The promoter has already completed the contract: changes saved here won't modify it any more.</p>` : ""}
     <form id="dlForm" class="dl-form">
+      <h4>Promoter (party to the contract)</h4>
+      ${(() => { const L = { ...(b.promoter_info || {}), ...(sv.promoter_legal || {}) }, per = (L.kind || b.promoter_info?.kind) === "person";
+        const t = (k, l, val, ph = "") => `<label class="field"><span>${l}</span><input type="text" name="${k}" value="${v(val)}" placeholder="${v(ph)}"></label>`;
+        return `<div class="row2"><label class="field"><span>The promoter is</span><select name="pl_kind"><option value="company" ${per ? "" : "selected"}>An organisation</option><option value="person" ${per ? "selected" : ""}>An individual</option></select></label><span></span></div>
+        <div data-pl="company" ${per ? "hidden" : ""}>
+          <div class="row2">${t("pl_company", "Organisation name", L.company || (per ? "" : b.organization))}${t("pl_tax_id", "Tax ID / registration number", L.tax_id, "matricule fiscal")}</div>
+          ${t("pl_address", "Registered address", L.address)}
+          <div class="row2">${t("pl_rep_name", "Signatory's full name", L.rep_name)}${t("pl_rep_role", "Signatory's role", L.rep_role, "e.g. Manager")}</div>
+        </div>
+        <div data-pl="person" ${per ? "" : "hidden"}>
+          <div class="row2">${t("pl_full_name", "Full name", L.full_name || (per ? b.organization : ""))}${t("pl_p_address", "Address", L.kind === "person" ? L.address : "")}</div>
+          <div class="row2"><label class="field"><span>ID document</span><select name="pl_id_type"><option value="CIN" ${L.id_type === "CIN" ? "selected" : ""}>CIN</option><option value="passeport" ${L.id_type !== "CIN" ? "selected" : ""}>Passport</option></select></label>${t("pl_id_number", "ID / passport number", L.id_number)}</div>
+        </div>
+        <p class="muted dl-hint">Left empty, the promoter fills these in when completing the contract.</p>`; })()}
       <h4>Event</h4>
       <div class="row2">${fix("event", "Event", d.event)}${fix("capacity", "Capacity", d.capacity)}</div>
       <div class="row2">${fix("venue", "Venue", d.venue)}${fix("lineup", "Line-up", d.lineup)}</div>
@@ -520,6 +534,7 @@ async function mountDeal(box, b, reload) {
       }
     });
   }
+  if (form.pl_kind) { const pk = () => $$("[data-pl]", form).forEach((x) => { x.hidden = x.dataset.pl !== form.pl_kind.value; }); form.pl_kind.addEventListener("change", pk); }
   refreshReneg(); form.addEventListener("change", () => setTimeout(refreshReneg));
   refreshAsk(); form.addEventListener("input", () => setTimeout(refreshAsk)); form.addEventListener("change", () => setTimeout(refreshAsk));
   const paint = () => {
@@ -564,6 +579,9 @@ async function mountDeal(box, b, reload) {
     o.transport = { by: o.travel.by };
     // performances refusées (×) : retirées du contrat ; B2B refusé : le set reste, en solo
     const rows = $$(".ct-perf", form);
+    o.promoter_legal = g("pl_kind") === "person"
+      ? { kind: "person", full_name: g("pl_full_name"), address: g("pl_p_address"), id_type: g("pl_id_type"), id_number: g("pl_id_number") }
+      : { kind: "company", company: g("pl_company"), address: g("pl_address"), tax_id: g("pl_tax_id"), rep_name: g("pl_rep_name"), rep_role: g("pl_rep_role") };
     o.perf_type = TYPES.length < 2 ? TYPES[0] : "";
     o.perf_edit = Object.fromEntries(rows.map((r) => { const e = {}; ["time", "duration"].forEach((k) => { const i = r.querySelector(`[data-p="${k}"]`); if (i?.dataset.orig != null && i.value.trim() !== i.dataset.orig) e[k] = i.value.trim(); }); return [r.dataset.i, e]; }).filter(([, e]) => Object.keys(e).length));
     o.perf_choice = rows.map((r) => r.querySelector('[data-p="type"]')?.value || "");
@@ -631,7 +649,7 @@ async function mountDeal(box, b, reload) {
   form.addEventListener("input", sync); form.addEventListener("change", sync); sync();
   $("#dlPreview", box).onclick = () => {
     const { deal: dl } = read(), { contract, ...neg } = dl;
-    previewContract({ number: "(draft)", lang: contract.lang, data: { ...contract, deal: neg }, billing: bill, promoter: promoterOf(b), booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: a?.name || b.artist_name });
+    previewContract({ number: "(draft)", lang: contract.lang, data: { ...contract, deal: neg }, billing: bill, promoter: promoterOf(b, contract.promoter_legal), booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: a?.name || b.artist_name });
   };
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -648,8 +666,9 @@ async function mountDeal(box, b, reload) {
 }
 
 // infos légales du promoteur saisies dans le formulaire de booking (société ou personne) -> partie « Promoteur » du contrat
-function promoterOf(b) {
-  const i = b.promoter_info || { kind: "company", company: b.organization || "", rep_name: b.promoter || "" };
+function promoterOf(b, legal) {
+  const L = legal || b.deal?.contract?.promoter_legal || {}, clean = Object.fromEntries(Object.entries(L).filter(([, x]) => x != null && String(x).trim() !== ""));
+  const i = { ...(b.promoter_info || { kind: "company", company: b.organization || "", rep_name: b.promoter || "" }), ...clean };
   const name = i.kind === "person" ? i.full_name : i.rep_name;
   return { ...i, company: i.company || b.organization || "", contact_name: b.promoter || name || "", contact_phone: b.phone || "" };
 }

@@ -49,7 +49,7 @@
     .form .seg input { display: none; }
     .form .seg label:has(input:checked) { background: #fff; color: var(--navy); }
   </style>
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797165155" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797165696" />
 </head>
 <body>
   <main class="page">
@@ -66,20 +66,9 @@
       </div>
       <div data-kind="company">
         <input type="text" name="organization" placeholder="Organisation name" required maxlength="200" />
-        <input type="text" name="org_address" placeholder="Registered address" required maxlength="300" />
-        <input type="text" name="org_tax_id" placeholder="Tax ID / registration number (matricule fiscal)" required maxlength="80" />
-        <div class="row2">
-          <input type="text" name="promoter" placeholder="Signatory's full name" required maxlength="200" />
-          <input type="text" name="rep_role" placeholder="Signatory's role (e.g. Manager)" required maxlength="100" />
-        </div>
       </div>
       <div data-kind="person" class="hidden">
         <input type="text" name="full_name" placeholder="Your full name" maxlength="200" />
-        <input type="text" name="p_address" placeholder="Your address" maxlength="300" />
-        <div class="row2">
-          <select name="id_type"><option value="CIN">CIN</option><option value="passeport" selected>Passport</option></select>
-          <input type="text" name="id_number" placeholder="ID / passport number" maxlength="80" />
-        </div>
       </div>
       <div class="row2">
         <input type="tel" name="phone" placeholder="Phone number" required maxlength="40" />
@@ -97,6 +86,7 @@
       <input type="text" name="venue" placeholder="Venue" required maxlength="200" />
       <input type="text" name="lineup" placeholder="Confirmed line-up" required maxlength="500" />
       <input type="url" name="social_link" placeholder="Event Instagram (optional)" maxlength="300" />
+      <textarea name="description" placeholder="Event description (optional): concept, music style, audience, anything we should know…" maxlength="2000" rows="4"></textarea>
 
       <h3>PERFORMANCE</h3>
       <div id="perfList"></div>
@@ -132,8 +122,8 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797165155"></script>
-  <script src="assets/common.js?v=1797165155"></script>
+  <script src="assets/config.js?v=1797165696"></script>
+  <script src="assets/common.js?v=1797165696"></script>
   <script>
     const { sb, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Affair" });
@@ -399,12 +389,11 @@
       const row = {
         id: crypto.randomUUID(),
         artist_id: select.selectedOptions[0]?.dataset.id || null,
-        artist_name: v("artist_name"), organization: isPerson() ? v("full_name") : v("organization"), promoter: isPerson() ? v("full_name") : v("promoter"), phone: v("phone"), email: v("email"),
-        promoter_info: isPerson()
-          ? { kind: "person", full_name: v("full_name"), address: v("p_address"), id_type: v("id_type"), id_number: v("id_number") }
-          : { kind: "company", company: v("organization"), address: v("org_address"), tax_id: v("org_tax_id"), rep_name: v("promoter"), rep_role: v("rep_role") },
+        artist_name: v("artist_name"), organization: isPerson() ? v("full_name") : v("organization"), promoter: isPerson() ? v("full_name") : v("organization"), phone: v("phone"), email: v("email"),
+        // le reste des infos légales (adresse, matricule, signataire, pièce d'identité) se règle dans la configuration du contrat
+        promoter_info: isPerson() ? { kind: "person", full_name: v("full_name") } : { kind: "company", company: v("organization") },
         event: v("event"), capacity: v("capacity"), venue: v("venue"), dates: v("dates"), lineup: v("lineup"), country: v("country"), country_code: form.country.dataset.code || null, event_days: eventDays, city: v("city"),
-        social_link: v("social_link"), b2b: v("b2b"), perf_type: v("perf_type"), duration: v("duration"), perf_time: v("perf_time"), fee: v("fee") ? `${v("fee").replace(/\s+/g, " ")} ${CUR}` : null, fee_currency: CUR,
+        social_link: v("social_link"), description: v("description"), b2b: v("b2b"), perf_type: v("perf_type"), duration: v("duration"), perf_time: v("perf_time"), fee: v("fee") ? `${v("fee").replace(/\s+/g, " ")} ${CUR}` : null, fee_currency: CUR,
         transport: t("transport"), transport_details: null,
         accommodation: t("accommodation"), accommodation_details: null,
         hospitality: t("hospitality"), hospitality_details: null,

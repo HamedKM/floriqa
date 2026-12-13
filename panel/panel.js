@@ -79,7 +79,7 @@ let bookings = [], bkGroup = "negotiating", bkSel = null;
 
 async function loadBookings() {
   const { data } = await sb.from("floriqa_bookings")
-    .select("id,created_at,status,artist_name,promoter,organization,event,venue,dates,city,country,fee,duration,perf_time,b2b,lineup,transport,transport_details,accommodation,accommodation_details,hospitality,hospitality_details, floriqa_messages(count)")
+    .select("id,created_at,status,artist_name,promoter,organization,event,venue,dates,city,country,fee,duration,perf_time,b2b,perf_type,description,lineup,transport,transport_details,accommodation,accommodation_details,hospitality,hospitality_details, floriqa_messages(count)")
     .eq("artist_id", artist.id).order("created_at", { ascending: false });
   bookings = data || [];
   const url = Floriqa.bookingUrl(artist.name, artist.slug);
@@ -142,6 +142,7 @@ async function openBooking(id) {
         <dt>Line-up</dt><dd>${esc(b.lineup || "—")}</dd>
         <dt>City / Country</dt><dd>${esc(b.city)}, ${esc(b.country)}</dd>
         <dt>Social</dt><dd>${b.social_link ? `<a target="_blank" rel="noopener" href="${esc(/^https?:/.test(b.social_link) ? b.social_link : "https://" + b.social_link)}">${esc(b.social_link)}</a>` : "—"}</dd>
+        ${b.description ? `<dt>Description</dt><dd style="white-space:pre-wrap">${esc(b.description)}</dd>` : ""}
         <dt>Performance(s)</dt><dd>${Floriqa.perfsHtml(b)}</dd>
         <dt>Net fee</dt><dd><b>${esc(b.fee)}${/^[0-9.,\s]+$/.test(b.fee || "") ? " €" : ""}</b></dd>
         <dt>Transport</dt><dd>${yn(b.transport, b.transport_details)}</dd>
