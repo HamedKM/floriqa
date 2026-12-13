@@ -617,3 +617,9 @@ body.app.light .rp-card { background: #fff; border-color: rgba(26,31,41,.13); bo
 @media (max-width: 760px) { #dlPerfs .dl-perf-fixed { grid-template-columns: 1fr 1fr; } }
 #dlPerfs .dl-ptype { grid-column: span 2; }
 .dl-ptype > span small { margin-left: .3rem; }
+/* Bookings : la liste a la largeur du filtre « All », le détail commence avec la recherche et finit avec « Commissions » */
+[data-pane="bookings"] { --bk-left: clamp(220px, 27%, 380px); --bk-gap: .8rem; }
+.bk-bar { grid-template-columns: var(--bk-left) 1fr auto auto auto; gap: var(--bk-gap); }
+.bk-split { grid-template-columns: var(--bk-left) minmax(0, 1fr); gap: var(--bk-gap); }
+@media (max-width: 900px) { .bk-bar { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 760px) { .bk-split { grid-template-columns: 1fr; } }
