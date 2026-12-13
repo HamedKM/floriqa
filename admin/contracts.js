@@ -671,24 +671,28 @@ async function mountDeal(box, b, reload) {
     meals: "number of meals", rec_terms: "recording use", sp_details: "sponsor names", pl_address: "promoter's address", pl_tax_id: "promoter's tax ID",
     pl_rep_name: "signatory's real name", pl_full_name: "promoter's real name", pl_id_number: "promoter's ID number" };
   let imgs = null; agencyImages().then((x) => { imgs = x; checkSend(); });
+  // ce qui bloque l'envoi : [libellé, champ à encadrer]
   const missing = () => {
-    const out = [];
-    if (!num(form.fee_amount?.value)) out.push("net fee");
+    const out = [], add = (l, el) => { if (!out.some((x) => x[0] === l)) out.push([l, el || null]); };
+    if (!num(form.fee_amount?.value)) add("net fee", form.fee_amount);
     ["travel_mode", "acc_mode", "meal_mode", "dressing_mode", "rec_mode", "sp_allowed"].forEach((k) => {
       const x = form[k]; if (!x || x.disabled) return;
-      if (!x.value) out.push(`${NAMES[k]} (not chosen)`); else if (x.value === "no" && ["travel_mode", "acc_mode", "meal_mode"].includes(k)) out.push(`${NAMES[k]} (still "No")`);
+      if (!x.value) add(`${NAMES[k]} (not chosen)`, x); else if (x.value === "no" && ["travel_mode", "acc_mode", "meal_mode"].includes(k)) add(`${NAMES[k]} (still "No")`, x);
     });
-    [["guests", "guest list"], ["passes", "team passes"], ["drink_tickets", "drink tickets"]].forEach(([k, l]) => { if (form[k] && String(form[k].value).trim() === "") out.push(l); });
-    [...(window.dealOpenQuestions?.() || []), ...(window.dealPromoterQuestions?.() || [])].forEach((x) => { if (!["travel_mode", "acc_mode", "meal_mode", "dressing_mode", "rec_mode", "sp_allowed"].includes(x.k)) out.push(NAMES[x.k] || x.k); });
-    if (!bill?.legal_name || !(bill?.rib || bill?.iban)) out.push("artist's billing (real name, RIB) in Artists");
-    if (imgs && (!imgs.signature || !imgs.stamp)) out.push("agency signature and stamp in Settings");
-    return [...new Set(out)];
+    [["guests", "guest list"], ["passes", "team passes"], ["drink_tickets", "drink tickets"]].forEach(([k, l]) => { if (form[k] && String(form[k].value).trim() === "") add(l, form[k]); });
+    [...(window.dealOpenQuestions?.() || []), ...(window.dealPromoterQuestions?.() || [])].forEach((x) => { if (!["travel_mode", "acc_mode", "meal_mode", "dressing_mode", "rec_mode", "sp_allowed"].includes(x.k)) add(NAMES[x.k] || x.k, form.querySelector(`[name="${x.k}"]`)); });
+    if (!bill?.legal_name || !(bill?.rib || bill?.iban)) add("artist's billing (real name, RIB) in Artists");
+    if (imgs && (!imgs.signature || !imgs.stamp)) add("agency signature and stamp in Settings");
+    return out;
   };
   const checkSend = () => {
     const btn = $("#dlSend", box); if (!btn) return;
     const m = missing(); btn.disabled = !!m.length || !imgs;
     btn.title = m.length ? "Fill in everything first" : "E-mail the contract, signed by the agency, to the promoter";
-    $("#dlMissing", box).textContent = m.length ? `To send the contract, still missing: ${m.join(", ")}.` : "";
+    $("#dlMissing", box).textContent = m.length ? `To send the contract, still missing: ${m.map((x) => x[0]).join(", ")}.` : "";
+    // champs qui bloquent l'envoi : double encadrement
+    $$(".dl-block", form).forEach((x) => x.classList.remove("dl-block"));
+    m.forEach(([, el]) => el && el.classList.add("dl-block"));
   };
   form.addEventListener("input", () => setTimeout(checkSend)); form.addEventListener("change", () => setTimeout(checkSend)); setTimeout(checkSend);
   $("#dlSend", box).onclick = async () => {
