@@ -447,13 +447,14 @@ window.Floriqa.pkStore = (client) => {
       const out = paths.map(() => null), oi = [], si = [];
       paths.forEach((p, i) => (isO(p) ? oi : si).push(i));
       if (si.length) { const { data } = await sup().createSignedUrls(si.map((i) => paths[i]), exp); (data || []).forEach((d, k) => { out[si[k]] = d?.signedUrl || null; }); }
-      if (oi.length) try { const r = await fn({ action: "sign", items: oi.map((i) => ({ path: paths[i], expires: exp })) }); (r.urls || []).forEach((u, k) => { out[oi[k]] = u; }); } catch {}
+      // liens OVH valables au moins 12 h : une page ou une vidéo laissée ouverte continue de marcher
+      if (oi.length) try { const r = await fn({ action: "sign", items: oi.map((i) => ({ path: paths[i], expires: Math.max(exp, 43200) })) }); (r.urls || []).forEach((u, k) => { out[oi[k]] = u; }); } catch {}
       return { data: out.map((u) => ({ signedUrl: u })), error: null };
     },
     async createSignedUrl(path, exp = 600, opts = {}) {
       if (!isO(path)) return sup().createSignedUrl(path, exp, opts);
       try {
-        const r = await fn({ action: "sign", items: [{ path, expires: exp, download: opts.download ? (opts.download === true ? nameOf(path) : opts.download) : null }] });
+        const r = await fn({ action: "sign", items: [{ path, expires: Math.max(exp, 43200), download: opts.download ? (opts.download === true ? nameOf(path) : opts.download) : null }] });
         return r.urls?.[0] ? { data: { signedUrl: r.urls[0] }, error: null } : { data: null, error: { message: "Not allowed" } };
       } catch (e) { return { data: null, error: e }; }
     },
