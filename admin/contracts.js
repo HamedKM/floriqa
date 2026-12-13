@@ -1062,7 +1062,7 @@ function agencyImages(fresh) {
     return await new Promise((res) => { const f = new FileReader(); f.onload = () => res(String(f.result)); f.onerror = () => res(""); f.readAsDataURL(bl); });
   };
   return _agImg = Promise.all([one("signature"), one("stamp")]).then(async ([sigRaw, stampRaw]) => {
-    const [sig, st] = await Promise.all([inkClean(sigRaw, "#1b2a4a"), inkClean(stampRaw, null)]);
+    const [sig, st] = await Promise.all([inkClean(sigRaw, "#10182e"), inkClean(stampRaw, null)]);
     return { signature: sig?.url || "", stamp: st?.url || "", seal: sealMerge(sig, st) };
   }).catch(() => ({ signature: "", stamp: "" }));
 }
@@ -1070,7 +1070,7 @@ function agencyImages(fresh) {
 async function inkClean(url, color) {
   if (!url) return null;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-  const k = Math.min(1, 900 / Math.max(img.width, img.height)), w = Math.round(img.width * k), h = Math.round(img.height * k);
+  const k = Math.min(1, 1800 / Math.max(img.width, img.height)), w = Math.round(img.width * k), h = Math.round(img.height * k);
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h);
   const d = x.getImageData(0, 0, w, h), p = d.data, n = w * h;
@@ -1096,13 +1096,12 @@ async function inkClean(url, color) {
     const xx = i % w, y = (i / w) | 0, R = bgAt(xx, y, 0), Gg = bgAt(xx, y, 1), B = bgAt(xx, y, 2);
     const dr = R - p[i * 4], dg = Gg - p[i * 4 + 1], db = B - p[i * 4 + 2];
     const dist = Math.sqrt(Math.max(0, dr) ** 2 + Math.max(0, dg) ** 2 + Math.max(0, db) ** 2);
-    const a = Math.max(0, Math.min(1, (dist - lo) / span)); al[i] = a;
+    // courbe en S : bords nets, encre bien couvrante (moins de flou)
+    let a = Math.max(0, Math.min(1, (dist - lo) / span)); a = a * a * (3 - 2 * a); a = a < 0.08 ? 0 : Math.min(1, a * 1.15); al[i] = a;
     if (a > 0.7) { ir += p[i * 4] * a; ig += p[i * 4 + 1] * a; ib += p[i * 4 + 2] * a; iw += a; }
   }
-  if (color) { // traits de signature fins : légèrement épaissis
-    const t = Float32Array.from(al);
-    for (let y = 1; y < h - 1; y++) for (let xx = 1; xx < w - 1; xx++) { const i = y * w + xx; al[i] = Math.max(t[i], 0.85 * Math.max(t[i - 1], t[i + 1], t[i - w], t[i + w])); }
-  }
+  // grain d'encre réaliste : légères variations d'opacité dans les traits
+  for (let i = 0; i < n; i++) if (al[i] > 0) { const g = 0.82 + 0.18 * Math.random(); al[i] = Math.min(1, al[i] * (al[i] > 0.6 ? g : 1)); }
   let [r, g, b] = color ? [parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16)] : iw ? [ir / iw, ig / iw, ib / iw] : [30, 60, 160];
   if (!color) { // encre du tampon : couleur plus franche
     const mx = Math.max(r, g, b, 1), f = Math.min(1.6, 200 / mx); r = Math.min(255, r * f * 0.85); g = Math.min(255, g * f * 0.85); b = Math.min(255, b * f);
@@ -1123,13 +1122,14 @@ async function inkClean(url, color) {
 function sealMerge(sig, st) {
   if (!sig && !st) return "";
   if (!sig || !st) return (sig || st).url;
-  const S = st.canvas, G = sig.canvas, H = S.height;
+  const S0 = st.canvas, G = sig.canvas;
+  // la signature fait 2,1 × la hauteur du tampon ; on ne l'agrandit jamais (pas de pixels) : c'est le tampon qui s'adapte
+  const f = Math.min(1, G.height / (S0.height * 2.1)), sw = S0.width * f, H = S0.height * f;
   const gh = H * 2.1, gw = G.width * (gh / G.height);
-  const gx = S.width * 0.35, gy = -H * 0.45;
-  // la signature (2 × la hauteur du tampon) dépasse en haut et en bas : le tampon reste centré
-  const top = Math.max(0, -gy), c = document.createElement("canvas"); c.width = Math.ceil(Math.max(S.width, gx + gw)); c.height = Math.ceil(Math.max(top + H, top + gy + gh));
-  const x = c.getContext("2d");
-  x.globalAlpha = 0.92; x.drawImage(S, 0, top);
+  const gx = sw * 0.24, gy = -H * 0.45, top = Math.max(0, -gy);
+  const c = document.createElement("canvas"); c.width = Math.ceil(Math.max(sw, gx + gw)); c.height = Math.ceil(Math.max(top + H, top + gy + gh));
+  const x = c.getContext("2d"); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+  x.globalAlpha = 0.92; x.drawImage(S0, 0, top, sw, H);
   x.globalAlpha = 1; x.globalCompositeOperation = "multiply"; x.drawImage(G, gx, top + gy, gw, gh);
   return c.toDataURL("image/png");
 }
