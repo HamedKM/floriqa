@@ -255,7 +255,7 @@ async function mountDeal(box, b, reload) {
       <h4>Promoter (party to the contract)</h4>
       ${(() => { const L = { ...(b.promoter_info || {}), ...(sv.promoter_legal || {}) }, per = (L.kind || b.promoter_info?.kind) === "person";
         const t = (k, l, val, ph = "") => `<label class="field"><span>${l}</span><input type="text" name="${k}" value="${v(val)}" placeholder="${v(ph)}"></label>`;
-        return `<div class="row2"><label class="field"><span>The promoter is</span><select name="pl_kind"><option value="company" ${per ? "" : "selected"}>An organisation</option><option value="person" ${per ? "selected" : ""}>An individual</option></select></label><span></span></div>
+        return `<div class="row2"><label class="field"><span>The promoter is <small class="muted">· chosen in the booking form, change it if they made a mistake</small></span><select name="pl_kind"><option value="company" ${per ? "" : "selected"}>An organisation</option><option value="person" ${per ? "selected" : ""}>An individual</option></select></label><span></span></div>
         <div data-pl="company" ${per ? "hidden" : ""}>
           <div class="row2">${t("pl_company", "Organisation name", L.company || (per ? "" : b.organization))}${t("pl_tax_id", "Tax ID / registration number", L.tax_id, "matricule fiscal")}</div>
           ${t("pl_address", "Registered address", L.address)}
