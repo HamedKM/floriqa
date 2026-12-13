@@ -339,6 +339,11 @@ async function mountDeal(box, b, reload) {
       <p class="muted dl-missing" id="dlMissing"></p>
     </form></details>`;
   const form = $("#dlForm", box);
+  // le promoteur a dit « Yes » dans le formulaire de booking : seulement budget ou prise en charge directe (pas « No » ni « Paid by the artist »)
+  [["travel_mode", b.transport], ["acc_mode", b.accommodation], ["meal_mode", b.hospitality]].forEach(([k, yes]) => {
+    const el = form?.[k]; if (!el || yes !== true) return;
+    [...el.options].forEach((o) => { if (["no", "artist"].includes(o.value) && !o.selected) o.remove(); });
+  });
   // (+) à côté de chaque choix : ajoute la question correspondante dans la réponse au promoteur
   const ASK = {
     // choisi par l'agence : on informe le promoteur au lieu de poser une question
