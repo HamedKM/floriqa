@@ -1090,7 +1090,7 @@ async function inkClean(url, color) {
   const bgAt = (xx, y, ch) => { const fx = Math.min(gw - 1.001, Math.max(0, xx / cs - 0.5)), fy = Math.min(gh - 1.001, Math.max(0, y / cs - 0.5)), x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0, x1 = Math.min(gw - 1, x0 + 1), y1 = Math.min(gh - 1, y0 + 1), q = (a, b) => S[(b * gw + a) * 3 + ch];
     return (q(x0, y0) * (1 - tx) + q(x1, y0) * tx) * (1 - ty) + (q(x0, y1) * (1 - tx) + q(x1, y1) * tx) * ty; };
   // écart au papier (seulement ce qui est plus sombre) -> opacité de l'encre
-  const lo = color ? 14 : 30, span = color ? 40 : 60;
+  const lo = color ? 18 : 30, span = color ? 26 : 60;
   const al = new Float32Array(n); let ir = 0, ig = 0, ib = 0, iw = 0;
   for (let i = 0; i < n; i++) {
     const xx = i % w, y = (i / w) | 0, R = bgAt(xx, y, 0), Gg = bgAt(xx, y, 1), B = bgAt(xx, y, 2);
@@ -1100,8 +1100,14 @@ async function inkClean(url, color) {
     let a = Math.max(0, Math.min(1, (dist - lo) / span)); a = a * a * (3 - 2 * a); a = a < 0.08 ? 0 : Math.min(1, a * 1.15); al[i] = a;
     if (a > 0.7) { ir += p[i * 4] * a; ig += p[i * 4 + 1] * a; ib += p[i * 4 + 2] * a; iw += a; }
   }
-  // grain d'encre réaliste : légères variations d'opacité dans les traits
-  for (let i = 0; i < n; i++) if (al[i] > 0) { const g = 0.82 + 0.18 * Math.random(); al[i] = Math.min(1, al[i] * (al[i] > 0.6 ? g : 1)); }
+  // netteté : masque flou (bords des traits renforcés), puis seuil doux
+  { const t = Float32Array.from(al), amt = color ? 1.4 : 0.8;
+    for (let y = 1; y < h - 1; y++) for (let xx = 1; xx < w - 1; xx++) {
+      const i = y * w + xx, m = (t[i - w - 1] + t[i - w] + t[i - w + 1] + t[i - 1] + t[i] + t[i + 1] + t[i + w - 1] + t[i + w] + t[i + w + 1]) / 9;
+      let a = t[i] + amt * (t[i] - m); a = a < 0.12 ? 0 : a > 0.75 ? 1 : (a - 0.12) / 0.63; al[i] = a;
+    } }
+  // grain d'encre réaliste (léger, pour garder le trait net)
+  for (let i = 0; i < n; i++) if (al[i] > 0.6) al[i] *= (color ? 0.92 : 0.84) + (color ? 0.08 : 0.16) * Math.random();
   let [r, g, b] = color ? [parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16)] : iw ? [ir / iw, ig / iw, ib / iw] : [30, 60, 160];
   if (!color) { // encre du tampon : couleur plus franche
     const mx = Math.max(r, g, b, 1), f = Math.min(1.6, 200 / mx); r = Math.min(255, r * f * 0.85); g = Math.min(255, g * f * 0.85); b = Math.min(255, b * f);
