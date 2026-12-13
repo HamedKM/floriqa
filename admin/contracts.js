@@ -206,10 +206,10 @@ async function dealData(b) {
   if (d.travel.by === "promoter" && !d.travel.means) d.travel.means = d.international ? ["plane"] : ["car"];
   if (d.meal_value == null) d.meal_value = saved.meal_buyout ?? base.meal_buyout ?? "";
   d.lang = d.international ? "en" : "fr";
-  return { d, a, bill: bill || {} };
+  return { d, a, bill: bill || {}, base };
 }
 async function mountDeal(box, b, reload) {
-  const { d, a, bill } = await dealData(b);
+  const { d, a, bill, base } = await dealData(b);
   const deal = b.deal || {}, rec = deal.recording || {}, dr = deal.dress || {}, sp = deal.sponsor || {}, ex = deal.exclusivity || {};
   const { data: ct } = await sb.from("floriqa_contracts").select("id,status").eq("booking_id", b.id).maybeSingle();
   const v = (x) => esc(x ?? "");
@@ -232,7 +232,10 @@ async function mountDeal(box, b, reload) {
     dressing_mode: d.dressing?.mode || "none", rec_mode: rec.mode || "none", sp_allowed: sp.allowed ? "yes" : "no" };
   const DECIDED = Array.isArray(sv.decided) ? Object.fromEntries(Object.keys(DEF).map((k) => [k, sv.decided.includes(k)]))
     : { travel_mode: !!sv.travel, acc_mode: !!sv.accommodation, dressing_mode: !!sv.dressing, rec_mode: !!deal.recording, sp_allowed: !!deal.sponsor };
-  const cv = (k) => DECIDED[k] ? DEF[k] : "";
+  // « No » = le promoteur ne prend pas en charge (choix du formulaire de booking), pas encore accepté par nous
+  const DECL = Array.isArray(sv.declined) ? sv.declined : [];
+  const BOOK_NO = { travel_mode: b.transport === false, acc_mode: b.accommodation === false, meal_mode: b.hospitality === false };
+  const cv = (k) => DECL.includes(k) ? "no" : DECIDED[k] ? DEF[k] : (BOOK_NO[k] && !Array.isArray(sv.decided) ? "no" : "");
   const home = a?.residence_code || bill.residence_code || "TN";
   const locked = ct && ["completed", "signed"].includes(ct.status);
   box.innerHTML = `
@@ -268,18 +271,18 @@ async function mountDeal(box, b, reload) {
 
       <h4>Access &amp; hospitality</h4>
       <div class="row3">${inp("guests", "Guest list (people)", sv.guests, "number", 'min="0"')}${inp("passes", "Team passes", sv.passes, "number", 'min="0"')}${inp("drink_tickets", "Free drink tokens", sv.drink_tickets, "number", 'min="0"')}</div>
-      ${sel("meal_mode", "Meals", [["", "— Choose —"], ["provided", "Promoter provides the meals"], ["budget", "Meal budget instead (paid with the fee)"], ["artist", "Paid by the artist"]], ["provided", "budget", "artist"].includes(d.meal_mode) ? d.meal_mode : "")}
+      ${sel("meal_mode", "Meals", [["", "— Choose —"], ["no", "No — not provided by the promoter"], ["provided", "Promoter provides the meals"], ["budget", "Meal budget instead (paid with the fee)"], ["artist", "Paid by the artist"]], DECL.includes("meal_mode") ? "no" : ["provided", "budget", "artist"].includes(d.meal_mode) ? d.meal_mode : (BOOK_NO.meal_mode && !Array.isArray(sv.decided) ? "no" : ""))}
       <div class="row2">${inp("meals", "Number of meals", d.meals, "number", 'min="0"')}<label class="field"><span>Meal budget (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="meal_value" value="${v(String(d.meal_value ?? "").replace(/[^\d.,]/g, ""))}" inputmode="decimal"></label></div>
       ${inp("hospitality", "Hospitality details (optional)", d.hospitality)}
       <div class="row2">${sel("dressing_mode", "Dressing room", [["", "— Choose —"], ["none", "No dressing room"], ["private", "Private dressing room"], ["shared", "Shared dressing room"]], cv("dressing_mode"))}${inp("dressing_details", "Dressing room details (optional)", d.dressing?.details, "text", 'placeholder="mirror, water, towels, sofa…"')}</div>
 
       <h4>Travel &amp; accommodation</h4>
       <div class="row2"><label class="field"><span>Departure country (where the artist travels from)</span><select name="depart_code">${COUNTRIES.map((x) => `<option value="${x.c}" ${x.c === (d.depart_code || home) ? "selected" : ""}>${esc(x.fr)}</option>`).join("")}</select></label>${fix("arrival", "Arrival country (event)", d.country)}</div>
-      <div class="row2">${sel("travel_mode", "Transport", [["", "— Choose —"], ["artist", "Paid by the artist"], ["budget", "Promoter — gives a budget, the artist books"], ["tickets", "Promoter — books and sends the tickets"]], cv("travel_mode"))}
+      <div class="row2">${sel("travel_mode", "Transport", [["", "— Choose —"], ["no", "No — not provided by the promoter"], ["artist", "Paid by the artist"], ["budget", "Promoter — gives a budget, the artist books"], ["tickets", "Promoter — books and sends the tickets"]], cv("travel_mode"))}
         <label class="field"><span>Transport budget (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="travel_budget" value="${v(tr.budget)}" inputmode="decimal" placeholder="e.g. 400"></label></div>
       <div class="field dl-means-f"><span>Means of transport accepted</span><div class="dl-means">${[["plane", "✈️ Plane"], ["train", "🚆 Train"], ["car", "🚗 Car"], ["bus", "🚌 Bus"], ["boat", "⛴️ Boat"]].map(([k, t]) => `<label class="dl-chk dl-mean"><input type="checkbox" name="means" value="${k}" ${(tr.means || []).includes(k) ? "checked" : ""}> <span>${t}</span></label>`).join("")}</div></div>
       <div class="row3">${inp("travelers", "Travellers", tr.travelers ?? 1, "number", 'min="1"')}${inp("travel_class", "Class (plane / train)", tr.class || "économique")}${inp("baggage", "Baggage (plane)", tr.baggage, "text", 'placeholder="one checked bag per person for equipment"')}</div>
-      <div class="row2">${sel("acc_mode", "Accommodation", [["", "— Choose —"], ["artist", "Paid by the artist"], ["budget", "Promoter — provides a budget"], ["booking", "Promoter — books a specific request"]], cv("acc_mode"))}
+      <div class="row2">${sel("acc_mode", "Accommodation", [["", "— Choose —"], ["no", "No — not provided by the promoter"], ["artist", "Paid by the artist"], ["budget", "Promoter — provides a budget"], ["booking", "Promoter — books a specific request"]], cv("acc_mode"))}
         <label class="field"><span id="dlAccLbl">Accommodation details</span><input type="text" name="accommodation_details" value="${v(d.accommodation?.details)}"></label></div>
 
       <div id="dlIntl">
@@ -313,7 +316,7 @@ async function mountDeal(box, b, reload) {
     guests: () => { const n = +form.guests.value || 0; return [`Liste d'invités de l'artiste : ${n} personne(s) (entrée gratuite ordinaire).`, `Artist's guest list: ${n} people (regular free entry).`]; },
     passes: () => { const n = +form.passes.value || 0; return [`Laissez-passer pour l'équipe de l'artiste : ${n} (mêmes accès que l'artiste).`, `Team passes for the artist's team: ${n} (same access as the artist).`]; },
     drink_tickets: () => { const n = +form.drink_tickets.value || 0; return [`Tickets de boissons pour l'artiste : ${n}.`, `Drink tickets for the artist: ${n}.`]; },
-    meal_mode: ["Fournissez-vous des repas chauds à l'artiste, ou un budget repas à la place ?", "Will you provide hot meals for the artist, or a meal budget instead?"],
+    meal_mode: ["Pour l'hospitalité, préférez-vous fournir des repas chauds sur place à l'artiste, ou nous verser un budget repas ?", "For hospitality, would you rather provide hot meals on site for the artist, or give us a meal budget?"],
     meals: ["Combien de repas sont prévus ?", "How many meals are planned?"],
     meal_value: () => { const v = String(form.meal_value.value || "").replace(/[^\d.,]/g, "").replace(",", "."); if (!v) return null;
       const m = FloriqaContract.money(+v, form.fee_currency.value);
@@ -325,7 +328,7 @@ async function mountDeal(box, b, reload) {
       if (!t) return null;
       const fr = m === "shared" ? "La loge partagée" : "La loge", en = m === "shared" ? "The shared dressing room" : "The dressing room";
       return [`${fr} de l'artiste doit comprendre : ${t}.`, `${en} for the artist must include: ${t}.`]; },
-    travel_mode: ["Pour le transport, réservez-vous et envoyez-vous les billets, ou versez-vous un budget transport ?", "For transport, will you book and send the tickets, or give a travel budget?"],
+    travel_mode: ["Pour le transport de l'artiste, préférez-vous nous verser un budget transport, ou réserver vous-même et nous envoyer les billets ?", "For the artist's transport, would you rather give us a travel budget, or book and send us the tickets yourself?"],
     travel_budget: () => { const v = String(form.travel_budget.value || "").replace(/[^\d.,]/g, "").replace(",", "."); if (!v) return null;
       const m = FloriqaContract.money(+v, form.fee_currency.value);
       return [`Budget transport : ${m}, payé à la signature ; l'artiste réserve lui-même son trajet.`, `Travel budget: ${m}, paid at signature; the artist books the journey.`]; },
@@ -338,7 +341,7 @@ async function mountDeal(box, b, reload) {
       return [`Billets en classe ${t}.`, `Tickets in ${en} class.`]; },
     baggage: () => { const t = String(form.baggage.value || "").trim();
       return t ? [`Bagages : ${t}.`, `Baggage: ${t}.`] : ["Bagages : un bagage en soute par personne pour le matériel.", "Baggage: one checked bag per person for the equipment."]; },
-    acc_mode: ["Pour l'hébergement, le réservez-vous ou versez-vous un budget hébergement ?", "For accommodation, will you book it or give an accommodation budget?"],
+    acc_mode: ["Pour l'hébergement, préférez-vous nous verser un budget hébergement, ou réserver vous-même l'hôtel de l'artiste ?", "For accommodation, would you rather give us an accommodation budget, or book the artist's hotel yourself?"],
     accommodation_details: () => { const t = String(form.accommodation_details.value || "").trim(), am = form.acc_mode.value; if (!t) return null;
       if (am === "budget") { const m = FloriqaContract.money(+t.replace(/[^\d.,]/g, "").replace(",", "."), form.fee_currency.value);
         return [`Budget hébergement : ${m}, payé à la signature ; l'artiste réserve lui-même.`, `Accommodation budget: ${m}, paid at signature; the artist books it.`]; }
@@ -409,6 +412,37 @@ async function mountDeal(box, b, reload) {
     };
     span.appendChild(bt); el._ask = bt;
   });
+  // « Renegotiate » : on n'accepte pas le « No » du formulaire de booking (transport, hébergement, hospitalité) ni l'offre de cachet
+  const RENEG = { travel_mode: ["le transport", "transport"], acc_mode: ["l'hébergement", "accommodation"], meal_mode: ["l'hospitalité", "hospitality"] };
+  const renegLine = (items) => { const L = askLang(), names = items.map((k) => RENEG[k][L]);
+    const list = names.length > 1 ? names.slice(0, -1).join(", ") + (L ? " and " : " et ") + names[names.length - 1] : names[0];
+    return L ? `The conditions offered for ${list} (not covered) are not favourable for a collaboration with the artist we represent. Could you please review ${names.length > 1 ? "these points" : "this point"}?`
+      : `Les conditions proposées pour ${list} (non pris en charge) ne sont pas favorables à une collaboration avec l'artiste que nous représentons. Pourriez-vous revoir ${names.length > 1 ? "ces points" : "ce point"} ?`; };
+  const num = (x) => +String(x ?? "").replace(/[^\d.,]/g, "").replace(",", ".") || 0;
+  const mkBtn = (label, title) => { const x = document.createElement("button"); x.type = "button"; x.className = "dl-reneg"; x.textContent = label; x.title = title; return x; };
+  Object.keys(RENEG).forEach((k) => {
+    const el = form[k], span = el?.closest(".field")?.querySelector(":scope > span"); if (!span) return;
+    const rb = mkBtn("↻ Renegotiate", "We don't accept this condition: adds a renegotiation sentence to your reply");
+    rb.onclick = (e) => { e.preventDefault(); e.stopPropagation(); const t = renegLine([k]);
+      if ($("#msgForm textarea[name=body]")?.value.includes(t)) return toast("Already in your reply.");
+      if (replyInsert(t)) toast("Renegotiation added to your reply."); else toast("Open the conversation first.", "err"); };
+    span.appendChild(rb); el._reneg = rb;
+  });
+  const refreshReneg = () => Object.keys(RENEG).forEach((k) => { const rb = form[k]?._reneg; if (rb) rb.hidden = form[k].value !== "no"; });
+  window.dealRenegAll = () => { const items = Object.keys(RENEG).filter((k) => form[k]?.value === "no"); return items.length ? renegLine(items) : null; };
+  { // cachet : il faut d'abord saisir le nouveau montant
+    const span = form.fee_amount?.closest(".field")?.querySelector(":scope > span");
+    if (span) { const fb = mkBtn("↻ Renegotiate", "Enter the new net fee first, then add the renegotiation to your reply"); span.appendChild(fb);
+      fb.onclick = (e) => { e.preventDefault(); e.stopPropagation();
+        const cur = form.fee_currency.value, now = num(form.fee_amount.value), was = num(base?.fee_amount);
+        if (!now) return toast("Enter the new net fee first.", "err");
+        if (was && now === was) return toast("The net fee is still the same as the promoter's offer: change the amount first.", "err");
+        const M = (x) => FloriqaContract.money(x, cur);
+        const t = askLang() ? `Regarding the fee: ${was ? `the offer of ${M(was)}` : "the offer"} does not allow us to confirm the date for the artist we represent. We propose a net fee of ${M(now)}.`
+          : `Concernant le cachet : ${was ? `l'offre de ${M(was)}` : "l'offre"} ne nous permet pas de confirmer la date pour l'artiste que nous représentons. Nous vous proposons un cachet net de ${M(now)}.`;
+        if (replyInsert(t)) toast("Fee renegotiation added to your reply."); else toast("Open the conversation first.", "err"); }; }
+  }
+  refreshReneg(); form.addEventListener("change", () => setTimeout(refreshReneg));
   refreshAsk(); form.addEventListener("input", () => setTimeout(refreshAsk)); form.addEventListener("change", () => setTimeout(refreshAsk));
   const paint = () => {
     $$("input:not([type=checkbox]):not(.dl-fixed),select,textarea", form).forEach((x) => x.classList.toggle("filled", String(x.value).trim() !== ""));
@@ -419,8 +453,9 @@ async function mountDeal(box, b, reload) {
     const o = { ...d };
     ["event", "capacity", "venue", "event_dates", "lineup", "city", "country", "perf_type", "fee_currency", "offer_extra", "meal_value", "hospitality", "billing_line", "extra", "lang"].forEach((k) => o[k] = g(k));
     ["arrival_minutes", "deposit_pct", "balance_days", "guests", "passes", "drink_tickets", "meals", "cancel_days", "visa_days"].forEach((k) => o[k] = n(k));
-    o.meal_mode = ["provided", "budget", "artist"].includes(g("meal_mode")) ? g("meal_mode") : "";
+    o.meal_mode = g("meal_mode") === "no" ? "artist" : ["provided", "budget", "artist"].includes(g("meal_mode")) ? g("meal_mode") : "";
     o.decided = Object.keys(DEF).filter((k) => String(fd.get(k) ?? "").trim());
+    o.declined = ["travel_mode", "acc_mode", "meal_mode"].filter((k) => fd.get(k) === "no");
     // 10 jours minimum pour le solde et pour le délai d'annulation à 100 %
     o.balance_days = Math.max(10, +o.balance_days || 0); o.cancel_days = Math.max(10, +o.cancel_days || 0);
     o.fee_amount = g("fee_amount").replace(/\s/g, "").replace(",", ".");
@@ -441,9 +476,9 @@ async function mountDeal(box, b, reload) {
     const bd = +o.balance_days || 0;
     o.balance_method = bd ? `au plus tard ${bd} jour${bd > 1 ? "s" : ""} avant la date de la performance` : "le jour de la performance, avant le début de celle-ci";
     o.balance_method_en = bd ? `no later than ${bd} day${bd > 1 ? "s" : ""} before the performance date` : "on the day of the performance, before it starts";
-    const am = g("acc_mode");
+    const am = g("acc_mode") === "no" ? "artist" : g("acc_mode");
     o.accommodation = am === "artist" ? { by: "artist" } : { by: "promoter", mode: am, details: am === "budget" ? g("accommodation_details").replace(/[^\d.,]/g, "").replace(",", ".") : g("accommodation_details") };
-    const tm = g("travel_mode");
+    const tm = g("travel_mode") === "no" ? "artist" : g("travel_mode");
     const means = fd.getAll("means");
     // budget : seul le montant compte, l'artiste s'organise ; billets : moyens, voyageurs, classe, bagage
     o.travel = tm === "artist" ? { by: "artist" } : tm === "budget" ? { by: "promoter", mode: "budget", budget: g("travel_budget").replace(/[^\d.,]/g, "").replace(",", ".") }
@@ -483,7 +518,7 @@ async function mountDeal(box, b, reload) {
     lock(form.travel_class, tm !== "tickets" || !ms.some((m) => m === "plane" || m === "train")); lock(form.baggage, tm !== "tickets" || !ms.includes("plane"));
     $$("[name=means]", form).forEach((x) => { x.disabled = tm !== "tickets"; x.closest(".dl-chk").classList.toggle("dl-off", tm !== "tickets"); });
     const am = form.acc_mode.value;
-    lock(form.accommodation_details, am === "artist" || !am);
+    lock(form.accommodation_details, am === "artist" || am === "no" || !am);
     $("#dlAccLbl", box).innerHTML = am === "budget" ? `Accommodation budget (<b class="dl-cur">${esc(c.fee_currency)}</b>)` : am === "booking" ? "Request (hotel, rooms, nights…)" : "Accommodation details";
     { const ab = form.querySelector('[name="accommodation_details"]')?._ask; if (ab) $("#dlAccLbl", box).appendChild(ab); }
     form.accommodation_details.placeholder = am === "booking" ? "e.g. 4* hotel near the venue, 2 single rooms, 2 nights" : am === "budget" ? "e.g. 150" : "";
@@ -603,6 +638,8 @@ async function mountContract(box, b, a) {
         !confirm("The artist's billing details (real name, RIB) are missing — the contract will show blanks. Fill them in Artists → Billing & contract. Continue anyway?")) return;
       if (!b.deal?.contract && !confirm("The deal terms have never been saved: the contract will use the values pre-filled from the request. Continue?")) return;
       const { d } = await dealData(b), { contract, ...neg } = { ...(b.deal || {}), contract: d };
+      { const dec = (contract.declined || []).map((k) => ({ travel_mode: "transport", acc_mode: "accommodation", meal_mode: "meals" })[k]);
+        if (dec.length && !confirm(`Still "No — not provided by the promoter": ${dec.join(", ")}. The contract will say it is paid by the artist. Continue?`)) return; }
       { const und = ["travel_mode", "acc_mode", "dressing_mode", "rec_mode", "sp_allowed"].filter((k) => Array.isArray(contract.decided) && !contract.decided.includes(k));
         if (und.length && !confirm(`Not decided yet in the Deal terms: ${und.map((k) => ({ travel_mode: "transport", acc_mode: "accommodation", dressing_mode: "dressing room", rec_mode: "recording", sp_allowed: "sponsors" })[k]).join(", ")}. The contract will use the default options. Continue?`)) return; }
       { const empty = [["guests", "guest list"], ["passes", "team passes"], ["drink_tickets", "drink tokens"]].filter(([k]) => b.deal?.contract?.[k] == null || b.deal?.contract?.[k] === "").map(([, l]) => l);
