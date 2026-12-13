@@ -150,6 +150,7 @@ async function openBooking(id) {
         <dt>Hospitality</dt><dd>${yn(b.hospitality, b.hospitality_details)}</dd>
       </dl></details>
     <div id="rmView"></div>
+    <div id="docView" style="margin-top:1rem"></div>
     <hr class="sep">
     <div id="noteForm">${Floriqa.convo(msgs, {
       label: (m) => LBL[m.author_kind],
@@ -159,6 +160,7 @@ async function openBooking(id) {
     ${["negotiating", "confirmed"].includes(b.status) ? `<hr class="sep"><div class="pg-note"><b>Press kit link for this promoter</b> — personal to this booking, it stops working by itself once the event is over, or if the booking is cancelled.
       <div style="margin-top:.5rem"><button class="btn small" type="button" id="pkGet">Copy the press kit link</button></div></div>` : ""}`;
   if (b.status === "confirmed" || b.status === "completed") showRoadmap(b);
+  Floriqa.mountDocs($("#docView"), b.id, { edit: false });
   if ($("#pkGet")) $("#pkGet").onclick = async () => {
     const { data, error } = await sb.rpc("floriqa_pk_link_for_booking", { p_booking: b.id });
     if (error) return toast("Error: " + error.message, "err");

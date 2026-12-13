@@ -127,9 +127,10 @@ async function showBooking(id) {
     ...(b.description ? [["Description", `<span style="white-space:pre-wrap">${esc(b.description)}</span>`]] : []), ["Performance(s)", Floriqa.perfsHtml(b)], ["Net fee", `<b>${esc(b.fee)}${/^[0-9.,\s]+$/.test(b.fee || "") ? " €" : ""}</b>`],
     ["Transport", yn(b.transport, b.transport_details)], ["Accommodation", yn(b.accommodation, b.accommodation_details)], ["Hospitality", yn(b.hospitality, b.hospitality_details)],
   ];
-  const [{ data: msgs }, { data: ctr }] = await Promise.all([
+  const [{ data: msgs }, { data: ctr }, { data: docRows }] = await Promise.all([
     sb.from("floriqa_messages").select("*").eq("booking_id", id).order("created_at"),
     sb.from("floriqa_contracts").select("*").eq("booking_id", id).maybeSingle(),
+    sb.from("floriqa_booking_docs").select("path").eq("booking_id", id),
   ]);
   // contrat envoyé : « Request details » devient « Contract details » (ce qui a été envoyé au promoteur)
   const sentCt = ctr && ["sent", "completed", "signed"].includes(ctr.status) ? ctr : null;
@@ -145,6 +146,7 @@ async function showBooking(id) {
       label: (m) => `${KIND[m.author_kind][0]}${KIND[m.author_kind][1] && m.author_kind !== "note" ? ` <i>(${KIND[m.author_kind][1]})</i>` : ""}`,
       style: (m) => KIND[m.author_kind][2],
       meta: (m) => `${fmtDate(m.created_at)} · ${mailState(m)}`,
+      attSave: true, savedPaths: new Set((docRows || []).map((d) => d.path)),
       extra: (m) => m.email_status === "failed" ? `<div class="muted" style="color:#ffb3ba">${esc(m.email_error || "")}</div>` : "",
       leftForm: `<div class="cv-form cv-reply-promoter">
         ${nego ? `<textarea name="body" placeholder="Message to ${esc(b.promoter || "the promoter")} — sent by e-mail…" data-greet="${esc(replyGreet(b))}" data-sign="${esc(replySign())}">${esc(replyTemplate(b))}</textarea>
@@ -158,6 +160,7 @@ async function showBooking(id) {
     <hr class="sep">
     ${b.artist_id && nego ? `<div id="dlBox"></div><hr class="sep">` : ""}
     <div id="ctBox"></div>
+    <div id="docBox"></div><hr class="sep">
     <div class="bk-foot">
       <label class="field"><span>Status</span>
         <select id="bkStatus">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${k === b.status ? "selected" : ""}>${l}</option>`).join("")}</select></label>
@@ -169,9 +172,16 @@ async function showBooking(id) {
 `;
 
   mountContract($("#ctBox"), b, artist);
+  Floriqa.mountDocs($("#docBox"), b.id, { edit: true });
   mountAlerts($("#alBox"), b);
   if ($("#dlBox")) mountDeal($("#dlBox"), b, async () => { await loadBookings(); showBooking(b.id); });
   Floriqa.convoWire($("#msgForm"), msgs);
+  // pièce jointe reçue -> dossier du booking (titre + dossier)
+  $$("#msgForm .cv-att-save[data-mid]").forEach((bt) => bt.onclick = async (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const m = (msgs || []).find((x) => x.id === bt.dataset.mid), att = m?.attachments?.[+bt.dataset.i]; if (!att) return;
+    if (await Floriqa.saveAttachment(b.id, att, m.id)) { bt.outerHTML = `<span class="cv-att-save saved">✓ In files</span>`; Floriqa.mountDocs($("#docBox"), b.id, { edit: true }); }
+  });
   if ($("#renegAll")) $("#renegAll").onclick = () => {
     if (typeof window.dealRenegAll !== "function") return toast("Open the Deal terms first.", "err");
     const t = window.dealRenegAll(); if (!t) return toast("Nothing to renegotiate: transport, accommodation and meals are not set to 'No'.");

@@ -744,6 +744,8 @@ async function mountDeal(box, b, reload) {
     const { data: m, error: e2 } = await sb.from("floriqa_messages").insert({ booking_id: b.id, author_kind: "manager", visibility: "external", author: user.id, author_name: me.display_name, body: text,
       attachments: [{ name, path, size: file.blob.size, type: "application/pdf" }] }).select().single();
     if (e2) return fail("Error: " + e2.message);
+    // le contrat envoyé est rangé automatiquement dans le dossier du booking
+    await sb.from("floriqa_booking_docs").insert({ booking_id: b.id, title: `Contract n° ${c.number}${version > 1 ? ` v${version}` : ""} — sent, signed by Floriqa`, category: "contract", path, name, size: file.blob.size, type: "application/pdf", message_id: m.id });
     const r = await mail({ type: "message", id: m.id });
     if (b.status === "new") await sb.from("floriqa_bookings").update({ status: "negotiating" }).eq("id", b.id);
     toast(r?.ok ? "Contract sent to the promoter." : "Contract saved, but the e-mail failed: " + (r?.error || ""), r?.ok ? "ok" : "err");

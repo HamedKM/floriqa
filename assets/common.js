@@ -161,7 +161,8 @@ window.Floriqa.convo = (msgs, o) => {
   const kids = {}; int.forEach((m) => { const p = byId[m.about]; if (p && !isExt(p)) (kids[p.id] ||= []).push(m); });
   const roots = int.filter((m) => !(byId[m.about] && !isExt(byId[m.about])));
   const onMsg = {}; int.forEach((m) => { const p = byId[m.about]; if (p && isExt(p)) onMsg[p.id] = (onMsg[p.id] || 0) + 1; });
-  const att = (m) => (m.attachments || []).length ? `<div class="cv-atts">${m.attachments.map((x) => `<a href="#" class="cv-att" data-path="${esc(x.path)}" data-name="${esc(x.name)}">📎 ${esc(x.name)}${x.size ? ` <span class="muted">(${window.Floriqa.fmtSize ? window.Floriqa.fmtSize(x.size) : ""})</span>` : ""}</a>`).join("")}</div>` : "";
+  const saved = o.savedPaths || new Set();
+  const att = (m) => (m.attachments || []).length ? `<div class="cv-atts">${m.attachments.map((x, i) => `<span class="cv-att-wrap"><a href="#" class="cv-att" data-path="${esc(x.path)}" data-name="${esc(x.name)}">📎 ${esc(x.name)}${x.size ? ` <span class="muted">(${window.Floriqa.fmtSize ? window.Floriqa.fmtSize(x.size) : ""})</span>` : ""}</a>${o.attSave ? (saved.has(x.path) ? `<span class="cv-att-save saved" title="Already in the booking files">✓ In files</span>` : `<button type="button" class="cv-att-save" data-mid="${m.id}" data-i="${i}" title="Save it in this booking's files with a title">＋ Save to files</button>`) : ""}</span>`).join("")}</div>` : "";
   const cut = (t, n = 80) => (t || "").length > n ? t.slice(0, n) + "…" : t || "";
   const note = (m, depth) => `<div class="cv-note cv-pick ${depth ? "cv-reply" : ""}" data-mid="${m.id}" data-t="${esc(m.created_at || "")}" tabindex="0" style="${o.style ? o.style(m) : ""}">
       ${!depth && byId[m.about] ? `<a href="#" class="cv-on" data-go="${m.about}">↳ on “${esc(cut(byId[m.about].body, 60))}”</a>` : ""}
@@ -323,4 +324,94 @@ window.Floriqa.perfsHtml = (b) => {
     ${list.length > 1 ? `<div class="pf-h">Performance ${i + 1}</div>` : ""}
     <div><b>${esc(p.date || "—")}</b>${p.time ? ` · ${esc(p.time)}` : ""}</div>
     <div class="muted">${p.type ? `${esc(p.type)} · ` : ""}${p.duration ? `${esc(dur(p.duration))} · ` : ""}${p.b2b ? `B2B with ${esc(p.b2b)}` : "No B2B"}</div></div>`).join("")}</div>`;
+};
+
+// ---------- dossier d'un booking : documents enregistrés (contrat signé, preuves de paiement, billets, voucher…) ----------
+window.Floriqa.DOC_CATS = [["contract", "Contracts"], ["payment", "Payment proofs"], ["travel", "Travel tickets"], ["accommodation", "Accommodation"], ["other", "Other documents"]];
+// petite fenêtre : titre + catégorie
+window.Floriqa.docDialog = ({ title = "", category = "other", heading = "Save to the booking files" } = {}) => new Promise((resolve) => {
+  const esc = window.Floriqa.esc, w = document.createElement("div");
+  w.className = "confirm-overlay";
+  w.innerHTML = `<div class="card confirm-box" role="dialog" aria-modal="true"><h3>${esc(heading)}</h3>
+    <label class="field" style="margin-top:.8rem"><span>Title (to recognise it at a glance)</span><input type="text" name="t" value="${esc(title)}" maxlength="150" placeholder="e.g. Signed contract, Deposit proof, Flight Tunis → Paris"></label>
+    <label class="field"><span>Folder</span><select name="c">${window.Floriqa.DOC_CATS.map(([k, l]) => `<option value="${k}" ${k === category ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <div class="toolbar" style="justify-content:flex-end;margin-top:1rem"><button class="btn" data-no>Cancel</button><button class="btn primary" data-yes>Save</button></div></div>`;
+  document.body.appendChild(w);
+  const t = w.querySelector("[name=t]"), c = w.querySelector("[name=c]");
+  const done = (v) => { w.remove(); resolve(v); };
+  w.querySelector("[data-no]").onclick = () => done(null);
+  w.onclick = (e) => { if (e.target === w) done(null); };
+  w.querySelector("[data-yes]").onclick = () => { if (!t.value.trim()) return t.focus(); done({ title: t.value.trim(), category: c.value }); };
+  t.onkeydown = (e) => { if (e.key === "Enter") w.querySelector("[data-yes]").click(); };
+  setTimeout(() => { t.focus(); t.select(); }, 30);
+});
+// devine le dossier d'après le nom du fichier
+window.Floriqa.docGuess = (name) => {
+  const n = String(name || "").toLowerCase();
+  if (/contra|contract|sign/.test(n)) return "contract";
+  if (/virement|transfer|paiement|payment|receipt|re[cç]u|proof|preuve|bank|banque/.test(n)) return "payment";
+  if (/ticket|billet|flight|vol|boarding|e-?ticket|train|itinerar/.test(n)) return "travel";
+  if (/hotel|h[oô]tel|voucher|booking|reservation|airbnb|accommodation|h[eé]bergement/.test(n)) return "accommodation";
+  return "other";
+};
+window.Floriqa.docOpen = async (path) => {
+  const tab = window.open("about:blank", "_blank");
+  const { data, error } = await window.Floriqa.sb.storage.from("floriqa-contracts").createSignedUrl(path, 600);
+  if (error || !data?.signedUrl) { tab?.close(); return window.Floriqa.toast("This file can't be opened.", "err"); }
+  if (tab) tab.location.href = data.signedUrl; else window.open(data.signedUrl, "_blank");
+};
+// carte « Booking files » : admin (edit) ou panel de l'artiste (lecture)
+window.Floriqa.mountDocs = async (box, bookingId, { edit = false, onChange } = {}) => {
+  if (!box) return;
+  const { sb, esc, toast, fmtSize } = window.Floriqa;
+  const { data: docs, error } = await sb.from("floriqa_booking_docs").select("*").eq("booking_id", bookingId).order("created_at", { ascending: false });
+  if (error) { box.innerHTML = ""; return; }
+  const by = {}; (docs || []).forEach((d) => (by[d.category] ||= []).push(d));
+  const day = (x) => new Date(x).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
+  box.innerHTML = `<div class="docs">
+    <div class="toolbar" style="margin-bottom:.4rem"><h3 class="grow" style="margin:0">📁 Booking files</h3>
+      ${edit ? `<label class="btn small">+ Add a document<input type="file" hidden data-up multiple></label>` : ""}</div>
+    ${(docs || []).length ? window.Floriqa.DOC_CATS.filter(([k]) => by[k]).map(([k, l]) => `<div class="doc-cat"><div class="doc-cat-h">${l}</div>
+      ${by[k].map((d) => `<div class="doc-row" data-id="${d.id}">
+        <a href="#" class="doc-open" data-path="${esc(d.path)}">📄 <b>${esc(d.title)}</b></a>
+        <span class="muted doc-meta">${esc(d.name || "")}${d.size ? ` · ${fmtSize(d.size)}` : ""} · ${day(d.created_at)}</span>
+        ${edit ? `<span class="doc-act"><button class="btn small" data-ren title="Rename / move">✎</button><button class="btn small danger" data-del title="Remove from the files">×</button></span>` : ""}</div>`).join("")}</div>`).join("")
+      : `<p class="muted" style="margin:.2rem 0">${edit ? "No document yet. Save the attachments received in the conversation (signed contract, payment proofs, tickets, hotel voucher…) or add one here." : "No document yet."}</p>`}
+  </div>`;
+  const reload = () => { window.Floriqa.mountDocs(box, bookingId, { edit, onChange }); onChange && onChange(); };
+  box.querySelectorAll(".doc-open").forEach((a) => a.onclick = (e) => { e.preventDefault(); window.Floriqa.docOpen(a.dataset.path); });
+  if (!edit) return;
+  box.querySelectorAll("[data-ren]").forEach((b) => b.onclick = async () => {
+    const d = docs.find((x) => x.id === b.closest(".doc-row").dataset.id);
+    const r = await window.Floriqa.docDialog({ title: d.title, category: d.category, heading: "Rename or move" }); if (!r) return;
+    const { error } = await sb.from("floriqa_booking_docs").update(r).eq("id", d.id);
+    if (error) return toast("Error: " + error.message, "err"); reload();
+  });
+  box.querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
+    const d = docs.find((x) => x.id === b.closest(".doc-row").dataset.id);
+    if (!confirm(`Remove “${d.title}” from the booking files?`)) return;
+    const { error } = await sb.from("floriqa_booking_docs").delete().eq("id", d.id);
+    if (error) return toast("Error: " + error.message, "err");
+    if (d.path.startsWith("docs/")) await sb.storage.from("floriqa-contracts").remove([d.path]);
+    reload();
+  });
+  const up = box.querySelector("[data-up]");
+  if (up) up.onchange = async () => {
+    for (const f of [...up.files]) {
+      const r = await window.Floriqa.docDialog({ title: f.name.replace(/\.[^.]+$/, ""), category: window.Floriqa.docGuess(f.name) }); if (!r) continue;
+      const path = `docs/${bookingId}/${Date.now()}-${f.name.replace(/[^A-Za-z0-9._-]+/g, "_")}`;
+      const { error: e1 } = await sb.storage.from("floriqa-contracts").upload(path, f, { contentType: f.type || "application/octet-stream" });
+      if (e1) { toast("Upload failed: " + e1.message, "err"); continue; }
+      await sb.from("floriqa_booking_docs").insert({ booking_id: bookingId, ...r, path, name: f.name, size: f.size, type: f.type || null });
+    }
+    toast("Saved in the booking files."); reload();
+  };
+};
+// pièce jointe d'un message -> dossier du booking (même fichier, pas de copie)
+window.Floriqa.saveAttachment = async (bookingId, att, messageId) => {
+  const r = await window.Floriqa.docDialog({ title: String(att.name || "").replace(/\.[^.]+$/, ""), category: window.Floriqa.docGuess(att.name) });
+  if (!r) return false;
+  const { error } = await window.Floriqa.sb.from("floriqa_booking_docs").insert({ booking_id: bookingId, ...r, path: att.path, name: att.name, size: att.size || null, type: att.type || null, message_id: messageId || null });
+  if (error) { window.Floriqa.toast("Error: " + error.message, "err"); return false; }
+  window.Floriqa.toast("Saved in the booking files."); return true;
 };

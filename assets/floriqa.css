@@ -655,3 +655,17 @@ body.app:not(.light) .dl-form .dl-block, body.app:not(.light) .dl-form .dl-block
 .bk-foot .field > b { display: flex; align-items: center; min-height: 2.75rem; }
 .bk-foot #bkDel { height: 2.75rem; }
 @media (max-width: 760px) { .bk-foot { grid-template-columns: 1fr; } }
+/* ---------- dossier d'un booking ---------- */
+.docs { padding: .9rem 1rem; border-radius: 12px; background: rgba(127,127,127,.07); }
+.doc-cat { margin-top: .6rem; }
+.doc-cat-h { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; opacity: .6; margin-bottom: .25rem; }
+.doc-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .4rem .5rem; border-radius: 8px; }
+.doc-row:hover { background: rgba(127,127,127,.08); }
+.doc-open { color: inherit; text-decoration: none; }
+.doc-open:hover b { text-decoration: underline; }
+.doc-meta { font-size: .8rem; flex: 1; min-width: 0; }
+.doc-act { display: flex; gap: .3rem; }
+.cv-att-wrap { display: inline-flex; align-items: center; gap: .25rem; }
+.cv-att-save { border: 1px dashed rgba(127,127,127,.5); background: none; color: inherit; border-radius: 8px; font: inherit; font-size: .78rem; padding: .2rem .5rem; cursor: pointer; }
+.cv-att-save:hover { background: rgba(127,127,127,.12); }
+.cv-att-save.saved { border-style: solid; border-color: rgba(40,160,90,.55); color: #1d6b3a; cursor: default; }
