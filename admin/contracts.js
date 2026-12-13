@@ -460,17 +460,20 @@ async function mountDeal(box, b, reload) {
     const val = (r, k) => r.querySelector(`[data-p="${k}"]`)?.value.trim() || "";
     const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const when = (r) => [val(r, "date"), val(r, "time"), val(r, "duration")].filter(Boolean);
-    const perfKey = (r) => askLang() ? `Regarding the performance proposed on ${val(r, "date")}` : `Concernant la performance proposée le ${val(r, "date")}`;
-    const perfLine = (r) => { const [dt, ...rest] = when(r), x = rest.length ? ` (${rest.join(", ")})` : "";
-      return askLang() ? `${perfKey(r)}${x}: this format is not really what the artist usually offers, so we would rather not keep it, so that the artist can give their very best on the other ${rows.length > 2 ? "performances" : "performance"}. We would be happy to confirm the rest of the proposal.`
-        : `${perfKey(r)}${x} : ce format ne correspond pas vraiment à ce que l'artiste a l'habitude de proposer, nous préférons donc ne pas la retenir, afin que l'artiste puisse donner le meilleur sur ${rows.length > 2 ? "les autres performances" : "l'autre performance"}. Nous serions ravis de confirmer le reste de la proposition.`; };
+    const perfKey = (r) => { const t = val(r, "time"), x = t ? ` (${t})` : ""; return askLang() ? `Regarding the performance proposed on ${val(r, "date")}${x}` : `Concernant la performance proposée le ${val(r, "date")}${x}`; };
+    // « l'autre performance » / « les autres performances » selon ce qui reste après les refus
+    const perfLine = (r) => { const x = "", many = rows.filter((y) => !y.classList.contains("dl-perf-off")).length > 1;
+      return askLang() ? `${perfKey(r)}${x}:\nThe artist prefers to focus on the other ${many ? "performances" : "performance"} to give their very best. We would be happy to confirm the rest of the proposal.`
+        : `${perfKey(r)}${x} :\nL'artiste préfère se concentrer sur ${many ? "les autres performances" : "l'autre performance"} pour y donner le meilleur. Nous serions ravis de confirmer le reste de la proposition.`; };
+    // après chaque refus / réactivation, les phrases des sets refusés sont remises à jour (singulier / pluriel)
+    const refreshPerfLines = () => rows.filter((y) => y.classList.contains("dl-perf-off")).forEach((y) => { if (window.replyBlocks?.().some((x) => x.startsWith(perfKey(y)))) replyInsert(perfLine(y), { replace: new RegExp("^" + reEsc(perfKey(y))) }); });
     const b2bKey = (r) => askLang() ? `Regarding the B2B with ${val(r, "b2b")}` : `Concernant le B2B avec ${val(r, "b2b")}`;
     const b2bLine = (r) => { const x = [val(r, "date"), val(r, "time")].filter(Boolean).join(", ");
       return askLang() ? `${b2bKey(r)}${x ? ` planned on ${x}` : ""}: the artist prefers to play solo, as it is the format in which their universe comes across best. Could you consider this set as a solo set?`
         : `${b2bKey(r)}${x ? ` prévu le ${x}` : ""} : l'artiste préfère jouer en solo, c'est le format dans lequel son univers s'exprime le mieux. Pourriez-vous envisager ce set en solo ?`; };
     const sync = (r) => {
       const pb = r._pBtn, bb = r._bBtn, off = r.classList.contains("dl-perf-off"), boff = r.classList.contains("dl-b2b-off");
-      if (pb) { pb.textContent = off ? "↺ Keep" : "×"; pb.title = off ? "Keep this performance after all (removes the sentence from your reply)" : "Decline this performance: removed from the contract, a polite sentence is added to your reply"; }
+      if (pb) { pb.textContent = off ? "↺ Reactivate" : "×"; pb.title = off ? "Reactivate this performance (for example if the promoter does not accept): it goes back into the contract and its sentence is removed from your reply" : "Decline this performance: removed from the contract, a polite sentence is added to your reply"; }
       if (bb) { bb.textContent = boff ? "↺ Keep B2B" : "× Decline B2B"; bb.hidden = off; }
     };
     rows.forEach((r) => {
@@ -480,8 +483,8 @@ async function mountDeal(box, b, reload) {
           if (r.classList.toggle("dl-perf-off")) {
             if (rows.every((x) => x.classList.contains("dl-perf-off"))) { r.classList.remove("dl-perf-off"); return toast("At least one performance must stay. To refuse everything, use Decline on the request.", "err"); }
             replyInsert(perfLine(r), { replace: re }) ? toast("Performance declined: sentence added to your reply.") : toast("Performance removed from the contract.");
-          } else { replyRemove(re); toast("Performance kept."); }
-          sync(r); form.dispatchEvent(new Event("change", { bubbles: true })); }; }
+          } else { replyRemove(re); toast("Performance kept: its sentence was removed from your reply."); }
+          refreshPerfLines(); sync(r); form.dispatchEvent(new Event("change", { bubbles: true })); }; }
       if (val(r, "b2b")) { const span = r.querySelector('[data-p="b2b"]').closest(".field").querySelector(":scope > span");
         const bb = document.createElement("button"); bb.type = "button"; bb.className = "dl-b2b-x"; span.appendChild(bb); r._bBtn = bb;
         bb.onclick = (e) => { e.preventDefault(); e.stopPropagation();
