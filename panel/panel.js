@@ -256,8 +256,8 @@ async function loadPage() {
       load: async () => { const [{ data: folders }, { data: files }] = await Promise.all([
         sb.from("floriqa_presskit_folders").select("*").eq("artist_id", artist.id).order("sort"), sb.from("floriqa_presskit_files").select("*").eq("artist_id", artist.id).order("sort")]);
         return { folders: folders || [], files: files || [] }; },
-      sign: async (paths) => ((await sb.storage.from(PKB).createSignedUrls(paths, 3600)).data || []).map((d) => d.signedUrl),
-      file: async (x) => { const { data, error } = await sb.storage.from(PKB).download(x.storage_path); if (error || !data) { toast(`Could not load "${x.name}".`, "err"); return null; } return new File([data], x.name, { type: data.type || "" }); },
+      sign: async (paths) => ((await PKS.createSignedUrls(paths, 3600)).data || []).map((d) => d.signedUrl),
+      file: async (x) => { const { data, error } = await PKS.download(x.storage_path); if (error || !data) { toast(`Could not load "${x.name}".`, "err"); return null; } return new File([data], x.name, { type: data.type || "" }); },
     },
     publicUrl: `../artist.html?a=${a.slug}`,
     nameNote: "To change your artist name, write to your Floriqa Agent.",
@@ -318,7 +318,7 @@ function loadRooms() {
 }
 
 // =============== PRESSKIT ===============
-const PKB = "floriqa-presskit";
+const PKB = "floriqa-presskit", PKS = Floriqa.pkStore(sb);
 const pkCat = (f) => f.type.startsWith("image/") ? "photo" : f.type.startsWith("video/") ? "video" : f.type.startsWith("audio/") ? "audio"
   : /\.(pdf|pptx?|key|docx?)$/i.test(f.name) ? "presentation" : "other";
 const pkIcon = (c) => c === "video" ? "🎬" : c === "audio" ? "🎵" : c === "presentation" ? "📄" : "📎";
@@ -366,7 +366,7 @@ async function loadPresskit() {
           <label class="pks-drop"><b>＋</b>Drop files to add here<u>or choose files</u><input type="file" multiple hidden accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.key,.zip"></label></div>
           <div class="progress hidden" data-prog="${g.id}" style="margin-top:.6rem"><i></i></div>`;
     })()}
-    <p class="muted" style="margin:.4rem 0 0">50 MB max per file. Bigger files: write to your Floriqa Agent.</p>
+    <p class="muted" style="margin:.4rem 0 0">Photos, videos (any size, up to 5 GB), music, PDFs.</p>
     <div class="card pg-reqs">
       <h3>Press kit requests</h3>
       <p class="muted" style="margin-bottom:.8rem">Every change is reviewed by Floriqa before promoters see it.${!isMember && artist.edit_approval !== "none" ? " As a team member, the artist(s) chosen in their settings approve it first." : ""}</p>
@@ -376,7 +376,7 @@ async function loadPresskit() {
     </div>`;
   // vignettes privées (fichiers du press kit et fichiers en attente)
   const imgs = $$("img[data-sign]", pane);
-  if (imgs.length) sb.storage.from(PKB).createSignedUrls(imgs.map((i) => i.dataset.sign), 3600).then(({ data }) => (data || []).forEach((d, k) => { if (d.signedUrl) imgs[k].src = d.signedUrl; }));
+  if (imgs.length) PKS.createSignedUrls(imgs.map((i) => i.dataset.sign), 3600).then(({ data }) => (data || []).forEach((d, k) => { if (d.signedUrl) imgs[k].src = d.signedUrl; }));
   const submit = async (add, remove) => {
     const { error } = await sb.rpc("floriqa_pk_submit", { p_artist: artist.id, p_add: add, p_remove: remove, p_note: null });
     if (error) { toast("Error: " + error.message, "err"); return false; }
@@ -384,25 +384,25 @@ async function loadPresskit() {
   };
   $$("[data-fid]", pane).forEach((el) => {
     const f = files.find((x) => x.id === el.dataset.fid);
-    $("[data-dl]", el).onclick = async () => { const { data } = await sb.storage.from(PKB).createSignedUrl(f.storage_path, 600, { download: f.name }); if (data) location.href = data.signedUrl; };
+    $("[data-dl]", el).onclick = async () => { const { data } = await PKS.createSignedUrl(f.storage_path, 600, { download: f.name }); if (data) location.href = data.signedUrl; };
     if ($("[data-rmt]", el)) $("[data-rmt]", el).onclick = async () => {
       if (!confirm(`Ask Floriqa to remove "${f.name}" from the press kit?`)) return;
       if (await submit([], [f.id])) loadPresskit();
     };
   });
   const add = async (fileList, folderId) => {
-    const list = [...fileList].filter((f) => f.size <= MAX || (toast(`"${f.name}" is larger than 50 MB.`, "err"), false));
+    const list = [...fileList].filter((f) => f.size <= Floriqa.PK_MAX || (toast(`"${f.name}" is larger than 5 GB.`, "err"), false));
     if (!list.length) return;
     const prog = $(`[data-prog="${folderId}"]`, pane), bar = $("i", prog); prog.classList.remove("hidden");
     let done = 0; const up = [];
     for (const f of list) {
-      const path = `${artist.id}/requests/${crypto.randomUUID()}-${safeName(f.name)}`;
-      const { error } = await sb.storage.from(PKB).upload(path, f, { contentType: f.type || "application/octet-stream" });
+      const path = `ovh/${artist.id}/requests/${crypto.randomUUID()}-${safeName(f.name)}`;
+      const { error } = await PKS.upload(path, f, { contentType: f.type || "application/octet-stream", onProgress: (n) => { bar.style.width = Math.round((done + n / (f.size || 1)) / list.length * 100) + "%"; } });
       if (error) toast(`Upload failed for "${f.name}": ${error.message}`, "err");
       else up.push({ name: f.name, storage_path: path, size_bytes: f.size, category: pkCat(f), folder_id: folderId || null });
       bar.style.width = Math.round(++done / list.length * 100) + "%";
     }
-    if (up.length && !(await submit(up, []))) await sb.storage.from(PKB).remove(up.map((x) => x.storage_path));
+    if (up.length && !(await submit(up, []))) await PKS.remove(up.map((x) => x.storage_path));
     loadPresskit();
   };
   $$(".pks-folder", pane).forEach((el) => el.onclick = () => { pkOpen = el.dataset.folder === "none" ? "" : el.dataset.folder; loadPresskit(); });
@@ -441,7 +441,7 @@ function showPkRequest(r) {
     if (!confirm("Cancel this request?")) return;
     const { data, error } = await sb.rpc("floriqa_pk_cancel", { p_id: r.id });
     if (error) return toast("Error: " + error.message, "err");
-    if (data?.length) await sb.storage.from(PKB).remove(data);
+    if (data?.length) await PKS.remove(data);
     box.remove(); loadPresskit();
   };
 }

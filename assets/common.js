@@ -435,3 +435,55 @@ window.Floriqa.pkPrev = (x) => {
   return x.preview ? `<img src="${x.preview}" alt="">` : img ? `<img loading="lazy" data-sign="${esc(x.storage_path)}" alt="">`
     : `<span>${vid ? "🎬" : x.category === "audio" || /\.(mp3|wav|aiff?|flac|m4a)$/i.test(x.name || "") ? "🎵" : /\.pdf$/i.test(x.name || "") ? "📄" : "📎"}</span>`;
 };
+
+// ---------- fichiers des press kits : OVH Object Storage (chemins « ovh/… ») ou ancien stockage ----------
+// même façon de s'en servir que sb.storage.from(...) ; les nouveaux fichiers vont chez OVH (pas de limite de 50 Mo)
+window.Floriqa.pkStore = (client) => {
+  const sup = () => client.storage.from("floriqa-presskit"), isO = (p) => String(p || "").startsWith("ovh/");
+  const fn = async (body) => { const { data, error } = await client.functions.invoke("floriqa-pk", { body }); if (error) throw error; return data || {}; };
+  const nameOf = (p) => String(p).split("/").pop().replace(/^[0-9a-f-]{36}-/, "");
+  return {
+    async createSignedUrls(paths, exp = 3600) {
+      const out = paths.map(() => null), oi = [], si = [];
+      paths.forEach((p, i) => (isO(p) ? oi : si).push(i));
+      if (si.length) { const { data } = await sup().createSignedUrls(si.map((i) => paths[i]), exp); (data || []).forEach((d, k) => { out[si[k]] = d?.signedUrl || null; }); }
+      if (oi.length) try { const r = await fn({ action: "sign", items: oi.map((i) => ({ path: paths[i], expires: exp })) }); (r.urls || []).forEach((u, k) => { out[oi[k]] = u; }); } catch {}
+      return { data: out.map((u) => ({ signedUrl: u })), error: null };
+    },
+    async createSignedUrl(path, exp = 600, opts = {}) {
+      if (!isO(path)) return sup().createSignedUrl(path, exp, opts);
+      try {
+        const r = await fn({ action: "sign", items: [{ path, expires: exp, download: opts.download ? (opts.download === true ? nameOf(path) : opts.download) : null }] });
+        return r.urls?.[0] ? { data: { signedUrl: r.urls[0] }, error: null } : { data: null, error: { message: "Not allowed" } };
+      } catch (e) { return { data: null, error: e }; }
+    },
+    // envoi direct du navigateur vers OVH ; onProgress(octets envoyés) pour les grosses vidéos
+    async upload(path, file, opts = {}) {
+      if (!isO(path)) return sup().upload(path, file, opts);
+      let url; try { url = (await fn({ action: "put", path })).url; } catch (e) { return { error: { message: e?.message || "Not allowed" } }; }
+      if (!url) return { error: { message: "Not allowed" } };
+      return new Promise((res) => {
+        const x = new XMLHttpRequest(); x.open("PUT", url);
+        if (opts.contentType) x.setRequestHeader("Content-Type", opts.contentType);
+        x.upload.onprogress = (e) => opts.onProgress && opts.onProgress(e.loaded);
+        x.onload = () => res(x.status >= 200 && x.status < 300 ? { error: null } : { error: { message: `Upload refused (${x.status})` } });
+        x.onerror = () => res({ error: { message: "Network error during upload" } });
+        x.send(file);
+      });
+    },
+    async remove(paths) {
+      const o = paths.filter(isO), s = paths.filter((p) => !isO(p));
+      if (s.length) await sup().remove(s);
+      if (o.length) try { await fn({ action: "del", paths: o }); } catch {}
+      return { error: null };
+    },
+    async download(path) {
+      if (!isO(path)) return sup().download(path);
+      const { data, error } = await this.createSignedUrl(path, 600);
+      if (error || !data) return { data: null, error: error || { message: "Not allowed" } };
+      try { const r = await fetch(data.signedUrl); return r.ok ? { data: await r.blob(), error: null } : { data: null, error: { message: String(r.status) } }; }
+      catch (e) { return { data: null, error: e }; }
+    },
+  };
+};
+window.Floriqa.PK_MAX = 5 * 1024 * 1024 * 1024; // 5 Go par fichier

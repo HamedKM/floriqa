@@ -7,7 +7,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const show = (id) => ["auth", "denied", "panel"].forEach((x) => $("#" + x).classList.toggle("hidden", x !== id));
 const MAX = 50 * 1024 * 1024;
 const PUB = "floriqa-public";
-const PK = "floriqa-presskit";
+const PK = "floriqa-presskit", PKS = Floriqa.pkStore(sb);
 const SITE = location.origin + location.pathname.replace(/admin\/.*$/, "");
 const STATUS = { new: "New", negotiating: "In negotiation", confirmed: "Confirmed", completed: "Completed", cancelled: "Cancelled", unsuccessful: "Unsuccessful" };
 const SCLASS = { new: "new", negotiating: "in_progress", confirmed: "accepted", completed: "archived", cancelled: "declined", unsuccessful: "declined" };
@@ -494,7 +494,7 @@ function artistForm(a) {
     const { error } = await sb.from("floriqa_artists").delete().eq("id", a.id);
     if (error) return toast("Error: " + error.message, "err");
     for (const u of [a.card_url, a.photo_url, ...tracks.map((t) => t.audio_url), ...vids.map((v) => v.video_url), ...photos.map((p) => p.url)]) await removePublic(u);
-    if (paths.length) await sb.storage.from(PK).remove(paths);
+    if (paths.length) await PKS.remove(paths);
     arSel = null; $("#arDetail").innerHTML = `<p class="muted">Artist deleted.</p>`; loadArtists();
   };
   // ----- photos de la page publique : prendre une photo du press kit -----
@@ -556,14 +556,14 @@ function openPresskit(id) {
   const pkRefresh = async () => { await loadArtists(); openPresskit(id); };
   const wirePkRequests = () => {
     signThumbs($("#pkDetail"));
-    $$("#pkDetail [data-pkdl]").forEach((b) => b.onclick = async () => { const { data } = await sb.storage.from(PK).createSignedUrl(b.dataset.pkdl, 600, { download: b.dataset.name }); if (data) location.href = data.signedUrl; });
+    $$("#pkDetail [data-pkdl]").forEach((b) => b.onclick = async () => { const { data } = await PKS.createSignedUrl(b.dataset.pkdl, 600, { download: b.dataset.name }); if (data) location.href = data.signedUrl; });
     $$("#pkDetail [data-pkr]").forEach((d) => {
       const r = pkReqs.find((x) => x.id === d.dataset.pkr);
       const decide = async (ok) => {
         if (!ok && !confirm("Reject this request? The proposed files will be deleted.")) return;
         const { data, error } = await sb.rpc("floriqa_pk_decide", { p_id: r.id, p_approve: ok, p_note: $("[data-pknote]", d).value.trim() || null });
         if (error) return toast("Error: " + error.message, "err");
-        if (data?.length) await sb.storage.from(PK).remove(data);
+        if (data?.length) await PKS.remove(data);
         toast(ok ? "Approved — the press kit is updated." : "Request rejected.");
         await loadArtists(); await loadPkRequests(); openPresskit(id);
       };
@@ -663,24 +663,25 @@ const catOf = (f) => f.type.startsWith("image/") ? "photo" : f.type.startsWith("
   : /\.(pdf|pptx?|key|docx?)$/i.test(f.name) ? "presentation" : "other";
 async function signThumbs(root) {
   const imgs = $$("img[data-sign]", root); if (!imgs.length) return;
-  const { data } = await sb.storage.from(PK).createSignedUrls(imgs.map((i) => i.dataset.sign), 3600);
+  const { data } = await PKS.createSignedUrls(imgs.map((i) => i.dataset.sign), 3600);
   (data || []).forEach((d, k) => { if (d.signedUrl) imgs[k].src = d.signedUrl; });
 }
 async function uploadPk(a, files, folderId) {
-  files = files.filter((x) => !tooBig(x));
+  files = files.filter((x) => x.size <= Floriqa.PK_MAX || (toast(`"${x.name}" is larger than 5 GB.`, "err"), false));
   if (!files.length) return;
   const box = $("#pkProg"), bar = $("#pkProg i"); box.classList.remove("hidden");
+  const total = files.reduce((t, f) => t + f.size, 0) || 1, sent = new Map(), paint = () => { bar.style.width = Math.round([...sent.values()].reduce((t, x) => t + x, 0) / total * 100) + "%"; };
   const { data: last } = await sb.from("floriqa_presskit_files").select("sort").eq("artist_id", a.id).order("sort", { ascending: false }).limit(1);
   let sort = last?.[0]?.sort || 0, done = 0, ok = 0;
   const queue = [...files];
   const worker = async () => {
     while (queue.length) {
       const file = queue.shift(), mySort = ++sort;
-      const path = `${a.id}/${crypto.randomUUID()}-${safeName(file.name)}`;
-      const { error } = await sb.storage.from(PK).upload(path, file, { contentType: file.type || "application/octet-stream" });
+      const path = `ovh/${a.id}/${crypto.randomUUID()}-${safeName(file.name)}`;
+      const { error } = await PKS.upload(path, file, { contentType: file.type || "application/octet-stream", onProgress: (n) => { sent.set(file, n); paint(); } });
       if (error) toast(`Upload failed for "${file.name}": ${error.message}`, "err");
       else if (!(await sb.from("floriqa_presskit_files").insert({ artist_id: a.id, folder_id: folderId || null, category: catOf(file), name: file.name, storage_path: path, size_bytes: file.size, sort: mySort })).error) ok++;
-      bar.style.width = Math.round((++done / files.length) * 100) + "%";
+      ++done; sent.set(file, file.size); paint();
     }
   };
   await Promise.all([worker(), worker(), worker()]); // 3 envois en même temps
@@ -688,7 +689,7 @@ async function uploadPk(a, files, folderId) {
   toast(`${ok} of ${files.length} file(s) uploaded.`, ok === files.length ? "ok" : "err");
 }
 async function pkFile(x) {
-  const { data, error } = await sb.storage.from(PK).download(x.storage_path);
+  const { data, error } = await PKS.download(x.storage_path);
   if (error || !data) { toast(`Could not load "${x.name}".`, "err"); return null; }
   return new File([data], x.name, { type: data.type || "image/jpeg" });
 }
@@ -792,7 +793,7 @@ function openPage(id, reqId) {
     cur: Floriqa.pageOf(a), upload: (f) => uploadPublic(f, a.slug),
     pressKit: {
       load: async () => ({ folders: a.floriqa_presskit_folders || [], files: a.floriqa_presskit_files || [] }),
-      sign: async (paths) => ((await sb.storage.from(PK).createSignedUrls(paths, 3600)).data || []).map((d) => d.signedUrl),
+      sign: async (paths) => ((await PKS.createSignedUrls(paths, 3600)).data || []).map((d) => d.signedUrl),
       file: pkFile,
     },
     title: `${esc(a.name)}'s page`, sendLabel: "Publish", idleText: "Edit anything below, then press Publish to put it online.",
@@ -1104,7 +1105,7 @@ function mountPkStudio(a, folders, files, refresh) {
       if (e.target.closest("[data-fdel]")) {
         const inF = files.filter((x) => x.folder_id === f.id);
         if (!confirm(`Delete the folder "${f.name}"${inF.length ? ` and its ${inF.length} file(s)` : ""}? This cannot be undone.`)) return;
-        if (inF.length) { await sb.storage.from(PK).remove(inF.map((x) => x.storage_path)); await sb.from("floriqa_presskit_files").delete().in("id", inF.map((x) => x.id)); }
+        if (inF.length) { await PKS.remove(inF.map((x) => x.storage_path)); await sb.from("floriqa_presskit_files").delete().in("id", inF.map((x) => x.id)); }
         await sb.from("floriqa_presskit_folders").delete().eq("id", f.id); toast("Folder deleted."); return refresh();
       }
       go(el.dataset.folder);
@@ -1119,14 +1120,14 @@ function mountPkStudio(a, folders, files, refresh) {
       // chaque fichier est rangé dans le bon dossier du press kit (photos, vidéos 9:16 / 16:9, musique, sets, documents…)
       toast("Sorting the files…");
       const plan = await Promise.all(fl.map(async (f) => ({ f, to: await pkGuessFolder(f, folders) })));
-      const big = plan.filter((x) => x.f.size > MAX), ok = plan.filter((x) => x.f.size <= MAX);
+      const big = plan.filter((x) => x.f.size > Floriqa.PK_MAX), ok = plan.filter((x) => x.f.size <= Floriqa.PK_MAX);
       const by = {}; ok.forEach((x) => (by[x.to] ||= []).push(x.f));
       const w = document.createElement("div"); w.className = "confirm-overlay"; w.style.alignItems = "flex-start"; w.style.overflow = "auto";
       w.innerHTML = `<div class="card confirm-box" style="width:min(620px,100%);margin:2rem auto"><h3>Import into ${esc(a.name)}'s press kit</h3>
         <p class="muted" style="margin:.4rem 0 .8rem">Each file goes to the folder below (sorted by its name, its folder on your computer and, for videos, its format).</p>
         ${Object.entries(by).map(([to, g]) => `<div class="pp-perf"><b>${Floriqa.pkFolderIcon(to)} ${esc(to)}</b> <span class="muted">· ${g.length} file${g.length > 1 ? "s" : ""}, ${fmtSize(g.reduce((t, f) => t + f.size, 0))}</span>
           <div class="muted" style="font-size:.8rem;margin:.2rem 0 .5rem">${g.map((f) => esc(f.name)).join(", ")}</div></div>`).join("")}
-        ${big.length ? `<p style="color:#b5651d;margin-top:.6rem"><b>Not imported — larger than 50 MB (${big.length}):</b> ${big.map((x) => esc(x.f.name)).join(", ")}</p>` : ""}
+        ${big.length ? `<p style="color:#b5651d;margin-top:.6rem"><b>Not imported — larger than 5 GB (${big.length}):</b> ${big.map((x) => esc(x.f.name)).join(", ")}</p>` : ""}
         <div class="toolbar" style="justify-content:flex-end;margin-top:1rem"><button class="btn" data-no>Cancel</button><button class="btn primary" data-yes ${ok.length ? "" : "disabled"}>Import ${ok.length} file${ok.length > 1 ? "s" : ""}</button></div></div>`;
       document.body.appendChild(w);
       const go = await new Promise((r) => { $("[data-no]", w).onclick = () => r(false); $("[data-yes]", w).onclick = () => r(true); });
@@ -1148,20 +1149,20 @@ function mountPkStudio(a, folders, files, refresh) {
     });
     $$(".pks-item", box).forEach((el) => el.onclick = async (e) => {
       const x = list.find((y) => y.id === el.dataset.id);
-      if (e.target.closest("[data-open]")) { const { data } = await sb.storage.from(PK).createSignedUrl(x.storage_path, 600); if (data) window.open(data.signedUrl, "_blank"); return; }
+      if (e.target.closest("[data-open]")) { const { data } = await PKS.createSignedUrl(x.storage_path, 600); if (data) window.open(data.signedUrl, "_blank"); return; }
       pkPick.has(x.id) ? pkPick.delete(x.id) : pkPick.add(x.id); draw();
     });
     if ($("[data-all]", box)) $("[data-all]", box).onclick = (e) => { e.preventDefault(); if (pkPick.size === list.length) pkPick.clear(); else list.forEach((x) => pkPick.add(x.id)); draw(); };
     const picked = () => list.filter((x) => pkPick.has(x.id));
     if ($("[data-bdl]", box)) $("[data-bdl]", box).onclick = async () => {
       for (const x of picked()) {
-        const { data } = await sb.storage.from(PK).createSignedUrl(x.storage_path, 600, { download: x.name });
+        const { data } = await PKS.createSignedUrl(x.storage_path, 600, { download: x.name });
         if (data) { const l = document.createElement("a"); l.href = data.signedUrl; l.download = x.name; document.body.appendChild(l); l.click(); l.remove(); await new Promise((r) => setTimeout(r, 400)); }
       }
     };
     if ($("[data-bdel]", box)) $("[data-bdel]", box).onclick = async () => {
       const p = picked(); if (!confirm(`Delete ${p.length} file(s)? This cannot be undone.`)) return;
-      await sb.storage.from(PK).remove(p.map((x) => x.storage_path)); await sb.from("floriqa_presskit_files").delete().in("id", p.map((x) => x.id));
+      await PKS.remove(p.map((x) => x.storage_path)); await sb.from("floriqa_presskit_files").delete().in("id", p.map((x) => x.id));
       pkPick.clear(); toast(`${p.length} file(s) deleted.`); refresh();
     };
     if ($("[data-bmove]", box)) $("[data-bmove]", box).onclick = () => {
