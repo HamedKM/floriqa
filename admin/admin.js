@@ -1043,7 +1043,31 @@ async function loadOvhStorage(box) {
     </div>
     <p style="margin:.7rem 0 0;font-size:.9rem">${covers >= left ? `✓ At this size, the credit easily covers the period until ${day(OVH_PK.expires)} (unused credit is lost after that date).` : `⚠️ At this size, the credit lasts about <b>${Math.floor(covers)} months</b> — add credit in OVH (Public Cloud → your project → Buy cloud credit) before it runs out.`}</p>
     ${rows ? `<h4 style="margin:1rem 0 .4rem">By artist</h4><table class="st-table"><tr><th>Artist</th><th>Size</th></tr>${rows}</table>` : ""}
+    <div id="pvBox"></div>
     <hr class="sep">`;
+  drawPreviewsBox($("#pvBox", el));
+}
+
+// versions légères des vidéos (720p) : lues dans l'aperçu sans attente ; le bouton Download donne toujours l'original
+async function drawPreviewsBox(box) {
+  const { data: vids } = await sb.from("floriqa_presskit_files").select("id, artist_id, name, preview_path").like("storage_path", "ovh/%").or("name.ilike.%.mp4,name.ilike.%.mov,name.ilike.%.m4v");
+  const all = vids || [], done = all.filter((v) => v.preview_path).length;
+  box.innerHTML = `<h4 style="margin:1rem 0 .4rem">Light video previews</h4>
+    <p class="muted" style="margin:0 0 .6rem">${done} / ${all.length} videos have a light version (720p) for smooth viewing. Downloads always give the original file.</p>
+    <label class="btn small">Add light previews<input type="file" accept="video/mp4" multiple hidden></label> <span class="muted pv-st"></span>`;
+  $("input", box).onchange = async (e) => {
+    const files = [...e.target.files], st = $(".pv-st", box); let ok = 0, skip = 0;
+    for (const [k, f] of files.entries()) {
+      const id = f.name.replace(/\.mp4$/i, ""), v = all.find((x) => x.id === id);
+      if (!v) { skip++; continue; }
+      st.textContent = `Sending ${k + 1} / ${files.length}…`;
+      const path = `ovh/${v.artist_id}/previews/${v.id}.mp4`;
+      const { error } = await PKS.upload(path, f, { contentType: "video/mp4", onProgress: (n) => (st.textContent = `Sending ${k + 1} / ${files.length} · ${Math.round(n / f.size * 100)}%`) });
+      if (!error && !(await sb.from("floriqa_presskit_files").update({ preview_path: path }).eq("id", v.id)).error) ok++;
+    }
+    toast(`${ok} light preview${ok === 1 ? "" : "s"} added${skip ? ` · ${skip} file(s) ignored` : ""}.`);
+    drawPreviewsBox(box);
+  };
 }
 
 // ---------- réponse au promoteur : « Hello <promoteur>, » … « <agent> / Floriqa » (modifiable) ----------
@@ -1156,7 +1180,7 @@ function mountPkStudio(a, folders, files, refresh) {
       if (e.target.closest("[data-fdel]")) {
         const inF = files.filter((x) => x.folder_id === f.id);
         if (!confirm(`Delete the folder "${f.name}"${inF.length ? ` and its ${inF.length} file(s)` : ""}? This cannot be undone.`)) return;
-        if (inF.length) { await PKS.remove(inF.map((x) => x.storage_path)); await sb.from("floriqa_presskit_files").delete().in("id", inF.map((x) => x.id)); }
+        if (inF.length) { await PKS.remove(inF.flatMap((x) => [x.storage_path, x.preview_path].filter(Boolean))); await sb.from("floriqa_presskit_files").delete().in("id", inF.map((x) => x.id)); }
         await sb.from("floriqa_presskit_folders").delete().eq("id", f.id); toast("Folder deleted."); return refresh();
       }
       go(el.dataset.folder);
@@ -1207,7 +1231,7 @@ function mountPkStudio(a, folders, files, refresh) {
       // la case en haut à droite sélectionne ; un clic ailleurs sur la vignette ouvre l'aperçu (précédent / suivant)
       if (e.target.closest("[data-pick]")) { pkPick.has(x.id) ? pkPick.delete(x.id) : pkPick.add(x.id); draw(); return; }
       Floriqa.previewList(list, list.indexOf(x), async (f) => {
-        const [{ data }, { data: dl }] = await Promise.all([PKS.createSignedUrl(f.storage_path, 3600), PKS.createSignedUrl(f.storage_path, 3600, { download: f.name })]);
+        const [{ data }, { data: dl }] = await Promise.all([PKS.createSignedUrl(f.preview_path || f.storage_path, 3600), PKS.createSignedUrl(f.storage_path, 3600, { download: f.name })]);
         return { url: data?.signedUrl, download: dl?.signedUrl };
       });
     });
@@ -1221,7 +1245,7 @@ function mountPkStudio(a, folders, files, refresh) {
     };
     if ($("[data-bdel]", box)) $("[data-bdel]", box).onclick = async () => {
       const p = picked(); if (!confirm(`Delete ${p.length} file(s)? This cannot be undone.`)) return;
-      await PKS.remove(p.map((x) => x.storage_path)); await sb.from("floriqa_presskit_files").delete().in("id", p.map((x) => x.id));
+      await PKS.remove(p.flatMap((x) => [x.storage_path, x.preview_path].filter(Boolean))); await sb.from("floriqa_presskit_files").delete().in("id", p.map((x) => x.id));
       pkPick.clear(); toast(`${p.length} file(s) deleted.`); refresh();
     };
     if ($("[data-bmove]", box)) $("[data-bmove]", box).onclick = () => {

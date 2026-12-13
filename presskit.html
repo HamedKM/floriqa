@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Press kit – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797197898" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797198528" />
   <style>
     .pk-sec { margin-top: 1.5rem; padding: 1.2rem; }
     .pk-sec h2 { font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 1rem; }
@@ -31,8 +31,8 @@
 <body>
   <main class="page" id="content"><div class="glass soon">Loading…</div></main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797197898"></script>
-  <script src="assets/common.js?v=1797197898"></script>
+  <script src="assets/config.js?v=1797198528"></script>
+  <script src="assets/common.js?v=1797198528"></script>
   <script>
     const { esc, media, buildChrome, fmtSize, cfg } = Floriqa;
     buildChrome({});
@@ -70,7 +70,7 @@
         return `<div class="glass pk-sec"><h2>${esc(fo.name)}</h2>
           ${im.length ? `<div class="gallery">${im.map((f) => `<a href="#" data-photo="${esc(f.storage_path)}" data-name="${esc(f.name)}"><img loading="lazy" alt="${esc(f.name)}"><span>↓ HD</span></a>`).join("")}</div>` : ""}
           ${vi.map((f) => `<div class="dl-row" style="flex-wrap:wrap"><span>${esc(f.name)} <span class="muted">· ${fmtSize(f.size_bytes)}</span></span><button data-dl="${esc(f.storage_path)}" data-name="${esc(f.name)}">Download</button>
-            <video controls preload="none" playsinline style="width:100%;border-radius:10px" data-vsrc="${esc(f.storage_path)}"></video></div>`).join("")}
+            <video controls preload="none" playsinline style="width:100%;border-radius:10px" data-vsrc="${esc(f.preview_path || f.storage_path)}"></video></div>`).join("")}
           ${ot.map((f) => `<div class="dl-row"><span>${esc(f.name)} <span class="muted">· ${fmtSize(f.size_bytes)}</span></span><button data-dl="${esc(f.storage_path)}" data-name="${esc(f.name)}">Download</button></div>`).join("")}
         </div>`;
       }).join("");

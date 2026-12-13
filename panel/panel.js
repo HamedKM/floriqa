@@ -390,7 +390,7 @@ async function loadPresskit() {
     $(".pks-prev", el).onclick = () => {
       const list = $$("[data-fid]", pane).map((x) => files.find((y) => y.id === x.dataset.fid)).filter(Boolean);
       Floriqa.previewList(list, list.indexOf(f), async (g) => {
-        const [{ data }, { data: dl }] = await Promise.all([PKS.createSignedUrl(g.storage_path, 3600), PKS.createSignedUrl(g.storage_path, 3600, { download: g.name })]);
+        const [{ data }, { data: dl }] = await Promise.all([PKS.createSignedUrl(g.preview_path || g.storage_path, 3600), PKS.createSignedUrl(g.storage_path, 3600, { download: g.name })]);
         return { url: data?.signedUrl, download: dl?.signedUrl };
       });
     };
