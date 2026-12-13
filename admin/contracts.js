@@ -298,6 +298,57 @@ async function mountDeal(box, b, reload) {
       <div class="toolbar"><button class="btn primary" type="submit">Save deal terms</button><button class="btn" type="button" id="dlPreview">Preview the contract</button></div>
     </form></details>`;
   const form = $("#dlForm", box);
+  // (+) à côté de chaque choix : ajoute la question correspondante dans la réponse au promoteur
+  const ASK = {
+    soundcheck: ["Y a-t-il un soundcheck ? Si oui, à quelle heure ?", "Is there a soundcheck? If yes, at what time?"],
+    guests: ["Combien de places sur la liste d'invités pour l'artiste (entrée gratuite ordinaire) ?", "How many guest-list places for the artist (regular free entry)?"],
+    passes: ["Combien de laissez-passer pour l'équipe de l'artiste (mêmes accès que l'artiste) ?", "How many team passes for the artist's team (same access as the artist)?"],
+    drink_tickets: ["Combien de tickets de boissons pour l'artiste ?", "How many drink tickets for the artist?"],
+    meal_mode: ["Fournissez-vous des repas chauds à l'artiste, ou un budget repas à la place ?", "Will you provide hot meals for the artist, or a meal budget instead?"],
+    meals: ["Combien de repas sont prévus ?", "How many meals are planned?"],
+    meal_value: ["Quel est le budget prévu par repas ?", "What is the budget per meal?"],
+    hospitality: ["Avez-vous d'autres éléments d'hospitalité à préciser ?", "Any other hospitality details we should know?"],
+    dressing_mode: ["Y a-t-il une loge pour l'artiste : privée, partagée avec d'autres artistes, ou aucune ?", "Is there a dressing room for the artist: private, shared with other artists, or none?"],
+    dressing_details: ["Que contient la loge (miroir, eau, serviettes, canapé…) ?", "What does the dressing room include (mirror, water, towels, sofa…)?"],
+    travel_mode: ["Pour le transport, réservez-vous et envoyez-vous les billets, ou versez-vous un budget transport ?", "For transport, will you book and send the tickets, or give a travel budget?"],
+    travel_budget: ["Quel est le montant du budget transport ?", "What is the amount of the travel budget?"],
+    means: ["Quels moyens de transport sont possibles (avion, train, voiture, bus, bateau) ?", "Which means of transport are possible (plane, train, car, bus, boat)?"],
+    travelers: ["Pour combien de personnes prenez-vous en charge le voyage ?", "For how many people do you cover the travel?"],
+    travel_class: ["Dans quelle classe sont les billets ?", "In which class are the tickets?"],
+    baggage: ["Un bagage en soute est-il inclus pour le matériel ?", "Is a checked bag included for the equipment?"],
+    acc_mode: ["Pour l'hébergement, le réservez-vous ou versez-vous un budget hébergement ?", "For accommodation, will you book it or give an accommodation budget?"],
+    accommodation_details: ["Merci de préciser l'hébergement : hôtel, nombre de chambres et de nuits, ou montant du budget.", "Please detail the accommodation: hotel, number of rooms and nights, or the budget amount."],
+    visa_needed: ["Pouvez-vous envoyer la lettre d'invitation et tous les documents nécessaires au visa de l'artiste ?", "Can you send the invitation letter and all documents needed for the artist's visa?"],
+    visa_days: ["Combien de jours avant l'événement pouvez-vous envoyer les documents pour le visa ?", "How many days before the event can you send the visa documents?"],
+    rec_mode: ["Prévoyez-vous d'enregistrer ou de diffuser le set (audio, vidéo, live) ?", "Do you plan to record or broadcast the set (audio, video, live)?"],
+    rec_terms: ["Pour quel usage et pendant combien de temps l'enregistrement serait-il utilisé ?", "For what use and for how long would the recording be used?"],
+    rec_fee: ["Proposez-vous un supplément pour cet enregistrement ?", "Do you offer an extra fee for this recording?"],
+    media: ["Votre équipe va-t-elle filmer ou photographier l'artiste pour la promotion de l'événement ?", "Will your team film or photograph the artist to promote the event?"],
+    dress_mode: ["Y a-t-il un thème ou un dress code imposé ?", "Is there a theme or a mandatory dress code?"],
+    dress_desc: ["Pouvez-vous décrire le thème ou le dress code ?", "Could you describe the theme or dress code?"],
+    sp_allowed: ["Des marques ou des sponsors sont-ils associés à l'événement ?", "Are any brands or sponsors linked to the event?"],
+    sp_details: ["Quelles marques ou quels sponsors exactement ?", "Which brands or sponsors exactly?"],
+    billing_position: ["Où l'artiste apparaîtra-t-il sur l'affiche (tête d'affiche, position dans le line-up) ?", "Where will the artist appear on the poster (headliner, position in the line-up)?"],
+    ex_km: ["Demandez-vous une exclusivité ? Si oui, sur quelle distance (km) ?", "Do you require an exclusivity? If yes, within what distance (km)?"],
+    ex_days: ["Sur combien de jours avant et après l'événement porte l'exclusivité ?", "How many days before and after the event does the exclusivity cover?"],
+    extra: ["Y a-t-il une condition particulière ou un ajout à la fiche technique à inclure dans le contrat ?", "Is there any special condition or addition to the technical rider you need in the contract?"],
+  };
+  const askLang = () => (form.lang?.value === "en" ? 1 : 0);
+  Object.keys(ASK).forEach((k) => {
+    const el = form.querySelector(`[name="${k}"]`); if (!el) return;
+    const field = el.closest(".field") || el.closest(".dl-means-f"); const span = field?.querySelector(":scope > span"); if (!span) return;
+    const bt = document.createElement("button"); bt.type = "button"; bt.className = "dl-ask"; bt.textContent = "+"; bt.title = "Add this question to your reply to the promoter";
+    bt.onclick = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const ta = $("#msgForm textarea[name=body]"); if (!ta) return toast("Open the conversation to write to the promoter first.", "err");
+      const q = ASK[k][askLang()];
+      if (ta.value.includes(q)) return toast("Already in your reply.");
+      ta.value = (ta.value.trim() ? ta.value.replace(/\s+$/, "") + "\n" : "") + "- " + q;
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+      toast("Question added to your reply.");
+    };
+    span.appendChild(bt);
+  });
   const paint = () => {
     $$("input:not([type=checkbox]):not(.dl-fixed),select,textarea", form).forEach((x) => x.classList.toggle("filled", String(x.value).trim() !== ""));
     $$(".dl-chk", form).forEach((l) => l.classList.toggle("filled", $("input", l).checked));

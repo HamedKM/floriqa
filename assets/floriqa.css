@@ -527,3 +527,8 @@ body.app:not(.light) .dl-form input[type=date] { background: rgba(0,0,0,.35); co
 .dl-sum .dl-tot td { border-top: 1px solid rgba(127,127,127,.35); font-weight: 700; padding-top: .35rem; }
 .dl-sum .dl-sched { grid-column: 1 / -1; line-height: 1.6; }
 @media (max-width: 760px) { .dl-sum { grid-template-columns: 1fr; } }
+
+/* (+) : ajoute une question pour le promoteur */
+.dl-ask { display: inline-flex; align-items: center; justify-content: center; width: 1.25rem; height: 1.25rem; margin-left: .4rem; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: none; color: inherit; font: inherit; font-size: .85rem; font-weight: 700; line-height: 1; cursor: pointer; opacity: .65; vertical-align: middle; }
+.dl-ask:hover { opacity: 1; }
+.dl-off .dl-ask { display: none; }
