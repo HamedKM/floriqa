@@ -72,7 +72,8 @@ async function loadBookings() {
   const c = (s) => data.filter((b) => b.status === s).length;
   $("#nNew").textContent = c("new") || "";
   $("#bkStats").innerHTML = [["new", "New"], ["negotiating", "In negotiation"], ["confirmed", "Confirmed"], ["completed", "Completed"], ["unsuccessful", "Unsuccessful"]]
-    .map(([k, l]) => `<div class="stat"><b>${c(k)}</b><span class="muted">${l}</span></div>`).join("");
+    .map(([k, l]) => `<button type="button" class="stat bk-stat st-${k} ${$("#bkFilter").value === k ? "on" : ""}" data-f="${k}" title="Show only: ${l}"><b>${c(k)}</b><span>${l}</span></button>`).join("");
+  $$("#bkStats .bk-stat").forEach((x) => x.onclick = () => { const f = $("#bkFilter"); f.value = f.value === x.dataset.f ? "all" : x.dataset.f; f.dispatchEvent(new Event("change")); });
   renderBookings();
 }
 function renderBookings() {
@@ -82,11 +83,14 @@ function renderBookings() {
     (!q || [b.artist_name, b.event, b.organization, b.promoter, b.city, b.country].join(" ").toLowerCase().includes(q)));
   $("#bkList").innerHTML = list.length ? list.map((b) => `
     <div class="list-item ${b.id === bkSel ? "sel" : ""}" data-id="${b.id}">
-      <div><b>${esc(b.artist_name)}</b> · ${esc(b.event)}<div class="muted">${esc(b.city)} · ${esc(b.dates)} · ${b.floriqa_messages?.[0]?.count || 0} msg</div></div>
-      <span class="badge ${SCLASS[b.status]}">${STATUS[b.status]}</span></div>`).join("") : `<p class="muted">No requests.</p>`;
+      <div class="bk-li st-${b.status}">
+        <div class="bk-li-top"><b>${esc(b.artist_name)}</b><span class="badge ${SCLASS[b.status]}">${STATUS[b.status]}</span></div>
+        <div class="bk-li-ev">${esc(b.event)}</div>
+        <div class="muted bk-li-sub"><span>${esc([b.city, b.dates].filter(Boolean).join(" · "))}</span><span title="Messages">✉ ${b.floriqa_messages?.[0]?.count || 0}</span></div>
+      </div></div>`).join("") : `<p class="muted bk-empty">No requests.</p>`;
   $$("#bkList .list-item").forEach((el) => el.addEventListener("click", () => showBooking(el.dataset.id)));
 }
-$("#bkFilter").addEventListener("change", renderBookings);
+$("#bkFilter").addEventListener("change", () => { $$("#bkStats .bk-stat").forEach((x) => x.classList.toggle("on", x.dataset.f === $("#bkFilter").value)); renderBookings(); });
 $("#bkSearch").addEventListener("input", renderBookings);
 $("#bkCal").addEventListener("click", () => { bkSel = null; renderBookings(); renderCalendar($("#bkDetail"), bookings); });
 $("#bkCom").addEventListener("click", () => { bkSel = null; renderBookings(); renderCommissions($("#bkDetail"), bookings); });
