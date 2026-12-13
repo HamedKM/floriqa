@@ -294,15 +294,15 @@ window.Floriqa.searchSelects = (root, selector = ".toolbar select") => (root || 
 // ---------- performances d'une demande (un set par entrée de perf_time) ----------
 window.Floriqa.parsePerformances = (b) => {
   const split = (v) => String(v || "").split(/;\s*/).filter(Boolean);
-  const times = split(b.perf_time), durs = split(b.duration), b2bs = split(b.b2b);
+  const times = split(b.perf_time), durs = split(b.duration), b2bs = split(b.b2b), types = split(b.perf_type);
   const clean = (x) => (x === "—" || x === "-" ? "" : x);
-  if (times.length <= 1) return [{ date: b.dates || "", time: b.perf_time || "", duration: b.duration || "", b2b: clean(b.b2b || "") }];
+  if (times.length <= 1) return [{ date: b.dates || "", time: b.perf_time || "", duration: b.duration || "", b2b: clean(b.b2b || ""), type: clean(b.perf_type || "") }];
   const cut = (t) => { const i = t.indexOf(": "); return i > 0 ? [t.slice(0, i), t.slice(i + 2).trim()] : ["", t.trim()]; };
   // même nombre d'entrées que de sets : dans l'ordre ; sinon (anciennes demandes) par jour, chaque entrée servant une seule fois
   const byPos = (list) => list.length === times.length ? list.map((x) => cut(x)[1]) : null;
   const byDay = (list) => { const used = new Set(); return times.map((t) => { const day = cut(t)[0], j = list.findIndex((x, k) => !used.has(k) && cut(x)[0] === day); if (j < 0) return ""; used.add(j); return cut(list[j])[1]; }); };
-  const D = byPos(durs) || byDay(durs), B = byPos(b2bs) || byDay(b2bs);
-  return times.map((t, i) => { const [day, time] = cut(t); return { date: day, time, duration: D[i] || "", b2b: clean(B[i] || "") }; });
+  const D = byPos(durs) || byDay(durs), B = byPos(b2bs) || byDay(b2bs), P = byPos(types) || byDay(types);
+  return times.map((t, i) => { const [day, time] = cut(t); return { date: day, time, duration: D[i] || "", b2b: clean(B[i] || ""), type: clean(P[i] || "") }; });
 };
 // détails d'une demande : une carte par performance
 window.Floriqa.perfsHtml = (b) => {
@@ -312,5 +312,5 @@ window.Floriqa.perfsHtml = (b) => {
   return `<div class="pf-list">${list.map((p, i) => `<div class="pf">
     ${list.length > 1 ? `<div class="pf-h">Performance ${i + 1}</div>` : ""}
     <div><b>${esc(p.date || "—")}</b>${p.time ? ` · ${esc(p.time)}` : ""}</div>
-    <div class="muted">${p.duration ? `${esc(dur(p.duration))} · ` : ""}${p.b2b ? `B2B with ${esc(p.b2b)}` : "No B2B"}</div></div>`).join("")}</div>`;
+    <div class="muted">${p.type ? `${esc(p.type)} · ` : ""}${p.duration ? `${esc(dur(p.duration))} · ` : ""}${p.b2b ? `B2B with ${esc(p.b2b)}` : "No B2B"}</div></div>`).join("")}</div>`;
 };

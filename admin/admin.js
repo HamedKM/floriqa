@@ -237,6 +237,7 @@ async function showBooking(id) {
 }
 
 // =============== ARTISTS ===============
+const PERF_TYPES = ["DJ Set", "Live Act", "Hybrid (DJ + Live)"];
 let artists = [], arSel = null;
 async function loadArtists() {
   const { data, error } = await sb.from("floriqa_artists")
@@ -306,6 +307,9 @@ function artistForm(a) {
         <label class="field"><span>Order on the artists page</span><input type="number" name="sort" value="${a.sort}"></label>
         <label class="field"><span>Visible on the site</span><select name="published"><option value="1" ${a.published ? "selected" : ""}>Yes</option><option value="0" ${a.published ? "" : "selected"}>No (hidden)</option></select></label>
       </div>
+      <div class="field"><span>Types of performance the artist offers</span>
+        <div class="pt-chk">${PERF_TYPES.map((t) => `<label class="pt-opt"><input type="checkbox" name="perf_types" value="${esc(t)}" ${(a.perf_types?.length ? a.perf_types : ["DJ Set"]).includes(t) ? "checked" : ""}> ${esc(t)}</label>`).join("")}</div>
+        <small class="muted">With several types, the promoter chooses one for each performance in the booking form.</small></div>
       ${isNew ? "" : `<p class="muted" style="margin:.2rem 0 .8rem">Biography, links, page photo, tracks, videos and gallery are edited in the <a href="#" id="arToPage"><b>Pages</b></a> tab. Private files and the promoters' link are in the <a href="#" id="arToPk"><b>Presskit</b></a> tab.</p>`}
       <div class="toolbar"><button class="btn primary" type="submit">${isNew ? "Create artist" : "Save"}</button>
         <span class="grow"></span>${isNew || !me.is_super ? "" : `<button class="btn danger" type="button" id="arDel">Delete artist</button>`}</div>
@@ -351,7 +355,8 @@ function artistForm(a) {
     e.preventDefault();
     const fd = new FormData(form);
     const g = (k) => (fd.get(k) || "").toString().trim() || null;
-    const row = { name: g("name"), slug: slugify(g("slug") || ""), sort: +fd.get("sort") || 0, published: fd.get("published") === "1", residence_code: fd.get("residence_code") || "TN" };
+    const row = { name: g("name"), slug: slugify(g("slug") || ""), sort: +fd.get("sort") || 0, published: fd.get("published") === "1", residence_code: fd.get("residence_code") || "TN", perf_types: PERF_TYPES.filter((t) => fd.getAll("perf_types").includes(t)) };
+    if (!row.perf_types.length) return toast("Choose at least one type of performance.", "err");
     const q = isNew ? sb.from("floriqa_artists").insert(row).select().single() : sb.from("floriqa_artists").update(row).eq("id", a.id).select().single();
     const { data, error } = await q;
     if (error) return toast(error.code === "23505" ? "This page address already exists." : "Error: " + error.message, "err");

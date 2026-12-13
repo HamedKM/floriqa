@@ -615,3 +615,5 @@ body.app.light .rp-card { background: #fff; border-color: rgba(26,31,41,.13); bo
 .dl-perf-off .dl-perf-x, .dl-b2b-off .dl-b2b-x { color: inherit; border-color: rgba(127,127,127,.4); background: rgba(127,127,127,.1); }
 .dl-b2b-off [data-p="b2b"] { text-decoration: line-through; opacity: .55; }
 @media (max-width: 760px) { #dlPerfs .dl-perf-fixed { grid-template-columns: 1fr 1fr; } }
+#dlPerfs .dl-ptype { grid-column: span 2; }
+.dl-ptype > span small { margin-left: .3rem; }

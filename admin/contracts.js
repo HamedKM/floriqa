@@ -199,7 +199,10 @@ async function dealData(b) {
   const base = await prefill(b, a, bill || {});
   const saved = b.deal?.contract || {};
   const d = { ...base, ...saved };
-  ["event", "capacity", "venue", "lineup", "city", "country", "event_dates", "lang", "international", "performances", "perf_type", "arrival_minutes"].forEach((k) => { if (base[k] != null) d[k] = base[k]; });
+  ["event", "capacity", "venue", "lineup", "city", "country", "event_dates", "lang", "international", "performances", "perf_type"].forEach((k) => { if (base[k] != null) d[k] = base[k]; });
+  // type de chaque set : choisi dans la configuration du contrat (sinon celui demandé par le promoteur)
+  if (Array.isArray(saved.perf_choice)) d.performances = d.performances.map((p, i) => saved.perf_choice[i] ? { ...p, type: saved.perf_choice[i] } : p);
+  if (d.arrival_minutes == null || d.arrival_minutes === "") d.arrival_minutes = 60;
   if (d.meals == null) d.meals = 1;
   if (!saved.travel) d.travel = d.international ? { by: "promoter", mode: "tickets", means: ["plane"], travelers: 1, class: "économique", baggage: "" }
     : d.transport?.by === "promoter" ? { by: "promoter", mode: "tickets", means: ["car"], travelers: 1 } : { by: "artist" };
@@ -220,11 +223,15 @@ async function mountDeal(box, b, reload) {
   const chk = (k, l, on) => `<label class="field dl-chk"><input type="checkbox" name="${k}" ${on ? "checked" : ""}> <span>${l}</span></label>`;
   const by = (k, l, o) => sel(k + "_by", `${l} paid by`, [["artist", "The artist"], ["promoter", "The promoter"]], o?.by === "promoter" ? "promoter" : "artist");
   const pOff = deal.contract?.perf_off || [], bOff = deal.contract?.b2b_off || [];
-  const perfRow = (p = {}, i = 0) => `<div class="ct-perf dl-perf dl-perf-fixed ${pOff.includes(i) ? "dl-perf-off" : ""} ${bOff.includes(i) ? "dl-b2b-off" : ""}" data-i="${i}">
+  const TYPES = a?.perf_types?.length ? a.perf_types : ["DJ Set"], asked = base.performances || [];
+  // plusieurs types possibles pour l'artiste : un choix par set (le promoteur a fait le sien dans le formulaire de booking)
+  const typeSel = (p, i) => TYPES.length < 2 ? "" : `<label class="field dl-ptype"><span>Type of performance${asked[i]?.type ? ` <small class="muted">· promoter asked: ${v(asked[i].type)}</small>` : ""}</span>
+      <select data-p="type">${TYPES.map((t) => `<option ${(p.type || asked[i]?.type || TYPES[0]) === t ? "selected" : ""}>${v(t)}</option>`).join("")}</select></label>`;
+  const perfRow = (p = {}, i = 0) => `<div class="ct-perf dl-perf dl-perf-fixed ${TYPES.length > 1 ? "dl-perf-typed" : ""} ${pOff.includes(i) ? "dl-perf-off" : ""} ${bOff.includes(i) ? "dl-b2b-off" : ""}" data-i="${i}">
       <label class="field"><span>Date 🔒</span><input type="text" data-p="date" value="${v(p.date)}" readonly class="dl-fixed" tabindex="-1"></label>
       <label class="field"><span>Set time 🔒</span><input type="text" data-p="time" value="${v(p.time)}" readonly class="dl-fixed" tabindex="-1"></label>
       <label class="field"><span>Duration 🔒</span><input type="text" data-p="duration" value="${v(p.duration)}" readonly class="dl-fixed" tabindex="-1"></label>
-      <label class="field"><span>B2B with 🔒</span><input type="text" data-p="b2b" value="${v(p.b2b)}" readonly class="dl-fixed" tabindex="-1"></label></div>`;
+      <label class="field"><span>B2B with 🔒</span><input type="text" data-p="b2b" value="${v(p.b2b)}" readonly class="dl-fixed" tabindex="-1"></label>${typeSel(p, i)}</div>`;
   const tr = d.travel || {};
   // choix pas encore décidés : la liste affiche « — Choose — » (le contrat garde la valeur par défaut DEF)
   const sv = deal.contract || {};
@@ -252,7 +259,7 @@ async function mountDeal(box, b, reload) {
 
       <h4>Performance(s)</h4>
       <div id="dlPerfs">${(d.performances?.length ? d.performances : [{}]).map(perfRow).join("")}</div>
-      <div class="row2">${fix("perf_type", "Type of performance", d.perf_type)}${fix("arrival_minutes", "Artist present before the set (minutes)", d.arrival_minutes)}</div>
+      <div class="row2">${inp("arrival_minutes", "Artist present before the set (minutes)", d.arrival_minutes ?? 60, "number", 'min="0" step="5"')}<span></span></div>
       ${inp("soundcheck", "Soundcheck", deal.soundcheck)}
 
       <h4>Fee &amp; payment</h4>
@@ -494,7 +501,7 @@ async function mountDeal(box, b, reload) {
   const read = () => {
     const fd = new FormData(form), g = (k) => String(fd.get(k) ?? "").trim() || (DEF[k] ?? ""), n = (k) => g(k) === "" ? null : Number(g(k));
     const o = { ...d };
-    ["event", "capacity", "venue", "event_dates", "lineup", "city", "country", "perf_type", "fee_currency", "offer_extra", "meal_value", "hospitality", "billing_line", "extra", "lang"].forEach((k) => o[k] = g(k));
+    ["event", "capacity", "venue", "event_dates", "lineup", "city", "country", "fee_currency", "offer_extra", "meal_value", "hospitality", "billing_line", "extra", "lang"].forEach((k) => o[k] = g(k));
     ["arrival_minutes", "deposit_pct", "balance_days", "guests", "passes", "drink_tickets", "meals", "cancel_days", "visa_days"].forEach((k) => o[k] = n(k));
     o.meal_mode = g("meal_mode") === "no" ? "artist" : ["provided", "budget", "artist"].includes(g("meal_mode")) ? g("meal_mode") : "";
     o.decided = Object.keys(DEF).filter((k) => String(fd.get(k) ?? "").trim());
@@ -529,10 +536,12 @@ async function mountDeal(box, b, reload) {
     o.transport = { by: o.travel.by };
     // performances refusées (×) : retirées du contrat ; B2B refusé : le set reste, en solo
     const rows = $$(".ct-perf", form);
+    o.perf_type = TYPES.length < 2 ? TYPES[0] : "";
+    o.perf_choice = rows.map((r) => r.querySelector('[data-p="type"]')?.value || "");
     o.perf_off = rows.filter((r) => r.classList.contains("dl-perf-off")).map((r) => +r.dataset.i);
     o.b2b_off = rows.filter((r) => r.classList.contains("dl-b2b-off")).map((r) => +r.dataset.i);
     o.performances = rows.filter((r) => !r.classList.contains("dl-perf-off"))
-      .map((r) => { const x = Object.fromEntries($$("[data-p]", r).map((i) => [i.dataset.p, i.value.trim()])); if (r.classList.contains("dl-b2b-off")) x.b2b = ""; return x; })
+      .map((r) => { const x = Object.fromEntries($$("[data-p]", r).map((i) => [i.dataset.p, i.value.trim()])); if (r.classList.contains("dl-b2b-off")) x.b2b = ""; if (TYPES.length < 2) x.type = TYPES[0]; return x; })
       .filter((p) => p.date || p.time);
     const negotiated = {
       recording: { mode: g("rec_mode"), terms: g("rec_terms"), fee: g("rec_fee") },
@@ -622,7 +631,8 @@ async function prefill(b, a, bill) {
   const conv = offer.cur === cur ? offer.amount : await feeInArtistCur(b.fee, cur);
   return {
     event: b.event, capacity: b.capacity || "", venue: b.venue, event_dates: b.dates, lineup: b.lineup || "", city: b.city, country: b.country,
-    performances: parsePerformances(b), perf_type: "DJ Set", arrival_minutes: 60,
+    performances: parsePerformances(b).map((p) => ({ ...p, type: (a?.perf_types?.length || 0) > 1 ? (a.perf_types.includes(p.type) ? p.type : a.perf_types[0]) : (a?.perf_types?.[0] || "DJ Set") })),
+    perf_type: (a?.perf_types?.length || 0) > 1 ? "" : a?.perf_types?.[0] || "DJ Set", arrival_minutes: 60,
     fee_amount: conv == null ? "" : String(conv), fee_currency: cur,
     offer_amount: offer.amount, offer_currency: offer.cur,
     show_eur: false, eur_rate: rate ? String(Math.round(rate * 10000) / 10000) : "", rate_date: new Date().toLocaleDateString("fr-FR"),

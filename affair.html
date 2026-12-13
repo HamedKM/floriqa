@@ -49,7 +49,7 @@
     .form .seg input { display: none; }
     .form .seg label:has(input:checked) { background: #fff; color: var(--navy); }
   </style>
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797163251" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797163675" />
 </head>
 <body>
   <main class="page">
@@ -101,7 +101,7 @@
       <h3>PERFORMANCE</h3>
       <div id="perfList"></div>
       <button type="button" class="link-btn" id="addPerf">+ Add another performance in the same event</button>
-      <input type="hidden" name="dates" /><input type="hidden" name="perf_time" /><input type="hidden" name="duration" /><input type="hidden" name="b2b" />
+      <input type="hidden" name="dates" /><input type="hidden" name="perf_time" /><input type="hidden" name="duration" /><input type="hidden" name="b2b" /><input type="hidden" name="perf_type" />
 
       <h3>OFFER DETAILS</h3>
       <div class="fee-wrap"><input type="text" name="fee" inputmode="decimal" placeholder="Net fee offer" required maxlength="20" /><span class="fee-cur" id="feeCur">€</span></div>
@@ -132,8 +132,8 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797163251"></script>
-  <script src="assets/common.js?v=1797163251"></script>
+  <script src="assets/config.js?v=1797163675"></script>
+  <script src="assets/common.js?v=1797163675"></script>
   <script>
     const { sb, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Affair" });
@@ -154,8 +154,8 @@
     const wanted = new URLSearchParams(location.search).get("artist");
 
     (async () => {
-      const { data } = await sb.from("floriqa_artists").select("id,name,residence_code").eq("published", true).order("sort").order("name");
-      (data || []).forEach(a => { const o = new Option(a.name, a.name); o.dataset.id = a.id; o.dataset.res = a.residence_code || "TN"; select.add(o); });
+      const { data } = await sb.from("floriqa_artists").select("id,name,residence_code,perf_types").eq("published", true).order("sort").order("name");
+      (data || []).forEach(a => { const o = new Option(a.name, a.name); o.dataset.id = a.id; o.dataset.res = a.residence_code || "TN"; o.dataset.types = JSON.stringify(a.perf_types || []); select.add(o); });
       if (wanted) {
         // lien d'un artiste : le formulaire est réservé à cet artiste, on ne peut pas en choisir un autre
         let opt = [...select.options].find(o => o.value.toLowerCase() === wanted.toLowerCase());
@@ -163,7 +163,7 @@
           const { data: hit } = await sb.rpc("floriqa_artist_by_name", { p_name: wanted });
           const a = hit?.[0];
           opt = new Option(a?.name || wanted, a?.name || wanted);
-          if (a) { opt.dataset.id = a.id; opt.dataset.res = a.residence_code || ""; }
+          if (a) { opt.dataset.id = a.id; opt.dataset.res = a.residence_code || ""; opt.dataset.types = JSON.stringify(a.perf_types || []); }
         }
         select.innerHTML = ""; select.add(opt); opt.selected = true;
         select.classList.add("locked"); select.tabIndex = -1;
@@ -254,7 +254,8 @@
           <span class="switch"><input type="checkbox" class="b2bt"><span class="slider"></span></span>
           <span class="title">B2B</span>
         </label>
-        <div class="toggle-content hidden"><input type="text" class="b2bn" placeholder="B2B (artist name)" maxlength="200"></div>`;
+        <div class="toggle-content hidden"><input type="text" class="b2bn" placeholder="B2B (artist name)" maxlength="200"></div>
+        <div class="ptype-f hidden"><select class="ptype" aria-label="Type of performance"></select></div>`;
       // date
       const df = blk.el.querySelector(".date-field"), inp = df.querySelector("input"), txt = df.querySelector(".dtext");
       blk.date = () => inp.value;
@@ -270,6 +271,13 @@
       const tg = blk.el.querySelector(".toggle-line"), box = tg.querySelector(".b2bt"), content = blk.el.querySelector(".toggle-content");
       box.addEventListener("change", () => { tg.classList.toggle("off", !box.checked); content.classList.toggle("hidden", !box.checked); });
       blk.b2b = () => box.checked ? content.querySelector("input").value.trim() : "";
+      // type de performance : seulement si l'artiste en propose plusieurs
+      const pt = blk.el.querySelector(".ptype");
+      blk.type = () => { const T = artistTypes(); return T.length > 1 ? pt.value : T[0] || ""; };
+      blk.paintType = () => { const T = artistTypes(), cur = pt.value;
+        pt.innerHTML = `<option value="">Type of performance</option>` + T.map((t) => `<option ${t === cur ? "selected" : ""}>${t}</option>`).join("");
+        blk.el.querySelector(".ptype-f").classList.toggle("hidden", T.length < 2); };
+      blk.paintType();
       // horaires : début 1:00 AM, fin = début + 3 h tant qu'on ne l'a pas réglée soi-même
       const paintTime = (f) => { const t = blk.times[f.dataset.time]; f.innerHTML = `${CLOCK}<span class="${t ? "" : "empty"}">${t ? timeLabel(t) : f.dataset.ph}</span>`; };
       const fields = [...blk.el.querySelectorAll(".time-field")];
@@ -340,7 +348,9 @@
 
     // ----- devise de l'offre : TND seulement si l'événement est en Tunisie ET l'artiste réside en Tunisie ; sinon toujours € -----
     let CUR = "€";
+    function artistTypes() { try { return JSON.parse(select.selectedOptions[0]?.dataset.types || "[]"); } catch { return []; } }
     const updCur = () => {
+      perfs.forEach((p) => p.paintType && p.paintType());
       const res = select.selectedOptions[0]?.dataset.res || "";
       CUR = Floriqa.dealCurrency(form.country.dataset.code, res);
       document.getElementById("feeCur").textContent = CUR;
@@ -362,8 +372,9 @@
         const d = p.date(), st = p.times.start, en = p.times.end;
         if (!d) { p.el.scrollIntoView({ block: "center" }); toast("Please choose the artist's performance date.", "err"); return; }
         if (!st || !en) { p.el.scrollIntoView({ block: "center" }); toast("Please choose when the set starts and ends.", "err"); return; }
+        if (!p.type()) { p.el.scrollIntoView({ block: "center" }); p.el.querySelector(".ptype").focus(); toast("Please choose the type of performance.", "err"); return; }
         let dur = toMin(en) - toMin(st); if (dur <= 0) dur += 1440;
-        rows.push({ d, day: fmtDay(d), time: `${timeLabel(st)} – ${timeLabel(en)}`, dur: fmtDur(dur), b2b: p.b2b() });
+        rows.push({ d, day: fmtDay(d), time: `${timeLabel(st)} – ${timeLabel(en)}`, dur: fmtDur(dur), b2b: p.b2b(), type: p.type() });
       }
       rows.sort((a, b) => a.d.localeCompare(b.d));
       const multi = rows.length > 1;
@@ -372,6 +383,7 @@
       form.perf_time.value = rows.map(r => multi ? `${r.day}: ${r.time}` : r.time).join("; ");
       form.duration.value = rows.map(r => multi ? `${r.day}: ${r.dur}` : r.dur).join("; ");
       // une entrée par performance, dans l'ordre (« — » = pas de B2B), pour ne pas confondre deux sets le même jour
+      form.perf_type.value = rows.map(r => multi ? `${r.day}: ${r.type || "—"}` : r.type).join("; ");
       form.b2b.value = !rows.some(r => r.b2b) ? "" : rows.map(r => multi ? `${r.day}: ${r.b2b || "—"}` : r.b2b).join("; ");
       setKind();
       const fd = new FormData(form);
@@ -392,7 +404,7 @@
           ? { kind: "person", full_name: v("full_name"), address: v("p_address"), id_type: v("id_type"), id_number: v("id_number") }
           : { kind: "company", company: v("organization"), address: v("org_address"), tax_id: v("org_tax_id"), rep_name: v("promoter"), rep_role: v("rep_role") },
         event: v("event"), capacity: v("capacity"), venue: v("venue"), dates: v("dates"), lineup: v("lineup"), country: v("country"), country_code: form.country.dataset.code || null, event_days: eventDays, city: v("city"),
-        social_link: v("social_link"), b2b: v("b2b"), duration: v("duration"), perf_time: v("perf_time"), fee: v("fee") ? `${v("fee").replace(/\s+/g, " ")} ${CUR}` : null, fee_currency: CUR,
+        social_link: v("social_link"), b2b: v("b2b"), perf_type: v("perf_type"), duration: v("duration"), perf_time: v("perf_time"), fee: v("fee") ? `${v("fee").replace(/\s+/g, " ")} ${CUR}` : null, fee_currency: CUR,
         transport: t("transport"), transport_details: null,
         accommodation: t("accommodation"), accommodation_details: null,
         hospitality: t("hospitality"), hospitality_details: null,

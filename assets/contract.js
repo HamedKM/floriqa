@@ -141,10 +141,13 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
 
     // ===== Événement =====
     h(T("ÉVÉNEMENT", "EVENT"));
+    // type de performance : un seul pour tous les sets → dans le tableau ; sinon indiqué pour chaque set
+    const ptype = (t) => t === "Hybrid (DJ + Live)" ? T("Hybride (DJ + Live)", "Hybrid (DJ + Live)") : t;
+    const allT = [...new Set(perfs.map((x) => x.type || d.perf_type || "DJ Set"))], oneType = allT.length <= 1 ? (allT[0] || d.perf_type || "DJ Set") : "";
     const kv = [
       [T("Événement", "Event"), d.event], [T("Capacité", "Capacity"), d.capacity], [T("Établissement", "Venue"), d.venue],
       [T("Date(s) de l'événement", "Event date(s)"), d.event_dates], [T("Line-up", "Line-up"), d.lineup],
-      [T("Ville", "City"), d.city], [T("Pays", "Country"), d.country], [T("Type de performance", "Type of performance"), d.perf_type || "DJ Set"],
+      [T("Ville", "City"), d.city], [T("Pays", "Country"), d.country], ...(oneType ? [[T("Type de performance", "Type of performance"), ptype(oneType)]] : []),
     ];
     if (perfs.length <= 1) {
       const x = perfs[0] || {};
@@ -156,7 +159,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     B.push({ kv });
     if (perfs.length > 1) {
       par(T("**Performances de l'Artiste :**", "**Artist's performances:**"));
-      ul(perfs.map((x, i) => `Performance ${i + 1} : ${blank(x.date)} — ${blank(x.time)} (${blank(x.duration)})${x.b2b ? ` — B2B ${T("avec", "with")} ${x.b2b}` : ""}`));
+      ul(perfs.map((x, i) => `Performance ${i + 1} : ${blank(x.date)} — ${blank(x.time)} (${blank(x.duration)})${oneType ? "" : ` — ${ptype(x.type || d.perf_type || "DJ Set")}`}${x.b2b ? ` — B2B ${T("avec", "with")} ${x.b2b}` : ""}`));
     }
     par(T(`Offre acceptée : **${money(f.amount, f.cur)} net**${eq(f.amount)}${d.offer_extra ? ` + ${d.offer_extra}` : ""}`, `Accepted offer: **${money(f.amount, f.cur)} net**${eq(f.amount)}${d.offer_extra ? ` + ${d.offer_extra}` : ""}`));
 
