@@ -99,9 +99,9 @@ function renderBookings() {
   const st = GROUPS.find((g) => g[0] === bkGroup)[2];
   const list = bookings.filter((b) => st.includes(b.status));
   $("#bkList").innerHTML = list.length ? list.map((b) => `
-    <div class="list-item ${b.id === bkSel ? "sel" : ""}" data-id="${b.id}">
-      <div><b>${esc(b.event)}</b><div class="muted">${esc(b.city)} · ${esc(b.dates)} · ${b.floriqa_messages?.[0]?.count || 0} msg</div></div>
-      <span class="badge ${SCLASS[b.status]}">${SLABEL[b.status]}</span></div>`).join("") : `<p class="muted">Nothing here.</p>`;
+    <div class="list-item pk-li ${b.id === bkSel ? "sel" : ""}" data-id="${b.id}">
+      <div class="pk-li-top"><b>${esc(b.event)}</b><span class="badge ${SCLASS[b.status]}">${SLABEL[b.status]}</span></div>
+      <div class="muted pk-li-sub"><span>${esc(b.city)} · ${esc(b.dates)}</span><span>${b.floriqa_messages?.[0]?.count || 0} msg</span></div></div>`).join("") : `<p class="muted">Nothing here.</p>`;
   $$("#bkList .list-item").forEach((el) => el.onclick = () => openBooking(el.dataset.id));
 }
 // feuille de route : infos logistiques du jour J (promoteur + manager), visible une fois le booking confirmé
