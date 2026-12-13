@@ -312,7 +312,10 @@ async function mountDeal(box, b, reload) {
     hospitality: () => { const t = String(form.hospitality.value || "").trim();
       return t ? [`Hospitalité demandée pour l'artiste : ${t}.`, `Hospitality requested for the artist: ${t}.`] : null; },
     dressing_mode: ["Y a-t-il une loge pour l'artiste : privée, partagée avec d'autres artistes, ou aucune ?", "Is there a dressing room for the artist: private, shared with other artists, or none?"],
-    dressing_details: ["Que contient la loge (miroir, eau, serviettes, canapé…) ?", "What does the dressing room include (mirror, water, towels, sofa…)?"],
+    dressing_details: () => { const t = String(form.dressing_details.value || "").trim(), m = form.dressing_mode.value;
+      if (!t) return null;
+      const fr = m === "shared" ? "La loge partagée" : "La loge", en = m === "shared" ? "The shared dressing room" : "The dressing room";
+      return [`${fr} de l'artiste doit comprendre : ${t}.`, `${en} for the artist must include: ${t}.`]; },
     travel_mode: ["Pour le transport, réservez-vous et envoyez-vous les billets, ou versez-vous un budget transport ?", "For transport, will you book and send the tickets, or give a travel budget?"],
     travel_budget: ["Quel est le montant du budget transport ?", "What is the amount of the travel budget?"],
     means: ["Quels moyens de transport sont possibles (avion, train, voiture, bus, bateau) ?", "Which means of transport are possible (plane, train, car, bus, boat)?"],
