@@ -89,6 +89,7 @@ function renderBookings() {
 $("#bkFilter").addEventListener("change", renderBookings);
 $("#bkSearch").addEventListener("input", renderBookings);
 $("#bkCal").addEventListener("click", () => { bkSel = null; renderBookings(); renderCalendar($("#bkDetail"), bookings); });
+$("#bkCom").addEventListener("click", () => { bkSel = null; renderBookings(); renderCommissions($("#bkDetail"), bookings); });
 $("#bkRefresh").addEventListener("click", async () => { await loadBookings(); if (bkSel) showBooking(bkSel); });
 
 const KIND = {

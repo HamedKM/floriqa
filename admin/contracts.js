@@ -8,9 +8,9 @@ const CT_STATUS = {
 };
 const BILL_FIELDS = [
   ["legal_name", "Artist's real name (fee invoice and contract)"], ["id_number", "CIN / passport n°"], ["id_date", "Issued on"],
-  ["ministry_no", "Ministry of Culture registration n°"], ["ministry_date", "Registration date"], ["profession", "Profession (e.g. DJ / Producteur)"],
+  ["ministry_no", "Ministry of Culture registration n° (if applicable)"], ["ministry_date", "Registration date"], ["profession", "Profession (e.g. DJ / Producteur)"],
   ["billing_line", "Billing on promo material (e.g. Vulum (Kolok - Steyoyoke))"],
-  ["bank_holder", "Account holder"], ["bank_name", "Bank"], ["bank_branch", "Branch"], ["rib", "RIB"], ["iban", "IBAN"], ["bic", "BIC / SWIFT"],
+  ["bank_holder", "Account holder (several members: the referent member or the project's company)"], ["bank_name", "Bank"], ["bank_branch", "Branch"], ["rib", "RIB"], ["iban", "IBAN"], ["bic", "BIC / SWIFT"],
 ];
 
 // ---------- pays ----------
@@ -480,6 +480,7 @@ async function mountContract(box, b, a) {
         ${c.status === "completed" ? `<button class="btn small" id="ctRemind">Send a deposit reminder</button><button class="btn small" id="ctReopen">Reopen for the promoter</button><button class="btn small primary" id="ctSigned">Signed + deposit received</button>` : ""}
         ${c.status === "signed" ? `<button class="btn small" id="ctUnsign">Undo "confirmed"</button>` : ""}
       </div>
+      <div id="cmBox" style="margin-top:.8rem"></div>
       <div id="rmBox" style="margin-top:.8rem"></div>`}`;
   const reload = () => mountContract(box, b, a);
   if (!c) {
@@ -530,12 +531,87 @@ async function mountContract(box, b, a) {
   };
   if ($("#ctSigned", box)) $("#ctSigned", box).onclick = async () => {
     if (!confirm("Confirm you have the signed contract AND the deposit? The booking becomes Confirmed.")) return;
-    await sb.from("floriqa_contracts").update({ status: "signed", updated_at: new Date().toISOString() }).eq("id", c.id);
+    await sb.from("floriqa_contracts").update({ status: "signed", updated_at: new Date().toISOString(), commission_due: c.commission_due || commissionDue(c, b) }).eq("id", c.id);
     await sb.from("floriqa_bookings").update({ status: "confirmed", hold_until: null }).eq("id", b.id);
     toast("Booking confirmed."); if (typeof loadBookings === "function") { await loadBookings(); showBooking(b.id); } else reload();
   };
   if ($("#ctUnsign", box)) $("#ctUnsign", box).onclick = async () => { await sb.from("floriqa_contracts").update({ status: "completed" }).eq("id", c.id); reload(); };
   if (["completed", "signed"].includes(c.status)) mountRoadmap($("#rmBox", box), c, reload);
+  mountCommission($("#cmBox", box), c, b, reload);
+}
+
+// ---------- commission de l'artiste (facturée par MineBeat à l'artiste) ----------
+// base = cachet net seul ; 15 % : due dès réception de l'avance du promoteur ; 10 % : due après l'événement, seulement s'il a eu lieu
+const cmAddDays = (d, n) => { const x = new Date(String(d).slice(0, 10) + "T12:00:00"); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+const lastDay = (b) => (b?.event_days || []).slice().sort().pop() || null;
+function commissionDue(c, b) {
+  if (+c.commission_pct === 10) { const l = lastDay(b); return l ? cmAddDays(l, 1) : null; }
+  return new Date().toISOString().slice(0, 10);
+}
+function commissionInfo(c, b) {
+  const pct = +c.commission_pct === 10 ? 10 : 15, fee = +c.data?.fee_amount || 0, cur = c.data?.fee_currency || "€";
+  const amount = Math.round(fee * pct) / 100, due = c.commission_due || (c.status === "signed" ? commissionDue(c, b) : null);
+  const today = new Date().toISOString().slice(0, 10);
+  const late = c.commission_status === "pending" && due && today > cmAddDays(due, 10);
+  const open = c.commission_status === "pending" && due && today >= due;
+  return { pct, amount, cur, due, late, open, label: FloriqaContract.money(amount, cur) };
+}
+function mountCommission(box, c, b, reload) {
+  if (!box) return;
+  const k = commissionInfo(c, b), st = c.commission_status || "pending";
+  const when = k.pct === 15 ? "due as soon as the promoter's deposit is received" : "due after the event, only if it took place";
+  let line;
+  if (st === "paid") line = `✓ Paid${c.commission_paid_at ? ` on ${fmtDay(c.commission_paid_at)}` : ""}${c.commission_invoice ? ` · MineBeat invoice n° <b>${esc(c.commission_invoice)}</b>` : ""}`;
+  else if (st === "waived") line = `Not due${c.commission_note ? ` — ${esc(c.commission_note)}` : ""}`;
+  else if (st === "refunded") line = `Refunded to the artist${c.commission_note ? ` — ${esc(c.commission_note)}` : ""}`;
+  else if (c.status !== "signed") line = `<span class="muted">Not due yet (${when}).</span>`;
+  else if (k.late) line = `<b style="color:#c0392b">⚠️ Unpaid more than 10 days after ${fmtDay(k.due)} — freeze the artist's account and pending negotiations.</b>`;
+  else if (k.open) line = `<b>To invoice and collect</b> — due since ${fmtDay(k.due)}`;
+  else line = `Due on ${fmtDay(k.due)}`;
+  box.innerHTML = `<div style="font-size:.88rem;line-height:1.7;padding:.7rem .85rem;border-radius:10px;background:rgba(127,127,127,.08)">
+    <b>Artist commission</b> — ${k.pct} % of the net fee = <b>${esc(k.label)}</b> (${when}; invoiced by Société MineBeat to the artist)<br>${line}
+    <div class="toolbar" style="margin-top:.4rem">
+      ${st === "pending" ? `<button class="btn small" id="cmPaid">Mark as paid</button><button class="btn small" id="cmWaive">Not due</button>` : ""}
+      ${st === "paid" && k.pct === 15 ? `<button class="btn small" id="cmRefund">Refunded (illness / amicable)</button>` : ""}
+      ${st !== "pending" ? `<button class="btn small" id="cmUndo">Undo</button>` : ""}
+    </div></div>`;
+  const up = async (patch) => { const { error } = await sb.from("floriqa_contracts").update(patch).eq("id", c.id); if (error) return toast("Error: " + error.message, "err"); reload(); };
+  if ($("#cmPaid", box)) $("#cmPaid", box).onclick = () => {
+    const inv = prompt("MineBeat invoice number for this commission (optional):", c.commission_invoice || "");
+    if (inv === null) return;
+    up({ commission_status: "paid", commission_paid_at: new Date().toISOString(), commission_invoice: inv.trim() || null, commission_due: k.due });
+  };
+  if ($("#cmWaive", box)) $("#cmWaive", box).onclick = () => {
+    const why = prompt("Why is the commission not due? (e.g. event did not take place, artist's illness, amicable arrangement)");
+    if (why === null) return; up({ commission_status: "waived", commission_note: why.trim() || null });
+  };
+  if ($("#cmRefund", box)) $("#cmRefund", box).onclick = () => {
+    const why = prompt("Reason for the refund (e.g. artist's illness: the artist repaid the agency share returned to the promoter):");
+    if (why === null) return; up({ commission_status: "refunded", commission_note: why.trim() || null });
+  };
+  if ($("#cmUndo", box)) $("#cmUndo", box).onclick = () => up({ commission_status: "pending", commission_paid_at: null, commission_note: null });
+}
+
+// ---------- vue d'ensemble des commissions ----------
+async function renderCommissions(box, list) {
+  box.innerHTML = `<h3>Artist commissions</h3><p class="muted">Loading…</p>`;
+  const { data, error } = await sb.from("floriqa_contracts").select("id,booking_id,number,status,commission_pct,data,commission_status,commission_due,commission_paid_at,commission_invoice,commission_note").eq("status", "signed");
+  if (error) { box.innerHTML = `<h3>Artist commissions</h3><p class="muted">Error: ${esc(error.message)}</p>`; return; }
+  const bk = Object.fromEntries((list || []).map((b) => [b.id, b]));
+  const rows = (data || []).map((c) => ({ c, b: bk[c.booking_id] || {}, k: commissionInfo(c, bk[c.booking_id]) }));
+  const order = (r) => r.c.commission_status !== "pending" ? 3 : r.k.late ? 0 : r.k.open ? 1 : 2;
+  rows.sort((x, y) => order(x) - order(y) || String(x.k.due || "").localeCompare(String(y.k.due || "")));
+  const tot = {}; rows.filter((r) => r.c.commission_status === "pending").forEach((r) => tot[r.k.cur] = (tot[r.k.cur] || 0) + r.k.amount);
+  const stTxt = (r) => r.c.commission_status === "paid" ? `<span class="badge accepted">paid</span>` : r.c.commission_status === "waived" ? `<span class="badge">not due</span>`
+    : r.c.commission_status === "refunded" ? `<span class="badge">refunded</span>` : r.k.late ? `<span class="badge declined">late &gt; 10 days</span>` : r.k.open ? `<span class="badge new">to collect</span>` : `<span class="badge in_progress">upcoming</span>`;
+  box.innerHTML = `<h3 style="margin-bottom:.3rem">Artist commissions</h3>
+    <p class="muted" style="margin-bottom:.6rem">Confirmed bookings only. 15 %: due once the promoter's deposit is received · 10 %: due after the event · computed on the net fee only.
+    ${Object.keys(tot).length ? `Still to collect: <b>${Object.entries(tot).map(([cur, n]) => esc(FloriqaContract.money(n, cur))).join(" + ")}</b>` : ""}</p>
+    ${rows.length ? rows.map((r) => `<div class="list-item" data-cm="${r.c.booking_id}" style="cursor:pointer;display:flex;justify-content:space-between;gap:.6rem;align-items:center">
+      <div><b>${esc(r.b.artist_name || "")}</b> · ${esc(r.b.event || "")} <span class="muted">· contract ${r.k.pct} % · n° ${esc(r.c.number)}</span>
+        <div class="muted">${esc(r.k.label)}${r.k.due ? ` · due ${fmtDay(r.k.due)}` : ""}${r.c.commission_invoice ? ` · invoice ${esc(r.c.commission_invoice)}` : ""}</div></div>${stTxt(r)}</div>`).join("")
+    : `<p class="muted">No confirmed booking yet.</p>`}`;
+  $$("[data-cm]", box).forEach((x) => x.onclick = () => showBooking(x.dataset.cm));
 }
 
 // ---------- feuille de route (logistique, hors contrat) ----------
