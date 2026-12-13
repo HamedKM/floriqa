@@ -731,8 +731,13 @@ async function mountDeal(box, b, reload) {
       if (r.error) return fail("Error: " + r.error.message); c = r.data;
     }
     // 3. PDF signé (signature + tampon) joint au message
+    // tampon signé propre à ce contrat : créé une seule fois, enregistré, puis réutilisé tel quel (il ne change plus jamais)
+    const seal = sealFor(imgs, `${c.number}-v${version}`);
+    if (seal?.seal) try { const bl = await (await fetch(seal.seal)).blob(), sp = `${c.id}/seal-v${version}.png`;
+      const up = await sb.storage.from("floriqa-contracts").upload(sp, bl, { contentType: "image/png", upsert: true });
+      if (!up.error) { const d2 = { ...c.data, seal_path: sp }; await sb.from("floriqa_contracts").update({ data: d2 }).eq("id", c.id); c = { ...c, data: d2 }; } } catch (e) { /* le PDF garde le tampon généré */ }
     let file;
-    try { file = await FloriqaContract.pdf({ ...c, booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: a?.name || b.artist_name, agency_images: sealFor(imgs, `${c.number}-v${version}`) }, { blob: true }); }
+    try { file = await FloriqaContract.pdf({ ...c, booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: a?.name || b.artist_name, agency_images: { seal: seal.seal } }, { blob: true }); }
     catch (err) { return fail("PDF failed: " + (err?.message || err)); }
     const name = file.name.replace(/\.pdf$/, version > 1 ? `-v${version}.pdf` : ".pdf"), path = `${c.id}/sent-v${version}-${Date.now()}.pdf`;
     { const { error } = await sb.storage.from("floriqa-contracts").upload(path, file.blob, { contentType: "application/pdf", upsert: true }); if (error) return fail("Upload failed: " + error.message); }
@@ -1200,7 +1205,15 @@ function sealMerge(sig, st, rnd) {
   return c.toDataURL("image/png");
 }
 async function previewContract(c) {
-  if (!c.agency_images) c = { ...c, agency_images: sealFor(await agencyImages(), c.number && c.number !== "(draft)" ? `${c.number}-v${c.data?.version || 1}` : null) };
+  if (!c.agency_images) {
+    // contrat déjà envoyé : son tampon signé enregistré, toujours le même
+    let saved = "";
+    if (c.data?.seal_path) {
+      const { data } = await sb.storage.from("floriqa-contracts").createSignedUrl(c.data.seal_path, 300);
+      if (data?.signedUrl) { try { const bl = await (await fetch(data.signedUrl)).blob(); saved = await new Promise((r) => { const f = new FileReader(); f.onload = () => r(String(f.result)); f.onerror = () => r(""); f.readAsDataURL(bl); }); } catch {} }
+    }
+    c = { ...c, agency_images: saved ? { seal: saved } : sealFor(await agencyImages(), c.number && c.number !== "(draft)" ? `${c.number}-v${c.data?.version || 1}` : null) };
+  }
   const w = document.createElement("div");
   w.className = "confirm-overlay";
   w.style.alignItems = "flex-start"; w.style.overflow = "auto"; w.style.zIndex = "500";
