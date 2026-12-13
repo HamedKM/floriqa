@@ -68,13 +68,13 @@ function openTab(name) {
 // =============== BOOKINGS ===============
 const GROUPS = [
   ["negotiating", "In negotiation", ["new", "negotiating"]],
-  ["confirmed", "Confirmed", ["confirmed"]],
+  ["confirmed", "Confirmed", ["awaiting_payment", "awaiting_docs", "confirmed"]],
   ["completed", "Completed", ["completed"]],
   ["cancelled", "Cancelled", ["cancelled"]],
   ["unsuccessful", "Unsuccessful", ["unsuccessful"]],
 ];
-const SLABEL = { new: "New", negotiating: "In negotiation", confirmed: "Confirmed", completed: "Completed", cancelled: "Cancelled", unsuccessful: "Unsuccessful" };
-const SCLASS = { new: "new", negotiating: "in_progress", confirmed: "accepted", completed: "archived", cancelled: "declined", unsuccessful: "declined" };
+const SLABEL = { new: "New", negotiating: "In negotiation", awaiting_payment: "Awaiting payment", awaiting_docs: "Awaiting press kit & legal docs", confirmed: "Confirmed", completed: "Completed", cancelled: "Cancelled", unsuccessful: "Unsuccessful" };
+const SCLASS = { new: "new", negotiating: "in_progress", awaiting_payment: "in_progress", awaiting_docs: "in_progress", confirmed: "accepted", completed: "archived", cancelled: "declined", unsuccessful: "declined" };
 let bookings = [], bkGroup = "negotiating", bkSel = null;
 
 async function loadBookings() {
@@ -166,9 +166,9 @@ async function openBooking(id) {
       style: (m) => ({ artist: "border-left:3px solid #f9e6b3;background:rgba(249,230,179,.08)", manager: "border-left:3px solid #d3ecf7", note: "border-left:3px solid #c9b6ff;background:rgba(201,182,255,.08)" })[m.author_kind] || "",
       notePlaceholder: "Note to your Floriqa Agent — the promoter never sees it…",
     })}</div>
-    ${["negotiating", "confirmed"].includes(b.status) ? `<hr class="sep"><div class="pg-note"><b>Links for this promoter</b> — two separate links, personal to this booking: the <b>press kit</b> (for their designers and social media) and the <b>legal documents</b> (for hotel, travel and visa). Both stop working by themselves once the event is over, or if the booking is cancelled.
+    ${["negotiating", "awaiting_payment", "awaiting_docs", "confirmed"].includes(b.status) ? `<hr class="sep"><div class="pg-note"><b>Links for this promoter</b> — two separate links, personal to this booking: the <b>press kit</b> (for their designers and social media) and the <b>legal documents</b> (for hotel, travel and visa). Both stop working by themselves once the event is over, or if the booking is cancelled.
       <div style="margin-top:.5rem;display:flex;gap:.5rem;flex-wrap:wrap"><button class="btn small" type="button" data-pkget="presskit" title="Photos, videos, music, presentation — for designers and social media">Copy the press kit link</button><button class="btn small" type="button" data-pkget="legal" title="Only the legal documents — for hotel, travel and visa">Copy the legal documents link</button></div></div>` : ""}`;
-  if (b.status === "confirmed" || b.status === "completed") showRoadmap(b);
+  if (["awaiting_docs", "confirmed", "completed"].includes(b.status)) showRoadmap(b);
   Floriqa.mountDocs($("#docView"), b.id, { edit: false });
   $$("#ppAsk [data-pp]").forEach((bt) => bt.onclick = async () => {
     const yes = bt.dataset.pp === "1", note = $("#ppNote").value.trim();

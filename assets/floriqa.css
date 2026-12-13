@@ -83,6 +83,12 @@ img { max-width: 100%; display: block; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
 .row2 > .field { display: flex; flex-direction: column; }
 .row2 > .field > span:first-child { margin-bottom: auto; padding-bottom: .3rem; } /* libellé sur 2 lignes : les champs restent alignés */
+/* libellé / champ / petite aide en 3 lignes communes aux deux colonnes : les champs restent sur la même ligne même avec une aide dessous */
+@supports (grid-template-rows: subgrid) {
+  .row2 { align-items: start; }
+  .row2 > .field:not(:has(> :nth-child(4))) { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
+  .row2 > .field:not(:has(> :nth-child(4))) > span:first-child { margin-bottom: 0; align-self: end; }
+}
 .btn-white { display: block; margin: 2rem auto 0; padding: .8rem 1.8rem; font-weight: 700; border: 0; border-radius: 6px; cursor: pointer; color: var(--navy); background: #fff; font-size: 1rem; }
 .btn-white:disabled { opacity: .6; cursor: wait; }
 .toggle-line { display: flex; align-items: center; gap: 15px; margin: .4rem 0 .6rem; cursor: pointer; user-select: none; }
@@ -556,7 +562,7 @@ body.app:not(.light) .dl-form input[type=date] { background: rgba(0,0,0,.35); co
 .bk-stat span { display: block; font-size: .85rem; opacity: .7; margin-top: .15rem; }
 .bk-stat:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(0,0,0,.08); }
 .bk-stat.on { border-color: var(--c); box-shadow: 0 0 0 1px var(--c) inset; }
-.st-new { --c: #e98aa9; } .st-negotiating { --c: #e2b648; } .st-confirmed { --c: #4fb878; } .st-completed { --c: #6b8fd6; } .st-unsuccessful, .st-cancelled { --c: #a9a9a9; }
+.st-new { --c: #e98aa9; } .st-negotiating { --c: #e2b648; } .st-confirmed { --c: #4fb878; } .st-completed { --c: #6b8fd6; } .st-unsuccessful, .st-cancelled { --c: #a9a9a9; } .st-awaiting_payment { --c: #e8914a; } .st-awaiting_docs { --c: #9a7fd6; }
 .bk-bar { display: grid; grid-template-columns: 240px 1fr auto auto auto; gap: .6rem; }
 .bk-bar select, .bk-bar input { width: 100%; max-width: none; min-width: 0; }
 .bk-split { grid-template-columns: 340px 1fr; }

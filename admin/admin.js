@@ -9,8 +9,8 @@ const MAX = 50 * 1024 * 1024;
 const PUB = "floriqa-public";
 const PK = "floriqa-presskit", PKS = Floriqa.pkStore(sb);
 const SITE = location.origin + location.pathname.replace(/admin\/.*$/, "");
-const STATUS = { new: "New", negotiating: "In negotiation", confirmed: "Confirmed", completed: "Completed", cancelled: "Cancelled", unsuccessful: "Unsuccessful" };
-const SCLASS = { new: "new", negotiating: "in_progress", confirmed: "accepted", completed: "archived", cancelled: "declined", unsuccessful: "declined" };
+const STATUS = { new: "New", negotiating: "In negotiation", awaiting_payment: "Awaiting payment", awaiting_docs: "Awaiting press kit & legal docs", confirmed: "Confirmed", completed: "Completed", cancelled: "Cancelled", unsuccessful: "Unsuccessful" };
+const SCLASS = { new: "new", negotiating: "in_progress", awaiting_payment: "in_progress", awaiting_docs: "in_progress", confirmed: "accepted", completed: "archived", cancelled: "declined", unsuccessful: "declined" };
 const PKCAT = { photo: "HD photos", presentation: "Presentations / riders", video: "Videos", audio: "Audio", admin: "Administrative documents", other: "Other" };
 let me = null, user = null, managers = [], links = [];
 const MGMT = "management@floriqa.xyz";
@@ -73,7 +73,7 @@ async function loadBookings() {
   bookings = data;
   const c = (s) => data.filter((b) => b.status === s).length;
   $("#nNew").textContent = c("new") || "";
-  $("#bkStats").innerHTML = [["new", "New"], ["negotiating", "In negotiation"], ["confirmed", "Confirmed"], ["completed", "Completed"], ["unsuccessful", "Unsuccessful"]]
+  $("#bkStats").innerHTML = [["new", "New"], ["negotiating", "In negotiation"], ["awaiting_payment", "Awaiting payment"], ["awaiting_docs", "Awaiting press kit & legal docs"], ["confirmed", "Confirmed"], ["completed", "Completed"], ["unsuccessful", "Unsuccessful"]]
     .map(([k, l]) => `<button type="button" class="stat bk-stat st-${k} ${$("#bkFilter").value === k ? "on" : ""}" data-f="${k}" title="Show only: ${l}"><b>${c(k)}</b><span>${l}</span></button>`).join("");
   $$("#bkStats .bk-stat").forEach((x) => x.onclick = () => { const f = $("#bkFilter"); f.value = f.value === x.dataset.f ? "all" : x.dataset.f; f.dispatchEvent(new Event("change")); });
   renderBookings();

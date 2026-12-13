@@ -68,7 +68,7 @@ function chance(p, o, artistId) {
   const why = [];
   let s = 15;
   if (fit) { s += Math.min(fit, 4) * 8; why.push(`books ${fit} reference artist${fit > 1 ? "s" : ""}`); }
-  if (past.some((b) => ["confirmed", "completed"].includes(b.status))) { s += 25; why.push("already booked with Floriqa"); }
+  if (past.some((b) => ["awaiting_docs", "confirmed", "completed"].includes(b.status))) { s += 25; why.push("already booked with Floriqa"); }
   else if (past.length) { s += 10; why.push("already sent us a request"); }
   if ((p.floriqa_outreach || []).some((x) => x.artist_id !== artistId && ["positive", "booked"].includes(x.status))) { s += 8; why.push("positive with another of our artists"); }
   const rate = artistRate(artistId);
@@ -228,7 +228,7 @@ async function showProspect(id) {
       <dt>Website / RA</dt><dd>${p.website ? link(p.website, p.website.startsWith("http") ? p.website : "https://" + p.website) : "—"}${p.resident_advisor ? " · " + link("Resident Advisor", p.resident_advisor) : ""}</dd>
       <dt>${p.category === "demo" ? "Reference artists released" : p.category === "podcasts" ? "Reference artists featured" : "Reference artists booked"}</dt><dd>${(p.booked_refs || []).map((r) => `<span class="badge ${refs.has(pNorm(r)) ? "accepted" : ""}" style="margin:0 .2rem .2rem 0">${esc(r)}</span>`).join("") || `<span class="muted">— (add them: it raises the chances)</span>`}</dd>
       ${(p.tags || []).length ? `<dt>Tags</dt><dd>${p.tags.map((t) => `<span class="badge" style="margin-right:.2rem">${esc(t)}</span>`).join("")}</dd>` : ""}
-      <dt>With Floriqa</dt><dd>${past.length ? `${past.length} booking request(s) — ${past.filter((b) => ["confirmed", "completed"].includes(b.status)).length} confirmed` : "No booking yet"}</dd>
+      <dt>With Floriqa</dt><dd>${past.length ? `${past.length} booking request(s) — ${past.filter((b) => ["awaiting_docs", "confirmed", "completed"].includes(b.status)).length} confirmed` : "No booking yet"}</dd>
       ${p.notes ? `<dt>Your notes</dt><dd style="white-space:pre-wrap">${esc(p.notes)}</dd>` : ""}
       ${p.list_notes ? `<dt>Research notes</dt><dd style="white-space:pre-wrap;font-size:.85rem;opacity:.85">${esc(p.list_notes)}</dd>` : ""}
     </dl>

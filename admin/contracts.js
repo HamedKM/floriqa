@@ -4,7 +4,7 @@ const CT_STATUS = {
   draft: ["Draft — not shared yet", "new"],
   sent: ["Waiting for the promoter", "in_progress"],
   completed: ["Completed by the promoter", "in_progress"],
-  signed: ["Signed + deposit received — confirmed", "accepted"],
+  signed: ["Signed + deposit received — active", "accepted"],
 };
 const BILL_FIELDS = [
   ["legal_name", "Artist's real name (fee invoice and contract)"], ["id_number", "CIN / passport n°"], ["id_date", "Issued on"],
@@ -118,7 +118,7 @@ async function mountAlerts(box, b) {
   if (b.artist_id && b.event_days?.length) {
     const { data: cal } = await sb.rpc("floriqa_artist_calendar", { p_artist: b.artist_id });
     const clash = (cal || []).filter((x) => x.booking_id !== b.id && b.event_days.some((d) => Math.abs(new Date(d) - new Date(x.day)) <= 86400000));
-    clash.forEach((x) => out.push(["err", `📅 ${x.status === "confirmed" ? "Already CONFIRMED" : "Other request"} on ${fmtDay(x.day)}: ${esc(x.event || "")} (${esc(x.city || "")})${x.hold_until ? ` — on hold until ${fmtDay(x.hold_until)}` : ""}`]));
+    clash.forEach((x) => out.push(["err", `📅 ${["awaiting_docs", "confirmed"].includes(x.status) ? "Already CONFIRMED" : x.status === "awaiting_payment" ? "Signed, awaiting payment" : "Other request"} on ${fmtDay(x.day)}: ${esc(x.event || "")} (${esc(x.city || "")})${x.hold_until ? ` — on hold until ${fmtDay(x.hold_until)}` : ""}`]));
   }
   if (b.hold_until) { const exp = new Date(b.hold_until) < today; out.push([exp ? "err" : "info", `⏳ Date on hold until ${fmtDay(b.hold_until)}${exp ? " — expired" : ""}`]); }
   const dest = b.country_code || codeOf(b.country);
@@ -815,11 +815,11 @@ function mountSentContract(box, b, c, a, reload) {
     toast("Update marked as signed."); reload();
   });
   if ($("#scOn", box)) $("#scOn", box).onclick = async () => {
-    const ok = await Floriqa.confirmBox({ title: "✅ Activate the contract", text: `Confirm you received the contract <b>signed by the promoter</b> AND the <b>proof of payment</b>${+c.data?.deposit_pct >= 100 ? " of the full fee" : " of the deposit"}. The booking becomes Confirmed.`, ok: "Activate the contract" });
+    const ok = await Floriqa.confirmBox({ title: "✅ Activate the contract", text: `Confirm you received the contract <b>signed by the promoter</b> AND the <b>proof of payment</b>${+c.data?.deposit_pct >= 100 ? " of the full fee" : " of the deposit"}. The booking moves to “Awaiting press kit & legal docs”, then becomes Confirmed once both links are sent.`, ok: "Activate the contract" });
     if (!ok) return;
     await sb.from("floriqa_contracts").update({ status: "signed", updated_at: new Date().toISOString(), commission_due: c.commission_due || commissionDue(c, b) }).eq("id", c.id);
-    await sb.from("floriqa_bookings").update({ status: "confirmed", hold_until: null, artist_approval: null }).eq("id", b.id);
-    toast("Contract active, booking confirmed."); reload();
+    await sb.from("floriqa_bookings").update({ status: b.docs_sent?.presskit && b.docs_sent?.legal ? "confirmed" : "awaiting_docs", hold_until: null, artist_approval: null }).eq("id", b.id);
+    toast("Contract active — now send the press-kit and legal documents links."); reload();
   };
   // deux liens indépendants : press kit (graphistes, community manager) et documents juridiques (hôtel, billets, visa)
   $$("#scPk, #scLegal", box).forEach((bt) => bt.onclick = async () => {
@@ -835,7 +835,13 @@ function mountSentContract(box, b, c, a, reload) {
     const ok = await Floriqa.confirmBox({ title: legal ? "⚖️ Send the legal documents link" : "📁 Send the press-kit link", text: `This e-mail will be sent to <b>${esc(b.promoter || "")}</b> (${esc(b.email)}).${data.state === "no_date" ? " <b>No event date found: the link won't open until a date is set.</b>" : ""}`, ok: "Send the link" }, text);
     if (!ok) return;
     const r = await say(text); if (!r) return;
-    toast(r.ok ? (legal ? "Legal documents link sent." : "Press-kit link sent.") : "Saved, but the e-mail failed.", r.ok ? "ok" : "err"); reload();
+    let done = false;
+    if (r.ok) {
+      const sent = { ...(b.docs_sent || {}), [bt.dataset.kind]: new Date().toISOString() };
+      done = sent.presskit && sent.legal && b.status === "awaiting_docs";
+      await sb.from("floriqa_bookings").update({ docs_sent: sent, ...(done ? { status: "confirmed" } : {}) }).eq("id", b.id);
+    }
+    toast(r.ok ? (done ? "Both links sent — the booking is now Confirmed." : legal ? "Legal documents link sent." : "Press-kit link sent.") : "Saved, but the e-mail failed.", r.ok ? "ok" : "err"); reload();
   });
   $("#scReneg", box).onclick = async () => {
     const who = (b.promoter || "").trim();
@@ -984,10 +990,10 @@ async function mountContract(box, b, a) {
     await sb.from("floriqa_contracts").update({ status: "sent", emailed_at: null, promoter_sign: null, deposit_due: null, updated_at: new Date().toISOString() }).eq("id", c.id); reload();
   };
   if ($("#ctSigned", box)) $("#ctSigned", box).onclick = async () => {
-    if (!confirm("Confirm you have the signed contract AND the deposit? The booking becomes Confirmed.")) return;
+    if (!confirm("Confirm you have the signed contract AND the deposit? The booking then waits for the press-kit and legal documents links.")) return;
     await sb.from("floriqa_contracts").update({ status: "signed", updated_at: new Date().toISOString(), commission_due: c.commission_due || commissionDue(c, b) }).eq("id", c.id);
-    await sb.from("floriqa_bookings").update({ status: "confirmed", hold_until: null }).eq("id", b.id);
-    toast("Booking confirmed."); if (typeof loadBookings === "function") { await loadBookings(); showBooking(b.id); } else reload();
+    await sb.from("floriqa_bookings").update({ status: b.docs_sent?.presskit && b.docs_sent?.legal ? "confirmed" : "awaiting_docs", hold_until: null }).eq("id", b.id);
+    toast("Payment received — now send the press-kit and legal documents links."); if (typeof loadBookings === "function") { await loadBookings(); showBooking(b.id); } else reload();
   };
   if ($("#ctUnsign", box)) $("#ctUnsign", box).onclick = async () => { await sb.from("floriqa_contracts").update({ status: "completed" }).eq("id", c.id); reload(); };
   if (["completed", "signed"].includes(c.status)) mountRoadmap($("#rmBox", box), c, reload);
@@ -1280,7 +1286,7 @@ function renderCalendar(box, list) {
       <div><b>${fmtDay(x.d)}</b> · ${esc(x.b.artist_name)} · ${esc(x.b.event)} <span class="muted">(${esc(x.b.city)})</span>
         ${clash(x) ? ` <span class="badge declined">double booking?</span>` : ""}
         ${x.b.hold_until ? ` <span class="badge">hold until ${fmtDay(x.b.hold_until)}</span>` : ""}</div>
-      <span class="badge ${x.b.status === "confirmed" ? "accepted" : x.b.status === "new" ? "new" : "in_progress"}">${esc(x.b.status)}</span></div>`).join("")}`).join("")
+      <span class="badge ${["awaiting_docs", "confirmed"].includes(x.b.status) ? "accepted" : x.b.status === "new" ? "new" : "in_progress"}">${esc(x.b.status)}</span></div>`).join("")}`).join("")
     || `<p class="muted">No upcoming dates yet. (Exact dates are known for requests sent with the new form.)</p>`);
   $$("[data-cal]", box).forEach((x) => x.onclick = () => showBooking(x.dataset.cal));
 }
