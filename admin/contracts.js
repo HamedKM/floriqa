@@ -1100,14 +1100,25 @@ async function inkClean(url, color) {
     let a = Math.max(0, Math.min(1, (dist - lo) / span)); a = a * a * (3 - 2 * a); a = a < 0.08 ? 0 : Math.min(1, a * 1.15); al[i] = a;
     if (a > 0.7) { ir += p[i * 4] * a; ig += p[i * 4 + 1] * a; ib += p[i * 4 + 2] * a; iw += a; }
   }
-  // netteté : masque flou (bords des traits renforcés), puis seuil doux
-  { const t = Float32Array.from(al), amt = color ? 1.4 : 0.8;
+  // signature : bords lissés (pas d'ondulations) -> flou léger de la forme, puis seuil net = trait droit et propre
+  if (color) {
+    const R = Math.max(1, Math.round(Math.max(w, h) / 450));
+    for (let pass = 0; pass < 2; pass++) {
+      const t = Float32Array.from(al);
+      for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) { let sum = 0, m = 0; for (let k = -R; k <= R; k++) { const q = xx + k; if (q >= 0 && q < w) { sum += t[y * w + q]; m++; } } al[y * w + xx] = sum / m; }
+      const t2 = Float32Array.from(al);
+      for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) { let sum = 0, m = 0; for (let k = -R; k <= R; k++) { const q = y + k; if (q >= 0 && q < h) { sum += t2[q * w + xx]; m++; } } al[y * w + xx] = sum / m; }
+    }
+    for (let i = 0; i < n; i++) { let a = (al[i] - 0.3) / 0.22; a = a <= 0 ? 0 : a >= 1 ? 1 : a * a * (3 - 2 * a); al[i] = a; }
+  }
+  // tampon : léger masque de netteté
+  if (!color) { const t = Float32Array.from(al), amt = 0.8;
     for (let y = 1; y < h - 1; y++) for (let xx = 1; xx < w - 1; xx++) {
       const i = y * w + xx, m = (t[i - w - 1] + t[i - w] + t[i - w + 1] + t[i - 1] + t[i] + t[i + 1] + t[i + w - 1] + t[i + w] + t[i + w + 1]) / 9;
       let a = t[i] + amt * (t[i] - m); a = a < 0.12 ? 0 : a > 0.75 ? 1 : (a - 0.12) / 0.63; al[i] = a;
     } }
-  // grain d'encre réaliste (léger, pour garder le trait net)
-  for (let i = 0; i < n; i++) if (al[i] > 0.6) al[i] *= (color ? 0.92 : 0.84) + (color ? 0.08 : 0.16) * Math.random();
+  // grain d'encre réaliste sur le tampon seulement (la signature reste un trait net)
+  if (!color) for (let i = 0; i < n; i++) if (al[i] > 0.6) al[i] *= 0.84 + 0.16 * Math.random();
   let [r, g, b] = color ? [parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16)] : iw ? [ir / iw, ig / iw, ib / iw] : [30, 60, 160];
   if (!color) { // encre du tampon : couleur plus franche
     const mx = Math.max(r, g, b, 1), f = Math.min(1.6, 200 / mx); r = Math.min(255, r * f * 0.85); g = Math.min(255, g * f * 0.85); b = Math.min(255, b * f);
