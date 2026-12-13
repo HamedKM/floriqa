@@ -322,7 +322,9 @@ async function mountDeal(box, b, reload) {
     travel_budget: () => { const v = String(form.travel_budget.value || "").replace(/[^\d.,]/g, "").replace(",", "."); if (!v) return null;
       const m = FloriqaContract.money(+v, form.fee_currency.value);
       return [`Budget transport : ${m}, payé à la signature ; l'artiste réserve lui-même son trajet.`, `Travel budget: ${m}, paid at signature; the artist books the journey.`]; },
-    means: ["Quels moyens de transport sont possibles (avion, train, voiture, bus, bateau) ?", "Which means of transport are possible (plane, train, car, bus, boat)?"],
+    means: () => { const L = { plane: ["avion", "plane"], train: ["train", "train"], car: ["voiture", "car"], bus: ["bus", "bus"], boat: ["bateau", "boat"] };
+      const m = $$("[name=means]:checked", form).map((x) => L[x.value]).filter(Boolean); if (!m.length) return null;
+      return [`Moyens de transport acceptés pour l'artiste : ${m.map((x) => x[0]).join(", ")}.`, `Means of transport accepted for the artist: ${m.map((x) => x[1]).join(", ")}.`]; },
     travelers: ["Pour combien de personnes prenez-vous en charge le voyage ?", "For how many people do you cover the travel?"],
     travel_class: ["Dans quelle classe sont les billets ?", "In which class are the tickets?"],
     baggage: ["Un bagage en soute est-il inclus pour le matériel ?", "Is a checked bag included for the equipment?"],
