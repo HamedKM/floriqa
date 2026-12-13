@@ -225,6 +225,14 @@ async function mountDeal(box, b, reload) {
       <label class="field"><span>Duration 🔒</span><input type="text" data-p="duration" value="${v(p.duration)}" readonly class="dl-fixed" tabindex="-1"></label>
       <label class="field"><span>B2B with 🔒</span><input type="text" data-p="b2b" value="${v(p.b2b)}" readonly class="dl-fixed" tabindex="-1"></label></div>`;
   const tr = d.travel || {};
+  // choix pas encore décidés : la liste affiche « — Choose — » (le contrat garde la valeur par défaut DEF)
+  const sv = deal.contract || {};
+  const DEF = { travel_mode: tr.by === "artist" ? "artist" : tr.mode === "budget" ? "budget" : "tickets",
+    acc_mode: d.accommodation?.by !== "promoter" ? "artist" : d.accommodation?.mode === "budget" ? "budget" : "booking",
+    dressing_mode: d.dressing?.mode || "none", rec_mode: rec.mode || "none", sp_allowed: sp.allowed ? "yes" : "no" };
+  const DECIDED = Array.isArray(sv.decided) ? Object.fromEntries(Object.keys(DEF).map((k) => [k, sv.decided.includes(k)]))
+    : { travel_mode: !!sv.travel, acc_mode: !!sv.accommodation, dressing_mode: !!sv.dressing, rec_mode: !!deal.recording, sp_allowed: !!deal.sponsor };
+  const cv = (k) => DECIDED[k] ? DEF[k] : "";
   const home = a?.residence_code || bill.residence_code || "TN";
   const locked = ct && ["completed", "signed"].includes(ct.status);
   box.innerHTML = `
@@ -263,15 +271,15 @@ async function mountDeal(box, b, reload) {
       ${sel("meal_mode", "Meals", [["", "— Choose —"], ["provided", "Promoter provides the meals"], ["budget", "Meal budget instead (paid with the fee)"]], ["provided", "budget"].includes(d.meal_mode) ? d.meal_mode : "")}
       <div class="row2">${inp("meals", "Number of meals", d.meals, "number", 'min="0"')}<label class="field"><span>Budget per meal (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="meal_value" value="${v(String(d.meal_value ?? "").replace(/[^\d.,]/g, ""))}" inputmode="decimal"></label></div>
       ${inp("hospitality", "Hospitality details (optional)", d.hospitality)}
-      <div class="row2">${sel("dressing_mode", "Dressing room", [["none", "No dressing room"], ["private", "Private dressing room"], ["shared", "Shared dressing room"]], d.dressing?.mode || "none")}${inp("dressing_details", "Dressing room details (optional)", d.dressing?.details, "text", 'placeholder="mirror, water, towels, sofa…"')}</div>
+      <div class="row2">${sel("dressing_mode", "Dressing room", [["", "— Choose —"], ["none", "No dressing room"], ["private", "Private dressing room"], ["shared", "Shared dressing room"]], cv("dressing_mode"))}${inp("dressing_details", "Dressing room details (optional)", d.dressing?.details, "text", 'placeholder="mirror, water, towels, sofa…"')}</div>
 
       <h4>Travel &amp; accommodation</h4>
       <div class="row2"><label class="field"><span>Departure country (where the artist travels from)</span><select name="depart_code">${COUNTRIES.map((x) => `<option value="${x.c}" ${x.c === (d.depart_code || home) ? "selected" : ""}>${esc(x.fr)}</option>`).join("")}</select></label>${fix("arrival", "Arrival country (event)", d.country)}</div>
-      <div class="row2">${sel("travel_mode", "Transport", [["artist", "Paid by the artist"], ["budget", "Promoter — gives a budget, the artist books"], ["tickets", "Promoter — books and sends the tickets"]], tr.by === "artist" ? "artist" : tr.mode === "budget" ? "budget" : "tickets")}
+      <div class="row2">${sel("travel_mode", "Transport", [["", "— Choose —"], ["artist", "Paid by the artist"], ["budget", "Promoter — gives a budget, the artist books"], ["tickets", "Promoter — books and sends the tickets"]], cv("travel_mode"))}
         <label class="field"><span>Transport budget (<b class="dl-cur">${v(d.fee_currency)}</b>)</span><input type="text" name="travel_budget" value="${v(tr.budget)}" inputmode="decimal" placeholder="e.g. 400"></label></div>
       <div class="field dl-means-f"><span>Means of transport accepted</span><div class="dl-means">${[["plane", "✈️ Plane"], ["train", "🚆 Train"], ["car", "🚗 Car"], ["bus", "🚌 Bus"], ["boat", "⛴️ Boat"]].map(([k, t]) => `<label class="dl-chk dl-mean"><input type="checkbox" name="means" value="${k}" ${(tr.means || []).includes(k) ? "checked" : ""}> <span>${t}</span></label>`).join("")}</div></div>
       <div class="row3">${inp("travelers", "Travellers", tr.travelers ?? 1, "number", 'min="1"')}${inp("travel_class", "Class (plane / train)", tr.class || "économique")}${inp("baggage", "Baggage (plane)", tr.baggage, "text", 'placeholder="one checked bag per person for equipment"')}</div>
-      <div class="row2">${sel("acc_mode", "Accommodation", [["artist", "Paid by the artist"], ["budget", "Promoter — provides a budget"], ["booking", "Promoter — books a specific request"]], d.accommodation?.by !== "promoter" ? "artist" : d.accommodation?.mode === "budget" ? "budget" : "booking")}
+      <div class="row2">${sel("acc_mode", "Accommodation", [["", "— Choose —"], ["artist", "Paid by the artist"], ["budget", "Promoter — provides a budget"], ["booking", "Promoter — books a specific request"]], cv("acc_mode"))}
         <label class="field"><span id="dlAccLbl">Accommodation details</span><input type="text" name="accommodation_details" value="${v(d.accommodation?.details)}"></label></div>
 
       <div id="dlIntl">
@@ -282,10 +290,10 @@ async function mountDeal(box, b, reload) {
       </div>
 
       <h4>Promotion, image &amp; rights</h4>
-      <div class="row2">${sel("rec_mode", "Recording / broadcast", [["none", "Not allowed"], ["audio", "Audio recording"], ["video", "Video recording"], ["live", "Live stream"]], rec.mode)}${inp("rec_terms", "Recording terms (use, duration…)", rec.terms)}</div>
+      <div class="row2">${sel("rec_mode", "Recording / broadcast", [["", "— Choose —"], ["none", "Not allowed"], ["audio", "Audio recording"], ["video", "Video recording"], ["live", "Live stream"]], cv("rec_mode"))}${inp("rec_terms", "Recording terms (use, duration…)", rec.terms)}</div>
       <div class="row2">${inp("rec_fee", "Extra fee for the recording (optional)", rec.fee)}${sel("media", "Promoter may film / photograph the artist for promo", [["yes", "Yes"], ["no", "No"]], deal.promoter_media === false ? "no" : "yes")}</div>
       <div class="row2">${sel("dress_mode", "Mandatory dress code / theme", [["none", "None (artist free)"], ["accepted", "Yes"]], dr.mode === "accepted" ? "accepted" : "none")}${inp("dress_desc", "Dress code description", dr.desc, "text", 'placeholder="all white, costume…"')}</div>
-      <div class="row2">${sel("sp_allowed", "Brand / sponsor association", [["no", "Not allowed"], ["yes", "Allowed"]], sp.allowed ? "yes" : "no")}${inp("sp_details", "Brands allowed", sp.details)}</div>
+      <div class="row2">${sel("sp_allowed", "Brand / sponsor association", [["", "— Choose —"], ["no", "Not allowed"], ["yes", "Allowed"]], cv("sp_allowed"))}${inp("sp_details", "Brands allowed", sp.details)}</div>
       <div class="row2">${inp("billing_line", "Artist billing on promo material", d.billing_line)}${inp("billing_position", "Billing position on the poster", deal.billing_position, "text", 'placeholder="headliner, co-headliner…"')}</div>
       <div class="row2">${inp("ex_km", "Exclusivity radius (km)", ex.km, "number", 'min="0"')}${inp("ex_days", "Exclusivity days before &amp; after", ex.days, "number", 'min="0"')}</div>
 
@@ -359,18 +367,26 @@ async function mountDeal(box, b, reload) {
       return [`Dress code / thème accepté par l'artiste : ${d}.`, `Dress code / theme accepted by the artist: ${d}.`]; },
     sp_allowed: ["Des marques ou des sponsors sont-ils associés à l'événement ?", "Are any brands or sponsors linked to the event?"],
     sp_details: ["Quelles marques ou quels sponsors exactement ?", "Which brands or sponsors exactly?"],
-    extra: () => { const t = String(form.extra.value || "").trim(); if (!t) return null;
-      return [`Conditions particulières / ajouts à la fiche technique : ${t}`, `Special conditions / additions to the technical rider: ${t}`]; },
   };
   const askLang = () => (form.lang?.value === "en" ? 1 : 0);
   // questions (pas les informations) encore ouvertes : champ actif, et la question « parent » n'est pas posée en même temps
   const PARENT = { meals: "meal_mode", rec_terms: "rec_mode", sp_details: "sp_allowed" };
+  // une question n'est plus posable quand la réponse est déjà décidée (choix fait ou case remplie) ou que la case est bloquée
+  const askable = (k) => {
+    if (typeof ASK[k] === "function") return false;
+    const el = form.querySelector(`[name="${k}"]`); if (!el || el.disabled || el.closest(".field")?.classList.contains("dl-off")) return false;
+    return !String(el.value || "").trim();
+  };
+  const refreshAsk = () => Object.keys(ASK).forEach((k) => {
+    if (typeof ASK[k] === "function") return;
+    const bt = form.querySelector(`[name="${k}"]`)?._ask; if (!bt) return;
+    const on = askable(k); bt.disabled = !on; bt.classList.toggle("dl-ask-off", !on);
+    bt.title = on ? "Add this question to your reply to the promoter" : "Already decided: nothing to ask";
+  });
   window.dealOpenQuestions = () => {
     const out = [];
     Object.keys(ASK).forEach((k) => {
-      if (typeof ASK[k] === "function") return;
-      const el = form.querySelector(`[name="${k}"]`); if (!el || el.disabled) return;
-      const f = el.closest(".field"); if (f?.classList.contains("dl-off")) return;
+      if (!askable(k)) return;
       out.push({ k, q: ASK[k][askLang()], all: ASK[k] });
     });
     const keys = new Set(out.map((x) => x.k));
@@ -392,16 +408,18 @@ async function mountDeal(box, b, reload) {
     };
     span.appendChild(bt); el._ask = bt;
   });
+  refreshAsk(); form.addEventListener("input", () => setTimeout(refreshAsk)); form.addEventListener("change", () => setTimeout(refreshAsk));
   const paint = () => {
     $$("input:not([type=checkbox]):not(.dl-fixed),select,textarea", form).forEach((x) => x.classList.toggle("filled", String(x.value).trim() !== ""));
     $$(".dl-chk", form).forEach((l) => l.classList.toggle("filled", $("input", l).checked));
   };
   const read = () => {
-    const fd = new FormData(form), g = (k) => String(fd.get(k) ?? "").trim(), n = (k) => g(k) === "" ? null : Number(g(k));
+    const fd = new FormData(form), g = (k) => String(fd.get(k) ?? "").trim() || (DEF[k] ?? ""), n = (k) => g(k) === "" ? null : Number(g(k));
     const o = { ...d };
     ["event", "capacity", "venue", "event_dates", "lineup", "city", "country", "perf_type", "fee_currency", "offer_extra", "meal_value", "hospitality", "billing_line", "extra", "lang"].forEach((k) => o[k] = g(k));
     ["arrival_minutes", "deposit_pct", "balance_days", "guests", "passes", "drink_tickets", "meals", "cancel_days", "visa_days"].forEach((k) => o[k] = n(k));
     o.meal_mode = ["provided", "budget"].includes(g("meal_mode")) ? g("meal_mode") : "";
+    o.decided = Object.keys(DEF).filter((k) => String(fd.get(k) ?? "").trim());
     // 10 jours minimum pour le solde et pour le délai d'annulation à 100 %
     o.balance_days = Math.max(10, +o.balance_days || 0); o.cancel_days = Math.max(10, +o.cancel_days || 0);
     o.fee_amount = g("fee_amount").replace(/\s/g, "").replace(",", ".");
@@ -454,9 +472,9 @@ async function mountDeal(box, b, reload) {
     // une option à « non » bloque la case qui la précise
     const lock = (el, off) => { el.disabled = off; el.closest(".field").classList.toggle("dl-off", off); };
     lock(form.dress_desc, form.dress_mode.value === "none");
-    lock(form.rec_terms, form.rec_mode.value === "none"); lock(form.rec_fee, form.rec_mode.value === "none");
+    lock(form.rec_terms, ["", "none"].includes(form.rec_mode.value)); lock(form.rec_fee, ["", "none"].includes(form.rec_mode.value));
     lock(form.sp_details, form.sp_allowed.value !== "yes");
-    lock(form.dressing_details, form.dressing_mode.value === "none");
+    lock(form.dressing_details, ["", "none"].includes(form.dressing_mode.value));
     lock(form.meals, !form.meal_mode.value); lock(form.meal_value, form.meal_mode.value !== "budget");
     const tm = form.travel_mode.value;
     lock(form.travel_budget, tm !== "budget"); lock(form.travelers, tm !== "tickets");
@@ -464,7 +482,7 @@ async function mountDeal(box, b, reload) {
     lock(form.travel_class, tm !== "tickets" || !ms.some((m) => m === "plane" || m === "train")); lock(form.baggage, tm !== "tickets" || !ms.includes("plane"));
     $$("[name=means]", form).forEach((x) => { x.disabled = tm !== "tickets"; x.closest(".dl-chk").classList.toggle("dl-off", tm !== "tickets"); });
     const am = form.acc_mode.value;
-    lock(form.accommodation_details, am === "artist");
+    lock(form.accommodation_details, am === "artist" || !am);
     $("#dlAccLbl", box).innerHTML = am === "budget" ? `Accommodation budget (<b class="dl-cur">${esc(c.fee_currency)}</b>)` : am === "booking" ? "Request (hotel, rooms, nights…)" : "Accommodation details";
     { const ab = form.querySelector('[name="accommodation_details"]')?._ask; if (ab) $("#dlAccLbl", box).appendChild(ab); }
     form.accommodation_details.placeholder = am === "booking" ? "e.g. 4* hotel near the venue, 2 single rooms, 2 nights" : am === "budget" ? "e.g. 150" : "";
@@ -584,6 +602,8 @@ async function mountContract(box, b, a) {
         !confirm("The artist's billing details (real name, RIB) are missing — the contract will show blanks. Fill them in Artists → Billing & contract. Continue anyway?")) return;
       if (!b.deal?.contract && !confirm("The deal terms have never been saved: the contract will use the values pre-filled from the request. Continue?")) return;
       const { d } = await dealData(b), { contract, ...neg } = { ...(b.deal || {}), contract: d };
+      { const und = ["travel_mode", "acc_mode", "dressing_mode", "rec_mode", "sp_allowed"].filter((k) => Array.isArray(contract.decided) && !contract.decided.includes(k));
+        if (und.length && !confirm(`Not decided yet in the Deal terms: ${und.map((k) => ({ travel_mode: "transport", acc_mode: "accommodation", dressing_mode: "dressing room", rec_mode: "recording", sp_allowed: "sponsors" })[k]).join(", ")}. The contract will use the default options. Continue?`)) return; }
       if (!contract.meal_mode && !confirm("Meals are not chosen yet in the Deal terms: the contract will say the promoter provides one hot meal. Continue?")) return;
       const lang = contract.lang; delete contract.lang;
       if (!contract.fee_amount || !isFinite(+contract.fee_amount)) return toast("Enter the net fee in the Deal terms first.", "err");

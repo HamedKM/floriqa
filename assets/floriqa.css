@@ -535,3 +535,4 @@ body.app:not(.light) .dl-form input[type=date] { background: rgba(0,0,0,.35); co
 
 /* Deal terms : libellés de même hauteur à gauche et à droite (avec ou sans bouton +) */
 .dl-form label.field:not(.dl-chk) > span, .dl-form .dl-means-f > span { display: flex; align-items: center; flex-wrap: wrap; min-height: 1.7rem; }
+.dl-ask.dl-ask-off, .dl-ask:disabled { opacity: .25; cursor: default; }
