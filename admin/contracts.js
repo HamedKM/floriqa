@@ -300,10 +300,12 @@ async function mountDeal(box, b, reload) {
   const form = $("#dlForm", box);
   // (+) à côté de chaque choix : ajoute la question correspondante dans la réponse au promoteur
   const ASK = {
-    soundcheck: ["Y a-t-il un soundcheck ? Si oui, à quelle heure ?", "Is there a soundcheck? If yes, at what time?"],
-    guests: ["Combien de places sur la liste d'invités pour l'artiste (entrée gratuite ordinaire) ?", "How many guest-list places for the artist (regular free entry)?"],
-    passes: ["Combien de laissez-passer pour l'équipe de l'artiste (mêmes accès que l'artiste) ?", "How many team passes for the artist's team (same access as the artist)?"],
-    drink_tickets: ["Combien de tickets de boissons pour l'artiste ?", "How many drink tickets for the artist?"],
+    // choisi par l'agence : on informe le promoteur au lieu de poser une question
+    soundcheck: () => { const t = String(form.soundcheck.value || "").trim();
+      return t ? [`Soundcheck prévu : ${t}.`, `Soundcheck: ${t}.`] : ["L'artiste n'a pas besoin de soundcheck.", "The artist does not need a soundcheck."]; },
+    guests: () => { const n = +form.guests.value || 0; return [`Liste d'invités de l'artiste : ${n} personne(s) (entrée gratuite ordinaire).`, `Artist's guest list: ${n} people (regular free entry).`]; },
+    passes: () => { const n = +form.passes.value || 0; return [`Laissez-passer pour l'équipe de l'artiste : ${n} (mêmes accès que l'artiste).`, `Team passes for the artist's team: ${n} (same access as the artist).`]; },
+    drink_tickets: () => { const n = +form.drink_tickets.value || 0; return [`Tickets de boissons pour l'artiste : ${n}.`, `Drink tickets for the artist: ${n}.`]; },
     meal_mode: ["Fournissez-vous des repas chauds à l'artiste, ou un budget repas à la place ?", "Will you provide hot meals for the artist, or a meal budget instead?"],
     meals: ["Combien de repas sont prévus ?", "How many meals are planned?"],
     meal_value: ["Quel est le budget prévu par repas ?", "What is the budget per meal?"],
@@ -337,14 +339,14 @@ async function mountDeal(box, b, reload) {
   Object.keys(ASK).forEach((k) => {
     const el = form.querySelector(`[name="${k}"]`); if (!el) return;
     const field = el.closest(".field") || el.closest(".dl-means-f"); const span = field?.querySelector(":scope > span"); if (!span) return;
-    const bt = document.createElement("button"); bt.type = "button"; bt.className = "dl-ask"; bt.textContent = "+"; bt.title = "Add this question to your reply to the promoter";
+    const bt = document.createElement("button"); bt.type = "button"; bt.className = "dl-ask"; bt.textContent = "+"; bt.title = typeof ASK[k] === "function" ? "Tell the promoter what you chose (adds it to your reply)" : "Add this question to your reply to the promoter";
     bt.onclick = (e) => {
       e.preventDefault(); e.stopPropagation();
       const ta = $("#msgForm textarea[name=body]"); if (!ta) return toast("Open the conversation to write to the promoter first.", "err");
-      const q = ASK[k][askLang()];
+      const q = (typeof ASK[k] === "function" ? ASK[k]() : ASK[k])[askLang()];
       if (ta.value.includes(q)) return toast("Already in your reply.");
-      replyInsert("- " + q);
-      toast("Question added to your reply.");
+      replyInsert(typeof ASK[k] === "function" ? q : "- " + q);
+      toast(typeof ASK[k] === "function" ? "Added to your reply." : "Question added to your reply.");
     };
     span.appendChild(bt);
   });
