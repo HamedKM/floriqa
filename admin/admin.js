@@ -36,6 +36,7 @@ async function boot() {
   document.body.classList.toggle("is-super", m.is_super);
   $$("[data-super]").forEach((el) => el.classList.toggle("hidden", !m.is_super));
   show("panel");
+  Floriqa.searchSelects(document); // listes de filtres en haut : avec recherche
   await loadManagers();
   await loadArtists();
   await loadBookings();

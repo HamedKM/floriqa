@@ -240,3 +240,53 @@ window.Floriqa.convoLayout = (root) => {
   requestAnimationFrame(run);
   if (!root._cvResize) { root._cvResize = true; let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(run, 150); }); }
 };
+
+// ---------- liste déroulante avec recherche : remplace l'affichage d'un <select> (le select reste la source de la valeur) ----------
+window.Floriqa.searchSelect = (sel) => {
+  if (!sel || sel._ss) return; sel._ss = true;
+  const esc = window.Floriqa.esc, norm = (s) => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const w = document.createElement("div"); w.className = "ss";
+  w.style.cssText = sel.getAttribute("style") || "";
+  sel.parentNode.insertBefore(w, sel); w.appendChild(sel);
+  sel.classList.add("ss-native"); sel.tabIndex = -1; sel.setAttribute("aria-hidden", "true");
+  const btn = document.createElement("button"); btn.type = "button"; btn.className = "ss-btn"; w.appendChild(btn);
+  const label = () => { const o = sel.options[sel.selectedIndex]; btn.textContent = o ? o.textContent : ""; btn.title = btn.textContent; };
+  const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+  Object.defineProperty(sel, "value", { configurable: true, get() { return desc.get.call(this); }, set(v) { desc.set.call(this, v); label(); } });
+  sel.addEventListener("change", label);
+  new MutationObserver(label).observe(sel, { childList: true, subtree: true, attributes: true });
+  new MutationObserver(() => { w.style.display = sel.style.display; }).observe(sel, { attributes: true, attributeFilter: ["style"] });
+  let pop = null;
+  const out = (e) => { if (!w.contains(e.target)) close(); };
+  const close = () => { if (!pop) return; pop.remove(); pop = null; w.classList.remove("open"); document.removeEventListener("mousedown", out, true); };
+  btn.onclick = () => {
+    if (pop) return close();
+    pop = document.createElement("div"); pop.className = "ss-pop"; w.classList.add("open");
+    pop.innerHTML = `<input type="text" class="ss-q" placeholder="Search…" autocomplete="off"><div class="ss-list"></div>`;
+    w.appendChild(pop);
+    const q = pop.querySelector("input"), list = pop.querySelector(".ss-list");
+    let act = 0, shown = [];
+    const mark = () => { list.querySelectorAll(".ss-opt").forEach((d, i) => d.classList.toggle("act", i === act)); list.querySelector(".act")?.scrollIntoView({ block: "nearest" }); };
+    const draw = () => {
+      const t = norm(q.value.trim());
+      shown = [...sel.options].filter((o) => !o.disabled && (!t || norm(o.textContent).includes(t)));
+      act = t ? 0 : Math.max(0, shown.findIndex((o) => o.value === sel.value));
+      list.innerHTML = shown.map((o, i) => `<div class="ss-opt ${o.value === sel.value ? "cur" : ""}" data-i="${i}">${esc(o.textContent)}</div>`).join("") || `<div class="ss-none">No result</div>`;
+      mark();
+    };
+    const pick = (o) => { if (!o) return; const ch = sel.value !== o.value; desc.set.call(sel, o.value); label(); close(); btn.focus(); if (ch) sel.dispatchEvent(new Event("change", { bubbles: true })); };
+    list.onmousedown = (e) => { const d = e.target.closest(".ss-opt"); if (d) { e.preventDefault(); pick(shown[+d.dataset.i]); } };
+    list.onmousemove = (e) => { const d = e.target.closest(".ss-opt"); if (d && +d.dataset.i !== act) { act = +d.dataset.i; mark(); } };
+    q.oninput = draw;
+    q.onkeydown = (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); act = Math.max(0, Math.min(shown.length - 1, act + (e.key === "ArrowDown" ? 1 : -1))); mark(); }
+      else if (e.key === "Enter") { e.preventDefault(); pick(shown[act]); }
+      else if (e.key === "Escape" || e.key === "Tab") { close(); if (e.key === "Escape") btn.focus(); }
+    };
+    draw(); q.focus();
+    document.addEventListener("mousedown", out, true);
+  };
+  btn.onkeydown = (e) => { if (!pop && (e.key === "ArrowDown" || (e.key.length === 1 && /\S/.test(e.key)))) { e.preventDefault(); btn.click(); if (e.key.length === 1) { const q = w.querySelector(".ss-q"); q.value = e.key; q.dispatchEvent(new Event("input")); } } };
+  label();
+};
+window.Floriqa.searchSelects = (root, selector = ".toolbar select") => (root || document).querySelectorAll(selector).forEach(window.Floriqa.searchSelect);
