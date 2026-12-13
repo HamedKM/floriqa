@@ -318,7 +318,13 @@ const pkIcon = (c) => c === "video" ? "🎬" : c === "audio" ? "🎵" : c === "p
 let pkStaged = [], pkRemove = new Set(), pkArtist = null, pkNoteVal = "", pkOpen = null;
 async function loadPresskit() {
   const pane = $("#pkPane");
-  if (pkArtist !== artist.id) { pkStaged = []; pkRemove = new Set(); pkNoteVal = ""; pkArtist = artist.id; pkOpen = null; }
+  if (pkArtist !== artist.id) {
+    pkArtist = artist.id; pkOpen = null;
+    // fichiers ajoutés mais pas encore envoyés : gardés même si la page est rechargée
+    let saved = {}; try { saved = JSON.parse(localStorage.getItem("flq-pk-" + artist.id) || "{}"); } catch {}
+    pkStaged = saved.staged || []; pkRemove = new Set(saved.remove || []); pkNoteVal = saved.note || "";
+  }
+  try { localStorage.setItem("flq-pk-" + artist.id, JSON.stringify({ staged: pkStaged.map(({ preview, ...x }) => x), remove: [...pkRemove], note: pkNoteVal })); } catch {}
   const [{ data: folders }, { data: files }, { data: reqs }] = await Promise.all([
     sb.from("floriqa_presskit_folders").select("*").eq("artist_id", artist.id).order("sort").order("name"),
     sb.from("floriqa_presskit_files").select("*").eq("artist_id", artist.id).order("sort"),
@@ -344,7 +350,7 @@ async function loadPresskit() {
   if (pkOpen !== null && !groups.some((g) => g.id === pkOpen)) pkOpen = null;
   const n = pkStaged.length + pkRemove.size;
   pane.innerHTML = `
-    <div class="pg-bar card">
+    <div class="pg-bar card ${n ? "pk-pending" : ""}">
       <div class="grow"><b>Your press kit</b>
         <div class="muted">${n ? `${pkStaged.length ? `${pkStaged.length} file(s) to add` : ""}${pkStaged.length && pkRemove.size ? " · " : ""}${pkRemove.size ? `${pkRemove.size} file(s) to remove` : ""} — not sent yet` : "What promoters receive with the private press-kit link. Add or remove files, then send them for approval."}</div></div>
       <button class="btn primary" id="pkSend" ${n ? "" : "disabled"}>Send for approval</button>
