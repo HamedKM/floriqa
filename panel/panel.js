@@ -353,7 +353,7 @@ async function loadPresskit() {
     ${(() => {
       const inG = (g) => (files || []).filter((f) => (f.folder_id || "") === g.id), stG = (g) => pkStaged.map((x, i) => [x, i]).filter(([x]) => (x.folder_id || "") === g.id);
       if (pkOpen === null) return Floriqa.pkCrumbs("") + `<div class="pks-grid">${groups.map((g) => { const st = stG(g).length, rm = inG(g).filter((f) => pkRemove.has(f.id)).length;
-        return Floriqa.pkFolderTile({ ...g, id: g.id || "none" }, inG(g).length, { extra: st || rm ? ` · <b>${[st ? `+${st}` : "", rm ? `−${rm}` : ""].filter(Boolean).join(" ")}</b>` : "" }); }).join("")}</div>`;
+        return Floriqa.pkFolderTile({ ...g, id: g.id || "none" }, inG(g).length, { extra: st || rm ? `<br><b class="pks-pend">${[st ? `${st} to add` : "", rm ? `${rm} to remove` : ""].filter(Boolean).join(" · ")} — not sent yet</b>` : "" }); }).join("")}</div>`;
       const g = groups.find((x) => x.id === pkOpen), list = inG(g), st = stG(g);
       return Floriqa.pkCrumbs(`${g.id ? Floriqa.pkFolderIcon(g.name) : "🗂️"} ${g.name}`, `<label class="btn small primary">＋ Add files<input type="file" multiple hidden data-addf accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.key,.zip"></label>`)
         + `<div class="pks-grid" data-drop="${g.id}">${list.map(tile).join("")}${st.map(([x, i]) => staged(x, i)).join("")}

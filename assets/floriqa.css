@@ -743,3 +743,4 @@ button.pks-crumb:hover { background: rgba(127,127,127,.12); }
 .pks-move button { text-align: left; justify-content: flex-start; }
 body.app:not(.light) .pks-folder, body.app:not(.light) .pks-item { background: rgba(0,0,0,.25); }
 .pks-item .pk-act { display: flex; gap: .3rem; margin-top: .35rem; flex-wrap: wrap; }
+.pks-pend { color: #8a6412; font-size: .76rem; }
