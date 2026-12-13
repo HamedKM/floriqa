@@ -325,9 +325,12 @@ async function mountDeal(box, b, reload) {
     means: () => { const L = { plane: ["avion", "plane"], train: ["train", "train"], car: ["voiture", "car"], bus: ["bus", "bus"], boat: ["bateau", "boat"] };
       const m = $$("[name=means]:checked", form).map((x) => L[x.value]).filter(Boolean); if (!m.length) return null;
       return [`Moyens de transport acceptés pour l'artiste : ${m.map((x) => x[0]).join(", ")}.`, `Means of transport accepted for the artist: ${m.map((x) => x[1]).join(", ")}.`]; },
-    travelers: ["Pour combien de personnes prenez-vous en charge le voyage ?", "For how many people do you cover the travel?"],
-    travel_class: ["Dans quelle classe sont les billets ?", "In which class are the tickets?"],
-    baggage: ["Un bagage en soute est-il inclus pour le matériel ?", "Is a checked bag included for the equipment?"],
+    travelers: () => { const n = +form.travelers.value || 1; return [`Voyage pris en charge pour ${n} personne(s).`, `Travel covered for ${n} person(s).`]; },
+    travel_class: () => { const t = String(form.travel_class.value || "").trim() || "économique";
+      const en = { "économique": "economy", "economique": "economy", "affaires": "business", "première": "first", "premiere": "first" }[t.toLowerCase()] || t;
+      return [`Billets en classe ${t}.`, `Tickets in ${en} class.`]; },
+    baggage: () => { const t = String(form.baggage.value || "").trim();
+      return t ? [`Bagages : ${t}.`, `Baggage: ${t}.`] : ["Bagages : un bagage en soute par personne pour le matériel.", "Baggage: one checked bag per person for the equipment."]; },
     acc_mode: ["Pour l'hébergement, le réservez-vous ou versez-vous un budget hébergement ?", "For accommodation, will you book it or give an accommodation budget?"],
     accommodation_details: () => { const t = String(form.accommodation_details.value || "").trim(), am = form.acc_mode.value; if (!t) return null;
       if (am === "budget") { const m = FloriqaContract.money(+t.replace(/[^\d.,]/g, "").replace(",", "."), form.fee_currency.value);
