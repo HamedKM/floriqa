@@ -309,7 +309,8 @@ async function mountDeal(box, b, reload) {
     meal_mode: ["Fournissez-vous des repas chauds à l'artiste, ou un budget repas à la place ?", "Will you provide hot meals for the artist, or a meal budget instead?"],
     meals: ["Combien de repas sont prévus ?", "How many meals are planned?"],
     meal_value: ["Quel est le budget prévu par repas ?", "What is the budget per meal?"],
-    hospitality: ["Avez-vous d'autres éléments d'hospitalité à préciser ?", "Any other hospitality details we should know?"],
+    hospitality: () => { const t = String(form.hospitality.value || "").trim();
+      return t ? [`Hospitalité demandée pour l'artiste : ${t}.`, `Hospitality requested for the artist: ${t}.`] : null; },
     dressing_mode: ["Y a-t-il une loge pour l'artiste : privée, partagée avec d'autres artistes, ou aucune ?", "Is there a dressing room for the artist: private, shared with other artists, or none?"],
     dressing_details: ["Que contient la loge (miroir, eau, serviettes, canapé…) ?", "What does the dressing room include (mirror, water, towels, sofa…)?"],
     travel_mode: ["Pour le transport, réservez-vous et envoyez-vous les billets, ou versez-vous un budget transport ?", "For transport, will you book and send the tickets, or give a travel budget?"],
@@ -343,7 +344,9 @@ async function mountDeal(box, b, reload) {
     bt.onclick = (e) => {
       e.preventDefault(); e.stopPropagation();
       const ta = $("#msgForm textarea[name=body]"); if (!ta) return toast("Open the conversation to write to the promoter first.", "err");
-      const q = (typeof ASK[k] === "function" ? ASK[k]() : ASK[k])[askLang()];
+      const qq = typeof ASK[k] === "function" ? ASK[k]() : ASK[k];
+      if (!qq) return toast("Fill in this field first, then press (+) to tell the promoter.", "err");
+      const q = qq[askLang()];
       if (ta.value.includes(q)) return toast("Already in your reply.");
       replyInsert(typeof ASK[k] === "function" ? q : "- " + q);
       toast(typeof ASK[k] === "function" ? "Added to your reply." : "Question added to your reply.");
