@@ -345,7 +345,10 @@ async function mountDeal(box, b, reload) {
       return [`Frais de visa : ${m}, en plus du cachet, payés à la signature avec l'avance de l'artiste.`, `Visa fees: ${m}, on top of the fee, paid at signature together with the artist's deposit.`]; },
     rec_mode: ["Prévoyez-vous d'enregistrer ou de diffuser le set (audio, vidéo, live) ?", "Do you plan to record or broadcast the set (audio, video, live)?"],
     rec_terms: ["Pour quel usage et pendant combien de temps l'enregistrement serait-il utilisé ?", "For what use and for how long would the recording be used?"],
-    rec_fee: ["Proposez-vous un supplément pour cet enregistrement ?", "Do you offer an extra fee for this recording?"],
+    rec_fee: () => { const v = String(form.rec_fee.value || "").replace(/[^\d.,]/g, "").replace(",", "."); if (!v) return null;
+      const m = FloriqaContract.money(+v, form.fee_currency.value), full = +form.deposit_pct.value >= 100;
+      return full ? [`Supplément pour l'enregistrement : ${m}, payé à la signature avec le cachet.`, `Extra fee for the recording: ${m}, paid at signature with the fee.`]
+        : [`Supplément pour l'enregistrement : ${m}, payé avec le solde du cachet.`, `Extra fee for the recording: ${m}, paid with the balance of the fee.`]; },
     media: ["Votre équipe va-t-elle filmer ou photographier l'artiste pour la promotion de l'événement ?", "Will your team film or photograph the artist to promote the event?"],
     dress_mode: ["Y a-t-il un thème ou un dress code imposé ?", "Is there a theme or a mandatory dress code?"],
     dress_desc: ["Pouvez-vous décrire le thème ou le dress code ?", "Could you describe the theme or dress code?"],
