@@ -1153,10 +1153,31 @@ function sealFor(imgs, seed) {
   if (!imgs) return imgs;
   return { ...imgs, seal: sealMerge(imgs._sig, imgs._st, seededRandom(seed ?? Math.random())) };
 }
+// imperfections propres à chaque contrat : tracé légèrement ondulé (main pas tout à fait identique) et pression d'encre variable
+function sigVariant(src, rnd) {
+  const w = src.width, h = src.height, pad = Math.ceil(Math.max(w, h) * 0.02);
+  const a = document.createElement("canvas"); a.width = w + pad * 2; a.height = h + pad * 2;
+  const x = a.getContext("2d");
+  // ondulation horizontale (bandes de 2 px décalées selon une courbe douce)
+  const A1 = h * (0.004 + rnd() * 0.008), f1 = (1.5 + rnd() * 2.5) * Math.PI * 2 / h, p1 = rnd() * 6.28, A1b = A1 * 0.5 * rnd(), f1b = f1 * (2 + rnd() * 2);
+  for (let y = 0; y < h; y += 2) x.drawImage(src, 0, y, w, 2, pad + A1 * Math.sin(y * f1 + p1) + A1b * Math.sin(y * f1b), pad + y, w, 2);
+  // ondulation verticale
+  const b = document.createElement("canvas"); b.width = a.width; b.height = a.height;
+  const y2 = b.getContext("2d"), A2 = w * (0.004 + rnd() * 0.008), f2 = (1.5 + rnd() * 2.5) * Math.PI * 2 / w, p2 = rnd() * 6.28;
+  for (let xx = 0; xx < a.width; xx += 2) y2.drawImage(a, xx, 0, 2, a.height, xx, A2 * Math.sin(xx * f2 + p2), 2, a.height);
+  // pression du stylo : zones un peu plus claires, différentes à chaque fois
+  const g = 6, n = document.createElement("canvas"); n.width = g; n.height = g;
+  const nx = n.getContext("2d"), id = nx.createImageData(g, g);
+  for (let i = 0; i < g * g; i++) { id.data[i * 4 + 3] = Math.round(255 * (0.72 + 0.28 * rnd())); }
+  nx.putImageData(id, 0, 0);
+  y2.globalCompositeOperation = "destination-in"; y2.imageSmoothingEnabled = true; y2.imageSmoothingQuality = "high";
+  y2.drawImage(n, 0, 0, b.width, b.height);
+  return b;
+}
 function sealMerge(sig, st, rnd) {
   if (!sig && !st) return "";
   if (!sig || !st) return (sig || st).url;
-  const S0 = st.canvas, G = sig.canvas;
+  const S0 = st.canvas, G = rnd ? sigVariant(sig.canvas, rnd) : sig.canvas;
   const sign = () => (rnd() < 0.5 ? -1 : 1), rad = (deg) => (deg * Math.PI) / 180;
   // tampon et signature pivotent chacun de 0 à 7°, dans un sens au hasard ; signature : glisse de -5 % à +5 %, grandit de 0 à 6 %
   const [rotS, rotG, slide, grow] = rnd ? [sign() * rad(rnd() * 7), sign() * rad(rnd() * 7), (rnd() * 2 - 1) * 0.05, 1 + rnd() * 0.06] : [0, 0, 0, 1];
