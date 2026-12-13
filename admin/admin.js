@@ -1137,9 +1137,9 @@ function mountPkStudio(a, folders, files, refresh) {
         <button class="btn small" type="button" data-bmove ${n ? "" : "disabled"}>📁 Move</button><button class="btn small" type="button" data-bdl ${n ? "" : "disabled"}>⤓ Download</button><button class="btn small danger" type="button" data-bdel ${n ? "" : "disabled"}>Delete</button></div>` : ""}
       <div class="pks-grid" ${cur && cur !== "none" ? `data-drop="${cur}"` : ""}>
         ${!cur ? [...folders, ...(loose.length ? [{ id: "none", name: "Not in a folder" }] : [])].map((f) => Floriqa.pkFolderTile(f, count(f.id), { acts: f.id !== "none", extra: f.legal ? `<br><b class="pks-pend">⚖️ Legal documents link only</b>` : "" })).join("") || `<p class="muted pks-empty">No folder yet.</p>`
-        : list.map((x) => `<div class="pks-item ${pkPick.has(x.id) ? "on" : ""}" data-id="${x.id}" title="Click to select">
+        : list.map((x) => `<div class="pks-item ${pkPick.has(x.id) ? "on" : ""}" data-id="${x.id}" title="Click to open">
             <div class="pks-prev">${Floriqa.pkPrev(x)}</div><div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div><div class="muted pks-size">${fmtSize(x.size_bytes)}</div>
-            <button class="pks-open" type="button" data-open title="Open">⤢</button></div>`).join("")
+            <button class="pks-pick" type="button" data-pick title="Select">${pkPick.has(x.id) ? "✓" : ""}</button></div>`).join("")
           + (cur !== "none" ? `<label class="pks-drop"><b>＋</b>Drop photos, videos or music here<u>or choose files</u><input type="file" multiple hidden data-add accept="${PK_ACCEPT}"></label>` : list.length ? "" : `<p class="muted pks-empty">Empty.</p>`)}
       </div>`;
     signThumbs(box); wire(list);
@@ -1204,14 +1204,12 @@ function mountPkStudio(a, folders, files, refresh) {
     });
     $$(".pks-item", box).forEach((el) => el.onclick = async (e) => {
       const x = list.find((y) => y.id === el.dataset.id);
-      if (e.target.closest("[data-open]")) { // aperçu avec précédent / suivant dans le dossier
-        Floriqa.previewList(list, list.indexOf(x), async (f) => {
-          const [{ data }, { data: dl }] = await Promise.all([PKS.createSignedUrl(f.storage_path, 3600), PKS.createSignedUrl(f.storage_path, 3600, { download: f.name })]);
-          return { url: data?.signedUrl, download: dl?.signedUrl };
-        });
-        return;
-      }
-      pkPick.has(x.id) ? pkPick.delete(x.id) : pkPick.add(x.id); draw();
+      // la case en haut à droite sélectionne ; un clic ailleurs sur la vignette ouvre l'aperçu (précédent / suivant)
+      if (e.target.closest("[data-pick]")) { pkPick.has(x.id) ? pkPick.delete(x.id) : pkPick.add(x.id); draw(); return; }
+      Floriqa.previewList(list, list.indexOf(x), async (f) => {
+        const [{ data }, { data: dl }] = await Promise.all([PKS.createSignedUrl(f.storage_path, 3600), PKS.createSignedUrl(f.storage_path, 3600, { download: f.name })]);
+        return { url: data?.signedUrl, download: dl?.signedUrl };
+      });
     });
     if ($("[data-all]", box)) $("[data-all]", box).onclick = (e) => { e.preventDefault(); if (pkPick.size === list.length) pkPick.clear(); else list.forEach((x) => pkPick.add(x.id)); draw(); };
     const picked = () => list.filter((x) => pkPick.has(x.id));

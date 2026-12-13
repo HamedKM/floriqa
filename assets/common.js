@@ -498,11 +498,11 @@ window.Floriqa.previewList = (items, index, getUrls) => {
   const esc = window.Floriqa.esc;
   const kindOf = (n) => (n = String(n).toLowerCase(), /\.(jpe?g|png|webp|gif|heic)$/.test(n) ? "img" : /\.(mp4|mov|m4v|webm)$/.test(n) ? "video" : /\.(mp3|wav|aiff?|flac|m4a)$/.test(n) ? "audio" : /\.pdf$/.test(n) ? "pdf" : "other");
   const w = document.createElement("div"); w.className = "pv-overlay";
-  w.innerHTML = `<div class="pv-body"></div>
-    <button class="pv-nav pv-prev" type="button" title="Previous (←)">‹</button><button class="pv-nav pv-next" type="button" title="Next (→)">›</button>
+  // les flèches sont juste à côté du fichier affiché
+  w.innerHTML = `<div class="pv-body"><button class="pv-nav pv-prev" type="button" title="Previous (←)">‹</button><div class="pv-media"></div><button class="pv-nav pv-next" type="button" title="Next (→)">›</button></div>
     <div class="pv-bar"><span class="pv-name"></span><span class="pv-count"></span><span class="pv-grow"></span>
       <a class="btn small pv-dl" download>⤓ Download</a><button class="btn small pv-close" type="button" title="Close (Esc)">✕ Close</button></div>`;
-  const body = w.querySelector(".pv-body"), many = items.length > 1;
+  const body = w.querySelector(".pv-media"), many = items.length > 1;
   w.querySelectorAll(".pv-nav").forEach((b) => (b.hidden = !many));
   let i = index, token = 0;
   const show = async () => {
@@ -524,7 +524,7 @@ window.Floriqa.previewList = (items, index, getUrls) => {
   const key = (e) => { if (e.key === "Escape") close(); else if (e.key === "ArrowLeft") go(-1); else if (e.key === "ArrowRight") go(1); };
   w.querySelector(".pv-prev").onclick = () => go(-1); w.querySelector(".pv-next").onclick = () => go(1);
   w.querySelector(".pv-close").onclick = close;
-  w.addEventListener("click", (e) => { if (e.target === w || e.target === body) close(); });
+  w.addEventListener("click", (e) => { if (e.target === w || e.target === body || e.target.classList.contains("pv-body")) close(); });
   document.addEventListener("keydown", key);
   document.body.appendChild(w); show();
 };
