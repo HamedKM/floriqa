@@ -110,7 +110,10 @@ async function showBooking(id) {
   const rows = [
     ["Received", fmtDate(b.created_at)], ["Artist", esc(b.artist_name)],
     ["Floriqa Agents", managersOf(b.artist_id).length ? managersOf(b.artist_id).map(esc).join(", ") : `<span style="color:#ffb3ba">none — assign one in the artist's profile</span>`],
-    ["Organisation", esc(b.organization)], ["Promoter", esc(b.promoter)],
+    ...(b.promoter_info?.kind === "person"
+      ? [["Promoter (individual)", esc(b.promoter_info.full_name || b.promoter)], ["Address", esc(b.promoter_info.address || "")], ["ID", esc(`${b.promoter_info.id_type || ""} ${b.promoter_info.id_number || ""}`.trim())]]
+      : [["Organisation", esc(b.organization)], ...(b.promoter_info ? [["Registered address", esc(b.promoter_info.address || "")], ["Tax ID", esc(b.promoter_info.tax_id || "")]] : []),
+         ["Promoter", esc(b.promoter) + (b.promoter_info?.rep_role ? ` <span class="muted">(${esc(b.promoter_info.rep_role)})</span>` : "")]]),
     ["Phone", `<a href="tel:${esc(b.phone)}">${esc(b.phone)}</a>`], ["E-mail", `${esc(b.email)} <button class="btn small" id="prFlag" style="margin-left:.5rem">Notes &amp; blacklist</button>`],
     ["Event", esc(b.event)], ["Capacity", esc(b.capacity || "—")], ["Venue", esc(b.venue)], ["Date(s)", esc(b.dates)], ["Line-up", esc(b.lineup)],
     ["City / Country", `${esc(b.city)}, ${esc(b.country)}`],

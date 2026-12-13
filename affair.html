@@ -44,8 +44,12 @@
     .time-pop .tcol button:hover { background: rgba(34,58,92,.08); }
     .time-pop .tcol button.on { background: var(--navy); color: #fff; font-weight: 600; }
     .time-pop .tdone { display: block; width: 100%; margin-top: .4rem; border: 0; border-radius: 6px; padding: .45rem 1.2rem; font: inherit; font-weight: 700; color: #fff; background: var(--navy); cursor: pointer; }
+    .form .seg { display: flex; gap: .5rem; margin-bottom: .9rem; }
+    .form .seg label { flex: 1; text-align: center; padding: .55rem; border-radius: 6px; background: rgba(255,255,255,.18); cursor: pointer; font-weight: 600; }
+    .form .seg input { display: none; }
+    .form .seg label:has(input:checked) { background: #fff; color: var(--navy); }
   </style>
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797121904" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797122150" />
 </head>
 <body>
   <main class="page">
@@ -56,11 +60,30 @@
       </select>
 
       <h3>PROMOTER DETAILS</h3>
-      <input type="text" name="organization" placeholder="Organisation" required maxlength="200" />
-      <input type="text" name="promoter" placeholder="Promoter's name" required maxlength="200" />
+      <div class="seg" id="kindSeg">
+        <label><input type="radio" name="kind" value="company" checked>An organisation</label>
+        <label><input type="radio" name="kind" value="person">An individual</label>
+      </div>
+      <div data-kind="company">
+        <input type="text" name="organization" placeholder="Organisation name" required maxlength="200" />
+        <input type="text" name="org_address" placeholder="Registered address" required maxlength="300" />
+        <input type="text" name="org_tax_id" placeholder="Tax ID / registration number (matricule fiscal)" required maxlength="80" />
+        <div class="row2">
+          <input type="text" name="promoter" placeholder="Signatory's full name" required maxlength="200" />
+          <input type="text" name="rep_role" placeholder="Signatory's role (e.g. Manager)" required maxlength="100" />
+        </div>
+      </div>
+      <div data-kind="person" class="hidden">
+        <input type="text" name="full_name" placeholder="Your full name" maxlength="200" />
+        <input type="text" name="p_address" placeholder="Your address" maxlength="300" />
+        <div class="row2">
+          <select name="id_type"><option value="CIN">CIN</option><option value="passeport" selected>Passport</option></select>
+          <input type="text" name="id_number" placeholder="ID / passport number" maxlength="80" />
+        </div>
+      </div>
       <div class="row2">
-        <input type="tel" name="phone" placeholder="Promoter's phone number" required maxlength="40" />
-        <input type="email" name="email" placeholder="Promoter's e-mail address" required maxlength="200" />
+        <input type="tel" name="phone" placeholder="Phone number" required maxlength="40" />
+        <input type="email" name="email" placeholder="E-mail address" required maxlength="200" />
       </div>
 
       <h3>EVENT DETAILS</h3>
@@ -112,13 +135,24 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797121904"></script>
-  <script src="assets/common.js?v=1797121904"></script>
+  <script src="assets/config.js?v=1797122150"></script>
+  <script src="assets/common.js?v=1797122150"></script>
   <script>
     const { sb, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Affair" });
 
     const form = document.getElementById("bookingForm");
+    // organisation ou personne : seuls les champs du type choisi sont obligatoires
+    const isPerson = () => form.querySelector("[name=kind]:checked")?.value === "person";
+    function setKind() {
+      const per = isPerson();
+      form.querySelectorAll("[data-kind]").forEach((box) => {
+        const on = box.dataset.kind === (per ? "person" : "company");
+        box.classList.toggle("hidden", !on);
+        box.querySelectorAll("input").forEach((i) => { i.required = on; });
+      });
+    }
+    form.querySelectorAll("[name=kind]").forEach((r) => r.addEventListener("change", setKind));
     const select = document.getElementById("artist");
     const wanted = new URLSearchParams(location.search).get("artist");
 
@@ -341,6 +375,7 @@
       form.perf_time.value = rows.map(r => multi ? `${r.day}: ${r.time}` : r.time).join("; ");
       form.duration.value = rows.map(r => multi ? `${r.day}: ${r.dur}` : r.dur).join("; ");
       form.b2b.value = rows.filter(r => r.b2b).map(r => multi ? `${r.day}: ${r.b2b}` : r.b2b).join("; ");
+      setKind();
       const fd = new FormData(form);
       if (fd.get("website")) return; // robot
       const missing = [...form.querySelectorAll("[required]")].find(i => !String(i.value).trim());
@@ -354,7 +389,10 @@
       const row = {
         id: crypto.randomUUID(),
         artist_id: select.selectedOptions[0]?.dataset.id || null,
-        artist_name: v("artist_name"), organization: v("organization"), promoter: v("promoter"), phone: v("phone"), email: v("email"),
+        artist_name: v("artist_name"), organization: isPerson() ? v("full_name") : v("organization"), promoter: isPerson() ? v("full_name") : v("promoter"), phone: v("phone"), email: v("email"),
+        promoter_info: isPerson()
+          ? { kind: "person", full_name: v("full_name"), address: v("p_address"), id_type: v("id_type"), id_number: v("id_number") }
+          : { kind: "company", company: v("organization"), address: v("org_address"), tax_id: v("org_tax_id"), rep_name: v("promoter"), rep_role: v("rep_role") },
         event: v("event"), capacity: v("capacity"), venue: v("venue"), dates: v("dates"), lineup: v("lineup"), country: v("country"), country_code: form.country.dataset.code || null, event_days: eventDays, city: v("city"),
         social_link: v("social_link"), b2b: v("b2b"), duration: v("duration"), perf_time: v("perf_time"), fee: v("fee") ? `${v("fee").replace(/\s+/g, " ")} ${CUR}` : null, fee_currency: CUR,
         transport: t("transport"), transport_details: t("transport") ? v("transport_details") : null,

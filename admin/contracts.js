@@ -494,7 +494,7 @@ async function mountContract(box, b, a) {
       if (!contract.fee_amount || !isFinite(+contract.fee_amount)) return toast("Enter the net fee in the Deal terms first.", "err");
       const { data: num } = await sb.rpc("floriqa_contract_number");
       const { error } = await sb.from("floriqa_contracts").insert({ booking_id: b.id, artist_id: b.artist_id, number: num, data: { ...contract, deal: neg }, billing: bill || {}, status: "draft", lang, created_by: user.id, commission_pct: contract.commission_pct === 10 ? 10 : 15,
-        promoter: { kind: "company", company: b.organization || "", rep_name: b.promoter || "", contact_name: b.promoter || "", contact_phone: b.phone || "" } });
+        promoter: { ...(b.promoter_info || { kind: "company", company: b.organization || "", rep_name: b.promoter || "" }), contact_name: b.promoter || "", contact_phone: b.phone || "" } });
       if (error) return toast("Error: " + error.message, "err");
       toast("Draft contract created from the deal terms."); reload();
     };
