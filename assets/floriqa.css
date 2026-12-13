@@ -448,10 +448,9 @@ body.app .pg-stage .btn.primary { background: #fff; color: #1a1f29; }
 .cv-pick.picked { outline-color: #c9b6ff; }
 .cv-pick.flash { box-shadow: 0 0 0 3px rgba(201,182,255,.9); }
 .cv-form { display: flex; flex-direction: column; gap: .55rem; margin-top: .6rem; }
-.cv-form textarea { min-height: 110px; resize: vertical; width: 100%; }
+.cv-form textarea { min-height: 220px; resize: vertical; width: 100%; }
 .cv-form .btn { align-self: flex-start; }
 .cv-int .cv-form textarea { border-color: rgba(201,182,255,.7); background: rgba(201,182,255,.06); }
-@media (min-width: 761px) { .cv-int .cv-form { position: sticky; bottom: .5rem; } }
 @media (max-width: 760px) {
   .cv-split { grid-template-columns: 1fr; }
   .cv-ext { padding: 0 0 1.2rem; }

@@ -215,7 +215,8 @@ window.Floriqa.convoWire = (root, msgs) => {
 window.Floriqa.convoLayout = (root) => {
   const run = () => {
     const L = [...root.querySelectorAll(".cv-ext > .comment[data-t]")], R = [...root.querySelectorAll(".cv-notes > .cv-note[data-t]")];
-    [...L, ...R].forEach((el) => { el.style.marginTop = ""; });
+    const fL = root.querySelector(".cv-ext > .cv-form"), fR = root.querySelector(".cv-int > .cv-form");
+    [...L, ...R, fL, fR].forEach((el) => { if (el) el.style.marginTop = ""; });
     const ext = root.querySelector(".cv-ext"), int = root.querySelector(".cv-int");
     if (!ext || !int || innerWidth <= 760 || Math.abs(ext.getBoundingClientRect().top - int.getBoundingClientRect().top) > 4) return; // colonnes empilées (mobile)
     const items = [...L, ...R].sort((a, b) => String(a.dataset.t).localeCompare(String(b.dataset.t)));
@@ -223,11 +224,18 @@ window.Floriqa.convoLayout = (root) => {
     items.forEach((el) => {
       const r = el.getBoundingClientRect();
       if (prev && prev.parentElement !== el.parentElement) {
-        const p = prev.getBoundingClientRect(), need = p.top + p.height / 2;
+        // au plus tôt à mi-hauteur du précédent, et son milieu au plus tôt au bas du précédent
+        const p = prev.getBoundingClientRect(), need = Math.max(p.top + p.height / 2, p.bottom - r.height / 2);
         if (r.top < need) el.style.marginTop = `${(parseFloat(getComputedStyle(el).marginTop) || 0) + (need - r.top)}px`;
       }
       prev = el;
     });
+    // les deux zones de texte (message au promoteur / note) toujours au même niveau
+    const tL = fL && fL.querySelector("textarea"), tR = fR && fR.querySelector("textarea");
+    if (tL && tR) {
+      const d = tL.getBoundingClientRect().top - tR.getBoundingClientRect().top, mt = (el) => parseFloat(getComputedStyle(el).marginTop) || 0;
+      if (d > 0.5) fR.style.marginTop = `${mt(fR) + d}px`; else if (d < -0.5) fL.style.marginTop = `${mt(fL) - d}px`;
+    }
   };
   requestAnimationFrame(run);
   if (!root._cvResize) { root._cvResize = true; let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(run, 150); }); }
