@@ -259,9 +259,18 @@ async function mountAgencySign() {
     <p class="muted" style="margin-bottom:.9rem">Added at the bottom of every contract you send, on the agency's side. Use a PNG with a transparent background if possible. Both are needed to send a contract.</p>
     <div class="row2">${slot("signature", "Signature", "Your handwritten signature, scanned or photographed.")}${slot("stamp", "Stamp", "Société MineBeat's company stamp.")}</div>`;
   $$("input[type=file]", box).forEach((inp) => inp.onchange = async () => {
-    const f = inp.files[0]; if (!f) return;
+    let f = inp.files[0]; if (!f) return;
+    // image réduite automatiquement (800 px de large max, PNG : la transparence est gardée)
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(f); });
+      const k = Math.min(1, 800 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      const png = await new Promise((res) => c.toBlob(res, "image/png"));
+      if (png) f = png;
+    } catch (e) { return toast("This image can't be read. Use a PNG or JPG.", "err"); }
     if (f.size > 2 * 1024 * 1024) return toast("Image too large (2 MB max).", "err");
-    const { error } = await sb.storage.from("floriqa-contracts").upload(`agency/${inp.dataset.k}`, f, { upsert: true, contentType: f.type });
+    const { error } = await sb.storage.from("floriqa-contracts").upload(`agency/${inp.dataset.k}`, f, { upsert: true, contentType: f.type || "image/png" });
     if (error) return toast("Upload failed: " + error.message, "err");
     toast("Saved."); mountAgencySign();
   });
