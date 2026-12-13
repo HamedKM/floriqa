@@ -158,14 +158,15 @@ async function showBooking(id) {
     <hr class="sep">
     ${b.artist_id && nego ? `<div id="dlBox"></div><hr class="sep">` : ""}
     <div id="ctBox"></div>
-    <div class="row2">
+    <div class="bk-foot">
       <label class="field"><span>Status</span>
         <select id="bkStatus">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${k === b.status ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       ${b.artist_id ? `<div class="field"><span>Artist</span><b style="padding:.55rem 0">${esc(artist?.name || b.artist_name)}</b></div>`
         : `<label class="field"><span>Link this request to an artist (not linked yet)</span>
         <select id="bkArtist"><option value="">—</option>${artists.filter((a) => myArtist(a.id)).map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join("")}</select></label>`}
+    ${me.is_super ? `<div class="field"><span>&nbsp;</span><button class="btn danger" id="bkDel">Delete</button></div>` : ""}
     </div>
-    ${me.is_super ? `<div class="toolbar"><span class="grow"></span><button class="btn danger" id="bkDel">Delete</button></div>` : ""}`;
+`;
 
   mountContract($("#ctBox"), b, artist);
   mountAlerts($("#alBox"), b);

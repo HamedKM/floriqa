@@ -651,3 +651,7 @@ body.app:not(.light) .dl-form .dl-block, body.app:not(.light) .dl-form .dl-block
 .ag-paper-txt { font-size: .85rem; line-height: 1.5; }
 .ag-paper img { max-height: 200px; max-width: 100%; object-fit: contain; align-self: center; }
 .ag-empty { min-height: 120px; align-items: center; justify-content: center; }
+.bk-foot { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0 1.2rem; align-items: start; }
+.bk-foot .field > b { display: flex; align-items: center; min-height: 2.75rem; }
+.bk-foot #bkDel { height: 2.75rem; }
+@media (max-width: 760px) { .bk-foot { grid-template-columns: 1fr; } }
