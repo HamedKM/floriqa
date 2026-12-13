@@ -263,7 +263,10 @@ async function mountDeal(box, b, reload) {
             return `<div class="row2"><label class="field"><span>Signatory's full name 🔒</span><input type="text" name="pl_rep_name" value="${v(rn)}" readonly class="dl-fixed" tabindex="-1" placeholder="Filled in by the promoter in the contract"></label><span></span></div>`; })()}
         </div>
         <div data-pl="person" ${per ? "" : "hidden"}>
-          <div class="row2"><label class="field"><span>Full name 🔒</span><input type="text" name="pl_full_name" value="${v(b.promoter_info?.full_name || b.organization)}" readonly class="dl-fixed" tabindex="-1"></label><span></span></div>
+          <div class="row2">${(() => { // personne : son nom ; si la demande venait d'une organisation, c'est le nom du signataire (pas celui de l'organisation)
+            const bi = b.promoter_info || {}, fn = bi.kind === "person" ? (bi.full_name || b.organization) : (bi.rep_name || (b.promoter && b.promoter !== b.organization ? b.promoter : ""));
+            return fn ? `<label class="field"><span>Full name 🔒</span><input type="text" name="pl_full_name" value="${v(fn)}" readonly class="dl-fixed" tabindex="-1"></label>`
+              : t("pl_full_name", "Full name", L.full_name); })()}<span></span></div>
           <div class="row2"><label class="field"><span>ID document</span><select name="pl_id_type"><option value="CIN" ${L.id_type === "CIN" ? "selected" : ""}>CIN</option><option value="passeport" ${L.id_type !== "CIN" ? "selected" : ""}>Passport</option></select></label>${t("pl_id_number", "ID / passport number", L.id_number)}</div>
         </div>
         <p class="muted dl-hint">Left empty, the promoter fills these in when completing the contract.</p>`; })()}
@@ -399,6 +402,7 @@ async function mountDeal(box, b, reload) {
     pl_address: ["Pour établir le contrat, quelle est l'adresse du siège de votre société ?", "To draw up the contract, what is your company's registered address?"],
     pl_tax_id: ["Pouvez-vous nous communiquer le matricule fiscal (numéro d'immatriculation) de votre société ?", "Could you send us your company's tax ID / registration number?"],
     pl_rep_name: ["Qui signera le contrat au nom de votre société (nom complet) ?", "Who will sign the contract on behalf of your company (full name)?"],
+    pl_full_name: ["Pour établir le contrat, quel est votre nom complet ?", "To draw up the contract, what is your full name?"],
     pl_id_number: ["Pour établir le contrat, pouvez-vous nous communiquer votre numéro de CIN ou de passeport ?", "To draw up the contract, could you send us your ID card or passport number?"],
   };
   const askLang = () => (form.lang?.value === "en" ? 1 : 0);
@@ -676,7 +680,7 @@ function promoterOf(b, legal) {
   const L = legal || b.deal?.contract?.promoter_legal || {}, clean = Object.fromEntries(Object.entries(L).filter(([, x]) => x != null && String(x).trim() !== ""));
   const bi = b.promoter_info || {};
   // du formulaire de booking on ne reprend que le type et le nom ; adresse, matricule, pièce d'identité : configuration du contrat
-  const i = { kind: bi.kind || "company", company: bi.company || b.organization || "", full_name: bi.full_name || (bi.kind === "person" ? b.organization : "") || "", rep_name: bi.rep_name || "", ...clean };
+  const i = { kind: bi.kind || "company", company: bi.company || b.organization || "", full_name: bi.kind === "person" ? (bi.full_name || b.organization || "") : (bi.rep_name || ""), rep_name: bi.rep_name || "", ...clean };
   const name = i.kind === "person" ? i.full_name : i.rep_name;
   return { ...i, company: i.company || b.organization || "", contact_name: b.promoter || name || "", contact_phone: b.phone || "" };
 }
