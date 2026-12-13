@@ -136,7 +136,7 @@ async function showBooking(id) {
       meta: (m) => `${fmtDate(m.created_at)} · ${mailState(m)}`,
       extra: (m) => m.email_status === "failed" ? `<div class="muted" style="color:#ffb3ba">${esc(m.email_error || "")}</div>` : "",
       leftForm: `<div class="cv-form cv-reply-promoter">
-        ${nego ? `<textarea name="body" placeholder="Message to ${esc(b.promoter || "the promoter")} — sent by e-mail…"></textarea>
+        ${nego ? `<textarea name="body" placeholder="Message to ${esc(b.promoter || "the promoter")} — sent by e-mail…" data-greet="${esc(replyGreet(b))}" data-sign="${esc(replySign())}">${esc(replyTemplate(b))}</textarea>
           <button class="btn primary" type="button" data-send="promoter">Send to the promoter</button>`
         : `<p class="muted msg-off">${b.artist_id ? `Only this artist's Floriqa Agents answer the promoter${me.is_super ? ` (add <b>${MGMT}</b> to the artist to negotiate yourself)` : ""}.` : "Link an artist below to answer the promoter."}</p>`}</div>`,
     })}</div>
@@ -165,12 +165,14 @@ async function showBooking(id) {
     Floriqa.copyText(`${SITE}presskit.html?k=${data.token}`);
   };
   Floriqa.convoWire($("#msgForm"), msgs);
+  { const ta = $("#msgForm textarea[name=body]"); // curseur entre « Hello … » et la signature
+    if (ta) ta.addEventListener("focus", () => { if (ta.value === replyTemplate(b)) { const at = replyGreet(b).length + 2; setTimeout(() => ta.setSelectionRange(at, at), 0); } }); }
   $("#noteSend").dataset.send = "note";
   $$("#msgForm [data-send]").forEach((btn) => btn.onclick = async () => {
     const toPromoter = btn.dataset.send === "promoter";
     const ta = $(`#msgForm textarea[name=${toPromoter ? "body" : "note"}]`);
     const body = ta.value.trim();
-    if (!body) { ta.focus(); return toast(toPromoter ? "Write a message first." : "Write a note first.", "err"); }
+    if (!body || (toPromoter && body === replyTemplate(b).trim())) { ta.focus(); return toast(toPromoter ? "Write a message first." : "Write a note first.", "err"); }
     const ok = await Floriqa.confirmBox(toPromoter ? {
       title: "⚠️ Message to the promoter",
       text: `Warning: this message will be sent by e-mail to the promoter <b>${esc(b.promoter)}</b> (${esc(b.email)}). The artist and their team will also see it in their panel.`,
@@ -939,4 +941,20 @@ async function loadStorage() {
     ${(u.largest || []).length ? `<h4 style="margin:1.2rem 0 .4rem">Largest Floriqa files</h4>
     <table class="st-table">${u.largest.map((f) => `<tr><td>${esc((f.name || "").split("/").pop().replace(/^[0-9a-f-]{36}-|^\d{10,}-/, ""))} <span class="muted">· ${esc(BUCKET_LABEL[f.bucket] || f.bucket)}</span></td><td>${mb(f.bytes || 0)}</td></tr>`).join("")}</table>` : ""}`;
   $("#stRefresh").onclick = loadStorage;
+}
+
+// ---------- réponse au promoteur : « Hello <promoteur>, » … « <agent> / Floriqa » (modifiable) ----------
+function replyGreet(b) { return `Hello ${(b.promoter || "").trim() || "there"},`; }
+function replySign() { return `${me?.display_name || ""}\nFloriqa`.trim(); }
+function replyTemplate(b) { return `${replyGreet(b)}\n\n\n\n${replySign()}`; }
+// ajoute un texte dans la réponse, avant la signature si elle est encore là
+function replyInsert(text) {
+  const ta = $("#msgForm textarea[name=body]"); if (!ta) return false;
+  const sign = ta.dataset.sign || "", v = ta.value, i = sign ? v.lastIndexOf(sign) : -1;
+  if (i >= 0 && !v.slice(i + sign.length).trim()) {
+    const head = v.slice(0, i).replace(/\s+$/, ""), greet = ta.dataset.greet || "";
+    ta.value = `${head}${head === greet ? "\n\n" : "\n"}${text}\n\n${sign}`;
+  } else ta.value = (v.trim() ? v.replace(/\s+$/, "") + "\n" : "") + text;
+  ta.dispatchEvent(new Event("input", { bubbles: true }));
+  return true;
 }
