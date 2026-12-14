@@ -7,7 +7,7 @@
   const when = (d) => new Date(d).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const CTRY = () => window.FloriqaCountries || [];
   const cName = (c, l = "en") => (CTRY().find((x) => x.c === c) || {})[l] || c || "";
-  let list = [], cur = null, filter = "open", q = "";
+  let list = [], cur = null, filter = "open", q = "", tplLang = "en";
 
   // ---------- formulaire d'intégration : ce qu'on doit savoir (société ou individuel d'abord) ----------
   // [clé, libellé, question FR, question EN, quand elle s'applique]
@@ -64,7 +64,8 @@
   async function open(id, keepScroll) {
     cur = list.find((x) => x.id === id) || cur; if (!cur) return;
     paintList();
-    const box = $("#naDetail"), j = cur, f = j.form || {}, st = ST[j.status] || ST.new, fr = j.lang !== "en";
+    const box = $("#naDetail"), j = cur, f = j.form || {}, st = ST[j.status] || ST.new;
+    let fr = tplLang === "fr"; // modèles (premier message, questions) en anglais par défaut
     const { data: msgs } = await sb.from("floriqa_join_messages").select("*").eq("join_id", j.id).order("created_at");
     const miss = missing(j);
     const phone = String(j.phone || "").replace(/[^0-9+]/g, "");
@@ -79,11 +80,11 @@
         <section class="na-col">
           <h3>💬 Conversation</h3>
           <div class="na-msgs">${(msgs || []).map((m) => `<div class="na-msg ${m.author_kind}"><div class="na-meta">${m.author_kind === "note" ? "🔒 Internal note · " : ""}<b>${esc(m.author_name || (m.author_kind === "artist" ? j.name : "Floriqa"))}</b> · ${when(m.created_at)}${m.author_kind === "agency" ? ` · ${m.email_status === "sent" ? "✓ sent" : m.email_status === "failed" ? `<span style="color:#c0392b">not sent (${esc(m.email_error || "")})</span>` : "sending…"}` : ""}</div>
-            <div class="na-body">${esc(m.body)}</div>${(m.attachments || []).map((a) => `<a href="#" class="na-att" data-path="${esc(a.path)}">📎 ${esc(a.name)}</a>`).join(" ")}</div>`).join("") || `<p class="muted">No message yet. Write the first one below — it goes to ${esc(j.email || "the artist")} by e-mail, and their answers come back here.</p>`}</div>
+            <div class="na-body">${esc(m.body)}</div>${(m.attachments || []).map((a) => `<a href="#" class="na-att" data-path="${esc(a.path)}">📎 ${esc(a.name)}</a>`).join(" ")}</div>`).join("") || ""}</div>
           <div class="na-reply">
             <textarea data-reply placeholder="Write to ${esc(j.name)} (sent by e-mail, your signature is added)…"></textarea>
             <div class="toolbar"><button class="btn small" data-ask title="Adds the questions for the information still missing in the integration form">❓ Ask for missing info${miss.length ? ` (${miss.length})` : ""}</button>
-              <button class="btn small" data-hello>👋 First message</button><span class="grow"></span><button class="btn small" data-note>🔒 Internal note</button><button class="btn primary" data-send ${j.email ? "" : "disabled title=\"Add their e-mail in the form first\""}>Send</button></div>
+              <button class="btn small" data-hello>👋 First message</button><select data-tl title="Language of the ready-made texts"><option value="en" ${tplLang === "en" ? "selected" : ""}>EN</option><option value="fr" ${tplLang === "fr" ? "selected" : ""}>FR</option></select><span class="grow"></span><button class="btn small" data-note>🔒 Internal note</button><button class="btn primary" data-send ${j.email ? "" : "disabled title=\"Add their e-mail in the form first\""}>Send</button></div>
             <div class="mail-sign">${esc(typeof mailSign === "function" ? mailSign() : "Floriqa Agency")}</div>
           </div>
         </section>
@@ -143,6 +144,7 @@
     };
     // conversation
     const ta = $("[data-reply]", box);
+    $("[data-tl]", box).onchange = (e) => { tplLang = e.target.value; fr = tplLang === "fr"; };
     $("[data-hello]", box).onclick = () => {
       ta.value = fr ? `Bonjour ${j.name},\n\nMerci pour ton intérêt pour Floriqa ! On est ravis d'échanger avec toi.\nPour la suite, on te propose un petit échange (appel ou message) pour te présenter comment on travaille, puis on t'enverra le contrat qui nous lierait.\n\nQuand es-tu disponible cette semaine ?`
         : `Hello ${j.name},\n\nThank you for your interest in Floriqa! We're happy to talk with you.\nNext, we'd like a short chat (call or messages) to show you how we work, then we'll send you the contract between us.\n\nWhen are you available this week?`;

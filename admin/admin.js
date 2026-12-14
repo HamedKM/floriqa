@@ -29,7 +29,7 @@ function mountInviteLink(box) {
     <p class="muted" style="margin-bottom:.8rem">The page that presents Floriqa to an artist you want to sign (“Hello …, on aime ce que tu fais”). Create a personal link with the artist's name. With their e-mail, it is already filled in when they say they are interested, and you can send them the invitation by e-mail from here. A deleted link stops showing the name.</p>
     <form class="toolbar" data-iv-form style="align-items:flex-end;flex-wrap:wrap"><label class="field" style="margin:0;flex:1;min-width:180px"><span>Artist name</span><input type="text" name="n" maxlength="60" required placeholder="e.g. Nova"></label>
       <label class="field" style="margin:0;flex:1;min-width:200px"><span>E-mail (optional)</span><input type="email" name="e" maxlength="200" placeholder="artist@example.com"></label>
-      <label class="field" style="margin:0"><span>Language</span><select name="l"><option value="">Automatic</option><option value="fr">French</option><option value="en">English</option></select></label>
+      <label class="field" style="margin:0"><span>Language</span><select name="l"><option value="en" selected>English</option><option value="fr">French</option><option value="">Automatic (their phone / computer)</option></select></label>
       <button class="btn primary" type="submit">Create the link</button></form>
     <div data-iv-list style="margin-top:.8rem"></div>`;
   const list = card.querySelector("[data-iv-list]"), url = (r) => `${SITE}welcome-y1ipazi2m3de.html?i=${r.id}`;
@@ -73,7 +73,7 @@ Talk soon,`;
         const sig = typeof mailSign === "function" ? mailSign() : "Floriqa Agency";
         // langue de l'e-mail : au choix au moment d'envoyer (français, anglais ou les deux)
         const pick = await new Promise((resolve) => {
-          let lang = r.lang === "fr" || r.lang === "en" ? r.lang : "both";
+          let lang = r.lang === "fr" ? "fr" : "en"; // anglais par défaut
           const w = document.createElement("div"); w.className = "confirm-overlay"; w.style.alignItems = "flex-start"; w.style.overflow = "auto";
           w.innerHTML = `<div class="card confirm-box" style="width:min(680px,100%);margin:2rem auto"><h3>✉️ Send the invitation to ${esc(r.name)}</h3>
             <p class="muted" style="margin:.4rem 0 .7rem">To <b>${esc(r.email)}</b>, from Floriqa (answers go to management@floriqa.xyz).</p>
