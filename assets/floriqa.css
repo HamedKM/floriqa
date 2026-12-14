@@ -1070,3 +1070,15 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .mfa-setup { display: flex; gap: 1.2rem; align-items: flex-start; flex-wrap: wrap; margin-top: 1rem; padding: 1rem; border-radius: 10px; background: rgba(0,0,0,.04); }
 .mfa-qr { background: #fff; padding: .5rem; border-radius: 8px; }
 .mfa-qr img { width: 180px; height: 180px; display: block; }
+/* multi-contrat */
+.mc-ov { align-items: stretch !important; padding: 1rem; }
+.mc-box { width: min(1300px, 100%); margin: 0 auto; display: flex; flex-direction: column; max-height: calc(100vh - 2rem); padding: 1rem; }
+.mc-top { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .8rem; }
+.mc-body { display: grid; grid-template-columns: 270px 1fr; gap: 1rem; min-height: 0; flex: 1; }
+.mc-side { overflow: auto; padding-right: .3rem; }
+.mc-side .field { margin-bottom: .55rem; }
+.mc-side select { width: 100%; }
+.mc-paper { overflow: auto; }
+.mc-new { background: #e3f6e8; box-shadow: -4px 0 0 #2e9e57; }
+.mc-new-k { background: #e3f6e8; padding: 0 .3rem; border-radius: 4px; color: #1d6b3a; font-weight: 700; }
+@media (max-width: 800px) { .mc-body { grid-template-columns: 1fr; } }

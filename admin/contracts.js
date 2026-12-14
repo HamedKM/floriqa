@@ -64,6 +64,67 @@ async function getBilling(artistId) {
 const clauseForContract = (k) => k.kind === "add" ? { id: k.id, art: k.art, contra: false, action: "add", text: k.text, text_en: k.text_en || "" }
   : k.kind === "remove" ? { id: k.id, art: k.art, contra: true, action: "remove", targets: [k.target], target: k.target } : k;
 const clauseLive = (k) => k.active !== false && !k.removed;
+// ---------- multi-contrat : toutes les versions possibles du contrat de l'artiste, selon la configuration du booking ----------
+// à gauche les réglages, à droite le contrat ; en vert ce qui change par rapport à la version standard
+function multiContract(a, bill, clauses) {
+  const OPT = [
+    ["where", "Event", [["tn", "In Tunisia"], ["abroad", "Abroad"]]],
+    ["lang", "Language", [["fr", "French"], ["en", "English"]]],
+    ["deal", "Agency deal", [["15", "15% (on top, paid by the promoter)"], ["10", "10% (paid by the artist)"]]],
+    ["payee", "Artist paid as", [["person", "Individual"], ["company", "Company (paid through the agency)"]]],
+    ["pay", "Payment", [["50", "50% at signature + balance"], ["100", "100% at signature"]]],
+    ["visa", "Visa", [["no", "Not needed"], ["yes", "Needed"]]],
+    ["travel", "Travel", [["artist", "Paid by the artist"], ["tickets", "Promoter books the tickets"], ["budget", "Promoter pays a budget"]]],
+    ["acc", "Accommodation", [["artist", "Artist"], ["promoter", "Promoter"]]],
+    ["meal", "Meals", [["provided", "Provided by the promoter"], ["budget", "Paid as an allowance"], ["artist", "Artist's charge"]]],
+    ["rec", "Recording", [["none", "Not allowed"], ["audio", "Audio"], ["video", "Video"], ["live", "Live stream"]]],
+    ["sponsor", "Sponsors", [["no", "No"], ["yes", "Yes"]]],
+    ["excl", "Exclusivity", [["no", "No"], ["yes", "Yes"]]],
+    ["perfs", "Performances", [["one", "One set"], ["two", "Two dates"], ["b2b", "One B2B set"]]],
+    ["post", "Postponed event", [["no", "No"], ["yes", "Replaces an earlier contract"]]],
+    ["cl", "This artist's special clauses", [["on", "Applied"], ["off", "Not applied"]]],
+  ];
+  const DEF = Object.fromEntries(OPT.map(([k, , o]) => [k, o[0][0]]));
+  const live = (clauses || []).filter(clauseLive).map(clauseForContract);
+  const make = (o) => {
+    const abroad = o.where === "abroad", cur = abroad ? "EUR" : "TND", co = o.payee === "company";
+    const perfs = o.perfs === "two" ? [{ date: "2027-03-12", time: "23:00", duration: "2h", type: "DJ Set" }, { date: "2027-03-13", time: "23:00", duration: "2h", type: "DJ Set" }]
+      : [{ date: "2027-03-12", time: "23:00", duration: "2h", type: "DJ Set", b2b: o.perfs === "b2b" ? "[other artist]" : "" }];
+    return { number: "[n°]", lang: o.lang, artist: a.name, status: "draft", agency_images: {},
+      billing: { ...bill, payee_kind: co ? "company" : "person", company_name: co ? (bill.company_name || "[Company]") : bill.company_name },
+      promoter: { kind: "company", company: "[Promoter]", rep_name: "[Signatory]" }, booking: { organization: "[Promoter]" },
+      data: { event: "[Event]", venue: "[Venue]", city: abroad ? "[City]" : "Sousse", country: abroad ? "[Country]" : "Tunisia", fee_amount: 1000, fee_currency: cur, commission_pct: +o.deal,
+        deposit_pct: +o.pay, deposit_days: 7, balance_days: 10, cancel_days: 30, international: abroad, visa_needed: abroad && o.visa === "yes", visa_days: 45, visa_note: abroad && o.visa === "yes" ? "[passport] → [country]" : "",
+        guests: 2, passes: 2, drink_tickets: 4, meals: 1, meal_mode: o.meal, meal_value: o.meal === "budget" ? 40 : "", arrival_minutes: 60, performances: perfs, perf_type: "DJ Set",
+        travel: o.travel === "artist" ? { by: "artist" } : { by: "promoter", mode: o.travel, budget: o.travel === "budget" ? 300 : "", means: abroad ? ["plane"] : ["car"], travelers: 1 },
+        transport: { by: o.travel === "artist" ? "artist" : "promoter" }, accommodation: { by: o.acc },
+        paid_before: o.post === "yes" ? { amount: 500, cur, contract: "[earlier n°]" } : null,
+        clauses: o.cl === "on" ? live : [],
+        deal: { recording: o.rec === "none" ? {} : { mode: o.rec, terms: "" }, sponsor: o.sponsor === "yes" ? { allowed: true, details: "[brands]" } : { allowed: false },
+          exclusivity: o.excl === "yes" ? { km: 100, days: 15 } : {} } } };
+  };
+  const w = document.createElement("div"); w.className = "confirm-overlay mc-ov";
+  w.innerHTML = `<div class="mc-box card"><div class="mc-top"><h3>👁 Multi-contract — ${esc(a.name)}</h3><span class="muted mc-sum"></span><span class="grow"></span>
+      <button class="btn small" data-reset>Standard version</button><button class="btn small" data-pdf>Download PDF</button><button class="btn small" data-x>Close</button></div>
+    <div class="mc-body"><aside class="mc-side">${OPT.map(([k, l, o]) => `<label class="field"><span>${l}</span><select data-k="${k}">${o.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label>`).join("")}
+      <p class="muted" style="font-size:.78rem;line-height:1.4">Amounts, names and dates are examples. <span class="mc-new-k">Green</span> = text that appears only with these settings (compared with the standard version).</p></aside>
+      <div class="mc-paper ct-paper"></div></div></div>`;
+  document.body.appendChild(w); FloriqaContract.preload();
+  const opts = { ...DEF }, paper = w.querySelector(".mc-paper"), texts = (el) => [...el.querySelectorAll("p, li, h3, tr, pre")].map((x) => x.textContent.trim());
+  const paint = () => {
+    $$("[data-k]", w).forEach((s) => { s.value = opts[s.dataset.k]; const vis = s.dataset.k === "visa" ? opts.where === "abroad" : true; s.closest(".field").hidden = !vis; });
+    const base = document.createElement("div"); base.innerHTML = FloriqaContract.html(make({ ...DEF, lang: opts.lang })); const known = new Set(texts(base));
+    paper.innerHTML = FloriqaContract.html(make(opts));
+    let n = 0; paper.querySelectorAll("p, li, h3, tr, pre").forEach((x) => { if (!known.has(x.textContent.trim())) { x.classList.add("mc-new"); n++; } });
+    const cur = new Set(texts(paper)), gone = [...known].filter((t) => !cur.has(t)).length;
+    w.querySelector(".mc-sum").textContent = JSON.stringify({ ...opts, lang: DEF.lang }) === JSON.stringify(DEF) ? "Standard version" : `${n} passage${n === 1 ? "" : "s"} added or changed · ${gone} from the standard version not in this one`;
+  };
+  $$("[data-k]", w).forEach((s) => s.onchange = () => { opts[s.dataset.k] = s.value; paint(); });
+  w.querySelector("[data-reset]").onclick = () => { Object.assign(opts, DEF, { lang: opts.lang }); paint(); };
+  w.querySelector("[data-x]").onclick = () => w.remove();
+  w.querySelector("[data-pdf]").onclick = async (e) => { const bt = e.currentTarget; bt.disabled = true; try { await FloriqaContract.pdf(make(opts)); } catch (err) { toast("PDF failed: " + (err?.message || err), "err"); } bt.disabled = false; };
+  paint();
+}
 async function mountPressDocs(box, a) {
   if (!box) return;
   const b = (await getBilling(a.id)) || {};
@@ -80,7 +141,7 @@ async function mountPressDocs(box, a) {
     <h4 class="pks-block">3 · Technical rider</h4>
     <div class="bl-card"><textarea id="pdRider" style="min-height:160px;width:100%" placeholder="${esc(FloriqaContract.DEFAULT_RIDER)}">${esc(b.rider || "")}</textarea>
       <button class="btn small primary" id="pdRiderSave" style="margin-top:.5rem">Save the technical rider</button></div>
-    <h4 class="pks-block">4 · Special clauses</h4>
+    <h4 class="pks-block" style="display:flex;align-items:center;gap:.8rem;flex-wrap:wrap">4 · Special clauses <button class="btn small" id="pdMulti" title="See every version of this artist's contract, depending on the booking">👁 View the multi-contract</button></h4>
     <div class="bl-card"><div class="cl-head"><b>＋ Added clauses</b><span class="grow"></span><button class="btn small primary" id="pdAdd">＋ Add a clause</button></div>
       <div class="cl-list">${added.map((k) => `<div class="cl-item add"><div class="cl-h"><span class="muted">${esc(title(k.art))}</span><span class="grow"></span>
         <button class="btn small" data-cl-edit="${k.id}">Edit</button></div><div class="cl-txt">${esc(k.text)}</div>${k.text_en ? `<div class="cl-txt muted">🇬🇧 ${esc(k.text_en)}</div>` : ""}</div>`).join("") || `<p class="muted">No added clause.</p>`}</div></div>
@@ -91,6 +152,7 @@ async function mountPressDocs(box, a) {
         <div class="cl-txt"><s>${esc(k.kind === "remove" ? k.target : k.text)}</s></div></div>`).join("") || `<p class="muted">No removed clause.</p>`}</div></div>`;
   $("#pdRiderSave", box).onclick = async () => { const { error } = await sb.from("floriqa_artist_billing").upsert({ artist_id: a.id, rider: $("#pdRider", box).value.trim() || null, updated_at: new Date().toISOString() });
     if (error) return toast("Error: " + error.message, "err"); toast("Technical rider saved."); };
+  $("#pdMulti", box).onclick = () => multiContract(a, b, clauses);
   $("#pdAdd", box).onclick = async () => { const r = await addClauseDialog(S); if (r) save([...clauses, r], "Clause added."); };
   $$("[data-cl-edit]", box).forEach((x) => x.onclick = async () => { const k0 = clauses.find((k) => k.id === x.dataset.clEdit); const r = await addClauseDialog(S, k0); if (r) save(clauses.map((k) => k.id === k0.id ? r : k), "Clause saved."); });
   $("#pdRemove", box).onclick = async () => { const r = await removeClauseDialog(S, added); if (!r) return;
