@@ -466,8 +466,12 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     // ===== Récapitulatif financier : deux factures séparées =====
     h(T("RÉCAPITULATIF FINANCIER", "FINANCIAL SUMMARY"));
     if (CO) {
-      par(T(`**Versé à Floriqa Agency - Société MineBeat** (une seule facture de la Société MineBeat)`, `**Paid to Floriqa Agency - Société MineBeat** (one single invoice from Société MineBeat)`));
-      B.push({ kv: [...tot.artist.map(([k, v]) => [k, money(v, f.cur)]), ...(is15 ? tot.agency.map(([k, v]) => [k, money(v, agCur)]) : []), [T("TOTAL À VERSER À L'AGENCE", "TOTAL PAID TO THE AGENCY"), money(tot.artistTotal + (is15 ? agAmt : 0), f.cur)]] });
+      // même répartition que pour un artiste en nom propre, ligne par ligne ; seule différence : tout est versé à l'Agence
+      par(T(`**Part de l'Artiste** — encaissée par l'Agence pour le compte de la société de l'Artiste (${b.company_name})`, `**Artist's part** — received by the Agency on behalf of the Artist's company (${b.company_name})`));
+      B.push({ kv: [...tot.artist.map(([k, v]) => [k, money(v, f.cur)]), [T("TOTAL ARTISTE", "ARTIST TOTAL"), money(tot.artistTotal, f.cur)]] });
+      if (is15) { par(T(`**Part de l'Agence**`, `**Agency share**`));
+        B.push({ kv: [...tot.agency.map(([k, v]) => [k, money(v, agCur)]), [T("TOTAL AGENCE", "AGENCY TOTAL"), money(agAmt, agCur)]] }); }
+      B.push({ kv: [[T("TOTAL À VERSER À L'AGENCE (Société MineBeat)", "TOTAL PAID TO THE AGENCY (Société MineBeat)"), money(tot.artistTotal + (is15 ? agAmt : 0), f.cur)]] });
     } else {
     par(T(`**Versé directement à l'Artiste** (facture de l'Artiste)`, `**Paid directly to the Artist** (Artist's invoice)`));
     B.push({ kv: [...tot.artist.map(([k, v]) => [k, money(v, f.cur)]), [T("TOTAL ARTISTE", "ARTIST TOTAL"), money(tot.artistTotal, f.cur)]] });
