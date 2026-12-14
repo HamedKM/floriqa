@@ -121,6 +121,9 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     const f = feeParts(d);
     // contrat 15 % (promoteur trouvé par Floriqa) : le promoteur paie en plus la part de l'Agence ; contrat 10 % : pas de part côté promoteur
     const is15 = +(d.commission_pct ?? c.commission_pct) === 15;
+    // l'artiste encaisse via sa société : l'Agence représente la société et encaisse tout ; elle reverse ensuite sa part à la société (sur facture)
+    const CO = b.payee_kind === "company" && !!b.company_name;
+    const toWho = T(CO ? "versés à l'Agence" : "versés directement à l'Artiste", CO ? "paid to the Agency" : "paid directly to the Artist");
     const agCur = d.agency_currency || f.cur, agAmt = is15 ? Math.round(f.amount * 15) / 100 : 0;
     const tot = totals({ ...d, commission_pct: d.commission_pct ?? c.commission_pct }, L);
     const visaFee = tot.visa;
@@ -174,8 +177,8 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     const idTxt = b.id_number ? T(`, titulaire de la CIN / du passeport n° ${b.id_number}${b.id_date ? ` délivré(e) le ${b.id_date}` : ""}`, `, holder of ID / passport no. ${b.id_number}${b.id_date ? ` issued on ${b.id_date}` : ""}`) : "";
     const minTxt = b.ministry_no ? T(`, inscrit(e) au Ministère des Affaires Culturelles en Tunisie en tant que ${b.profession || "DJ / Producteur"} professionnel(le) sous le numéro ${b.ministry_no}${b.ministry_date ? ` délivré le ${b.ministry_date}` : ""}`,
       `, registered with the Tunisian Ministry of Cultural Affairs as a professional ${b.profession || "DJ / Producer"} under no. ${b.ministry_no}${b.ministry_date ? ` issued on ${b.ministry_date}` : ""}`) : "";
-    par(T(`**${AGENCY.name}**, exerçant l'activité d'agence de booking sous le nom **Floriqa**, sise ${AGENCY.address}, titulaire du matricule fiscal n° ${AGENCY.taxId}, représentée par M. ${AGENCY.rep} en sa qualité de ${AGENCY.repRole.fr}, agissant en qualité d'agence de représentation de **${blank(b.legal_name)}**${idTxt}, connu(e) sous le nom de scène **${artist}**${minTxt}, ci-après dénommé(e) « **l'Artiste** ».`,
-      `**${AGENCY.name}**, operating as a booking agency under the name **Floriqa**, located at ${AGENCY.address}, tax ID ${AGENCY.taxId}, represented by Mr ${AGENCY.rep}, ${AGENCY.repRole.en}, acting as the booking agency of **${blank(b.legal_name)}**${idTxt}, known under the stage name **${artist}**${minTxt}, hereinafter "**the Artist**".`));
+    par(T(`**${AGENCY.name}**, exerçant l'activité d'agence de booking sous le nom **Floriqa**, sise ${AGENCY.address}, titulaire du matricule fiscal n° ${AGENCY.taxId}, représentée par M. ${AGENCY.rep} en sa qualité de ${AGENCY.repRole.fr}, ${CO ? `agissant en qualité d'agence de représentation de la société **${b.company_name}**, titulaire du matricule fiscal n° ${blank(b.company_tax_id)}, sise ${blank(b.company_address)}, représentant **${blank(b.legal_name)}**${idTxt}, connu(e) sous le nom de scène **${artist}**${minTxt}, ci-après dénommée « **l'Artiste** »` : `agissant en qualité d'agence de représentation de **${blank(b.legal_name)}**${idTxt}, connu(e) sous le nom de scène **${artist}**${minTxt}, ci-après dénommé(e) « **l'Artiste** »`}.`,
+      `**${AGENCY.name}**, operating as a booking agency under the name **Floriqa**, located at ${AGENCY.address}, tax ID ${AGENCY.taxId}, represented by Mr ${AGENCY.rep}, ${AGENCY.repRole.en}, ${CO ? `acting as the booking agency of the company **${b.company_name}**, tax ID ${blank(b.company_tax_id)}, located at ${blank(b.company_address)}, representing **${blank(b.legal_name)}**${idTxt}, known under the stage name **${artist}**${minTxt}, hereinafter "**the Artist**"` : `acting as the booking agency of **${blank(b.legal_name)}**${idTxt}, known under the stage name **${artist}**${minTxt}, hereinafter "**the Artist**"`}.`));
     par(T("Ci-après dénommée « **l'Agence** », d'une part,", "Hereinafter \"**the Agency**\", on the one hand,"));
     par(T("**Et :**", "**And:**"));
     if (p.kind === "person") par(T(`**${blank(p.full_name)}**, titulaire du ${blank(p.id_type, "passeport / CIN")} n° ${blank(p.id_number)}, en sa qualité de Promoteur.`,
@@ -229,8 +232,8 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     // ===== Honoraires =====
     article("Honoraires et paiement", "Fee and payment");
     ol([
-      T(`En contrepartie de la performance, le Promoteur verse à l'Artiste la somme globale, forfaitaire et définitive de **${money(f.amount, f.cur)} net**${eq(f.amount)}, payable en ${f.cur}. Cette somme est nette de toutes taxes et impositions, qui restent à la charge du Promoteur.`,
-        `In consideration of the performance, the Promoter pays the Artist the global, fixed and final amount of **${money(f.amount, f.cur)} net**${eq(f.amount)}, payable in ${f.cur}. This amount is net of all taxes and duties, which are borne by the Promoter.`),
+      T(`En contrepartie de la performance, le Promoteur verse ${CO ? "à l'Agence, pour le compte de l'Artiste," : "à l'Artiste"} la somme globale, forfaitaire et définitive de **${money(f.amount, f.cur)} net**${eq(f.amount)}, payable en ${f.cur}. Cette somme est nette de toutes taxes et impositions, qui restent à la charge du Promoteur.`,
+        `In consideration of the performance, the Promoter pays ${CO ? "the Agency, on behalf of the Artist," : "the Artist"} the global, fixed and final amount of **${money(f.amount, f.cur)} net**${eq(f.amount)}, payable in ${f.cur}. This amount is net of all taxes and duties, which are borne by the Promoter.`),
       T("Si le pays de l'événement impose une retenue à la source, elle s'ajoute au cachet net ; le Promoteur remet à l'Artiste deux copies du certificat de retenue.", "If the country of the event requires withholding tax, it comes on top of the net fee; the Promoter gives the Artist two copies of the withholding certificate."),
       T("Le cachet ne dépend pas du succès de l'événement. Aucune déduction n'est possible. Les frais bancaires et de change sont à la charge du Promoteur.", "The fee does not depend on the success of the event. No deduction is allowed. Bank and exchange fees are borne by the Promoter."),
     ]);
@@ -244,28 +247,33 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     const laterFr = [tot.mealRest && `le reste du budget repas (${money(tot.mealRest, f.cur)})`, tot.recF && `le supplément d'enregistrement (${money(tot.recF, f.cur)})`].filter(Boolean);
     const laterEn = [tot.mealRest && `the rest of the meal budget (${money(tot.mealRest, f.cur)})`, tot.recF && `the recording fee (${money(tot.recF, f.cur)})`].filter(Boolean);
     ol([
-      T(`**À la signature** : ${full ? "**100 % du cachet**" : `${f.pct} % du cachet`}, soit **${money(f.dep, f.cur)}**${eqIn(f.dep)}${extras.length ? `, plus ${extras.join(", ")} (${money(artistSign - f.dep, f.cur)}), soit **${money(artistSign, f.cur)}**` : ""}, versés directement à l'Artiste${is15 ? ` ; et, en plus, **la totalité de la part de l'Agence (15 % du cachet), soit ${money(agAmt, agCur)}**, versée à la Société MineBeat. Total à verser à la signature : **${money(tot.atSign, f.cur)}**` : ""}.`,
-        `**At signature**: ${full ? "**100% of the fee**" : `${f.pct}% of the fee`}, i.e. **${money(f.dep, f.cur)}**${eqIn(f.dep)}${extras.length ? `, plus ${extras.join(", ")} (${money(artistSign - f.dep, f.cur)}), i.e. **${money(artistSign, f.cur)}**` : ""}, paid directly to the Artist${is15 ? `; and, on top, **the full Agency share (15% of the fee), i.e. ${money(agAmt, agCur)}**, paid to Société MineBeat. Total due at signature: **${money(tot.atSign, f.cur)}**` : ""}.`),
-      full ? null : T(`**${whenRest.charAt(0).toUpperCase() + whenRest.slice(1)}** : les ${100 - f.pct} % restants du cachet, soit **${money(f.rest, f.cur)}**${eqIn(f.rest)}${laterFr.length ? `, plus ${laterFr.join(", ")}, soit **${money(tot.later, f.cur)}**` : ""}, versés directement à l'Artiste.`,
-        `**${whenRest.charAt(0).toUpperCase() + whenRest.slice(1)}**: the remaining ${100 - f.pct}% of the fee, i.e. **${money(f.rest, f.cur)}**${eqIn(f.rest)}${laterEn.length ? `, plus ${laterEn.join(", ")}, i.e. **${money(tot.later, f.cur)}**` : ""}, paid directly to the Artist.`),
+      T(`**À la signature** : ${full ? "**100 % du cachet**" : `${f.pct} % du cachet`}, soit **${money(f.dep, f.cur)}**${eqIn(f.dep)}${extras.length ? `, plus ${extras.join(", ")} (${money(artistSign - f.dep, f.cur)}), soit **${money(artistSign, f.cur)}**` : ""}, ${toWho}${is15 ? ` ; et, en plus, **la totalité de la part de l'Agence (15 % du cachet), soit ${money(agAmt, agCur)}**, versée à la Société MineBeat. Total à verser à la signature : **${money(tot.atSign, f.cur)}**` : ""}.`,
+        `**At signature**: ${full ? "**100% of the fee**" : `${f.pct}% of the fee`}, i.e. **${money(f.dep, f.cur)}**${eqIn(f.dep)}${extras.length ? `, plus ${extras.join(", ")} (${money(artistSign - f.dep, f.cur)}), i.e. **${money(artistSign, f.cur)}**` : ""}, ${toWho}${is15 ? `; and, on top, **the full Agency share (15% of the fee), i.e. ${money(agAmt, agCur)}**, paid to Société MineBeat. Total due at signature: **${money(tot.atSign, f.cur)}**` : ""}.`),
+      full ? null : T(`**${whenRest.charAt(0).toUpperCase() + whenRest.slice(1)}** : les ${100 - f.pct} % restants du cachet, soit **${money(f.rest, f.cur)}**${eqIn(f.rest)}${laterFr.length ? `, plus ${laterFr.join(", ")}, soit **${money(tot.later, f.cur)}**` : ""}, ${toWho}.`,
+        `**${whenRest.charAt(0).toUpperCase() + whenRest.slice(1)}**: the remaining ${100 - f.pct}% of the fee, i.e. **${money(f.rest, f.cur)}**${eqIn(f.rest)}${laterEn.length ? `, plus ${laterEn.join(", ")}, i.e. **${money(tot.later, f.cur)}**` : ""}, ${toWho}.`),
     ]);
     if (num(d.paid_before?.amount) > 0) {
       const pb = d.paid_before, left = Math.max(0, Math.round((tot.atSign - num(pb.amount)) * 1000) / 1000);
       par(T(`**Sommes déjà versées.** Le présent contrat remplace le contrat n° ${blank(pb.contract)} (événement reporté). Les sommes déjà versées au titre de ce contrat, soit **${money(pb.amount, pb.cur || f.cur)}**, restent acquises et sont déduites de ce qui est dû à la signature : ${left ? `il reste **${money(left, f.cur)}** à verser à la signature` : "**rien de plus n'est dû à la signature**"}.`,
         `**Sums already paid.** This contract replaces contract no. ${blank(pb.contract)} (postponed event). The sums already paid under that contract, i.e. **${money(pb.amount, pb.cur || f.cur)}**, remain acquired and are deducted from what is due at signature: ${left ? `**${money(left, f.cur)}** remains to be paid at signature` : "**nothing more is due at signature**"}.`));
     }
-    par(T(`**Entrée en vigueur.** Le Promoteur reçoit le présent contrat pour signature ; l'Agence le signe à son tour sur l'exemplaire signé par le Promoteur. Le contrat n'entre en vigueur que lorsque le Promoteur le renvoie **signé, accompagné en pièce jointe des preuves de paiement** de tout ce qui est dû à la signature${is15 ? " (paiement à l'Artiste et part de l'Agence)" : ""}, **les deux ensemble, le même jour**. Le contrat signé sans preuve de paiement, ou un paiement sans contrat signé, n'active pas le contrat : la date n'est pas réservée et l'Agence peut la proposer à d'autres.`,
-      `**Entry into force.** The Promoter receives this contract for signature; the Agency then signs the copy signed by the Promoter. The contract enters into force only when the Promoter returns it **signed, with the proofs of payment attached** for everything due at signature${is15 ? " (payment to the Artist and Agency share)" : ""}, **both together, on the same day**. A signed contract without proof of payment, or a payment without a signed contract, does not activate the contract: the date is not reserved and the Agency may offer it to others.`));
-    const co = b.payee_kind === "company" && b.company_name;
-    par(co ? T(`Virement sur le compte de la société de l'Artiste, **${b.company_name}**, qui émet la facture du cachet :`, `Bank transfer to the account of the Artist's company, **${b.company_name}**, which issues the fee invoice:`)
-      : T("Virement sur le compte de l'Artiste :", "Bank transfer to the Artist's account:"));
-    B.push({ kv: [...(co ? [[T("Société", "Company"), b.company_name], [T("Matricule fiscal", "Tax ID"), b.company_tax_id], [T("Adresse", "Address"), b.company_address]] : []),
-      [T("Titulaire", "Account holder"), b.bank_holder || (co ? b.company_name : b.legal_name)], [T("Banque", "Bank"), b.bank_name], [T("Agence", "Branch"), b.bank_branch], ["RIB", b.rib], ["IBAN", b.iban], ["BIC / SWIFT", b.bic]].filter((x, i) => x[1] || i === 0 || x[0] === "RIB") });
+    par(T(`**Entrée en vigueur.** Le Promoteur reçoit le présent contrat pour signature ; l'Agence le signe à son tour sur l'exemplaire signé par le Promoteur. Le contrat n'entre en vigueur que lorsque le Promoteur le renvoie **signé, accompagné en pièce jointe des preuves de paiement** de tout ce qui est dû à la signature${CO ? " (un seul virement à l'Agence)" : is15 ? " (paiement à l'Artiste et part de l'Agence)" : ""}, **les deux ensemble, le même jour**. Le contrat signé sans preuve de paiement, ou un paiement sans contrat signé, n'active pas le contrat : la date n'est pas réservée et l'Agence peut la proposer à d'autres.`,
+      `**Entry into force.** The Promoter receives this contract for signature; the Agency then signs the copy signed by the Promoter. The contract enters into force only when the Promoter returns it **signed, with the proofs of payment attached** for everything due at signature${CO ? " (one single transfer to the Agency)" : is15 ? " (payment to the Artist and Agency share)" : ""}, **both together, on the same day**. A signed contract without proof of payment, or a payment without a signed contract, does not activate the contract: the date is not reserved and the Agency may offer it to others.`));
+    const AGK = [[T("Titulaire", "Account holder"), "STE MINEBEAT"], [T("Banque", "Bank"), "STB"], ["RIB", "10508051106374678865"], ["IBAN", "TN5910508051106374678865"], ["BIC / SWIFT", "STBKTNTT"]];
+    if (CO) {
+      par(T(`**Paiement unique à l'Agence.** Toutes les sommes dues${is15 ? ", cachet et part de l'Agence compris," : ""} sont versées à l'Agence (Société MineBeat), en un seul virement à chaque échéance. L'Agence reverse ensuite à la société de l'Artiste, **${b.company_name}**, la part qui lui revient, sur facture de celle-ci.`,
+        `**Single payment to the Agency.** All sums due${is15 ? ", fee and Agency share included," : ""} are paid to the Agency (Société MineBeat), in one single transfer at each due date. The Agency then pays the Artist's company, **${b.company_name}**, its share, against that company's invoice.`));
+      par(T("Virement sur le compte de l'Agence :", "Bank transfer to the Agency's account:"));
+      B.push({ kv: AGK });
+    } else {
+    par(T("Virement sur le compte de l'Artiste :", "Bank transfer to the Artist's account:"));
+    B.push({ kv: [[T("Titulaire", "Account holder"), b.bank_holder || b.legal_name], [T("Banque", "Bank"), b.bank_name], [T("Agence", "Branch"), b.bank_branch], ["RIB", b.rib], ["IBAN", b.iban], ["BIC / SWIFT", b.bic]].filter((x, i) => x[1] || i === 0 || x[0] === "RIB") });
     if (is15) {
       par(T(`**Part de l'Agence.** La part de l'Agence (15 % du cachet, soit **${money(agAmt, agCur)}**) s'ajoute au cachet ; elle est payée en totalité à la signature, directement à la Société MineBeat, qui émet sa propre facture. Elle n'est pas remboursable, sauf dans les cas prévus à l'article suivant.`,
         `**Agency share.** The Agency share (15% of the fee, i.e. **${money(agAmt, agCur)}**) comes on top of the fee; it is paid in full at signature, directly to Société MineBeat, which issues its own invoice. It is not refundable, except in the cases set out in the next article.`));
       par(T("Virement sur le compte de l'Agence :", "Bank transfer to the Agency's account:"));
-      B.push({ kv: [[T("Titulaire", "Account holder"), "STE MINEBEAT"], [T("Banque", "Bank"), "STB"], ["RIB", "10508051106374678865"], ["IBAN", "TN5910508051106374678865"], ["BIC / SWIFT", "STBKTNTT"]] });
+      B.push({ kv: AGK });
+    }
     }
 
     // ===== Changements, annulation =====
@@ -457,9 +465,14 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
 
     // ===== Récapitulatif financier : deux factures séparées =====
     h(T("RÉCAPITULATIF FINANCIER", "FINANCIAL SUMMARY"));
+    if (CO) {
+      par(T(`**Versé à Floriqa Agency - Société MineBeat** (une seule facture de la Société MineBeat)`, `**Paid to Floriqa Agency - Société MineBeat** (one single invoice from Société MineBeat)`));
+      B.push({ kv: [...tot.artist.map(([k, v]) => [k, money(v, f.cur)]), ...(is15 ? tot.agency.map(([k, v]) => [k, money(v, agCur)]) : []), [T("TOTAL À VERSER À L'AGENCE", "TOTAL PAID TO THE AGENCY"), money(tot.artistTotal + (is15 ? agAmt : 0), f.cur)]] });
+    } else {
     par(T(`**Versé directement à l'Artiste** (facture de l'Artiste)`, `**Paid directly to the Artist** (Artist's invoice)`));
     B.push({ kv: [...tot.artist.map(([k, v]) => [k, money(v, f.cur)]), [T("TOTAL ARTISTE", "ARTIST TOTAL"), money(tot.artistTotal, f.cur)]] });
-    if (is15) {
+    }
+    if (is15 && !CO) {
       par(T(`**Versé à Floriqa Agency - Société MineBeat** (facture séparée de la Société MineBeat)`, `**Paid to Floriqa Agency - Société MineBeat** (separate invoice from Société MineBeat)`));
       B.push({ kv: [...tot.agency.map(([k, v]) => [k, money(v, agCur)]), [T("TOTAL AGENCE", "AGENCY TOTAL"), money(agAmt, agCur)]] });
     }

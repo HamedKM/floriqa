@@ -995,8 +995,10 @@ async function activateDialog(b, c) {
   // pièces jointes reçues dans la conversation et pas encore dans les fichiers
   const inFiles = new Set((docs || []).map((d) => d.path));
   const atts = (msgs || []).flatMap((mm) => (mm.attachments || []).map((a, i) => ({ ...a, key: `${mm.id}:${i}`, mid: mm.id, at: mm.created_at }))).filter((a) => a.path && !inFiles.has(a.path));
-  const ci = commissionInfo(c, b);
-  const slots = [["contract", "contract", "📝 Contract signed by the promoter (complete scan)", "Signed contract (scan)", "All the pages, initialled, with the signature on the last page."],
+  const ci = commissionInfo(c, b), CO = c.billing?.payee_kind === "company" && !!c.billing?.company_name;
+  const slots = CO ? [["contract", "contract", "📝 Contract signed by the promoter (complete scan)", "Signed contract (scan)", "All the pages, initialled, with the signature on the last page."],
+    ["artist", "payment", "💶 Promoter's payment to the agency (single transfer)", "Payment proof — agency", `Everything due at signature, paid to the agency in one transfer: ${m(t.atSign)}. The artist's company (${c.billing.company_name}) is paid by the agency afterwards, against its invoice.`]]
+  : [["contract", "contract", "📝 Contract signed by the promoter (complete scan)", "Signed contract (scan)", "All the pages, initialled, with the signature on the last page."],
     ["artist", "payment", "💶 Promoter's payment to the artist", "Payment proof — artist", `${+c.data?.deposit_pct >= 100 ? "Full fee" : "Deposit"} and amounts due to the artist at signature: ${m(t.atSignArtist)}`],
     ...(needAg ? [["agency", "payment", "🏢 Promoter's payment to the agency", "Payment proof — agency", `Agency share (15 %): ${m(t.ag)}`]] : []),
     ["commission", "commission", "🎧 Artist's payment to the agency", "Commission proof — artist", `Commission ${ci.pct} % of the net fee: ${ci.label}. Without it, the gig does not go ahead.`]];
@@ -1019,7 +1021,7 @@ async function activateDialog(b, c) {
     const w = document.createElement("div"); w.className = "confirm-overlay";
     const draw = () => {
       w.innerHTML = `<div class="card confirm-box dd-box" role="dialog" aria-modal="true"><h3>✅ Activate the contract — 1 · Documents</h3>
-        <p style="margin:.6rem 0">Check the ${["", "one", "two", "three", "four"][slots.length]} documents below — those already received are filled in. All of them are needed.${needAg ? "" : ` <span class="muted">(10 % contract: the promoter pays nothing to the agency.)</span>`}</p>
+        <p style="margin:.6rem 0">Check the ${["", "one", "two", "three", "four"][slots.length]} documents below — those already received are filled in. All of them are needed.${CO ? ` <span class="muted">(The artist is paid through their company: the agency receives everything in one payment — no commission payment from the artist.)</span>` : needAg ? "" : ` <span class="muted">(10 % contract: the promoter pays nothing to the agency.)</span>`}</p>
         ${slots.map(([k, cat, label, , hint]) => { const ex = [...(docs || [])].sort((p, q) => (q.category === cat) - (p.category === cat)), cur = pick[k];
           return `<div class="act-slot ${cur ? "ok" : ""}"><div class="act-h"><b>${label}</b>${cur ? `<span class="rt-ok">✓ ${esc(cur.title || cur.file?.name || (cur.files ? `${cur.files.length} files` : ""))}</span>` : `<span class="lg-alert">Missing</span>`}</div>
             ${hint ? `<div class="muted" style="font-size:.85rem">${esc(hint)}</div>` : ""}
@@ -1201,7 +1203,9 @@ async function activateFlow(btn, b, c, a, after) {
     toast("Preparing the final contract…");
     const now = new Date().toISOString(), activation = { ...proofs, verify: v.verify, at: now, by: me.display_name || user.email };
     const ok = await sendActiveContract(b, c, v.pages, pay, st.seal, activation, text);
-    await sb.from("floriqa_contracts").update({ status: "signed", updated_at: now, commission_due: c.commission_due || commissionDue(c, b), commission_status: "paid", commission_paid_at: now }).eq("id", c.id);
+    const CO = c.billing?.payee_kind === "company" && !!c.billing?.company_name;
+    await sb.from("floriqa_contracts").update({ status: "signed", updated_at: now, commission_due: c.commission_due || commissionDue(c, b), commission_status: "paid", commission_paid_at: now,
+      ...(CO ? { commission_note: `Kept by the agency: it received the full payment; the artist's company (${c.billing.company_name}) is paid against its invoice.` } : {}) }).eq("id", c.id);
     await sb.from("floriqa_bookings").update({ status: b.docs_sent?.presskit && b.docs_sent?.legal ? "confirmed" : "awaiting_docs", hold_until: null }).eq("id", b.id);
     toast(ok ? "Contract active — sent to the promoter, signed by both parties." : "Contract active and saved, but the e-mail failed.", ok ? "ok" : "err");
   } catch (err) { toast("The contract could not be activated: " + (err?.message || err), "err"); return free(); }
