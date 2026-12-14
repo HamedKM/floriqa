@@ -381,7 +381,7 @@ window.Floriqa.travelSegs = (t) => {
 window.Floriqa.dur = (a, b) => { if (!a || !b) return ""; const m = Math.round((new Date(b) - new Date(a)) / 60000); if (isNaN(m)) return "";
   if (m < 0) return "⚠️ leaves before the previous arrival"; const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mn = m % 60;
   return [d ? `${d} d` : "", h ? `${h} h` : "", mn && !d ? `${String(mn).padStart(2, "0")} min` : ""].filter(Boolean).join(" ") || "0 min"; };
-window.Floriqa.docDialog = ({ title = "", category = "other", heading: headingIn, travel = null, lock = false } = {}) => new Promise((resolve) => {
+window.Floriqa.docDialog = ({ title = "", category = "other", heading: headingIn, travel = null, lock = false, askFile = false } = {}) => new Promise((resolve) => {
   const esc = window.Floriqa.esc, w = document.createElement("div"), heading = headingIn || "Save to the booking files";
   const C = window.FloriqaCountries || [], ctx = window.Floriqa.travelCtx || {}, F = window.Floriqa;
   const opt = (v) => `<option value="">— Country —</option>${C.map((x) => `<option value="${x.c}" ${x.c === v ? "selected" : ""}>${esc(x.en)}</option>`).join("")}`;
@@ -390,6 +390,7 @@ window.Floriqa.docDialog = ({ title = "", category = "other", heading: headingIn
   w.className = "confirm-overlay";
   w.innerHTML = `<div class="card confirm-box dd-box" role="dialog" aria-modal="true"><h3>${esc(heading)}</h3>
     <label class="field" style="margin-top:.8rem"><span>Title (to recognise it at a glance)</span><input type="text" name="t" value="${esc(title)}" maxlength="150" placeholder="e.g. Signed contract, Deposit proof, Flight Tunis → Paris"></label>
+    ${askFile ? `<label class="field"><span>Ticket (photo or PDF)</span><input type="file" name="f" accept="image/*,application/pdf"></label>` : ""}
     <label class="field" ${lock ? "hidden" : ""}><span>Folder</span><select name="c">${F.DOC_CATS.filter(([k]) => !lock || k === category).map(([k, l]) => `<option value="${k}" ${k === category ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     ${C.length ? `<div class="dd-travel" hidden><div class="muted" style="font-size:.85rem;margin-bottom:.5rem">Movements covered by this ticket — one line per flight, train, bus or boat. A round-trip ticket: add its outbound and return lines here, the same ticket proves them all.</div>
       <div class="dd-segs"></div>
@@ -427,9 +428,9 @@ window.Floriqa.docDialog = ({ title = "", category = "other", heading: headingIn
         ${segs.length > 1 ? `<button type="button" class="btn small" data-rm="${i}" title="Remove this movement">×</button>` : ""}</div>
       <div class="dd-seg-g"><label class="field"><span>Departure (local time)</span><input type="datetime-local" data-k="dep" value="${esc(x.dep || "")}"></label>
         <label class="field"><span>Arrival (local time)</span><input type="datetime-local" data-k="arr" value="${esc(x.arr || "")}"></label></div>
-      <div class="dd-place"><span class="dd-pk">From</span><select data-k="from" data-auto="${x.from ? 0 : 1}">${opt(x.from)}</select><input type="text" data-k="from_city" placeholder="City" value="${esc(x.from_city || "")}"><input type="text" data-k="from_airport" placeholder="Airport / station" value="${esc(x.from_airport || "")}"></div>
+      <div class="dd-place"><span class="dd-pk">From</span><select data-k="from" data-auto="${x.from && !x.auto ? 0 : 1}">${opt(x.from)}</select><input type="text" data-k="from_city" placeholder="City" value="${esc(x.from_city || "")}"><input type="text" data-k="from_airport" placeholder="Airport / station" value="${esc(x.from_airport || "")}"></div>
       <div class="dd-hint muted" data-h="from"></div>
-      <div class="dd-place"><span class="dd-pk">To</span><select data-k="to" data-auto="${x.to ? 0 : 1}">${opt(x.to)}</select><input type="text" data-k="to_city" placeholder="City" value="${esc(x.to_city || "")}"><input type="text" data-k="to_airport" placeholder="Airport / station" value="${esc(x.to_airport || "")}"></div>
+      <div class="dd-place"><span class="dd-pk">To</span><select data-k="to" data-auto="${x.to && !x.auto ? 0 : 1}">${opt(x.to)}</select><input type="text" data-k="to_city" placeholder="City" value="${esc(x.to_city || "")}"><input type="text" data-k="to_airport" placeholder="Airport / station" value="${esc(x.to_airport || "")}"></div>
       <div class="dd-hint muted" data-h="to"></div></div>`).join("");
     w.querySelectorAll(".dd-seg").forEach((row, i) => {
       row.querySelectorAll("select[data-k=from], select[data-k=to]").forEach((sl) => sl.addEventListener("change", () => { sl.dataset.auto = "0"; }));
@@ -454,6 +455,8 @@ window.Floriqa.docDialog = ({ title = "", category = "other", heading: headingIn
   w.onclick = (e) => { if (e.target === w) done(null); };
   w.querySelector("[data-yes]").onclick = () => {
     if (!t.value.trim()) return t.focus();
+    const fi = w.querySelector("[name=f]");
+    if (fi && !fi.files.length) { F.toast("Add the ticket (photo or PDF).", "err"); return fi.focus(); }
     let trv = null;
     if (box && c.value === "travel") {
       const L = read();
@@ -461,7 +464,7 @@ window.Floriqa.docDialog = ({ title = "", category = "other", heading: headingIn
       if (L.some((x) => x.dep && x.arr && x.arr < x.dep)) { F.toast("A movement arrives before it leaves.", "err"); return; }
       trv = { segs: L.map((x) => Object.fromEntries(Object.entries(x).filter(([, v]) => v))) };
     }
-    done({ title: t.value.trim(), category: c.value, ...(box ? { travel: trv } : {}) });
+    done({ title: t.value.trim(), category: c.value, ...(box ? { travel: trv } : {}), ...(fi ? { file: fi.files[0] } : {}) });
   };
   t.onkeydown = (e) => { if (e.key === "Enter") w.querySelector("[data-yes]").click(); };
   setTimeout(() => { t.focus(); t.select(); }, 30);
@@ -594,11 +597,16 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
 // clics sur les lignes du voyage : billet manquant -> choisir le fichier + horaires (et escales) ; billet -> modifier ses mouvements
 window.Floriqa.travelWire = (el, { bookingId, docs, canEdit, onDone, lock = false }) => {
   const F = window.Floriqa;
-  el.querySelectorAll("[data-mv-add]").forEach((row) => row.onclick = () => {
-    const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*,application/pdf";
-    inp.onchange = async () => { if (!inp.files.length) return;
-      if (await F.uploadDocs(bookingId, [...inp.files], { category: "travel", lock, travel: { segs: [{ dir: row.dataset.mvAdd, from: row.dataset.from, to: row.dataset.to }] } })) onDone && onDone(); };
-    inp.click();
+  el.querySelectorAll("[data-mv-add]").forEach((row) => row.onclick = async () => {
+    const r = await F.docDialog({ title: `Ticket ${F.countryEN(row.dataset.from)} → ${F.countryEN(row.dataset.to)}`, category: "travel", lock: true, askFile: true, heading: "Add a ticket",
+      travel: { segs: [{ dir: row.dataset.mvAdd, from: row.dataset.from, to: row.dataset.to }] } });
+    if (!r) return;
+    const f = r.file, path = `docs/${bookingId}/${Date.now()}-${f.name.replace(/[^A-Za-z0-9._-]+/g, "_")}`;
+    const { error: e1 } = await F.sb.storage.from("floriqa-contracts").upload(path, f, { contentType: f.type || "application/octet-stream" });
+    if (e1) return F.toast("Upload failed: " + e1.message, "err");
+    const { error } = await F.sb.from("floriqa_booking_docs").insert({ booking_id: bookingId, title: r.title, category: "travel", travel: r.travel, path, name: f.name, size: f.size, type: f.type || null });
+    if (error) return F.toast("Error: " + error.message, "err");
+    F.toast("Ticket added."); window.dispatchEvent(new CustomEvent("floriqa-docs", { detail: bookingId })); onDone && onDone();
   });
   el.querySelectorAll("[data-mv-doc]").forEach((row) => row.onclick = async (e) => {
     if (e.target.closest("a, button")) return;
