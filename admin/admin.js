@@ -448,11 +448,13 @@ function artistForm(a) {
     <hr class="sep">
     <h3>Floriqa Agents</h3>
     <p class="muted" style="margin:.3rem 0 .8rem">They see this artist's bookings, answer the promoter, edit this page, approve page requests and get the e-mail alerts.</p>
-    ${me.is_super ? `<div id="mgPick" style="display:flex;flex-wrap:wrap;gap:.4rem 1.2rem">${managers.map((m) => `
-      <label style="display:flex;gap:.4rem;align-items:center"><input type="checkbox" value="${esc(m.email)}" ${managersOf(a.id).includes(m.email) ? "checked" : ""}>
+    ${me.is_super ? `<div id="mgPick" style="display:flex;flex-wrap:wrap;gap:.4rem 1.2rem">${managers.map((m) => m.is_super
+      ? `<label style="display:flex;gap:.4rem;align-items:center" title="Always in charge of every artist — by default"><input type="checkbox" checked disabled data-always>
+        <span><b>${esc(m.display_name || m.email)}</b> <span class="muted">${esc(m.email)}</span> <span class="badge accepted">always · default</span></span></label>`
+      : `<label style="display:flex;gap:.4rem;align-items:center"><input type="checkbox" value="${esc(m.email)}" ${managersOf(a.id).includes(m.email) ? "checked" : ""}>
         <span>${esc(m.display_name || m.email)} <span class="muted">${esc(m.email)}</span></span></label>`).join("") || `<span class="muted">No Floriqa Agent address yet — create one in the Admins tab.</span>`}</div>
       ${managers.length ? `<button class="btn small" id="mgSave" style="margin-top:.6rem">Save Floriqa Agents</button>` : ""}`
-    : `<p>${managersOf(a.id).map(esc).join(", ") || "—"}</p>`}
+    : `<p>${["Floriqa Agency (always)", ...managersOf(a.id).filter((x) => !managers.some((m) => m.is_super && m.email === x))].map(esc).join(", ")}</p>`}
     <hr class="sep">
     <div id="blBox"></div>
     <hr class="sep">
@@ -498,7 +500,9 @@ function artistForm(a) {
   $("#arBookCopy").onclick = () => Floriqa.copyText(Floriqa.bookingUrl(a.name, a.slug));
 
   if ($("#mgSave")) $("#mgSave").onclick = async () => {
-    const want = $$("#mgPick input:checked").map((x) => x.value), have = managersOf(a.id);
+    // l'agence (adresse full access) gère toujours tous les artistes : elle n'est ni ajoutée ni retirée ici
+    const sup = managers.filter((m) => m.is_super).map((m) => m.email);
+    const want = $$("#mgPick input:checked:not([data-always])").map((x) => x.value), have = managersOf(a.id).filter((x) => !sup.includes(x));
     const add = want.filter((x) => !have.includes(x)), del = have.filter((x) => !want.includes(x));
     if (del.length) { const { error } = await sb.from("floriqa_artist_managers").delete().eq("artist_id", a.id).in("manager_email", del); if (error) return toast("Error: " + error.message, "err"); }
     if (add.length) { const { error } = await sb.from("floriqa_artist_managers").insert(add.map((m) => ({ artist_id: a.id, manager_email: m }))); if (error) return toast("Error: " + error.message, "err"); }
