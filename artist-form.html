@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Your artist form – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797286641" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797286899" />
   <style>
     .af { max-width: 720px; margin: 0 auto; }
     .af-lang { display: flex; justify-content: flex-end; gap: .3rem; margin-bottom: .8rem; }
@@ -43,8 +43,8 @@
     </div>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797286641"></script>
-  <script src="assets/common.js?v=1797286641"></script>
+  <script src="assets/config.js?v=1797286899"></script>
+  <script src="assets/common.js?v=1797286899"></script>
   <script>
     Floriqa.buildChrome({});
     const { esc, cfg } = Floriqa;
@@ -59,7 +59,7 @@
           nationalities: "Nationality / nationalities", id_number: "ID card or passport number", id_date: "Issued on (dd-mm-yyyy)", ministry_no: "Professional artist card n° (Ministry of Culture)", ministry_date: "Card date (dd-mm-yyyy)",
           bank_holder: "Account holder", bank_name: "Bank", rib: "RIB (20 digits, for payments in TND)", iban: "IBAN", bic: "BIC / SWIFT" },
         perf: "Your type(s) of performance — choose one or more", opt: "optional", ibanTn: "for payments in euros", send: "Send my form", update: "Update my form", fill: "Please fill in the highlighted fields.", date: "Dates must be written dd-mm-yyyy (e.g. 23-10-2024).", date_invalid: "This date does not exist — check the day and the month (dd-mm-yyyy).", date_future: "This date is in the future — please check it.", date_old: "Please check the year of this date.",
-        done: "We've received your information and will get back to you very soon with your contract, by e-mail.", again: "You can still correct it below and send it again.", closed: "This form is no longer available. Please contact Floriqa.",
+        done: "We've received your information. Floriqa will contact you very soon for the next steps.", again: "You can still correct it below and send it again.", closed: "This form is no longer available. Please contact Floriqa.",
         err: "Something went wrong. Please try again." },
       fr: { title: "Ton formulaire artiste", hi: (n) => `Bonjour ${n},`, intro: "Donne-nous quelques informations pour qu'on puisse te proposer un contrat. Ça prend environ 2 minutes. Tes informations restent privées : seule l'équipe Floriqa les voit.",
         paid: "Comment veux-tu être payé(e) ?", own: "En mon nom", ownD: "Les cachets te sont versés directement.", co: "Via ma société", coD: "Les cachets sont versés à ta société, contre sa facture.",
@@ -69,7 +69,7 @@
           nationalities: "Nationalité(s)", id_number: "N° de carte d'identité ou de passeport", id_date: "Délivré le (jj-mm-aaaa)", ministry_no: "N° de carte d'artiste professionnel (ministère de la Culture)", ministry_date: "Date de la carte (jj-mm-aaaa)",
           bank_holder: "Titulaire du compte", bank_name: "Banque", rib: "RIB (20 chiffres, pour les paiements en TND)", iban: "IBAN", bic: "BIC / SWIFT" },
         perf: "Ton (tes) type(s) de prestation — un ou plusieurs choix", opt: "facultatif", ibanTn: "pour les paiements en euros", send: "Envoyer mon formulaire", update: "Mettre à jour mon formulaire", fill: "Merci de remplir les cases en surbrillance.", date: "Les dates s'écrivent jj-mm-aaaa (ex. 23-10-2024).", date_invalid: "Cette date n'existe pas — vérifie le jour et le mois (jj-mm-aaaa).", date_future: "Cette date est dans le futur — vérifie-la.", date_old: "Vérifie l'année de cette date.",
-        done: "On a bien reçu tes informations, on reprend contact avec toi très bientôt avec ton contrat, par e-mail.", again: "Tu peux encore le corriger ci-dessous et le renvoyer.", closed: "Ce formulaire n'est plus disponible. Merci de contacter Floriqa.",
+        done: "On a bien reçu tes informations. Floriqa va te contacter très bientôt pour la suite.", again: "Tu peux encore le corriger ci-dessous et le renvoyer.", closed: "Ce formulaire n'est plus disponible. Merci de contacter Floriqa.",
         err: "Un problème est survenu. Réessaie." },
     };
     // pays (noms dans la langue de la page)
@@ -88,7 +88,8 @@
       J = data; lang = data.lang === "fr" ? "fr" : "en"; form = { ...(data.form || {}) }; phone = data.phone || "";
       if (!form.stage_name) form.stage_name = data.name || "";
       if (form.nationalities && /^[A-Z]{2}(,[A-Z]{2})*$/.test(form.nationalities)) { const cl = cList(lang); form.nationalities = form.nationalities.split(",").map((c) => (cl.find((x) => x.c === c) || {}).n || c).join(", "); }
-      sent = !!data.submitted_at;
+      // formulaire déjà envoyé : on renvoie vers la page des artistes (rechargement, lien rouvert)
+      if (data.submitted_at) { location.replace("artists.html"); return; }
       render();
     })();
     document.querySelectorAll("[data-l]").forEach((b) => b.onclick = () => { keep(); lang = b.dataset.l; render(); });
@@ -114,8 +115,7 @@
       if (sent && !editing) {
         box.innerHTML = `<h1>${esc(lang === "fr" ? "Merci !" : "Thank you!")}</h1>
           <p class="af-done">${esc(L.done)}</p>
-          <p class="af-note"><a href="#" data-edit style="color:inherit">${esc(lang === "fr" ? "Corriger mes réponses" : "Correct my answers")}</a></p>`;
-        box.querySelector("[data-edit]").onclick = (e) => { e.preventDefault(); editing = true; render(); };
+          <a class="af-btn" href="artists.html" style="display:inline-block;text-decoration:none">${esc(lang === "fr" ? "Voir nos artistes" : "See our artists")}</a>`;
         return;
       }
       const fld = (k, extra = "") => { const optional = !req.includes(k);
