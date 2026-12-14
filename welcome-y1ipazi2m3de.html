@@ -12,7 +12,7 @@
   <meta property="og:type" content="website" />
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797284736" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797286641" />
   <style>
     .jn { max-width: 640px; margin: 0 auto; }
     .jn-lang { display: flex; justify-content: flex-end; gap: .3rem; margin-bottom: .8rem; }
@@ -84,8 +84,8 @@
     </div>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797284736"></script>
-  <script src="assets/common.js?v=1797284736"></script>
+  <script src="assets/config.js?v=1797286641"></script>
+  <script src="assets/common.js?v=1797286641"></script>
   <script>
     Floriqa.buildChrome({});
     const MAIL = "management@floriqa.xyz";
@@ -212,13 +212,15 @@
       const noName = !g("name"), noContact = g("contact").length < 3;
       if (noName || noContact) { (noContact ? f.contact : f.name).focus(); return Floriqa.toast(noName && noContact ? L.f.fill : noName ? L.f.fillName : L.f.fillContact, "err"); }
       const btn = f.querySelector("button"); btn.disabled = true; btn.textContent = L.f.sending;
+      const mine = (() => { try { return localStorage.getItem("fqj_" + (q.get("i") || "open")) || ""; } catch { return ""; } })();
+      if (/^[a-f0-9]{32}$/.test(mine)) { location.href = `artist-form.html?k=${mine}&lang=${lang}`; return; }
       const id = crypto.randomUUID();
       const { error } = await Floriqa.sb.from("floriqa_join_requests").insert({ id, name: g("name"), contact: g("contact"), links: g("links") || null, message: null, lang, invite_id: (q.get("i") || "").slice(0, 40) || null });
       if (error) { btn.disabled = false; btn.textContent = L.f.send; return Floriqa.toast(L.f.err, "err"); }
       Floriqa.mail({ type: "join", id });
       // on l'emmène directement au formulaire (plus d'e-mail séparé)
       const { data: tok } = await Floriqa.sb.rpc("floriqa_join_start", { p_id: id });
-      if (tok) { location.href = `artist-form.html?k=${tok}&lang=${lang}`; return; }
+      if (tok) { try { localStorage.setItem("fqj_" + (q.get("i") || "open"), tok); } catch {} location.href = `artist-form.html?k=${tok}&lang=${lang}`; return; }
       sent = true; render();
     });
     render();

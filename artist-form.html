@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Your artist form – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797284736" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797286641" />
   <style>
     .af { max-width: 720px; margin: 0 auto; }
     .af-lang { display: flex; justify-content: flex-end; gap: .3rem; margin-bottom: .8rem; }
@@ -43,8 +43,8 @@
     </div>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797284736"></script>
-  <script src="assets/common.js?v=1797284736"></script>
+  <script src="assets/config.js?v=1797286641"></script>
+  <script src="assets/common.js?v=1797286641"></script>
   <script>
     Floriqa.buildChrome({});
     const { esc, cfg } = Floriqa;
@@ -59,7 +59,7 @@
           nationalities: "Nationality / nationalities", id_number: "ID card or passport number", id_date: "Issued on (dd-mm-yyyy)", ministry_no: "Professional artist card n° (Ministry of Culture)", ministry_date: "Card date (dd-mm-yyyy)",
           bank_holder: "Account holder", bank_name: "Bank", rib: "RIB (20 digits, for payments in TND)", iban: "IBAN", bic: "BIC / SWIFT" },
         perf: "Your type(s) of performance — choose one or more", opt: "optional", ibanTn: "for payments in euros", send: "Send my form", update: "Update my form", fill: "Please fill in the highlighted fields.", date: "Dates must be written dd-mm-yyyy (e.g. 23-10-2024).", date_invalid: "This date does not exist — check the day and the month (dd-mm-yyyy).", date_future: "This date is in the future — please check it.", date_old: "Please check the year of this date.",
-        done: "Thank you! Floriqa will prepare your contract and send it to you by e-mail very soon.", again: "You can still correct it below and send it again.", closed: "This form is no longer available. Please contact Floriqa.",
+        done: "We've received your information and will get back to you very soon with your contract, by e-mail.", again: "You can still correct it below and send it again.", closed: "This form is no longer available. Please contact Floriqa.",
         err: "Something went wrong. Please try again." },
       fr: { title: "Ton formulaire artiste", hi: (n) => `Bonjour ${n},`, intro: "Donne-nous quelques informations pour qu'on puisse te proposer un contrat. Ça prend environ 2 minutes. Tes informations restent privées : seule l'équipe Floriqa les voit.",
         paid: "Comment veux-tu être payé(e) ?", own: "En mon nom", ownD: "Les cachets te sont versés directement.", co: "Via ma société", coD: "Les cachets sont versés à ta société, contre sa facture.",
@@ -69,7 +69,7 @@
           nationalities: "Nationalité(s)", id_number: "N° de carte d'identité ou de passeport", id_date: "Délivré le (jj-mm-aaaa)", ministry_no: "N° de carte d'artiste professionnel (ministère de la Culture)", ministry_date: "Date de la carte (jj-mm-aaaa)",
           bank_holder: "Titulaire du compte", bank_name: "Banque", rib: "RIB (20 chiffres, pour les paiements en TND)", iban: "IBAN", bic: "BIC / SWIFT" },
         perf: "Ton (tes) type(s) de prestation — un ou plusieurs choix", opt: "facultatif", ibanTn: "pour les paiements en euros", send: "Envoyer mon formulaire", update: "Mettre à jour mon formulaire", fill: "Merci de remplir les cases en surbrillance.", date: "Les dates s'écrivent jj-mm-aaaa (ex. 23-10-2024).", date_invalid: "Cette date n'existe pas — vérifie le jour et le mois (jj-mm-aaaa).", date_future: "Cette date est dans le futur — vérifie-la.", date_old: "Vérifie l'année de cette date.",
-        done: "Merci ! Floriqa va préparer ton contrat et te l'envoyer par e-mail très vite.", again: "Tu peux encore le corriger ci-dessous et le renvoyer.", closed: "Ce formulaire n'est plus disponible. Merci de contacter Floriqa.",
+        done: "On a bien reçu tes informations, on reprend contact avec toi très bientôt avec ton contrat, par e-mail.", again: "Tu peux encore le corriger ci-dessous et le renvoyer.", closed: "Ce formulaire n'est plus disponible. Merci de contacter Floriqa.",
         err: "Un problème est survenu. Réessaie." },
     };
     // pays (noms dans la langue de la page)
@@ -78,7 +78,7 @@
       return CODES.map((c) => { let n; try { n = dn.of(c); } catch { n = null; } return n && n !== c && !/^[A-Z]{2}$/.test(n) && !/Unknown|inconnue/i.test(n) ? { c, n } : null; })
         .filter(Boolean).filter((x) => !["EU", "UN", "EZ", "QO", "XA", "XB", "ZZ", "AA", "QM", "QN", "QP", "QQ", "QR", "QS", "QT", "QU", "QV", "QW", "QX", "QY", "QZ", "XK"].includes(x.c) || x.c === "XK").sort((a, b) => a.n.localeCompare(b.n, l)); };
     const PERF = ["DJ Set", "Live Act", "Hybrid (DJ + Live)"];
-    let J = null, lang = "en", form = {}, phone = "", sent = false;
+    let J = null, lang = "en", form = {}, phone = "", sent = false, editing = false;
     const box = document.getElementById("box");
 
     (async () => {
@@ -111,13 +111,20 @@
       document.querySelectorAll("[data-l]").forEach((b) => b.classList.toggle("on", b.dataset.l === lang));
       document.documentElement.lang = lang;
       const L = T[lang], req = required(), countries = cList(lang);
+      if (sent && !editing) {
+        box.innerHTML = `<h1>${esc(lang === "fr" ? "Merci !" : "Thank you!")}</h1>
+          <p class="af-done">${esc(L.done)}</p>
+          <p class="af-note"><a href="#" data-edit style="color:inherit">${esc(lang === "fr" ? "Corriger mes réponses" : "Correct my answers")}</a></p>`;
+        box.querySelector("[data-edit]").onclick = (e) => { e.preventDefault(); editing = true; render(); };
+        return;
+      }
       const fld = (k, extra = "") => { const optional = !req.includes(k);
         const v = k === "phone" ? phone : form[k] || "";
         return `<label class="f" data-k="${k}"><span>${esc(L.f[k])}${optional ? ` <i>(${L.opt}${k === "iban" || k === "bic" ? ` — ${L.ibanTn}` : ""})</i>` : ""}</span><input type="${k === "phone" ? "tel" : "text"}" name="${k}" value="${esc(v)}" maxlength="300" ${extra}></label>`; };
       box.innerHTML = `
         <h1>${esc(L.title)}</h1>
         <p><b>${esc(L.hi(J.name || ""))}</b></p>
-        ${sent ? `<p class="af-done">✓ ${esc(L.done)}</p><p>${esc(L.again)}</p>` : `<p>${esc(L.intro)}</p>`}
+        <p>${esc(L.intro)}</p>
         <form novalidate>
           <div class="af-sec"><h2>${esc(L.paid)}</h2><div class="kind">
             <label class="${form.payee_kind === "individual" ? "on" : ""}"><input type="radio" name="payee_kind" value="individual" ${form.payee_kind === "individual" ? "checked" : ""}><span><b>👤 ${esc(L.own)}</b><small>${esc(L.ownD)}</small></span></label>
@@ -155,7 +162,7 @@
         if (error) return Floriqa.toast(L.err, "err");
         if (!J.email && form.email) J.email = form.email;
         sb.functions.invoke("floriqa-mail", { body: { type: "join_form", token: key } }).catch(() => {});
-        sent = true; render(); window.scrollTo({ top: 0, behavior: "smooth" });
+        sent = true; editing = false; render(); window.scrollTo({ top: 0, behavior: "smooth" });
       };
     }
   </script>
