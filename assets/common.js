@@ -108,7 +108,16 @@
       </section>
     </div>`;
   }
-  window.Floriqa = { sb, esc, media, BASE, cfg, buildChrome, toast, fmtSize, fmtDate, mail, pagePreview };
+  // date jj-mm-aaaa : renvoie "" si elle est réelle et passée, sinon la raison (format, invalid, future, old)
+  const dateErr = (v, past = true) => { const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(String(v || "").trim()); if (!m) return "format";
+    const d = new Date(+m[3], +m[2] - 1, +m[1]); if (d.getFullYear() !== +m[3] || d.getMonth() !== +m[2] - 1 || d.getDate() !== +m[1]) return "invalid";
+    if (+m[3] < 1900) return "old"; if (past && d > new Date()) return "future"; return ""; };
+  // en tapant : ajoute les tirets et met la case en rouge dès qu'un jour (> 31) ou un mois (> 12) est impossible
+  const dateType = (i) => { const d = i.value.replace(/\D/g, "").slice(0, 8); i.value = [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join("-");
+    const dd = d.slice(0, 2), mm = d.slice(2, 4);
+    const bad = (dd.length === 2 && (+dd < 1 || +dd > 31)) || (mm.length === 2 && (+mm < 1 || +mm > 12)) || (d.length === 8 && !!dateErr(i.value));
+    i.classList.toggle("bad", bad); i.title = bad ? "Impossible date" : ""; };
+  window.Floriqa = { sb, esc, media, BASE, cfg, buildChrome, toast, fmtSize, fmtDate, mail, pagePreview, dateErr, dateType };
 })();
 
 // Lien vers le formulaire de booking avec l'artiste pré-rempli

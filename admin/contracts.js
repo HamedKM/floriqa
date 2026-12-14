@@ -238,15 +238,14 @@ async function mountBilling(box, a) {
     $("#blForm [data-co]", box).hidden = !co; $("#blForm [data-lnl]", box).textContent = co ? "Artist's real name (contract)" : L.legal_name; });
   // dates au format jj-mm-aaaa : tirets ajoutés en tapant, date vérifiée à l'enregistrement
   const DATE_F = ["id_date", "ministry_date"];
-  const dmy = (v) => { const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(v || ""); if (!m) return false; const d = new Date(+m[3], +m[2] - 1, +m[1]); return d.getFullYear() === +m[3] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[1]; };
   DATE_F.forEach((k) => { const i = $(`#blForm [name=${k}]`, box); if (!i) return;
     i.placeholder = "jj-mm-aaaa"; i.inputMode = "numeric"; i.maxLength = 10; i.autocomplete = "off";
     const old = /^(\d{1,2})[\/. -](\d{1,2})[\/. -](\d{4})$/.exec(i.value.trim()) || /^(\d{4})-(\d{2})-(\d{2})$/.exec(i.value.trim());
     if (old) i.value = old[1].length === 4 ? `${old[3]}-${old[2]}-${old[1]}` : `${old[1].padStart(2, "0")}-${old[2].padStart(2, "0")}-${old[3]}`;
-    i.oninput = () => { const d = i.value.replace(/\D/g, "").slice(0, 8); i.value = [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join("-"); i.setCustomValidity(""); }; });
+    i.oninput = () => Floriqa.dateType(i); });
   $("#blForm", box).onsubmit = async (e) => {
     e.preventDefault();
-    for (const k of DATE_F) { const i = $(`#blForm [name=${k}]`, box); if (i && i.value.trim() && !dmy(i.value.trim())) { i.focus(); return toast(`“${i.closest("label")?.querySelector("span")?.textContent || k}” must be a real date written jj-mm-aaaa (e.g. 23-10-2024).`, "err"); } }
+    for (const k of DATE_F) { const i = $(`#blForm [name=${k}]`, box); const er = i && i.value.trim() ? Floriqa.dateErr(i.value) : ""; if (er) { i.classList.add("bad"); i.focus(); return toast(`“${i.closest("label")?.querySelector("span")?.textContent || k}”: ${{ format: "write the date jj-mm-aaaa (e.g. 23-10-2024)", invalid: "this date does not exist — check the day and the month", future: "this date is in the future", old: "check the year" }[er]}.`, "err"); } }
     const fd = new FormData(e.target), row = { artist_id: a.id, updated_at: new Date().toISOString() };
     row.payee_kind = fd.get("payee_kind") === "company" ? "company" : "individual";
     ["company_name", "company_tax_id", "company_address"].forEach((k) => row[k] = row.payee_kind === "company" ? String(fd.get(k) || "").trim() || null : null);
