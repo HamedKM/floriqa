@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex" />
   <title>Admin – Floriqa</title>
   <link rel="icon" href="../images/favicon.ico" />
-  <link rel="stylesheet" href="../assets/floriqa.css?v=1797274174" />
+  <link rel="stylesheet" href="../assets/floriqa.css?v=1797275754" />
   <style>
     .diff td { padding: .4rem .5rem; vertical-align: top; border-bottom: 1px solid rgba(255,255,255,.08); font-size: .88rem; }
     .diff th { text-align: left; font-size: .78rem; color: var(--muted); padding: .3rem .5rem; }
@@ -32,6 +32,7 @@
       <div class="tabs">
         <button class="tab active" data-tab="bookings">Bookings <span class="badge" id="nNew"></span></button>
         <button class="tab" data-tab="database">Database <span class="badge" id="nDb" title="To do today"></span></button>
+        <button class="tab" data-tab="newartists">New Artists <span class="badge" id="nNa" title="New artists to answer"></span></button>
         <button class="tab" data-tab="artists">Artists <span class="badge" id="nArt"></span></button>
         <button class="tab" data-tab="presskit">Press &amp; Docs <span class="badge" id="nPk" title="Press kit requests waiting for you"></span></button>
         <button class="tab" data-tab="calendar">Calendar</button>
@@ -65,6 +66,18 @@
         <div class="split bk-split">
           <div id="bkList"></div>
           <div id="bkDetail" class="card"><div class="bk-placeholder"><span>←</span><p>Select a request on the left to see its details.</p></div></div>
+        </div>
+      </div>
+
+      <div data-pane="newartists" class="hidden">
+        <div class="toolbar">
+          <select id="naFilter"><option value="open">In progress</option><option value="new">New</option><option value="talking">Talking</option><option value="contract_sent">Contract sent</option><option value="signed">Signed</option><option value="declined">Not going ahead</option><option value="all">All</option></select>
+          <input type="text" id="naSearch" placeholder="Search a new artist…" class="grow" style="max-width:420px">
+          <button class="btn" id="naRefresh">Refresh</button>
+        </div>
+        <div class="split">
+          <div id="naList"></div>
+          <div id="naDetail" class="card"><div class="bk-placeholder"><span>←</span><p>Select an artist on the left.</p></div></div>
         </div>
       </div>
 
@@ -199,17 +212,18 @@
 
   <script>window.FLQ_BASE = "../";</script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="../assets/config.js?v=1797274174"></script>
-  <script src="../assets/common.js?v=1797274174"></script>
-  <script src="../assets/scrub-core.js?v=1797274174"></script>
-  <script src="../assets/secure.js?v=1797274174"></script>
-  <script src="../assets/auth.js?v=1797274174"></script>
-  <script src="../assets/crop.js?v=1797274174"></script>
-  <script src="../assets/rooms.js?v=1797274174"></script>
-  <script src="../assets/contract.js?v=1797274174"></script>
-  <script src="contracts.js?v=1797274174"></script>
-  <script src="../assets/pageeditor.js?v=1797274174"></script>
-  <script src="prospects.js?v=1797274174"></script>
-  <script src="admin.js?v=1797274174"></script>
+  <script src="../assets/config.js?v=1797275754"></script>
+  <script src="../assets/common.js?v=1797275754"></script>
+  <script src="../assets/scrub-core.js?v=1797275754"></script>
+  <script src="../assets/secure.js?v=1797275754"></script>
+  <script src="../assets/auth.js?v=1797275754"></script>
+  <script src="../assets/crop.js?v=1797275754"></script>
+  <script src="../assets/rooms.js?v=1797275754"></script>
+  <script src="../assets/contract.js?v=1797275754"></script>
+  <script src="contracts.js?v=1797275754"></script>
+  <script src="../assets/pageeditor.js?v=1797275754"></script>
+  <script src="prospects.js?v=1797275754"></script>
+  <script src="admin.js?v=1797275754"></script>
+  <script src="newartists.js?v=1797275754"></script>
 </body>
 </html>

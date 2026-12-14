@@ -92,6 +92,8 @@ async function boot() {
   loadStorage();
   const qs = new URLSearchParams(location.search);
   if (qs.get("b")) showBooking(qs.get("b"));
+  if (typeof newArtistsBadge === "function") newArtistsBadge();
+  if (qs.get("n") && typeof mountNewArtists === "function") { $('.tab[data-tab="newartists"]').click(); mountNewArtists(qs.get("n")); }
   if (qs.get("p")) { $('.tab[data-tab="database"]').click(); pSel = qs.get("p"); }
 }
 
@@ -99,6 +101,7 @@ let roomsUI = null;
 $$(".tab").forEach((t) => t.addEventListener("click", () => {
   $$(".tab").forEach((x) => x.classList.toggle("active", x === t));
   $$("[data-pane]").forEach((p) => p.classList.toggle("hidden", p.dataset.pane !== t.dataset.tab));
+  if (t.dataset.tab === "newartists" && typeof mountNewArtists === "function") mountNewArtists();
   if (t.dataset.tab === "calendar") Floriqa.mountArtistCalendar($("#acBox"), { artists: artists.map((a) => ({ id: a.id, name: a.name })), canEdit: true });
   if (t.dataset.tab === "rooms") {
     roomsUI ||= Floriqa.mountRooms({

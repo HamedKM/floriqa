@@ -4,9 +4,10 @@
 //  - type "contract" : contrat complété par le promoteur -> e-mail avec le lien + alerte aux managers
 //  - types "contract_signed" / "contract_proof" : alertes ; "deposit_reminder" (admin) / "reminders" (tâche planifiée) : relances d'avance
 //  - type "join" : un artiste prospecté se dit intéressé (page privée welcome) -> alerte à la direction
+//  - type "join_message" : message de l'agence à un nouvel artiste (onglet New Artists) ; ses réponses arrivent sur join+<jeton>
 //  - type "prospect" : e-mail de prospection envoyé depuis l'onglet Database (suivi d'ouverture + réponses prospect+…)
 //  - GET ?o=<jeton> : pixel d'ouverture des e-mails de prospection
-//  - type "email.received" : réponse du promoteur (fil booking+…) ou e-mail reçu sur une adresse manager (renvoyé)
+//  - type "email.received" : réponse du promoteur (fil booking+…), d'un nouvel artiste (join+…) ou e-mail reçu sur une adresse manager (renvoyé)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -17,6 +18,7 @@ const INBOUND_SECRET = Deno.env.get("FLORIQA_INBOUND_SECRET") || "";
 const FALLBACK_MANAGER = Deno.env.get("FLORIQA_FALLBACK_MANAGER") || "";
 const DOMAIN = Deno.env.get("FLORIQA_MAIL_DOMAIN") || "floriqa.xyz";
 const SITE = Deno.env.get("FLORIQA_SITE") || "https://floriqa.xyz";
+const AGENCY = "Floriqa Agency";
 
 const db = createClient(URL_, SERVICE, { auth: { persistSession: false } });
 const cors = {
@@ -37,6 +39,18 @@ async function send(to: string, subject: string, text: string, replyTo: string, 
   });
   if (!r.ok) return { ok: false, error: (await r.text()).slice(0, 300) };
   return { ok: true };
+}
+
+// signature des messages au promoteur (ajoutée ici : impossible à retirer) :
+//  - l'agence (adresse management / admin) : « Floriqa Agency »
+//  - un agent : « Leeno » puis « Floriqa Agency »
+async function signOf(userId: string) {
+  const { data: mg } = await db.from("floriqa_managers").select("email, display_name, is_super").eq("user_id", userId).maybeSingle();
+  if (mg && !mg.is_super) {
+    const name = String(mg.display_name || mg.email.split("@")[0]).trim();
+    return { text: `${name}\n${AGENCY}`, from: `${name} · ${AGENCY}` };
+  }
+  return { text: AGENCY, from: AGENCY };
 }
 
 async function loadBooking(id: string) {
@@ -117,8 +131,40 @@ async function forwardToManager(d: any, toList: string) {
   return json({ ok: true, forwarded: results.filter((r) => r.ok).length });
 }
 
+// e-mail reçu (Resend) : texte sans la citation de l'ancien message + pièces jointes copiées dans le stockage
+async function readInbound(d: any, folder: string) {
+  let raw = "", fetchErr: string | null = null, full: any = {};
+  if (RESEND && d.email_id) {
+    const r = await fetch(`https://api.resend.com/emails/receiving/${d.email_id}`, { headers: { Authorization: `Bearer ${RESEND}` } });
+    if (r.ok) { full = await r.json(); raw = full.text || String(full.html || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, ""); }
+    else fetchErr = `${r.status} ${(await r.text()).slice(0, 250)}`;
+  }
+  const files: any[] = [];
+  for (const a of (full.attachments || d.attachments || []).slice(0, 15)) {
+    if (!a?.id || !RESEND) continue;
+    try {
+      const r = await fetch(`https://api.resend.com/emails/receiving/${d.email_id}/attachments/${a.id}`, { headers: { Authorization: `Bearer ${RESEND}` } });
+      if (!r.ok) continue;
+      const meta = await r.json();
+      if (!meta.download_url) continue;
+      const f = await fetch(meta.download_url);
+      if (!f.ok) continue;
+      const buf = new Uint8Array(await f.arrayBuffer());
+      if (buf.length > 20 * 1024 * 1024) continue;
+      const name = String(meta.filename || a.filename || "attachment").replace(/[\/\\]/g, "_").slice(0, 150);
+      const path = `${folder}/${Date.now()}-${files.length}-${name.replace(/[^A-Za-z0-9._-]+/g, "_")}`;
+      const type = meta.content_type || a.content_type || "application/octet-stream";
+      const { error } = await db.storage.from("floriqa-contracts").upload(path, buf, { contentType: type, upsert: true });
+      if (!error) files.push({ name, path, size: buf.length, type });
+    } catch (_) { /* pièce jointe ignorée */ }
+  }
+  const lines = String(raw).split(/\r?\n/);
+  const cut = lines.findIndex((l) => /^\s*>/.test(l) || /^(On|Le) .+(wrote|écrit)\s*:?\s*$/i.test(l.trim()) || /^-{2,}\s*Original Message/i.test(l));
+  const text = (cut > 0 ? lines.slice(0, cut) : lines).join("\n").slice(0, 20000).trim() || "(empty message)";
+  return { text, files, fetchErr };
+}
 
-const fmtMoney = (n: number, cur: string) => `${n.toLocaleString("fr-FR", { maximumFractionDigits: cur === "TND" ? 3 : 2 }).replace(/[  ]/g, " ")} ${cur === "EUR" ? "€" : cur}`;
+const fmtMoney = (n: number, cur: string) => `${n.toLocaleString("fr-FR", { maximumFractionDigits: cur === "TND" ? 3 : 2 }).replace(/[  ]/g, " ")} ${cur === "EUR" ? "€" : cur}`;
 // relance de l'avance : "soon" (2 jours avant), "late" (échéance passée), "overdue" (3 jours après : alerte aux managers), "manual"
 async function remind(c: any, step: string) {
   const ctx = await loadBooking(c.booking_id);
@@ -133,9 +179,9 @@ async function remind(c: any, step: string) {
   if (step !== "overdue") {
     const late = step === "late" || (step === "manual" && c.deposit_due && new Date(c.deposit_due) < new Date());
     const text = fr
-      ? `Bonjour ${b.promoter},\n\n${late ? `Sauf erreur de notre part, nous n'avons pas encore reçu l'avance de ${dep} pour ${b.artist_name}, attendue le ${due}.` : `Petit rappel : l'avance de ${dep} pour ${b.artist_name} est à régler${due ? ` avant le ${due}` : ""}.`}\nLe booking n'est confirmé qu'à réception de l'avance${late ? " ; sans elle, la date pourra être libérée" : ""}.\n\nVous trouverez le contrat, les coordonnées bancaires et l'espace pour déposer la preuve de paiement ici :\n${link}\n\nSi c'est déjà fait, merci d'ignorer ce message ou de déposer la preuve sur la page.\n\n— Floriqa Booking`
-      : `Hello ${b.promoter},\n\n${late ? `Unless we missed it, we haven't received the deposit of ${dep} for ${b.artist_name}, due on ${due}.` : `Friendly reminder: the deposit of ${dep} for ${b.artist_name} is due${due ? ` by ${due}` : ""}.`}\nThe booking is confirmed only once the deposit is received${late ? "; without it, the date may be released" : ""}.\n\nThe contract, the bank details and the place to upload the proof of payment are here:\n${link}\n\nIf you already paid, please ignore this message or upload the proof on the page.\n\n— Floriqa Booking`;
-    r = await send(b.email, fr ? `Avance — ${b.artist_name} (contrat n° ${c.number})` : `Deposit — ${b.artist_name} (contract n° ${c.number})`, text, mgmt, "Floriqa Booking");
+      ? `Bonjour ${b.promoter},\n\n${late ? `Sauf erreur de notre part, nous n'avons pas encore reçu l'avance de ${dep} pour ${b.artist_name}, attendue le ${due}.` : `Petit rappel : l'avance de ${dep} pour ${b.artist_name} est à régler${due ? ` avant le ${due}` : ""}.`}\nLe booking n'est confirmé qu'à réception de l'avance${late ? " ; sans elle, la date pourra être libérée" : ""}.\n\nVous trouverez le contrat, les coordonnées bancaires et l'espace pour déposer la preuve de paiement ici :\n${link}\n\nSi c'est déjà fait, merci d'ignorer ce message ou de déposer la preuve sur la page.\n\n${AGENCY}`
+      : `Hello ${b.promoter},\n\n${late ? `Unless we missed it, we haven't received the deposit of ${dep} for ${b.artist_name}, due on ${due}.` : `Friendly reminder: the deposit of ${dep} for ${b.artist_name} is due${due ? ` by ${due}` : ""}.`}\nThe booking is confirmed only once the deposit is received${late ? "; without it, the date may be released" : ""}.\n\nThe contract, the bank details and the place to upload the proof of payment are here:\n${link}\n\nIf you already paid, please ignore this message or upload the proof on the page.\n\n${AGENCY}`;
+    r = await send(b.email, fr ? `Avance — ${b.artist_name} (contrat n° ${c.number})` : `Deposit — ${b.artist_name} (contract n° ${c.number})`, text, mgmt, AGENCY);
   } else {
     r = await alertAll(managers, `[Deposit overdue] ${b.artist_name} — n° ${c.number}`,
       `The deposit of ${dep} (due ${c.deposit_due}) has still not been received for ${b.event} — ${b.promoter} (${b.email}), after 2 reminders.\nYou may call the promoter or release the date.\n\nBooking: ${SITE}/admin/?b=${b.id}`);
@@ -194,6 +240,19 @@ async function prospectReply(d: any, token: string) {
   return json({ ok: true });
 }
 
+// ---------- nouveaux artistes (onglet New Artists) ----------
+const joinSubject = (j: any) => (j.lang === "en" ? `Floriqa — welcome, ${j.name}` : `Floriqa — bienvenue, ${j.name}`);
+async function joinReply(d: any, token: string) {
+  const { data: j } = await db.from("floriqa_join_requests").select("*").eq("reply_token", token).maybeSingle();
+  if (!j) return json({ ok: true, ignored: "unknown join thread" });
+  const { text, files, fetchErr } = await readInbound(d, `join/${j.id}`);
+  const { data: m } = await db.from("floriqa_join_messages").insert({ join_id: j.id, author_kind: "artist", author_name: String(d.from || j.name).slice(0, 200), body: text, email_status: "none", email_error: fetchErr, attachments: files }).select().single();
+  await db.from("floriqa_join_requests").update({ updated_at: new Date().toISOString(), status: j.status === "new" ? "talking" : j.status }).eq("id", j.id);
+  const list = await superInboxes();
+  await alertAll(list, `[New artist reply] ${j.name}`, `${j.name} replied (${d.from}):\n\n${text}${files.length ? `\n\n📎 ${files.length} attachment(s): ${files.map((x) => x.name).join(", ")}` : ""}\n\nAnswer from the admin (not from this e-mail): ${SITE}/admin/?n=${j.id}`);
+  return json({ ok: true, id: m?.id });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
@@ -226,8 +285,8 @@ Deno.serve(async (req) => {
     if (b.notified_at || Date.now() - new Date(b.created_at).getTime() > 15 * 60 * 1000) return json({ ok: true, skipped: true });
     await db.from("floriqa_bookings").update({ notified_at: new Date().toISOString() }).eq("id", b.id);
     const toPromoter = await send(b.email, subject,
-      `Hello ${b.promoter},\n\nThank you for your booking request for ${b.artist_name}. Our team will get back to you shortly.\nYou can reply directly to this e-mail to continue the conversation.\n\n— Floriqa Booking\n\n----------\n${summary(b)}`,
-      replyTo, "Floriqa Booking");
+      `Hello ${b.promoter},\n\nThank you for your booking request for ${b.artist_name}. Our team will get back to you shortly.\nYou can reply directly to this e-mail to continue the conversation.\n\n${AGENCY}\n\n----------\n${summary(b)}`,
+      replyTo, AGENCY);
     const toManager = await alertAll(managers, `[New] ${subject}`,
       `New booking request for ${b.artist_name}.\nReply from the admin (not from this e-mail): ${SITE}/admin/?b=${b.id}\n\n${summary(b)}`);
     return json({ ok: true, promoter: toPromoter, manager: toManager });
@@ -246,8 +305,14 @@ Deno.serve(async (req) => {
     const { b, managers, subject, replyTo } = ctx;
     let r;
     if (m.author_kind === "manager") {
-      // le promoteur ne reçoit QUE les messages du manager
-      r = await send(b.email, `Re: ${subject}`, `${m.body}\n\n— ${m.author_name || "Floriqa Booking"}`, replyTo, m.author_name ? `${m.author_name} · Floriqa` : "Floriqa Booking");
+      // le promoteur ne reçoit QUE les messages du manager ; signature ajoutée ici (non supprimable)
+      const atts: any[] = [];
+      for (const a of (m.attachments || []).slice(0, 10)) {
+        const { data: su } = await db.storage.from("floriqa-contracts").createSignedUrl(a.path, 3600);
+        if (su?.signedUrl) atts.push({ filename: a.name || "attachment", path: su.signedUrl });
+      }
+      const sig = await signOf(u.user.id);
+      r = await send(b.email, `Re: ${subject}`, `${String(m.body || "").trim()}\n\n${sig.text}`, replyTo, sig.from, atts.length ? { attachments: atts } : {});
     } else if (m.author_kind === "artist" || m.author_kind === "note") {
       // note interne : uniquement aux managers (jamais au promoteur)
       const mine = (await db.from("floriqa_managers").select("forward_email").eq("user_id", u.user.id).maybeSingle()).data?.forward_email;
@@ -257,6 +322,28 @@ Deno.serve(async (req) => {
         : { ok: true };
     } else return json({ error: "kind" }, 400);
     await setStatus(m.id, r);
+    return json({ ok: r.ok, error: r.error });
+  }
+
+  // ---------- message de l'agence à un nouvel artiste ----------
+  if (body.type === "join_message") {
+    const jwt = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+    const { data: u } = await db.auth.getUser(jwt);
+    if (!u?.user) return json({ error: "auth" }, 401);
+    const { data: m } = await db.from("floriqa_join_messages").select("*").eq("id", body.id).maybeSingle();
+    if (!m || m.author !== u.user.id || m.author_kind !== "agency") return json({ error: "not allowed" }, 403);
+    if (m.email_status === "sent") return json({ ok: true, skipped: true });
+    const { data: j } = await db.from("floriqa_join_requests").select("*").eq("id", m.join_id).maybeSingle();
+    if (!j?.email) { await db.from("floriqa_join_messages").update({ email_status: "failed", email_error: "no e-mail address" }).eq("id", m.id); return json({ ok: false, error: "no e-mail address" }); }
+    const atts: any[] = [];
+    for (const a of (m.attachments || []).slice(0, 10)) {
+      const { data: su } = await db.storage.from("floriqa-contracts").createSignedUrl(a.path, 3600);
+      if (su?.signedUrl) atts.push({ filename: a.name || "attachment", path: su.signedUrl });
+    }
+    const sig = await signOf(u.user.id);
+    const r = await send(j.email, joinSubject(j), `${String(m.body || "").trim()}\n\n${sig.text}`, `join+${j.reply_token}@${DOMAIN}`, sig.from, atts.length ? { attachments: atts } : {});
+    await db.from("floriqa_join_messages").update({ email_status: r.ok ? "sent" : r.error === "no_key" ? "pending" : "failed", email_error: r.ok ? null : r.error }).eq("id", m.id);
+    if (r.ok && j.status === "new") await db.from("floriqa_join_requests").update({ status: "talking", updated_at: new Date().toISOString() }).eq("id", j.id);
     return json({ ok: r.ok, error: r.error });
   }
 
@@ -274,16 +361,17 @@ Deno.serve(async (req) => {
     const amount = Number(c.data?.fee_amount) || 0, pct = Number(c.data?.deposit_pct ?? 50), cur = c.data?.fee_currency || "TND";
     const dep = Math.round(amount * pct) / 100;
     const ag = Number(c.data?.commission_pct ?? c.commission_pct) === 15 ? Math.round(amount * 15) / 100 : 0;
+    const co = c.billing?.payee_kind === "company" && c.billing?.company_name;
     const mgmt = `management@${DOMAIN}`;
     const toPromoter = await send(b.email, `Your contract — ${b.artist_name} (n° ${c.number})`,
-      `Hello ${b.promoter},\n\nThank you for completing the contract for ${b.artist_name}.\n\nYour contract page (keep this link):\n${link}\n\nTo confirm the booking:\n1. Pay what is due at signature: ${pct >= 100 ? "100% of the fee" : `the deposit (${pct}%)`} = ${fmtMoney(dep, cur)} to the artist${ag ? `, plus the agency share (15%) = ${fmtMoney(ag, cur)} to Société MineBeat` : ""} (plus any visa fees or budgets listed in the contract).\n2. Sign the contract online on that page and attach the proof(s) of payment — both together.\n\nThe contract enters into force only when we receive it signed with the proof of payment attached. Until then, the date is not reserved.\n\n— Floriqa Booking`,
-      mgmt, "Floriqa Booking");
+      `Hello ${b.promoter},\n\nThank you for completing the contract for ${b.artist_name}.\n\nYour contract page (keep this link):\n${link}\n\nTo confirm the booking:\n1. Pay what is due at signature: ${pct >= 100 ? "100% of the fee" : `the deposit (${pct}%)`} = ${fmtMoney(dep, cur)}${co ? " to the agency" : " to the artist"}${ag ? `, plus the agency share (15%) = ${fmtMoney(ag, cur)}${co ? " — all in one transfer to the agency" : " to Société MineBeat"}` : ""} (plus any visa fees or budgets listed in the contract).\n2. Download the contract on that page, print it, initial every page, sign the last page, and upload the complete scanned copy with the proof(s) of payment — both together.\n\nThe contract enters into force only when we receive it signed with the proof of payment attached. Until then, the date is not reserved.\n\n${AGENCY}`,
+      mgmt, AGENCY);
     await alertAll(managers, `[Contract completed] ${b.artist_name} — n° ${c.number}`,
-      `The promoter (${b.promoter}, ${b.email}) completed the contract n° ${c.number}.\nWaiting for the signed contract with the proof of payment (${fmtMoney(dep, cur)} to the artist${ag ? ` + ${fmtMoney(ag, cur)} agency share` : ""}).\n\nBooking: ${SITE}/admin/?b=${b.id}\nContract: ${link}`);
+      `The promoter (${b.promoter}, ${b.email}) completed the contract n° ${c.number}.\nWaiting for the signed contract with the proof of payment (${fmtMoney(dep, cur)}${co ? " to the agency" : " to the artist"}${ag ? ` + ${fmtMoney(ag, cur)} agency share` : ""}).\n\nBooking: ${SITE}/admin/?b=${b.id}\nContract: ${link}`);
     return json({ ok: toPromoter.ok });
   }
 
-  // ---------- contrat signé en ligne / preuve d'avance déposée : alerte aux managers ----------
+  // ---------- contrat signé / preuve d'avance déposée : alerte aux managers ----------
   if (body.type === "contract_signed" || body.type === "contract_proof") {
     const token = String(body.token || "");
     if (!/^[a-f0-9]{64}$/.test(token)) return json({ error: "bad token" }, 400);
@@ -298,7 +386,7 @@ Deno.serve(async (req) => {
       if (!ps || ps.notified || Date.now() - new Date(ps.at).getTime() > 15 * 60 * 1000) return json({ ok: true, skipped: true });
       await db.from("floriqa_contracts").update({ promoter_sign: { ...ps, notified: true } }).eq("id", c.id);
       const r = await alertAll(managers, `[Contract signed] ${b.artist_name} — n° ${c.number}`,
-        `${ps.name} signed the contract n° ${c.number} online (${b.promoter}, ${b.email}).\nProof(s) of payment attached: ${(c.proof || []).map((x: any) => x.name).join(", ") || "none"}. Check the payment, then mark the booking as signed.\n\nBooking: ${link}`);
+        `${ps.paper ? `${b.promoter} uploaded the signed contract n° ${c.number} (scan)` : `${ps.name} signed the contract n° ${c.number} online`} (${b.promoter}, ${b.email}).\nFiles: ${(c.proof || []).map((x: any) => x.name).join(", ") || "none"}. Check the scan and the payment, then activate the contract.\n\nBooking: ${link}`);
       return json({ ok: r.ok });
     }
     const proofs = c.proof || [], last = proofs[proofs.length - 1];
@@ -306,7 +394,7 @@ Deno.serve(async (req) => {
     proofs[proofs.length - 1] = { ...last, notified: true };
     await db.from("floriqa_contracts").update({ proof: proofs }).eq("id", c.id);
     const r = await alertAll(managers, `[Deposit proof] ${b.artist_name} — n° ${c.number}`,
-      `${b.promoter} uploaded a proof of the deposit payment: ${last.name}.\nCheck that the money arrived on the artist's account, then click "Signed + deposit received" to confirm the booking.\n\nBooking: ${link}`);
+      `${b.promoter} uploaded a proof of the deposit payment: ${last.name}.\nCheck that the money arrived, then activate the contract.\n\nBooking: ${link}`);
     return json({ ok: r.ok });
   }
 
@@ -322,7 +410,7 @@ Deno.serve(async (req) => {
     // full-access admins (floriqa_members) and the "negotiators for all artists" list can also send it
     const negoAll = String((await db.from("floriqa_settings").select("value").eq("key", "negotiators_all").maybeSingle()).data?.value || "")
       .toLowerCase().split(",").map((x) => x.trim()).includes(String(u.user.email || "").toLowerCase());
-    const isAdmin = !mg && (await db.from("floriqa_members").select("user_id").eq("user_id", u.user.id).eq("role", "admin").maybeSingle()).data;
+    const isAdmin = (await db.from("floriqa_members").select("user_id").eq("user_id", u.user.id).eq("role", "admin").maybeSingle()).data;
     if (!(negoAll || isAdmin || (mg && (mg.is_super || assigned)))) return json({ error: "not allowed" }, 403);
     const r = await remind(c, "manual");
     return json(r);
@@ -394,15 +482,13 @@ Deno.serve(async (req) => {
     const { data: j } = await db.from("floriqa_join_requests").select("*").eq("id", body.id).maybeSingle();
     if (!j || j.notified_at || Date.now() - new Date(j.created_at).getTime() > 15 * 60 * 1000) return json({ ok: true, skipped: true });
     await db.from("floriqa_join_requests").update({ notified_at: new Date().toISOString() }).eq("id", j.id);
-    const { data: sup } = await db.from("floriqa_managers").select("forward_email").eq("is_super", true).not("forward_email", "is", null);
-    let list = (sup || []).map((x: any) => String(x.forward_email).toLowerCase());
-    if (!list.length && FALLBACK_MANAGER) list = [FALLBACK_MANAGER];
-    const r = await alertAll([...new Set(list)], `[Join Floriqa] ${j.name} is interested`,
-      `${j.name} wants to join Floriqa.\n\nContact: ${j.contact}\nLinks: ${j.links || "—"}\nMessage: ${j.message || "—"}\nLanguage: ${j.lang || "—"}`);
+    const list = await superInboxes();
+    const r = await alertAll(list, `[Join Floriqa] ${j.name} is interested`,
+      `${j.name} wants to join Floriqa.\n\nContact: ${j.contact}\nLinks: ${j.links || "—"}\nLanguage: ${j.lang || "—"}\n\nOpen in New Artists: ${SITE}/admin/?n=${j.id}`);
     return json({ ok: r.ok });
   }
 
-  // ---------- réponse e-mail du promoteur (webhook Resend "email.received") ----------
+  // ---------- e-mail reçu (webhook Resend "email.received") ----------
   if (body.type === "email.received") {
     const s = new URL(req.url).searchParams.get("s");
     const secret = INBOUND_SECRET || (await db.from("floriqa_settings").select("value").eq("key", "inbound_secret").maybeSingle()).data?.value;
@@ -411,27 +497,20 @@ Deno.serve(async (req) => {
     const toList = [].concat(d.to || []).join(" ");
     const pTok = toList.match(/prospect\+([a-f0-9]{32})@/i)?.[1];
     if (pTok) return await prospectReply(d, pTok.toLowerCase());
+    const jTok = toList.match(/join\+([a-f0-9]{32})@/i)?.[1];
+    if (jTok) return await joinReply(d, jTok.toLowerCase());
     const token = toList.match(/booking\+([a-f0-9]{32})@/i)?.[1];
     if (!token) return await forwardToManager(d, toList);
     const { data: b } = await db.from("floriqa_bookings").select("id,email").eq("reply_token", token.toLowerCase()).maybeSingle();
     if (!b) return json({ ok: true, ignored: "unknown thread" });
-    // contenu complet du message
-    let raw = "", fetchErr: string | null = null;
-    if (RESEND && d.email_id) {
-      const r = await fetch(`https://api.resend.com/emails/receiving/${d.email_id}`, { headers: { Authorization: `Bearer ${RESEND}` } });
-      if (r.ok) { const e = await r.json(); raw = e.text || String(e.html || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, ""); }
-      else fetchErr = `${r.status} ${(await r.text()).slice(0, 250)}`;
-    }
-    // on retire la citation de l'ancien message
-    const lines = String(raw).split(/\r?\n/);
-    const cut = lines.findIndex((l) => /^\s*>/.test(l) || /^(On|Le) .+(wrote|écrit)\s*:?\s*$/i.test(l.trim()) || /^-{2,}\s*Original Message/i.test(l));
-    const text = (cut > 0 ? lines.slice(0, cut) : lines).join("\n").slice(0, 20000).trim() || "(empty message)";
+    // contenu du message + pièces jointes (contrat signé, preuves de paiement…) copiées dans le stockage
+    const { text, files, fetchErr } = await readInbound(d, `msg/${b.id}`);
     body.from = d.from;
     const { data: m } = await db.from("floriqa_messages").insert({
-      booking_id: b.id, author_kind: "promoter", visibility: "external", author_name: String(body.from || "Promoter").slice(0, 200), body: text, email_status: "none", email_error: fetchErr,
+      booking_id: b.id, author_kind: "promoter", visibility: "external", author_name: String(body.from || "Promoter").slice(0, 200), body: text, email_status: "none", email_error: fetchErr, attachments: files,
     }).select().single();
     const ctx = await loadBooking(b.id);
-    if (ctx) await alertAll(ctx.managers, `Re: ${ctx.subject}`, `Reply from the promoter (${body.from}):\n\n${text}\n\nReply from the admin (not from this e-mail): ${SITE}/admin/?b=${b.id}`);
+    if (ctx) await alertAll(ctx.managers, `Re: ${ctx.subject}`, `Reply from the promoter (${body.from}):\n\n${text}${files.length ? `\n\n📎 ${files.length} attachment(s): ${files.map((x) => x.name).join(", ")} — open them in the conversation.` : ""}\n\nReply from the admin (not from this e-mail): ${SITE}/admin/?b=${b.id}`);
     return json({ ok: true, id: m?.id });
   }
 

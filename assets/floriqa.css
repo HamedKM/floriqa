@@ -1083,3 +1083,26 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .mc-new-k { background: #e3f6e8; padding: 0 .3rem; border-radius: 4px; color: #1d6b3a; font-weight: 700; }
 @media (max-width: 800px) { .mc-body { grid-template-columns: 1fr; } }
 .iv-link { padding: .6rem .8rem; border-radius: 8px; background: rgba(0,0,0,.04); word-break: break-all; font-size: .85rem; }
+/* New Artists */
+.na-item { display: flex; gap: .6rem; align-items: center; padding: .7rem .8rem; border-radius: 10px; cursor: pointer; margin-bottom: .35rem; background: rgba(255,255,255,.55); }
+.na-item.active { outline: 2px solid #223a5c; }
+.na-dot { color: #2e9e57; }
+.na-head { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; margin-bottom: .8rem; }
+.na-head h2 { margin: 0 0 .2rem; }
+.na-acts { display: flex; gap: .5rem; align-items: center; }
+.na-done { padding: .6rem .8rem; border-radius: 8px; background: #e3f6e8; margin-bottom: .8rem; display: flex; gap: .6rem; align-items: center; }
+.na-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+@media (max-width: 1100px) { .na-grid { grid-template-columns: 1fr; } }
+.na-col h3 { margin: 0 0 .6rem; display: flex; gap: .5rem; align-items: center; }
+.na-msgs { max-height: 460px; overflow: auto; display: flex; flex-direction: column; gap: .5rem; padding: .3rem; }
+.na-msg { padding: .6rem .8rem; border-radius: 10px; background: rgba(0,0,0,.05); max-width: 92%; }
+.na-msg.agency { align-self: flex-end; background: #e8eef7; }
+.na-msg.note { align-self: flex-end; background: #fff7d6; }
+.na-msg.artist { align-self: flex-start; background: #fff; border: 1px solid rgba(0,0,0,.08); }
+.na-meta { font-size: .75rem; opacity: .75; margin-bottom: .25rem; }
+.na-body { white-space: pre-wrap; font-size: .9rem; line-height: 1.45; }
+.na-att { font-size: .8rem; display: inline-block; margin-top: .3rem; }
+.na-reply textarea { width: 100%; min-height: 130px; margin: .6rem 0 .4rem; }
+.na-kind { display: flex; gap: 1.2rem; flex-wrap: wrap; margin: .3rem 0 .6rem; }
+.na-form .bl-card { margin-bottom: .7rem; }
+.na-miss span::after { content: " · missing"; color: #b5651d; font-weight: 600; }
