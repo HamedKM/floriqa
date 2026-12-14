@@ -186,7 +186,6 @@
           <input name="name" placeholder="${esc(L.f.name)}" value="${esc(who)}" maxlength="120">
           <input name="contact" placeholder="${esc(L.f.contact)}" maxlength="200">
           <input name="links" placeholder="${esc(L.f.links)}" maxlength="500">
-          <textarea name="msg" placeholder="${esc(L.f.msg)}" maxlength="2000"></textarea>
           <div class="jn-cta" style="margin-top:.4rem"><button class="jn-btn" type="submit">${esc(L.f.send)}</button>
             <a class="jn-btn jn-ghost" href="artists.html" target="_blank">${esc(L.f.artists)}</a></div>
 </form>`) : ""}
@@ -214,7 +213,7 @@
       if (noName || noContact) { (noContact ? f.contact : f.name).focus(); return Floriqa.toast(noName && noContact ? L.f.fill : noName ? L.f.fillName : L.f.fillContact, "err"); }
       const btn = f.querySelector("button"); btn.disabled = true; btn.textContent = L.f.sending;
       const id = crypto.randomUUID();
-      const { error } = await Floriqa.sb.from("floriqa_join_requests").insert({ id, name: g("name"), contact: g("contact"), links: g("links") || null, message: g("msg") || null, lang });
+      const { error } = await Floriqa.sb.from("floriqa_join_requests").insert({ id, name: g("name"), contact: g("contact"), links: g("links") || null, message: null, lang });
       if (error) { btn.disabled = false; btn.textContent = L.f.send; return Floriqa.toast(L.f.err, "err"); }
       Floriqa.mail({ type: "join", id });
       sent = true; render();
