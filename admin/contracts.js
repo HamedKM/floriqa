@@ -1270,8 +1270,12 @@ async function mountTravel(el, b, c) {
   const d = c.data || {}, r = c.roadmap || {};
   const [{ data: docs }, { data: legs }] = await Promise.all([sb.from("floriqa_booking_docs").select("*").eq("booking_id", b.id).order("created_at"),
     sb.from("floriqa_travel_legs").select("*").eq("booking_id", b.id)]);
-  const T = Floriqa.travelPlan({ data: d, roadmap: r, booking: b, docs: docs || [], legs: legs || [] });
-  if (!T.intl) { el.innerHTML = ""; return; } // même pays : pas de transport international
+  // de porte à porte : départ de chez l'artiste, retour chez lui ou vers le prochain gig (s'il commence dans les 2 jours)
+  const { data: ar0 } = await sb.from("floriqa_artists").select("residence_city").eq("id", b.artist_id).single();
+  const evL = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort().at(-1) || "";
+  let next = null; if (evL) try { const P = await Floriqa.artistPlaces(b.artist_id), dd = new Date(evL + "T12:00"); dd.setDate(dd.getDate() + 1);
+    const n = P.next(dd.toISOString().slice(0, 10), b.id); if (n && (new Date(n.day) - new Date(evL)) / 864e5 <= 2) next = n; } catch {}
+  const T = Floriqa.travelPlan({ data: d, roadmap: r, booking: b, docs: docs || [], legs: legs || [], homeCity: ar0?.residence_city || "", next });
   const cn = (x) => countryName(x, "en");
   const evDays = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort();
   const ctx = window.Floriqa.travelCtx = { depart: T.home, arrival: T.dest, ret: T.ret, artistId: b.artist_id, bookingId: b.id, eventFirst: evDays[0] || "", eventLast: evDays.at(-1) || "", eventCity: b.city || "", homeCity: "", legs: legs || [], travel: { ...(d.travel || {}), cur: d.fee_currency || "" } };
@@ -1284,7 +1288,7 @@ async function mountTravel(el, b, c) {
   const who = T.owner === "promoter" ? "The promoter books and sends the tickets" : T.mode === "budget" ? "The promoter pays a transport budget; the artist buys the tickets and adds them in their panel" : "The artist travels by their own means and adds their tickets in their panel";
   // étapes : qui doit faire quoi
   const steps = [...(T.mode === "budget" ? [["payment", "Payment proof includes the transport budget", "Floriqa"]] : []),
-    ["tickets", "Trajets for the full route, both ways, with tickets", T.owner === "promoter" ? "Promoter" : "Artist"], ["stops", "Stopovers settled", "Floriqa"], ["validate", "Trajets checked and validated", "Floriqa"]];
+    ["tickets", "Every trajet, door to door, with tickets", T.owner === "promoter" ? "Promoter" : "Artist"], ["stops", "Stopovers settled", "Floriqa"], ["validate", "Trajets checked and validated", "Floriqa"]];
   const order = ["payment", "tickets", "stops", "validate", "done"], at = order.indexOf(T.step);
   const stepHtml = `<ol class="rt-steps">${steps.map(([k, l, w]) => { const i = order.indexOf(k), st = i < at ? "done" : i === at ? "now" : "next";
     return `<li class="${st}"><span class="rt-dot">${st === "done" ? "✓" : ""}</span><span>${l}</span><small>${w}</small></li>`; }).join("")}</ol>`;
@@ -1313,8 +1317,8 @@ async function mountTravel(el, b, c) {
       <div class="rt-stop-f">${sel("layover")}${s.layover === "night" ? sel("stay") : ""}${sel("transport")}${sel("visa")}
         <label class="field rt-wide"><span>Details (times, hotel, transfer, who meets the artist…)</span><input type="text" data-sf="note" value="${esc(s.note || "")}"></label></div></div>`; };
   el.innerHTML = `<div class="rt ${T.step === "done" ? "ready" : ""}">
-    <div class="rt-head"><h4>✈️ International transport</h4><span class="badge ${T.step === "done" ? "accepted" : "in_progress"}">${esc(T.label)}</span></div>
-    <div class="muted rt-sub">${esc(cn(T.home))} → ${esc(cn(T.dest))} · back to ${esc(cn(T.ret))}</div>
+    <div class="rt-head"><h4>🧳 Transport</h4><span class="badge ${T.step === "done" ? "accepted" : "in_progress"}">${esc(T.label)}</span></div>
+    <div class="muted rt-sub">${esc(T.startN.city || cn(T.home))} → ${esc(T.eventN.city || cn(T.dest))} · then ${esc(T.retN.gig ? T.retN.label.replace(/^\S+ /, "") : `back to ${T.retN.city || cn(T.ret)}`)} — door to door</div>
     <p class="rt-note">${who}${T.means.length && T.owner === "promoter" ? ` (${T.means.map((x) => L[x] || x).join(", ")})` : ""}${T.travelers > 1 ? ` — ${T.travelers} travellers` : ""}.</p>
     ${stepHtml}${budget}
     ${T.paid ? `${Floriqa.legCards(T, { ctx, stop: stopCard, doc: (x) => { const dd = (docs || []).find((y) => y.id === x.doc_id); return dd ? open(dd) : "📄 Ticket"; } })}
@@ -1491,6 +1495,8 @@ function sealMerge(sig, st, rnd) {
   return c.toDataURL("image/png");
 }
 async function previewContract(c) {
+  // notre signature et notre cachet n'apparaissent que sur le contrat actif (après paiement)
+  if (c.status !== "signed") c = { ...c, agency_sign: null, agency_images: {} };
   if (!c.agency_images) {
     // contrat déjà envoyé : son tampon signé enregistré, toujours le même
     let saved = "";

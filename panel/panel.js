@@ -124,8 +124,11 @@ async function showTravel(b, r) {
   const el = $("#rmTravelView"); if (!el) return;
   const [{ data: docs }, { data: legs }] = await Promise.all([sb.from("floriqa_booking_docs").select("*").eq("booking_id", b.id).order("created_at"),
     sb.from("floriqa_travel_legs").select("*").eq("booking_id", b.id)]);
-  const T = Floriqa.travelPlan({ data: r.data || {}, roadmap: r.roadmap || {}, booking: b, docs: docs || [], legs: legs || [] });
-  if (!T.intl) { el.innerHTML = ""; return; }
+  const { data: ar0 } = await sb.from("floriqa_artists").select("residence_city").eq("id", b.artist_id).single();
+  const evL = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort().at(-1) || "";
+  let next = null; if (evL) try { const P = await Floriqa.artistPlaces(b.artist_id), dd = new Date(evL + "T12:00"); dd.setDate(dd.getDate() + 1);
+    const n = P.next(dd.toISOString().slice(0, 10), b.id); if (n && (new Date(n.day) - new Date(evL)) / 864e5 <= 2) next = n; } catch {}
+  const T = Floriqa.travelPlan({ data: r.data || {}, roadmap: r.roadmap || {}, booking: b, docs: docs || [], legs: legs || [], homeCity: ar0?.residence_city || "", next });
   const cn = (x) => Floriqa.countryEN(x), mine = T.owner === "artist";
   const evDays = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort();
   const ctx = window.Floriqa.travelCtx = { depart: T.home, arrival: T.dest, ret: T.ret, artistId: b.artist_id, bookingId: b.id, eventFirst: evDays[0] || "", eventLast: evDays.at(-1) || "", eventCity: b.city || "", homeCity: "", legs: legs || [], travel: (r.data || {}).travel || {} };
@@ -133,8 +136,8 @@ async function showTravel(b, r) {
   const STOP = { short: "short connection", long: "long layover", night: "overnight" };
   const doc = (x) => { const d = (docs || []).find((y) => y.id === x.doc_id); return d ? `<a href="#" class="rt-doc" data-path="${esc(d.path)}">📄 ${esc(d.title)}</a>` : "📄 Ticket"; };
   el.innerHTML = `<div class="rt ${T.step === "done" ? "ready" : ""}" style="margin-top:1rem">
-    <div class="rt-head"><h4>✈️ International transport</h4><span class="badge ${T.step === "done" ? "accepted" : "in_progress"}">${esc(T.step === "tickets" && mine ? "Waiting for your trajets" : T.label)}</span></div>
-    <div class="muted rt-sub">${esc(cn(T.home))} → ${esc(cn(T.dest))} · back to ${esc(cn(T.ret))}</div>
+    <div class="rt-head"><h4>🧳 Transport</h4><span class="badge ${T.step === "done" ? "accepted" : "in_progress"}">${esc(T.step === "tickets" && mine ? "Waiting for your trajets" : T.label)}</span></div>
+    <div class="muted rt-sub">${esc(T.startN.city || cn(T.home))} → ${esc(T.eventN.city || cn(T.dest))} · then ${esc(T.retN.gig ? T.retN.label.replace(/^\S+ /, "") : `back to ${T.retN.city || cn(T.ret)}`)} — door to door</div>
     <p class="rt-note">${T.owner === "promoter" ? "The promoter books your transport; the trajets will appear here." : T.mode === "budget" ? "The promoter pays you a transport budget: add each trajet you book, with its ticket." : "You travel by your own means: add each trajet, with its ticket or as “my own means of transport”."}</p>
     ${T.mode === "budget" && !T.paid ? `<p class="muted">Floriqa is waiting for the promoter's payment of the transport budget.</p>` : ""}
     ${Floriqa.legCards(T, { ctx, doc, canEdit: (x) => x.created_by === user.id, canAdd: mine,

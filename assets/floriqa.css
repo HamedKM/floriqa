@@ -966,3 +966,10 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .act-row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-top: .45rem; }
 .act-row select { flex: 1 1 220px; width: auto; }
 .btn[disabled] { opacity: .45; cursor: not-allowed; }
+/* transport de porte à porte : points de départ / événement / retour, transferts vers et depuis l'aéroport */
+.lg-end { font-weight: 600; font-size: .9rem; padding: .35rem .7rem; margin: .3rem 0; border-radius: 999px; background: rgba(30, 58, 95, .07); display: inline-block; }
+.lg-list > .lg-end { display: block; width: fit-content; }
+.lg-x { margin: .8rem 0 0; padding: .7rem .8rem; border-radius: 12px; border: 1px dashed rgba(30, 58, 95, .3); background: rgba(30, 58, 95, .03); }
+.lg-x-h { margin-bottom: .4rem; }
+.lg-x .lg-g { margin-top: .5rem; }
+.lg-x .lg-g[hidden], .lg-x[hidden] { display: none; }
