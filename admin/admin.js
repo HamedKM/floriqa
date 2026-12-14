@@ -33,6 +33,32 @@ function mountInviteLink(box) {
       <button class="btn primary" type="submit">Create the link</button></form>
     <div data-iv-list style="margin-top:.8rem"></div>`;
   const list = card.querySelector("[data-iv-list]"), url = (r) => `${SITE}welcome-y1ipazi2m3de.html?i=${r.id}`;
+  // e-mail d'invitation : français, anglais, ou les deux quand la langue est automatique
+  const inviteText = (r) => {
+    const fr = `Bonjour ${r.name},
+
+On suit ton travail depuis un moment, et ton style correspond vraiment à la direction artistique de Floriqa. C'est pour cela que nous souhaitons prendre contact avec toi, en vue d'une éventuelle représentation artistique.
+
+Notre objectif : te trouver des bookings, t'aider à gérer tes contrats, tes documents et tes feuilles de route pendant tes voyages. Et, si tu le souhaites, proposer tes tracks à quelques labels partenaires.
+
+Pour découvrir tout cela, clique sur ce lien :
+${url(r)}
+
+À très vite,`;
+    const en = `Hello ${r.name},
+
+We have been following your work for a while, and your style really fits Floriqa's artistic direction. That is why we would like to get in touch with you about a possible artist representation.
+
+Our goal: to find bookings for you, and to help you manage your contracts, your documents and your roadmaps while you travel. And, if you wish, to pitch your tracks to a few partner labels.
+
+To find out more, click on this link:
+${url(r)}
+
+Talk soon,`;
+    if (r.lang === "fr") return { subject: `${r.name}, Floriqa aimerait te représenter`, text: fr };
+    if (r.lang === "en") return { subject: `${r.name}, Floriqa would love to represent you`, text: en };
+    return { subject: `${r.name}, Floriqa aimerait te représenter · would love to represent you`, text: `${fr}\n\n— English below —\n\n${en}` };
+  };
   const paint = async () => {
     const { data, error } = await sb.from("floriqa_invite_links").select("*").order("created_at", { ascending: false });
     if (error) { list.innerHTML = `<p class="muted">Error: ${esc(error.message)}</p>`; return; }
@@ -44,12 +70,11 @@ function mountInviteLink(box) {
       row.querySelector("[data-iv-copy]").onclick = () => Floriqa.copyText(url(r));
       if (row.querySelector("[data-iv-mail]")) row.querySelector("[data-iv-mail]").onclick = async (e) => {
         const bt = e.currentTarget; // gardé avant la fenêtre de confirmation (après, le navigateur ne le donne plus)
-        const fr = r.lang !== "en", sig = typeof mailSign === "function" ? mailSign() : "Floriqa Agency";
-        const text = fr ? `Bonjour ${r.name},\n\nOn aime ce que tu fais. On a préparé une petite page pour te présenter Floriqa :\n${url(r)}\n\nÀ très vite,\n\n${sig}`
-          : `Hello ${r.name},\n\nWe love what you do. We made a short page to introduce Floriqa to you:\n${url(r)}\n\nTalk soon,\n\n${sig}`;
-        if (!await Floriqa.confirmBox({ title: `✉️ Send the invitation to ${esc(r.name)}`, text: `To <b>${esc(r.email)}</b>, from Floriqa (answers go to management@floriqa.xyz):<pre style="white-space:pre-wrap;font:inherit;background:rgba(0,0,0,.04);padding:.7rem;border-radius:8px;margin-top:.6rem">${esc(text)}</pre>`, ok: "Send" })) return;
+        const { subject, text } = inviteText(r), sig = typeof mailSign === "function" ? mailSign() : "Floriqa Agency";
+        const shown = `${text}\n\n${sig}`;
+        if (!await Floriqa.confirmBox({ title: `✉️ Send the invitation to ${esc(r.name)}`, text: `To <b>${esc(r.email)}</b>, from Floriqa (answers go to management@floriqa.xyz):<span style="display:block;font-weight:600;margin-top:.6rem">${esc(subject)}</span><span style="display:block;white-space:pre-wrap;background:rgba(0,0,0,.04);padding:.7rem;border-radius:8px;margin-top:.4rem;max-height:50vh;overflow:auto">${esc(shown)}</span>`, ok: "Send" })) return;
         bt.disabled = true;
-        const { data: res, error } = await sb.functions.invoke("floriqa-mail", { body: { type: "invite", id: r.id } });
+        const { data: res, error } = await sb.functions.invoke("floriqa-mail", { body: { type: "invite", id: r.id, subject, text } });
         bt.disabled = false;
         if (error || !res?.ok) return toast("Not sent: " + (res?.error || error?.message || "error"), "err");
         toast(`Invitation sent to ${r.email}.`); paint();

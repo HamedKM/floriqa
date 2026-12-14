@@ -360,7 +360,10 @@ Deno.serve(async (req) => {
     const subject = fr ? `${r.name}, Floriqa aimerait travailler avec toi` : `${r.name}, Floriqa would love to work with you`;
     const text = fr ? `Bonjour ${r.name},\n\nOn aime ce que tu fais. On a préparé une petite page pour te présenter Floriqa :\n${link}\n\nÀ très vite,\n\n${sig.text}`
       : `Hello ${r.name},\n\nWe love what you do. We made a short page to introduce Floriqa to you:\n${link}\n\nTalk soon,\n\n${sig.text}`;
-    const res = await send(r.email, subject, text, `management@${DOMAIN}`, sig.from);
+    // texte préparé dans l'admin (signature toujours ajoutée ici, impossible à retirer)
+    const subj = String(body.subject || "").trim().slice(0, 200) || subject;
+    const txt = body.text ? `${String(body.text).trim().slice(0, 8000)}\n\n${sig.text}` : text;
+    const res = await send(r.email, subj, txt, `management@${DOMAIN}`, sig.from);
     if (res.ok) await db.from("floriqa_invite_links").update({ sent_at: new Date().toISOString(), sent_count: (r.sent_count || 0) + 1 }).eq("id", r.id);
     return json(res);
   }
