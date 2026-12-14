@@ -237,6 +237,14 @@ async function showBooking(id) {
     const r = await mail({ type: "message", id: m.id });
     if (toPromoter) {
       if (b.status === "new") await sb.from("floriqa_bookings").update({ status: "negotiating" }).eq("id", id);
+      // liens press kit / documents légaux envoyés : notés ; les deux envoyés -> booking confirmé
+      if (r?.ok && body.includes("presskit.html?k=")) {
+        const { data: ls } = await sb.from("floriqa_presskit_links").select("token, kind").eq("booking_id", id);
+        const sent = { ...(b.docs_sent || {}) }; (ls || []).forEach((l) => { if (body.includes(l.token)) sent[l.kind] = new Date().toISOString(); });
+        const done = sent.presskit && sent.legal && b.status === "awaiting_docs";
+        await sb.from("floriqa_bookings").update({ docs_sent: sent, ...(done ? { status: "confirmed" } : {}) }).eq("id", id);
+        if (done) toast("Both links sent — the booking is now Confirmed.");
+      }
       toast(r?.ok ? "Reply sent to the promoter." : "Reply saved, but the e-mail failed.", r?.ok ? "ok" : "err");
       await loadBookings();
     } else toast("Internal note added.");

@@ -783,8 +783,16 @@ function mountSentContract(box, b, c, a, reload) {
     <div class="toolbar">
       <button class="btn" type="button" id="scPdf">View the contract</button>
       ${c.status !== "signed" ? `<button class="btn primary" type="button" id="scOn">Contract signed + payment received</button>` : ""}
+    </div>
+    ${c.status === "signed" ? `<div class="sc-links">
+      <div class="muted" style="font-size:.85rem;margin-bottom:.4rem">Add a link to your reply to the promoter, then send it from the conversation:</div>
+      <div class="toolbar">
+        <button class="btn" type="button" id="scPk" data-kind="presskit" title="Photos, videos, music, presentation — for the promoter's designers and community manager">📁 Press-kit link</button>${b.docs_sent?.presskit ? `<span class="badge accepted">✓ Sent ${fmtDate(b.docs_sent.presskit)}</span>` : ""}
+        <button class="btn" type="button" id="scLegal" data-kind="legal" title="Only the Legal documents folder — for hotel, travel and visa bookings">⚖️ Legal documents link</button>${b.docs_sent?.legal ? `<span class="badge accepted">✓ Sent ${fmtDate(b.docs_sent.legal)}</span>` : ""}
+      </div></div>` : ""}
+    <div class="toolbar sc-more">
       <span class="grow"></span>
-      ${c.status === "signed" ? `<button class="btn" type="button" id="scPk" data-kind="presskit" title="Photos, videos, music, presentation — for the promoter's designers and community manager">Send the press-kit link</button><button class="btn" type="button" id="scLegal" data-kind="legal" title="Only the Legal documents folder — for hotel, travel and visa bookings">Send the legal documents link</button><button class="btn" type="button" id="scPost">Postpone or cancel</button>` : ""}
+      ${c.status === "signed" ? `<button class="btn" type="button" id="scPost">Postpone or cancel</button>` : ""}
       <button class="btn danger" type="button" id="scReneg">Renegotiate the contract</button>
     </div>
     ${(c.data?.amendments || []).map((u, i) => `<div class="pp-upd">📄 <b>Update n° ${u.n}</b> — new date ${esc(ppList(u.to))} <span class="muted">(was ${esc(ppList(u.from))}) · sent ${fmtDate(u.at)}</span>
@@ -826,22 +834,16 @@ function mountSentContract(box, b, c, a, reload) {
     const legal = bt.dataset.kind === "legal";
     const { data, error } = await sb.rpc("floriqa_pk_link_for_booking", { p_booking: b.id, p_kind: bt.dataset.kind });
     if (error) return toast("Error: " + error.message, "err");
-    const link = `${SITE}presskit.html?k=${data.token}`, who = (b.promoter || "").trim();
+    const link = `${SITE}presskit.html?k=${data.token}`;
+    // comme les boutons de questions : le texte va dans la réponse, on envoie ensuite depuis la conversation
     const text = legal
-      ? (en ? `Hello ${who},\n\nHere are ${b.artist_name}'s legal documents for your bookings (hotel, travel, visa):\n${link}\nPlease use them only for these bookings and delete them afterwards. The link stays valid until the end of the event.\n\n${replySign()}`
-        : `Bonjour ${who},\n\nVoici les documents juridiques de ${b.artist_name} pour vos réservations (hôtel, transport, visa) :\n${link}\nMerci de les utiliser uniquement pour ces réservations et de les supprimer ensuite. Le lien reste valable jusqu'à la fin de l'événement.\n\n${replySign()}`)
-      : (en ? `Hello ${who},\n\nHere is ${b.artist_name}'s press kit for your event (photos, videos, music, biography), to share with your designers and social media team:\n${link}\nThe link stays valid until the end of the event.\n\n${replySign()}`
-        : `Bonjour ${who},\n\nVoici le dossier de presse de ${b.artist_name} pour votre événement (photos, vidéos, musique, biographie), à transmettre à vos graphistes et à votre community manager :\n${link}\nLe lien reste valable jusqu'à la fin de l'événement.\n\n${replySign()}`);
-    const ok = await Floriqa.confirmBox({ title: legal ? "⚖️ Send the legal documents link" : "📁 Send the press-kit link", text: `This e-mail will be sent to <b>${esc(b.promoter || "")}</b> (${esc(b.email)}).${data.state === "no_date" ? " <b>No event date found: the link won't open until a date is set.</b>" : ""}`, ok: "Send the link" }, text);
-    if (!ok) return;
-    const r = await say(text); if (!r) return;
-    let done = false;
-    if (r.ok) {
-      const sent = { ...(b.docs_sent || {}), [bt.dataset.kind]: new Date().toISOString() };
-      done = sent.presskit && sent.legal && b.status === "awaiting_docs";
-      await sb.from("floriqa_bookings").update({ docs_sent: sent, ...(done ? { status: "confirmed" } : {}) }).eq("id", b.id);
-    }
-    toast(r.ok ? (done ? "Both links sent — the booking is now Confirmed." : legal ? "Legal documents link sent." : "Press-kit link sent.") : "Saved, but the e-mail failed.", r.ok ? "ok" : "err"); reload();
+      ? (en ? `Here are ${b.artist_name}'s legal documents for your bookings (hotel, travel, visa):\n${link}\nPlease use them only for these bookings and delete them afterwards. The link stays valid until the end of the event.`
+        : `Voici les documents juridiques de ${b.artist_name} pour vos réservations (hôtel, transport, visa) :\n${link}\nMerci de les utiliser uniquement pour ces réservations et de les supprimer ensuite. Le lien reste valable jusqu'à la fin de l'événement.`)
+      : (en ? `Here is ${b.artist_name}'s press kit for your event (photos, videos, music, biography), to share with your designers and social media team:\n${link}\nThe link stays valid until the end of the event.`
+        : `Voici le dossier de presse de ${b.artist_name} pour votre événement (photos, vidéos, musique, biographie), à transmettre à vos graphistes et à votre community manager :\n${link}\nLe lien reste valable jusqu'à la fin de l'événement.`);
+    if (!replyInsert(text, { replace: new RegExp(`presskit\\.html\\?k=${data.token}`) })) return toast("Open the conversation to add the link.", "err");
+    const ta = $("#msgForm textarea[name=body]"); ta.focus(); ta.scrollIntoView({ behavior: "smooth", block: "center" });
+    toast(`${legal ? "Legal documents" : "Press-kit"} link added to your reply${data.state === "no_date" ? " — no event date yet: the link won't open until a date is set" : ""}.`, data.state === "no_date" ? "err" : "ok");
   });
   $("#scReneg", box).onclick = async () => {
     const who = (b.promoter || "").trim();
