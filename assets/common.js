@@ -566,8 +566,14 @@ window.Floriqa.legDialog = ({ leg = null, ctx = {}, preset = null } = {}) => new
   const opt = (v) => `<option value="">— Country —</option>${C.map((c) => `<option value="${c.c}" ${c.c === v ? "selected" : ""}>${esc(c.en)}</option>`).join("")}`;
   const dt = (v) => v ? String(v).slice(0, 16) : "";
   const w = document.createElement("div"); w.className = "confirm-overlay";
-  w.innerHTML = `<div class="card confirm-box dd-box" role="dialog" aria-modal="true"><h3>${leg ? "Trajet" : "Add a trajet"}</h3>
-    <div class="lg-modes">${Object.entries(F.MODES).map(([k, [ic, l]]) => `<label class="lg-mode"><input type="radio" name="mode" value="${k}" ${x.mode === k ? "checked" : ""}><span>${ic} ${l}</span></label>`).join("")}</div>
+  // rappel de ce que le contrat prévoit pour le transport
+  const tr = ctx.travel || {}, means = tr.by === "promoter" && tr.mode !== "budget" ? (tr.means || []) : [];
+  const who = !tr.by ? "" : tr.by !== "promoter" ? "The artist travels by their own means (not paid by the promoter)." : tr.mode === "budget" ? "The promoter pays a transport budget; the artist books the trajets." : "The promoter books and pays the tickets.";
+  const rem = who ? `<div class="lg-rem"><b>📜 Contract</b> — ${esc(who)}${means.length ? ` Accepted: ${means.map((m) => (F.MODES[m] || ["", m])[0] + " " + (F.MODES[m] || ["", m])[1]).join(", ")}.` : ""}${tr.class && means.some((m) => ["plane", "train"].includes(m)) ? ` Class: ${esc(tr.class)}.` : ""}${tr.baggage && means.includes("plane") ? ` Baggage: ${esc(tr.baggage)}.` : ""}${+tr.travelers > 1 ? ` For ${+tr.travelers} travellers.` : ""}</div>` : "";
+  w.innerHTML = `<div class="card confirm-box dd-box" role="dialog" aria-modal="true"><h3>${leg ? "Trajet" : "Add a trajet"}</h3>${rem}
+    <div class="field" style="margin:.7rem 0 0"><span>Means of transport for this trajet</span></div>
+    <div class="lg-modes">${Object.entries(F.MODES).map(([k, [ic, l]]) => `<label class="lg-mode ${means.length && !means.includes(k) ? "off" : ""}" title="${means.length && !means.includes(k) ? "Not in the contract" : ""}"><input type="radio" name="mode" value="${k}" ${x.mode === k ? "checked" : ""}><span>${ic} ${l}${means.includes(k) ? " ✓" : ""}</span></label>`).join("")}</div>
+    <div class="lg-modewarn" hidden>⚠️ This means of transport is not in the contract.</div>
     <div class="lg-side"><div class="lg-k">From</div>
       <div class="lg-g"><label class="field"><span>Date and time</span><input type="datetime-local" name="dep" value="${esc(dt(x.dep))}"></label>
         <label class="field"><span>Country</span><select name="from_country" data-auto="${x.from_country ? 0 : 1}">${opt(x.from_country)}</select></label>
@@ -588,7 +594,7 @@ window.Floriqa.legDialog = ({ leg = null, ctx = {}, preset = null } = {}) => new
   const q = (s) => w.querySelector(s), val = (n) => (q(`[name=${n}]`)?.value || "").trim();
   const sync = () => { const m = w.querySelector("[name=mode]:checked")?.value || "plane", pl = F.MODES[m][2];
     q("[data-pl=from]").textContent = m === "car" ? "Departure address" : pl; q("[data-pl=to]").textContent = m === "car" ? "Arrival address" : pl;
-    q(".lg-proof").hidden = q("[name=own_means]").checked; };
+    q(".lg-proof").hidden = q("[name=own_means]").checked; q(".lg-modewarn").hidden = !(means.length && !means.includes(m)); };
   w.querySelectorAll("[name=mode], [name=own_means]").forEach((r) => r.onchange = sync); sync();
   w.querySelectorAll("select[name$=_country]").forEach((s) => s.addEventListener("change", () => { s.dataset.auto = "0"; }));
   // la date d'abord : départ = là où le calendrier place l'artiste ; arrivée = l'événement, ou après lui le prochain événement / chez lui — modifiables

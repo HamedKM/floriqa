@@ -1116,7 +1116,7 @@ async function mountTravel(el, b, c) {
   if (!T.intl) { el.innerHTML = ""; return; } // même pays : pas de transport international
   const cn = (x) => countryName(x, "en");
   const evDays = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort();
-  const ctx = window.Floriqa.travelCtx = { depart: T.home, arrival: T.dest, ret: T.ret, artistId: b.artist_id, bookingId: b.id, eventFirst: evDays[0] || "", eventLast: evDays.at(-1) || "", eventCity: b.city || "", homeCity: "", legs: legs || [] };
+  const ctx = window.Floriqa.travelCtx = { depart: T.home, arrival: T.dest, ret: T.ret, artistId: b.artist_id, bookingId: b.id, eventFirst: evDays[0] || "", eventLast: evDays.at(-1) || "", eventCity: b.city || "", homeCity: "", legs: legs || [], travel: d.travel || {} };
   const saveR = async (patch) => { const { data: cur } = await sb.from("floriqa_contracts").select("roadmap").eq("id", c.id).single();
     const nr = { ...(cur?.roadmap || {}), ...patch }; const { error } = await sb.from("floriqa_contracts").update({ roadmap: nr }).eq("id", c.id);
     if (error) return toast("Error: " + error.message, "err"); c.roadmap = nr; mountTravel(el, b, c); };
