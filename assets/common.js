@@ -582,7 +582,32 @@ window.Floriqa.TERM = new Set(["plane", "train", "bus", "boat"]);
     return true; }; }
 window.Floriqa.legLabel = (x) => { const F = window.Floriqa, d = x.dep ? new Date(x.dep).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) + " · " : "";
   return `${d}${(F.MODES[x.mode] || ["", ""])[0]} ${x.from_city || F.countryEN(x.from_country || "")} → ${x.to_city || F.countryEN(x.to_country || "")}`; };
-window.Floriqa.legOk = (x) => !!(x.own_means || x.doc_id || !window.Floriqa.TERM.has(x.mode));
+// ce que le contrat du promoteur prévoit pour un trajet : voyage (entre pays), transport sur place (aéroport ↔ hôtel ↔ lieu), sinon rien
+window.Floriqa.legRight = (ctx, y) => {
+  const F = window.Floriqa, tr = ctx.travel || {}, lo = ctx.local || {}, M = (m) => (F.MODES[m] || ["", m])[0] + " " + (F.MODES[m] || ["", m])[1];
+  const home = ctx.depart, ev = ctx.arrival, intl = !!(home && ev && home !== ev), term = F.TERM.has(y.mode);
+  const cross = y.from_country && y.to_country && y.from_country !== y.to_country, inEv = y.from_country === ev && y.to_country === ev, inHome = y.from_country === home && y.to_country === home;
+  if (!tr.by && !lo.by) return { by: "artist", text: "" };
+  if (intl && (cross || (term && !inHome && !inEv))) {
+    if (tr.by !== "promoter") return { by: "artist", text: "Travel is not paid by the promoter: the artist travels by their own means." };
+    if (tr.mode === "budget") return { by: "artist", text: `The promoter pays a transport budget${tr.budget ? ` (${tr.budget}${tr.cur ? " " + tr.cur : ""})` : ""}: the artist books and pays this trajet.` };
+    const ok = !(tr.means || []).length || tr.means.includes(y.mode);
+    return ok ? { by: "promoter", text: `The promoter books and pays this trajet and sends the ticket${tr.class && ["plane", "train"].includes(y.mode) ? ` — ${tr.class} class` : ""}${tr.baggage && y.mode === "plane" ? `, baggage: ${tr.baggage}` : ""}${+tr.travelers > 1 ? `, for ${+tr.travelers} travellers` : ""}.` }
+      : { by: "artist", warn: true, text: `The promoter only books ${(tr.means || []).map(M).join(", ")}: ${M(y.mode)} is not covered by the contract.` };
+  }
+  if (!intl || inEv || y.from_country === ev || y.to_country === ev) {
+    if (lo.by === "promoter") return { by: "promoter", text: `Local transport is on the promoter (airport / station ↔ hotel ↔ venue)${lo.details ? ` — ${lo.details}` : ""}. He confirms who picks the artist up: a name and a phone number are enough.` };
+    return { by: "artist", text: "Local transport is not covered by the promoter: the artist (or Floriqa) organises it." };
+  }
+  return { by: "artist", text: "Not covered by the contract (in the artist's country, before leaving / after coming back): the artist or Floriqa organises it." };
+};
+// ce qui manque à un trajet : billet (avion, train, bus, bateau) ; chauffeur (nom + téléphone) quand quelqu'un d'autre conduit l'artiste
+window.Floriqa.DRIVEN = new Set(["car", "shuttle", "taxi"]);
+window.Floriqa.legNeed = (x) => { const F = window.Floriqa, d = x.details || {}; if (x.own_means) return "";
+  if (F.TERM.has(x.mode)) return x.doc_id ? "" : "Missing ticket";
+  if (F.DRIVEN.has(x.mode) && ["promoter", "floriqa"].includes(x.organised_by) && !(d.driver && d.phone)) return "Driver's name and phone missing";
+  return ""; };
+window.Floriqa.legOk = (x) => !window.Floriqa.legNeed(x);
 // fenêtre d'un trajet ; null = annulé ; { del: true } = supprimer
 window.Floriqa.legDialog = ({ leg = null, ctx = {}, preset = null } = {}) => new Promise((resolve) => {
   const F = window.Floriqa, esc = F.esc, C = window.FloriqaCountries || [], x = { mode: "plane", own_means: false, ...(preset || {}), ...(leg || {}) };
@@ -593,14 +618,19 @@ window.Floriqa.legDialog = ({ leg = null, ctx = {}, preset = null } = {}) => new
   const tr = ctx.travel || {}, means = tr.by === "promoter" && tr.mode !== "budget" ? (tr.means || []) : [];
   const who = !tr.by ? "" : tr.by !== "promoter" ? "The artist travels by their own means (not paid by the promoter)." : tr.mode === "budget" ? `The promoter gives a transport budget${tr.budget ? ` of ${tr.budget}${tr.cur ? " " + tr.cur : ""}` : ""}: the artist books and pays the trajets himself.` : "The promoter provides the tickets: he books and pays every trajet and sends the tickets.";
   // par défaut : avion / train / bus / bateau selon le contrat ; trajets jusqu'à l'aéroport ou la gare : l'artiste (modifiable : ça peut rester à notre charge)
-  const defBy = (m) => F.TERM.has(m) && tr.by === "promoter" && tr.mode !== "budget" ? "promoter" : "artist";
-  const rem = who ? `<div class="lg-rem"><b>📜 Contract</b> — ${esc(who)}${means.length ? ` Accepted: ${means.map((m) => (F.MODES[m] || ["", m])[0] + " " + (F.MODES[m] || ["", m])[1]).join(", ")}.` : ""}${tr.class && means.some((m) => ["plane", "train"].includes(m)) ? ` Class: ${esc(tr.class)}.` : ""}${tr.baggage && means.includes("plane") ? ` Baggage: ${esc(tr.baggage)}.` : ""}${+tr.travelers > 1 ? ` For ${+tr.travelers} travellers.` : ""}</div>` : "";
+  const cur = (m) => ({ mode: m, from_country: w.querySelector("[name=from_country]")?.value || x.from_country, to_country: w.querySelector("[name=to_country]")?.value || x.to_country });
+  const defBy = (m) => F.legRight(ctx, cur(m)).by;
+  const lo = ctx.local || {}, stay = ctx.stay || {};
+  const who2 = [lo.by ? (lo.by === "promoter" ? `Local transport on site: the promoter${lo.details ? ` (${lo.details})` : ""}.` : "Local transport on site: not covered by the promoter.") : "",
+    stay.by ? (stay.by === "promoter" ? `Hotel: the promoter${stay.details ? ` (${stay.details})` : ""}.` : "Hotel: not covered by the promoter.") : ""].filter(Boolean).join(" ");
+  const rem = who || who2 ? `<div class="lg-rem"><b>📜 Contract</b> — ${esc(who)}${means.length ? ` Accepted: ${means.map((m) => (F.MODES[m] || ["", m])[0] + " " + (F.MODES[m] || ["", m])[1]).join(", ")}.` : ""}${tr.class && means.some((m) => ["plane", "train"].includes(m)) ? ` Class: ${esc(tr.class)}.` : ""}${tr.baggage && means.includes("plane") ? ` Baggage: ${esc(tr.baggage)}.` : ""}${+tr.travelers > 1 ? ` For ${+tr.travelers} travellers.` : ""}${who2 ? ` ${esc(who2)}` : ""}</div>` : "";
   w.innerHTML = `<div class="card confirm-box dd-box" role="dialog" aria-modal="true"><h3>${leg ? "Trajet" : "Add a trajet"}</h3>${rem}
     <div class="field" style="margin:.7rem 0 0"><span>Means of transport for this trajet</span></div>
     <div class="lg-modes">${Object.entries(F.MODES).map(([k, [ic, l]]) => `<label class="lg-mode ${means.length && F.TERM.has(k) && !means.includes(k) ? "off" : ""}" title="${means.length && F.TERM.has(k) && !means.includes(k) ? "Not in the contract" : ""}"><input type="radio" name="mode" value="${k}" ${x.mode === k ? "checked" : ""}><span>${ic} ${l}${means.includes(k) ? " ✓" : ""}</span></label>`).join("")}</div>
     <div class="lg-modewarn" hidden>⚠️ This means of transport is not in the contract.</div>
     <div class="field" style="margin:.7rem 0 0"><span>Who organises and pays this trajet</span></div>
     <div class="lg-modes">${[["promoter", "🎪 Promoter"], ["floriqa", "🌸 Floriqa"], ["artist", "🎧 Artist"]].map(([k, l]) => `<label class="lg-mode"><input type="radio" name="by" value="${k}" ${(x.organised_by || defBy(x.mode)) === k ? "checked" : ""}><span>${l}</span></label>`).join("")}</div>
+    <div class="lg-right" data-right="main"></div>
     <div class="lg-bywarn muted" style="font-size:.85rem" hidden></div>
     <div class="lg-side"><div class="lg-k">From</div>
       <div class="lg-g"><label class="field"><span>Date and time</span><input type="datetime-local" name="dep" value="${esc(dt(x.dep))}"></label>
@@ -614,14 +644,22 @@ window.Floriqa.legDialog = ({ leg = null, ctx = {}, preset = null } = {}) => new
         <label class="field"><span>City</span><input type="text" name="to_city" value="${esc(x.to_city || "")}"></label>
         <label class="field"><span class="lg-pl" data-pl="to"></span><input type="text" name="to_place" value="${esc(x.to_place || "")}"></label></div>
       <div class="dd-hint muted" data-h="to"></div></div>
+    <div class="lg-g" data-det="term"><label class="field"><span data-numl>Flight number</span><input type="text" name="d_number" value="${esc(x.details?.number || "")}"></label>
+      <label class="field"><span>Booking reference (optional)</span><input type="text" name="d_ref" value="${esc(x.details?.ref || "")}"></label></div>
+    <div data-det="drv"><p class="muted lg-drvh" style="margin:.7rem 0 .2rem;font-size:.85rem"></p><div class="lg-g"><label class="field"><span>Driver's name</span><input type="text" name="d_driver" value="${esc(x.details?.driver || "")}"></label>
+      <label class="field"><span>Driver's phone</span><input type="text" inputmode="tel" name="d_phone" value="${esc(x.details?.phone || "")}"></label>
+      <label class="field"><span>Vehicle / plate (optional)</span><input type="text" name="d_vehicle" value="${esc(x.details?.vehicle || "")}"></label>
+      <label class="field"><span>Meeting point (optional)</span><input type="text" name="d_meet" value="${esc(x.details?.meet || "")}"></label></div></div>
     ${leg ? "" : ["pre", "post"].map((S) => `<div class="lg-x" data-x="${S}" hidden><div class="lg-x-h">🚖 <b data-xt="${S}"></b></div>
       <div class="lg-modes"><label class="lg-mode"><input type="radio" name="${S}_m" value="" checked><span>Later</span></label>${["own", ...Object.keys(F.MODES).filter((k) => !F.TERM.has(k)), "bus", "train"].map((k) => `<label class="lg-mode"><input type="radio" name="${S}_m" value="${k}"><span>${k === "own" ? "🙋 Own means" : F.MODES[k][0] + " " + F.MODES[k][1]}</span></label>`).join("")}</div>
       <div class="lg-g" data-xf="${S}" hidden><label class="field"><span>${S === "pre" ? "From (city)" : "To (city)"}</span><input type="text" name="${S}_city"></label>
-        <label class="field"><span>${S === "pre" ? "Address / place (optional)" : "Hotel, venue or address (optional)"}</span><input type="text" name="${S}_place"></label>
+        <label class="field"><span>${S === "pre" ? "Address / place (optional)" : `Hotel, venue or address (optional)${stay.by === "promoter" ? " — hotel provided by the promoter" : ""}`}</span><input type="text" name="${S}_place"></label>
         <label class="field"><span>${S === "pre" ? "Leaves at" : "Arrives at"}</span><input type="datetime-local" name="${S}_t"></label>
-        <label class="field"><span>Organised and paid by</span><select name="${S}_by">${[["promoter", "🎪 Promoter"], ["floriqa", "🌸 Floriqa"], ["artist", "🎧 Artist"]].map(([k, l]) => `<option value="${k}" ${k === "artist" ? "selected" : ""}>${l}</option>`).join("")}</select></label></div></div>`).join("")}
+        <label class="field"><span>Organised and paid by</span><select name="${S}_by" data-auto="1">${[["promoter", "🎪 Promoter"], ["floriqa", "🌸 Floriqa"], ["artist", "🎧 Artist"]].map(([k, l]) => `<option value="${k}" ${k === "artist" ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <label class="field" data-xd="${S}"><span>Driver's name</span><input type="text" name="${S}_driver"></label><label class="field" data-xd="${S}"><span>Driver's phone</span><input type="text" inputmode="tel" name="${S}_phone"></label></div>
+      <div class="lg-right" data-right="${S}"></div></div>`).join("")}
     <label class="lg-own"><input type="checkbox" name="own_means" ${x.own_means ? "checked" : ""}> <b>My own means of transport</b> <span class="muted">— no ticket from a transport company</span></label>
-    <div class="lg-proof"><label class="field"><span>Ticket / voucher (photo or PDF) — optional now, the trajet shows “missing ticket” until it is added</span><input type="file" name="f" accept="image/*,application/pdf"></label>
+    <div class="lg-proof"><label class="field"><span data-fl>Ticket / voucher (photo or PDF)</span><input type="file" name="f" accept="image/*,application/pdf"></label>
       ${x.doc_id ? `<p class="muted" style="margin:.2rem 0 0;font-size:.85rem">A proof is already attached; a new file replaces it.</p>` : ""}</div>
     <div class="toolbar" style="margin-top:1rem">${leg ? `<button class="btn danger" data-del>Delete the trajet</button>` : ""}<span class="grow"></span><button class="btn" data-no>Cancel</button><button class="btn primary" data-yes>Save</button></div></div>`;
   document.body.appendChild(w);
@@ -638,11 +676,23 @@ window.Floriqa.legDialog = ({ leg = null, ctx = {}, preset = null } = {}) => new
     const px = q("[data-x=pre]"), po = q("[data-x=post]");
     if (px) { px.hidden = !(term && fp && !hasPre); q("[data-xt=pre]").textContent = `How does the artist get to ${fp}?`; }
     if (po) { po.hidden = !(term && tp && !hasPost); q("[data-xt=post]").textContent = `How does the artist get from ${tp}${ctx.eventCity && val("to_country") === ctx.arrival ? ` to the event (${ctx.eventCity})` : ""}?`; }
-    ["pre", "post"].forEach((S) => { const f = q(`[data-xf=${S}]`); if (f) f.hidden = !w.querySelector(`[name=${S}_m]:checked`)?.value; });
+    const rl = (el, R) => { if (!el) return; el.hidden = !R.text; el.className = `lg-right ${R.warn ? "warn" : ""}`; el.innerHTML = R.text ? `📜 <b>Contract</b> — ${esc(R.text)}` : ""; };
+    const own = q("[name=own_means]").checked, by0 = w.querySelector("[name=by]:checked")?.value;
+    rl(q("[data-right=main]"), F.legRight(ctx, cur(m)));
+    q("[data-det=term]").hidden = !term || own; q("[data-numl]").textContent = { plane: "Flight number", train: "Train number", bus: "Bus / line", boat: "Ship / crossing" }[m] || "Number";
+    const drv = !own && F.DRIVEN.has(m) && ["promoter", "floriqa"].includes(by0);
+    q("[data-det=drv]").hidden = !drv; q(".lg-drvh").textContent = by0 === "promoter" ? "👤 Who picks the artist up — the promoter confirms it (by e-mail is enough)." : "👤 Who picks the artist up.";
+    q("[data-fl]").textContent = term ? "Ticket / boarding pass (photo or PDF) — the trajet shows “missing ticket” until it is added" : "Confirmation (e-mail screenshot, voucher…) — optional";
+    ["pre", "post"].forEach((S) => { const f = q(`[data-xf=${S}]`); if (!f) return; const v = w.querySelector(`[name=${S}_m]:checked`)?.value; f.hidden = !v;
+      const md = v === "own" ? "car" : v || "taxi", c0 = S === "pre" ? val("from_country") : val("to_country"), R = F.legRight(ctx, { mode: md, from_country: c0, to_country: c0 });
+      const sel = q(`[name=${S}_by]`); if (sel.dataset.auto === "1") sel.value = v === "own" ? "artist" : R.by;
+      rl(q(`[data-right=${S}]`), v === "own" || !v ? { text: v ? "" : R.text } : R);
+      w.querySelectorAll(`[data-xd=${S}]`).forEach((y) => { y.hidden = !(v && v !== "own" && F.DRIVEN.has(md) && ["promoter", "floriqa"].includes(sel.value)); }); });
     const by = w.querySelector("[name=by]:checked")?.value, bw = q(".lg-bywarn"), ctr = defBy(m);
-    bw.hidden = !tr.by || by === ctr; bw.textContent = by === "floriqa" ? "🌸 Outside the contract: Floriqa organises this trajet (at our cost)." : by === "artist" && ctr === "promoter" ? "🎧 Outside the contract: the artist organises this trajet himself." : by === "promoter" && ctr !== "promoter" ? "🎪 The promoter takes care of this trajet (beyond what the contract says)." : ""; };
+    bw.hidden = !(tr.by || lo.by) || by === ctr; bw.textContent = by === "floriqa" ? "🌸 Outside the contract: Floriqa organises this trajet (at our cost)." : by === "artist" && ctr === "promoter" ? "🎧 Outside the contract: the artist organises this trajet himself." : by === "promoter" && ctr !== "promoter" ? "🎪 The promoter takes care of this trajet (beyond what the contract says)." : ""; };
   w.querySelectorAll("[name=mode]").forEach((r) => r.addEventListener("change", () => { const b = w.querySelector(`[name=by][value=${defBy(r.value)}]`); if (!leg && b && !w._byTouched) b.checked = true; sync(); }));
   w.querySelectorAll("[name=by]").forEach((r) => r.addEventListener("change", () => { w._byTouched = true; sync(); }));
+  w.querySelectorAll("[name=pre_by], [name=post_by]").forEach((r) => r.addEventListener("change", () => { r.dataset.auto = "0"; sync(); }));
   w.querySelectorAll("[name=mode], [name=own_means], [name=pre_m], [name=post_m]").forEach((r) => r.onchange = sync);
   w.querySelectorAll("[name=from_place], [name=to_place], [name=from_country], [name=to_country], [name=dep], [name=arr]").forEach((r) => { r.addEventListener("input", sync); r.addEventListener("change", sync); });
   if (q("[name=pre_city]")) { q("[name=pre_city]").value = ctx.homeCity || ""; q("[name=post_city]").value = ctx.eventCity || ""; }
@@ -673,11 +723,12 @@ window.Floriqa.legDialog = ({ leg = null, ctx = {}, preset = null } = {}) => new
   q("[data-yes]").onclick = () => {
     const r = { mode: w.querySelector("[name=mode]:checked").value, own_means: q("[name=own_means]").checked, organised_by: w.querySelector("[name=by]:checked")?.value || null,
       from_country: val("from_country"), from_city: val("from_city") || null, from_place: val("from_place") || null, dep: val("dep") || null,
-      to_country: val("to_country"), to_city: val("to_city") || null, to_place: val("to_place") || null, arr: val("arr") || null };
+      to_country: val("to_country"), to_city: val("to_city") || null, to_place: val("to_place") || null, arr: val("arr") || null,
+      details: Object.fromEntries(["number", "ref", "driver", "phone", "vehicle", "meet"].map((k) => [k, q(`[data-det] [name=d_${k}]`)?.closest("[hidden]") ? "" : val(`d_${k}`)]).filter(([, v]) => v)) };
     if (!r.from_country || !r.to_country) return F.toast("Choose the departure and arrival country.", "err");
     if (r.dep && r.arr && r.arr < r.dep) return F.toast("The arrival is before the departure.", "err");
     const xf = (S) => { const v = w.querySelector(`[name=${S}_m]:checked`)?.value; const px = q(`[data-x=${S}]`); if (!v || !px || px.hidden) return null;
-      return { mode: v === "own" ? "car" : v, own_means: v === "own", by: v === "own" ? "artist" : val(`${S}_by`) || "artist", city: val(`${S}_city`) || null, place: val(`${S}_place`) || null, t: val(`${S}_t`) || null }; };
+      return { mode: v === "own" ? "car" : v, own_means: v === "own", by: v === "own" ? "artist" : val(`${S}_by`) || "artist", driver: val(`${S}_driver`), phone: val(`${S}_phone`), city: val(`${S}_city`) || null, place: val(`${S}_place`) || null, t: val(`${S}_t`) || null }; };
     const fi = q("[name=f]"); done({ ...r, file: !r.own_means && fi.files.length ? fi.files[0] : null, _pre: xf("pre"), _post: xf("post") });
   };
 });
@@ -697,8 +748,9 @@ window.Floriqa.saveLeg = async ({ bookingId, artistId, leg = null, r }) => {
     }
     const q = leg ? sb.from("floriqa_travel_legs").update(data).eq("id", leg.id) : sb.from("floriqa_travel_legs").insert({ booking_id: bookingId, artist_id: artistId, ...data });
     const { error } = await q; if (error) return F.toast("Error: " + error.message, "err"), false;
-    const extra = [_pre && { mode: _pre.mode, own_means: _pre.own_means, organised_by: _pre.by, from_country: data.from_country, from_city: _pre.city, from_place: _pre.place, dep: _pre.t, to_country: data.from_country, to_city: data.from_city, to_place: data.from_place, arr: data.dep || null },
-      _post && { mode: _post.mode, own_means: _post.own_means, organised_by: _post.by, from_country: data.to_country, from_city: data.to_city, from_place: data.to_place, dep: data.arr || null, to_country: data.to_country, to_city: _post.city, to_place: _post.place, arr: _post.t }].filter(Boolean);
+    const dd = (y) => Object.fromEntries([["driver", y.driver], ["phone", y.phone]].filter(([, v]) => v));
+    const extra = [_pre && { mode: _pre.mode, own_means: _pre.own_means, organised_by: _pre.by, details: dd(_pre), from_country: data.from_country, from_city: _pre.city, from_place: _pre.place, dep: _pre.t, to_country: data.from_country, to_city: data.from_city, to_place: data.from_place, arr: data.dep || null },
+      _post && { mode: _post.mode, own_means: _post.own_means, organised_by: _post.by, details: dd(_post), from_country: data.to_country, from_city: data.to_city, from_place: data.to_place, dep: data.arr || null, to_country: data.to_country, to_city: _post.city, to_place: _post.place, arr: _post.t }].filter(Boolean);
     if (extra.length) { const { error: e3 } = await sb.from("floriqa_travel_legs").insert(extra.map((y) => ({ booking_id: bookingId, artist_id: artistId, ...y }))); if (e3) F.toast("Transfer not saved: " + e3.message, "err"); }
     F.toast(leg ? "Trajet updated." : extra.length ? `Trajet added, with ${extra.length} transfer${extra.length > 1 ? "s" : ""}.` : "Trajet added.");
   }
@@ -715,15 +767,17 @@ window.Floriqa.legCards = (T, { stop, doc, canEdit = () => true, canAdd = true, 
   const legCard = (x) => { const m = F.MODES[x.mode] || F.MODES.plane, ok = F.legOk(x);
     return `<div class="lg-card ${ok ? "" : "miss"} ${canEdit(x) ? "edit" : ""}" data-leg="${esc(x.id)}">
       <div class="lg-ic" title="${esc(m[1])}">${m[0]}</div>${side(x.from_country, x.from_city, x.from_place, x.dep)}<div class="lg-arrow">→</div>${side(x.to_country, x.to_city, x.to_place, x.arr)}
-      <div class="lg-pf">${x.organised_by ? `<div class="muted" style="font-size:.8rem">${{ promoter: "🎪 Promoter", floriqa: "🌸 Floriqa", artist: "🎧 Artist" }[x.organised_by] || ""}</div>` : ""}${x.own_means ? `<span class="badge accepted">Own means</span>` : x.doc_id ? doc(x) : F.TERM.has(x.mode) ? `<span class="lg-alert">⚠️ Missing ticket</span>` : `<span class="muted">${esc(m[1])}</span>`}</div></div>`; };
+      ${(() => { const d = x.details || {}, bits = [d.number && `🎫 ${d.number}`, d.ref && `Ref. ${d.ref}`, d.driver && `👤 ${d.driver}`, d.phone && `📞 ${d.phone}`, d.vehicle && `🚘 ${d.vehicle}`, d.meet && `📍 ${d.meet}`].filter(Boolean);
+        return bits.length ? `<div class="lg-det-l muted">${bits.map(esc).join(" · ")}</div>` : ""; })()}
+      <div class="lg-pf">${x.organised_by ? `<div class="muted" style="font-size:.8rem">${{ promoter: "🎪 Promoter", floriqa: "🌸 Floriqa", artist: "🎧 Artist" }[x.organised_by] || ""}</div>` : ""}${x.own_means ? `<span class="badge accepted">Own means</span>` : F.legNeed(x) ? `<span class="lg-alert">⚠️ ${esc(F.legNeed(x))}</span>` : x.doc_id ? doc(x) : `<span class="muted">${esc(m[1])}</span>`}</div></div>`; };
   const gapCard = (g, dir) => {
     const q = g.b.term && g.b.place ? `How does the artist get to ${g.b.place}?` : g.a.term && g.a.place ? `How does the artist get from ${g.a.place}${g.b.end ? ` to ${g.b.label.replace(/^\S+ /, "")}` : ""}?` : g.a.c !== g.b.c ? "Missing trajet" : "Missing connection";
     const when = g.next?.dep ? `before ${fd(String(g.next.dep).slice(0, 16))}` : g.prev?.arr ? `after ${fd(String(g.prev.arr).slice(0, 16))}` : dir === "out" ? (ctx.eventFirst ? `before ${fd(ctx.eventFirst)}` : "") : (ctx.eventLast ? `after ${fd(ctx.eventLast)}` : "");
     const pre = { from_country: g.a.c, from_city: g.a.city || null, from_place: g.a.term ? g.a.place : null, to_country: g.b.c, to_city: g.b.city || null, to_place: g.b.term ? g.b.place : null,
-      mode: g.a.c !== g.b.c ? "plane" : "taxi", ...(g.prev?.arr ? { dep: String(g.prev.arr).slice(0, 16) } : {}), ...(g.next?.dep ? { arr: String(g.next.dep).slice(0, 16) } : {}) };
+      mode: g.a.c !== g.b.c ? "plane" : F.legRight(ctx, { mode: "shuttle", from_country: g.a.c, to_country: g.b.c }).by === "promoter" ? "shuttle" : "taxi", ...(g.prev?.arr ? { dep: String(g.prev.arr).slice(0, 16) } : {}), ...(g.next?.dep ? { arr: String(g.next.dep).slice(0, 16) } : {}) };
     return `<div class="lg-card gap ${canAdd ? "edit" : ""}" data-leg-gap="${esc(JSON.stringify(pre))}" title="${canAdd ? "Add this trajet" : ""}">
       <div class="lg-ic">❔</div>${pt(g.a)}<div class="lg-arrow">→</div>${pt(g.b)}
-      <div class="lg-pf"><span class="lg-alert">⚠️ ${esc(q)}</span>${when ? `<div class="muted" style="font-size:.8rem">${esc(when)}</div>` : ""}${canAdd ? `<div><span class="btn small">+ Add</span></div>` : ""}</div></div>`; };
+      <div class="lg-pf"><span class="lg-alert">⚠️ ${esc(q)}</span>${(() => { const R = F.legRight(ctx, { mode: pre.mode, from_country: g.a.c, to_country: g.b.c }); return R.text ? `<div class="muted" style="font-size:.78rem" title="${esc(R.text)}">📜 Contract: ${R.by === "promoter" ? "the promoter" : "not covered — artist or Floriqa"}</div>` : ""; })()}${when ? `<div class="muted" style="font-size:.8rem">${esc(when)}</div>` : ""}${canAdd ? `<div><span class="btn small">+ Add</span></div>` : ""}</div></div>`; };
   const part = (ch) => { const rows = []; ch.items.forEach((y, k) => {
     if (y.gap) return rows.push(gapCard(y.gap, ch.dir));
     rows.push(legCard(y.leg)); const nx = ch.items[k + 1];

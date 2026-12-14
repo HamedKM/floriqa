@@ -973,3 +973,8 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .lg-x-h { margin-bottom: .4rem; }
 .lg-x .lg-g { margin-top: .5rem; }
 .lg-x .lg-g[hidden], .lg-x[hidden] { display: none; }
+.lg-g[hidden], .field[hidden], [data-det][hidden] { display: none !important; }
+.lg-right { margin: .45rem 0 0; padding: .45rem .65rem; border-radius: 10px; background: rgba(214, 170, 60, .12); font-size: .86rem; }
+.lg-right.warn { background: rgba(200, 60, 50, .1); color: #8a2a20; }
+.lg-right[hidden] { display: none; }
+.lg-det-l { grid-row: 2; grid-column: 2 / -1; font-size: .8rem; margin-top: -.2rem; }
