@@ -592,11 +592,16 @@ window.Floriqa.legDialog = ({ leg = null, ctx = {}, preset = null } = {}) => new
   // rappel de ce que le contrat prévoit pour le transport
   const tr = ctx.travel || {}, means = tr.by === "promoter" && tr.mode !== "budget" ? (tr.means || []) : [];
   const who = !tr.by ? "" : tr.by !== "promoter" ? "The artist travels by their own means (not paid by the promoter)." : tr.mode === "budget" ? `The promoter gives a transport budget${tr.budget ? ` of ${tr.budget}${tr.cur ? " " + tr.cur : ""}` : ""}: the artist books and pays the trajets himself.` : "The promoter provides the tickets: he books and pays every trajet and sends the tickets.";
+  // par défaut : avion / train / bus / bateau selon le contrat ; trajets jusqu'à l'aéroport ou la gare : l'artiste (modifiable : ça peut rester à notre charge)
+  const defBy = (m) => F.TERM.has(m) && tr.by === "promoter" && tr.mode !== "budget" ? "promoter" : "artist";
   const rem = who ? `<div class="lg-rem"><b>📜 Contract</b> — ${esc(who)}${means.length ? ` Accepted: ${means.map((m) => (F.MODES[m] || ["", m])[0] + " " + (F.MODES[m] || ["", m])[1]).join(", ")}.` : ""}${tr.class && means.some((m) => ["plane", "train"].includes(m)) ? ` Class: ${esc(tr.class)}.` : ""}${tr.baggage && means.includes("plane") ? ` Baggage: ${esc(tr.baggage)}.` : ""}${+tr.travelers > 1 ? ` For ${+tr.travelers} travellers.` : ""}</div>` : "";
   w.innerHTML = `<div class="card confirm-box dd-box" role="dialog" aria-modal="true"><h3>${leg ? "Trajet" : "Add a trajet"}</h3>${rem}
     <div class="field" style="margin:.7rem 0 0"><span>Means of transport for this trajet</span></div>
     <div class="lg-modes">${Object.entries(F.MODES).map(([k, [ic, l]]) => `<label class="lg-mode ${means.length && F.TERM.has(k) && !means.includes(k) ? "off" : ""}" title="${means.length && F.TERM.has(k) && !means.includes(k) ? "Not in the contract" : ""}"><input type="radio" name="mode" value="${k}" ${x.mode === k ? "checked" : ""}><span>${ic} ${l}${means.includes(k) ? " ✓" : ""}</span></label>`).join("")}</div>
     <div class="lg-modewarn" hidden>⚠️ This means of transport is not in the contract.</div>
+    <div class="field" style="margin:.7rem 0 0"><span>Who organises and pays this trajet</span></div>
+    <div class="lg-modes">${[["promoter", "🎪 Promoter"], ["floriqa", "🌸 Floriqa"], ["artist", "🎧 Artist"]].map(([k, l]) => `<label class="lg-mode"><input type="radio" name="by" value="${k}" ${(x.organised_by || defBy(x.mode)) === k ? "checked" : ""}><span>${l}</span></label>`).join("")}</div>
+    <div class="lg-bywarn muted" style="font-size:.85rem" hidden></div>
     <div class="lg-side"><div class="lg-k">From</div>
       <div class="lg-g"><label class="field"><span>Date and time</span><input type="datetime-local" name="dep" value="${esc(dt(x.dep))}"></label>
         <label class="field"><span>Country</span><select name="from_country" data-auto="${x.from_country ? 0 : 1}">${opt(x.from_country)}</select></label>
@@ -613,7 +618,8 @@ window.Floriqa.legDialog = ({ leg = null, ctx = {}, preset = null } = {}) => new
       <div class="lg-modes"><label class="lg-mode"><input type="radio" name="${S}_m" value="" checked><span>Later</span></label>${["own", ...Object.keys(F.MODES).filter((k) => !F.TERM.has(k)), "bus", "train"].map((k) => `<label class="lg-mode"><input type="radio" name="${S}_m" value="${k}"><span>${k === "own" ? "🙋 Own means" : F.MODES[k][0] + " " + F.MODES[k][1]}</span></label>`).join("")}</div>
       <div class="lg-g" data-xf="${S}" hidden><label class="field"><span>${S === "pre" ? "From (city)" : "To (city)"}</span><input type="text" name="${S}_city"></label>
         <label class="field"><span>${S === "pre" ? "Address / place (optional)" : "Hotel, venue or address (optional)"}</span><input type="text" name="${S}_place"></label>
-        <label class="field"><span>${S === "pre" ? "Leaves at" : "Arrives at"}</span><input type="datetime-local" name="${S}_t"></label></div></div>`).join("")}
+        <label class="field"><span>${S === "pre" ? "Leaves at" : "Arrives at"}</span><input type="datetime-local" name="${S}_t"></label>
+        <label class="field"><span>Organised and paid by</span><select name="${S}_by">${[["promoter", "🎪 Promoter"], ["floriqa", "🌸 Floriqa"], ["artist", "🎧 Artist"]].map(([k, l]) => `<option value="${k}" ${k === "artist" ? "selected" : ""}>${l}</option>`).join("")}</select></label></div></div>`).join("")}
     <label class="lg-own"><input type="checkbox" name="own_means" ${x.own_means ? "checked" : ""}> <b>My own means of transport</b> <span class="muted">— no ticket from a transport company</span></label>
     <div class="lg-proof"><label class="field"><span>Ticket / voucher (photo or PDF) — optional now, the trajet shows “missing ticket” until it is added</span><input type="file" name="f" accept="image/*,application/pdf"></label>
       ${x.doc_id ? `<p class="muted" style="margin:.2rem 0 0;font-size:.85rem">A proof is already attached; a new file replaces it.</p>` : ""}</div>
@@ -632,7 +638,11 @@ window.Floriqa.legDialog = ({ leg = null, ctx = {}, preset = null } = {}) => new
     const px = q("[data-x=pre]"), po = q("[data-x=post]");
     if (px) { px.hidden = !(term && fp && !hasPre); q("[data-xt=pre]").textContent = `How does the artist get to ${fp}?`; }
     if (po) { po.hidden = !(term && tp && !hasPost); q("[data-xt=post]").textContent = `How does the artist get from ${tp}${ctx.eventCity && val("to_country") === ctx.arrival ? ` to the event (${ctx.eventCity})` : ""}?`; }
-    ["pre", "post"].forEach((S) => { const f = q(`[data-xf=${S}]`); if (f) f.hidden = !w.querySelector(`[name=${S}_m]:checked`)?.value; }); };
+    ["pre", "post"].forEach((S) => { const f = q(`[data-xf=${S}]`); if (f) f.hidden = !w.querySelector(`[name=${S}_m]:checked`)?.value; });
+    const by = w.querySelector("[name=by]:checked")?.value, bw = q(".lg-bywarn"), ctr = defBy(m);
+    bw.hidden = !tr.by || by === ctr; bw.textContent = by === "floriqa" ? "🌸 Outside the contract: Floriqa organises this trajet (at our cost)." : by === "artist" && ctr === "promoter" ? "🎧 Outside the contract: the artist organises this trajet himself." : by === "promoter" && ctr !== "promoter" ? "🎪 The promoter takes care of this trajet (beyond what the contract says)." : ""; };
+  w.querySelectorAll("[name=mode]").forEach((r) => r.addEventListener("change", () => { const b = w.querySelector(`[name=by][value=${defBy(r.value)}]`); if (!leg && b && !w._byTouched) b.checked = true; sync(); }));
+  w.querySelectorAll("[name=by]").forEach((r) => r.addEventListener("change", () => { w._byTouched = true; sync(); }));
   w.querySelectorAll("[name=mode], [name=own_means], [name=pre_m], [name=post_m]").forEach((r) => r.onchange = sync);
   w.querySelectorAll("[name=from_place], [name=to_place], [name=from_country], [name=to_country], [name=dep], [name=arr]").forEach((r) => { r.addEventListener("input", sync); r.addEventListener("change", sync); });
   if (q("[name=pre_city]")) { q("[name=pre_city]").value = ctx.homeCity || ""; q("[name=post_city]").value = ctx.eventCity || ""; }
@@ -661,13 +671,13 @@ window.Floriqa.legDialog = ({ leg = null, ctx = {}, preset = null } = {}) => new
   w.onclick = (e) => { if (e.target === w) done(null); };
   if (q("[data-del]")) q("[data-del]").onclick = async () => { if (await F.confirmBox({ title: "Delete this trajet?", text: "Its proof stays in the booking files.", ok: "Delete" })) done({ del: true }); };
   q("[data-yes]").onclick = () => {
-    const r = { mode: w.querySelector("[name=mode]:checked").value, own_means: q("[name=own_means]").checked,
+    const r = { mode: w.querySelector("[name=mode]:checked").value, own_means: q("[name=own_means]").checked, organised_by: w.querySelector("[name=by]:checked")?.value || null,
       from_country: val("from_country"), from_city: val("from_city") || null, from_place: val("from_place") || null, dep: val("dep") || null,
       to_country: val("to_country"), to_city: val("to_city") || null, to_place: val("to_place") || null, arr: val("arr") || null };
     if (!r.from_country || !r.to_country) return F.toast("Choose the departure and arrival country.", "err");
     if (r.dep && r.arr && r.arr < r.dep) return F.toast("The arrival is before the departure.", "err");
     const xf = (S) => { const v = w.querySelector(`[name=${S}_m]:checked`)?.value; const px = q(`[data-x=${S}]`); if (!v || !px || px.hidden) return null;
-      return { mode: v === "own" ? "car" : v, own_means: v === "own", city: val(`${S}_city`) || null, place: val(`${S}_place`) || null, t: val(`${S}_t`) || null }; };
+      return { mode: v === "own" ? "car" : v, own_means: v === "own", by: v === "own" ? "artist" : val(`${S}_by`) || "artist", city: val(`${S}_city`) || null, place: val(`${S}_place`) || null, t: val(`${S}_t`) || null }; };
     const fi = q("[name=f]"); done({ ...r, file: !r.own_means && fi.files.length ? fi.files[0] : null, _pre: xf("pre"), _post: xf("post") });
   };
 });
@@ -687,8 +697,8 @@ window.Floriqa.saveLeg = async ({ bookingId, artistId, leg = null, r }) => {
     }
     const q = leg ? sb.from("floriqa_travel_legs").update(data).eq("id", leg.id) : sb.from("floriqa_travel_legs").insert({ booking_id: bookingId, artist_id: artistId, ...data });
     const { error } = await q; if (error) return F.toast("Error: " + error.message, "err"), false;
-    const extra = [_pre && { mode: _pre.mode, own_means: _pre.own_means, from_country: data.from_country, from_city: _pre.city, from_place: _pre.place, dep: _pre.t, to_country: data.from_country, to_city: data.from_city, to_place: data.from_place, arr: data.dep || null },
-      _post && { mode: _post.mode, own_means: _post.own_means, from_country: data.to_country, from_city: data.to_city, from_place: data.to_place, dep: data.arr || null, to_country: data.to_country, to_city: _post.city, to_place: _post.place, arr: _post.t }].filter(Boolean);
+    const extra = [_pre && { mode: _pre.mode, own_means: _pre.own_means, organised_by: _pre.by, from_country: data.from_country, from_city: _pre.city, from_place: _pre.place, dep: _pre.t, to_country: data.from_country, to_city: data.from_city, to_place: data.from_place, arr: data.dep || null },
+      _post && { mode: _post.mode, own_means: _post.own_means, organised_by: _post.by, from_country: data.to_country, from_city: data.to_city, from_place: data.to_place, dep: data.arr || null, to_country: data.to_country, to_city: _post.city, to_place: _post.place, arr: _post.t }].filter(Boolean);
     if (extra.length) { const { error: e3 } = await sb.from("floriqa_travel_legs").insert(extra.map((y) => ({ booking_id: bookingId, artist_id: artistId, ...y }))); if (e3) F.toast("Transfer not saved: " + e3.message, "err"); }
     F.toast(leg ? "Trajet updated." : extra.length ? `Trajet added, with ${extra.length} transfer${extra.length > 1 ? "s" : ""}.` : "Trajet added.");
   }
@@ -705,7 +715,7 @@ window.Floriqa.legCards = (T, { stop, doc, canEdit = () => true, canAdd = true, 
   const legCard = (x) => { const m = F.MODES[x.mode] || F.MODES.plane, ok = F.legOk(x);
     return `<div class="lg-card ${ok ? "" : "miss"} ${canEdit(x) ? "edit" : ""}" data-leg="${esc(x.id)}">
       <div class="lg-ic" title="${esc(m[1])}">${m[0]}</div>${side(x.from_country, x.from_city, x.from_place, x.dep)}<div class="lg-arrow">→</div>${side(x.to_country, x.to_city, x.to_place, x.arr)}
-      <div class="lg-pf">${x.own_means ? `<span class="badge accepted">Own means</span>` : x.doc_id ? doc(x) : F.TERM.has(x.mode) ? `<span class="lg-alert">⚠️ Missing ticket</span>` : `<span class="muted">${esc(m[1])}</span>`}</div></div>`; };
+      <div class="lg-pf">${x.organised_by ? `<div class="muted" style="font-size:.8rem">${{ promoter: "🎪 Promoter", floriqa: "🌸 Floriqa", artist: "🎧 Artist" }[x.organised_by] || ""}</div>` : ""}${x.own_means ? `<span class="badge accepted">Own means</span>` : x.doc_id ? doc(x) : F.TERM.has(x.mode) ? `<span class="lg-alert">⚠️ Missing ticket</span>` : `<span class="muted">${esc(m[1])}</span>`}</div></div>`; };
   const gapCard = (g, dir) => {
     const q = g.b.term && g.b.place ? `How does the artist get to ${g.b.place}?` : g.a.term && g.a.place ? `How does the artist get from ${g.a.place}${g.b.end ? ` to ${g.b.label.replace(/^\S+ /, "")}` : ""}?` : g.a.c !== g.b.c ? "Missing trajet" : "Missing connection";
     const when = g.next?.dep ? `before ${fd(String(g.next.dep).slice(0, 16))}` : g.prev?.arr ? `after ${fd(String(g.prev.arr).slice(0, 16))}` : dir === "out" ? (ctx.eventFirst ? `before ${fd(ctx.eventFirst)}` : "") : (ctx.eventLast ? `after ${fd(ctx.eventLast)}` : "");
