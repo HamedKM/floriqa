@@ -1340,7 +1340,6 @@ function openPostpone(b, c, a, reload, start = "postpone") {
       <p class="pp-q">Same venue and same conditions?</p>
       <div class="pp-tabs"><label><input type="radio" name="pp_same" value="yes" checked> Yes — only the date changes</label>
         <label><input type="radio" name="pp_same" value="no"> No — the venue or conditions change</label></div>
-      <p class="muted pp-hint" data-hint="yes">A <b>contract update</b> (only the new date, everything else unchanged), signed and stamped by the agency, is e-mailed to the promoter. The booking stays confirmed; the sums already paid apply to the new date.</p>
       <div data-hint="no">
         <p class="muted pp-hint">The booking goes back to <b>In negotiation</b> with the current deal terms pre-filled. You agree the new conditions with the promoter, then send a <b>new contract</b>, which mentions the sums already paid. The artist must first accept the new proposal in their panel.</p>
         <div class="row2"><label class="field"><span>Venue</span><input type="text" name="venue" value="${esc(b.venue || "")}"></label>
