@@ -19,6 +19,7 @@ const nameEN = new Intl.DisplayNames(["en"], { type: "region" }), nameFR = new I
 const COUNTRIES = ISO.map((c) => ({ c, en: nameEN.of(c), fr: nameFR.of(c) })).sort((a, b) => a.en.localeCompare(b.en));
 const norm = (x) => String(x || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const codeOf = (name) => { const n = norm(name); if (!n) return null; if (/^[a-z]{2}$/.test(n)) return n.toUpperCase(); return (COUNTRIES.find((x) => norm(x.en) === n || norm(x.fr) === n) || {}).c || null; };
+window.FloriqaCountries = COUNTRIES; // pour le trajet des billets (fenêtre « Save to the booking files »)
 const countryName = (c, lang = "en") => (COUNTRIES.find((x) => x.c === c) || {})[lang] || c;
 const flag = (c) => c && /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map((ch) => 0x1F1E6 + ch.charCodeAt(0) - 65)) : "";
 const fmtDay = (d) => d ? new Date(String(d).slice(0, 10) + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "";
@@ -910,7 +911,7 @@ async function mountContract(box, b, a) {
   box.innerHTML = `<h3>After signature</h3><div id="cmBox" style="margin-top:.6rem"></div><hr class="sep">`;
   // feuille de route : bloc ouvert, pleine largeur, au-dessus des fichiers du booking
   const rm = $("#rmMain"); if (rm) rm.innerHTML = `<div id="rmBox"></div><hr class="sep">`;
-  { const reload = () => mountContract(box, b, a); if ($("#rmBox")) mountRoadmap($("#rmBox"), c, reload); mountCommission($("#cmBox", box), c, b, reload); }
+  { const reload = () => mountContract(box, b, a); if ($("#rmBox")) mountRoadmap($("#rmBox"), c, reload, b); mountCommission($("#cmBox", box), c, b, reload); }
   return;
   const link = c ? `${SITE}contract.html?k=${c.token}` : "";
   const bkInfo = { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email };
@@ -1084,14 +1085,16 @@ async function renderCommissions(box, list) {
 // ---------- feuille de route (logistique, hors contrat) ----------
 const RM_FIELDS = [["arrival", "Artist arrival (time / flight)"], ["pickup", "Pick-up / driver (name, phone)"], ["hotel", "Hotel (name, address, check-in)"],
   ["soundcheck", "Soundcheck"], ["set", "Set time (confirmed)"], ["loge", "Dressing room"], ["liaison", "Liaison on site (name, phone)"], ["guests", "Guest list contact / deadline"], ["notes", "Notes"]];
-function mountRoadmap(box, c, reload) {
+function mountRoadmap(box, c, reload, b) {
   const r = c.roadmap || {}, pr = r.promoter || {}, mg = r.manager || {};
   box.innerHTML = `<details open class="rm-block"><summary style="cursor:pointer"><h3 style="display:inline;margin:0">Roadmap (day-of logistics)</h3> <span class="muted">— shown to the artist and their team in their panel</span></summary>
+    <div id="rmTravel"></div>
     ${Object.keys(pr).length ? `<p class="muted" style="margin:.5rem 0">From the promoter${r.promoter_at ? ` (${fmtDate(r.promoter_at)})` : ""}:</p>
       <dl class="kv">${RM_FIELDS.filter(([k]) => pr[k]).map(([k, l]) => `<dt>${l}</dt><dd>${esc(pr[k])}</dd>`).join("")}</dl>` : `<p class="muted" style="margin:.5rem 0">The promoter hasn't filled in their part yet (on the contract page).</p>`}
     <form id="rmForm" style="margin-top:.6rem"><p class="muted" style="margin-bottom:.4rem">Your part (overrides / additions):</p>
       <div class="row2">${RM_FIELDS.map(([k, l]) => `<label class="field"><span>${l}</span><input type="text" name="${k}" value="${esc(mg[k] || "")}"></label>`).join("")}</div>
       <button class="btn small primary" type="submit">Save roadmap</button></form></details>`;
+  if (b) mountTravel($("#rmTravel", box), b, c);
   $("#rmForm", box).onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target), manager = Object.fromEntries(RM_FIELDS.map(([k]) => [k, String(fd.get(k) || "").trim()]).filter(([, v]) => v));
@@ -1099,6 +1102,100 @@ function mountRoadmap(box, c, reload) {
     if (error) return toast("Error: " + error.message, "err");
     toast("Roadmap saved."); reload();
   };
+}
+
+// ---------- feuille de route : transport international (selon ce que dit le contrat) ----------
+// billets (le promoteur achète) : trajet complet aller (pays de départ -> pays de l'événement) et retour (pays de l'événement -> destination du retour)
+// budget (le promoteur paie, l'artiste achète) : prêt quand la preuve de paiement contient le budget transport ; artiste : rappel, il voyage par ses propres moyens
+async function mountTravel(el, b, c) {
+  if (!el) return;
+  const d = c.data || {}, tr = d.travel || {}, r = c.roadmap || {};
+  const home = d.depart_code || "TN", dest = b.country_code || codeOf(d.country);
+  if (!(d.international || (home && dest && home !== dest))) { el.innerHTML = ""; return; } // même pays : pas de transport international
+  const ret = r.return_to || home, cn = (x) => countryName(x, "en");
+  window.Floriqa.travelCtx = { depart: home, arrival: dest, ret };
+  const { data: docs } = await sb.from("floriqa_booking_docs").select("*").eq("booking_id", b.id).order("created_at");
+  const saveR = async (patch) => { const { data: cur } = await sb.from("floriqa_contracts").select("roadmap").eq("id", c.id).single();
+    const nr = { ...(cur?.roadmap || {}), ...patch }; const { error } = await sb.from("floriqa_contracts").update({ roadmap: nr }).eq("id", c.id);
+    if (error) return toast("Error: " + error.message, "err"); c.roadmap = nr; mountTravel(el, b, c); };
+  const head = (ok, label) => `<div class="rt-head"><h4>✈️ International transport</h4><span class="badge ${ok ? "accepted" : "in_progress"}">${label}</span></div>
+    <div class="muted rt-sub">${esc(cn(home))} → ${esc(cn(dest))}${tr.by === "promoter" && tr.mode === "tickets" ? ` · back to ${esc(cn(ret))}` : ""}</div>`;
+  const open = (x) => `<a href="#" class="rt-doc" data-path="${esc(x.path)}">📄 ${esc(x.title)}</a>`;
+  let html = "", ready = false;
+  if (tr.by !== "promoter") {
+    ready = true;
+    html = head(true, "Artist's own means") + `<p class="rt-note">The artist travels by their own means: the promoter neither books nor pays the international transport.</p>`;
+  } else if (tr.mode === "budget") {
+    const t = FloriqaContract.totals({ ...d, commission_pct: d.commission_pct ?? c.commission_pct }, "en"), m = (n) => FloriqaContract.money(n, t.cur);
+    const pays = (docs || []).filter((x) => x.category === "payment"), tp = r.travel_paid, proof = tp && (docs || []).find((x) => x.id === tp.doc);
+    ready = !!proof;
+    const lines = [[`Deposit — ${t.f.pct} % of the fee`, t.f.dep], ["Transport budget (the artist books the tickets)", t.trB], ["Visa fees", t.visa], ["Accommodation budget", t.accB],
+      ["Meal budget (deposit part)", t.mealDep], [t.is15 ? "Agency share (15 %)" : "", t.ag]].filter(([l, v]) => l && v);
+    html = head(ready, ready ? "Ready" : "Waiting for the payment proof") + `
+      <p class="rt-note">The promoter pays a transport budget; the artist buys their tickets and travels on their own.</p>
+      <div class="rt-recap"><div class="rt-lbl">Paid by the promoter at signature</div>
+        ${lines.map(([l, v]) => `<div class="rt-line"><span>${esc(l)}</span><b>${m(v)}</b></div>`).join("")}
+        <div class="rt-line rt-tot"><span>Total</span><b>${m(t.atSign)}</b></div></div>
+      ${proof ? `<p class="rt-ok">✓ The payment proof includes the transport budget: ${open(proof)} <button class="pg-x inline" type="button" data-tp-undo>Undo</button></p>`
+        : pays.length ? `<div class="rt-pick"><label class="field"><span>Payment proof that includes the transport budget (${m(t.trB)})</span>
+            <select data-tp-doc>${pays.map((x) => `<option value="${x.id}">${esc(x.title)}</option>`).join("")}</select></label>
+            <button class="btn small primary" type="button" data-tp-ok>Confirm</button></div>`
+        : `<p class="muted">Save the promoter's payment proof in the booking files (folder “Payment proofs”), then confirm it here.</p>`}`;
+  } else {
+    // billets envoyés par le promoteur : on enchaîne les billets jusqu'à avoir le trajet complet
+    const legs = (dir) => (docs || []).filter((x) => x.category === "travel" && x.travel?.dir === dir && x.travel.route?.length >= 2);
+    const chain = (dir, from, to) => {
+      const left = [...legs(dir)], path = [from]; let cur = from, used = [];
+      for (let k = 0; k < 20 && cur !== to; k++) { const i = left.findIndex((x) => x.travel.route[0] === cur); if (i < 0) break;
+        const x = left.splice(i, 1)[0]; used.push(x); path.push(...x.travel.route.slice(1)); cur = path.at(-1); }
+      return { ok: cur === to, path, cur, used, other: left };
+    };
+    const out = chain("out", home, dest), back = chain("back", dest, ret);
+    // escales : chaque pays entre le départ et l'arrivée (dans un billet ou entre deux billets) ; questions à régler pour chacune
+    const stops = r.stops || {}, key = (dir, i, x) => `${dir}-${i}-${x}`;
+    const stopDone = (s) => !!(s && s.layover && s.transport && s.visa && s.visa !== "check" && (s.layover !== "night" || s.stay));
+    const stopList = (dir, ch) => ch.path.slice(1, -1).map((x, k) => ({ dir, i: k + 1, x, s: stops[key(dir, k + 1, x)] || {} }));
+    const sOut = out.ok ? stopList("out", out) : [], sBack = back.ok ? stopList("back", back) : [];
+    ready = out.ok && back.ok && [...sOut, ...sBack].every((st) => stopDone(st.s));
+    const L = { plane: "✈️ Plane", train: "🚆 Train", car: "🚗 Car", bus: "🚌 Bus", boat: "⛴️ Boat" };
+    const SQ = { layover: ["Layover", [["", "— Choose —"], ["short", "Short connection (stays in the airport)"], ["long", "Long layover (several hours, same day)"], ["night", "Overnight"]]],
+      stay: ["Night accommodation", [["", "— Choose —"], ["promoter", "Paid by the promoter"], ["artist", "Paid by the artist"], ["airport", "Not needed (stays at the airport)"]]],
+      transport: ["Transport in this country", [["", "— Choose —"], ["none", "Not needed"], ["free", "Needed — free (shuttle, same terminal…)"], ["promoter", "Paid transfer — paid by the promoter"], ["artist", "Paid transfer — paid by the artist"]]],
+      visa: ["Transit visa", [["", "— Choose —"], ["no", "Not needed"], ["yes", "Needed — obtained"], ["check", "To check"]]] };
+    const stopCard = (st) => { const s = st.s, ok = stopDone(s), k = key(st.dir, st.i, st.x);
+      const sel = (f) => `<label class="field"><span>${SQ[f][0]}</span><select data-sf="${f}">${SQ[f][1].map(([v, l]) => `<option value="${v}" ${s[f] === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
+      return `<div class="rt-stop ${ok ? "ok" : ""}" data-sk="${esc(k)}"><div class="rt-stop-h">📍 Stopover ${st.i} — <b>${esc(cn(st.x))}</b> ${ok ? "<span class='rt-ok'>✓</span>" : "<span class='rt-miss'>to settle</span>"}</div>
+        <div class="rt-stop-f">${sel("layover")}${s.layover === "night" ? sel("stay") : ""}${sel("transport")}${sel("visa")}
+          <label class="field rt-wide"><span>Details (times, hotel, transfer, who meets the artist…)</span><input type="text" data-sf="note" value="${esc(s.note || "")}"></label></div></div>`; };
+    const part = (name, ch, to, sts) => `<div class="rt-leg ${ch.ok && sts.every((st) => stopDone(st.s)) ? "ok" : ""}"><div class="rt-lbl">${name}</div>
+      <div class="rt-path">${ch.path.map((x) => esc(cn(x))).join(" → ")}${ch.ok ? " ✓" : ` → <span class="rt-miss">missing: ${esc(cn(ch.cur))} → ${esc(cn(to))}</span>`}</div>
+      ${ch.used.map((x) => `<div class="rt-t">${open(x)} <span class="muted">${x.travel.route.map((y) => esc(cn(y))).join(" → ")}</span></div>`).join("")}
+      ${ch.other.length ? `<div class="muted rt-t">Not connected to the route: ${ch.other.map((x) => `${open(x)} (${x.travel.route.map((y) => esc(cn(y))).join(" → ")})`).join(", ")}</div>` : ""}
+      ${sts.length ? `<div class="rt-stops">${sts.map(stopCard).join("")}</div>` : ch.ok ? `<div class="muted rt-t">Direct — no stopover.</div>` : ""}</div>`;
+    html = head(ready, ready ? "Ready" : out.ok && back.ok ? "Stopovers to settle" : "Tickets missing") + `
+      <p class="rt-note">The promoter books and sends the tickets${tr.means?.length ? ` (${tr.means.map((x) => L[x] || x).join(", ")})` : ""}${+tr.travelers > 1 ? ` for ${+tr.travelers} travellers` : ""}. Ready once the outbound and return routes are complete and every stopover is settled.</p>
+      ${part("Outbound", out, dest, sOut)}${part("Return", back, ret, sBack)}
+      <div class="rt-tools"><label class="field rt-ret"><span>Return to</span><select data-ret>${COUNTRIES.map((x) => `<option value="${x.c}" ${x.c === ret ? "selected" : ""}>${esc(x.en)}</option>`).join("")}</select></label>
+        <label class="btn small">+ Add a ticket<input type="file" hidden data-tk multiple></label></div>
+      <p class="muted" style="font-size:.82rem;margin:.4rem 0 0">Tickets received in the conversation: “Save to files” → folder “Travel tickets”, then enter the route (departure, stopovers, arrival).</p>`;
+  }
+  el.innerHTML = `<div class="rt ${ready ? "ready" : ""}">${html}</div>`;
+  el.querySelectorAll(".rt-doc").forEach((a) => a.onclick = (e) => { e.preventDefault(); Floriqa.docOpen(a.dataset.path); });
+  const q = (s) => el.querySelector(s);
+  if (q("[data-tp-ok]")) q("[data-tp-ok]").onclick = () => saveR({ travel_paid: { doc: q("[data-tp-doc]").value, at: new Date().toISOString() } });
+  if (q("[data-tp-undo]")) q("[data-tp-undo]").onclick = () => saveR({ travel_paid: null });
+  if (q("[data-ret]")) q("[data-ret]").onchange = (e) => saveR({ return_to: e.target.value });
+  // escale : enregistré à chaque réponse
+  el.querySelectorAll(".rt-stop [data-sf]").forEach((f) => f.onchange = () => {
+    const k = f.closest(".rt-stop").dataset.sk, st = { ...((c.roadmap || {}).stops || {}) }, cur = { ...(st[k] || {}), [f.dataset.sf]: f.value.trim() };
+    if (cur.layover !== "night") delete cur.stay;
+    st[k] = cur; saveR({ stops: st });
+  });
+  if (q("[data-tk]")) q("[data-tk]").onchange = async (e) => { if (await Floriqa.uploadDocs(b.id, [...e.target.files], { category: "travel" })) Floriqa.mountDocs($("#docBox"), b.id, { edit: true }); };
+  // un billet enregistré depuis la conversation ou les fichiers : la section se met à jour
+  if (window._rtDocs) window.removeEventListener("floriqa-docs", window._rtDocs);
+  window._rtDocs = (ev) => { if (ev.detail === b.id && document.body.contains(el)) mountTravel(el, b, c); };
+  window.addEventListener("floriqa-docs", window._rtDocs);
 }
 
 // ---------- formulaire du contrat ----------

@@ -351,22 +351,57 @@ window.Floriqa.perfsHtml = (b) => {
 // ---------- dossier d'un booking : documents enregistrés (contrat signé, preuves de paiement, billets, voucher…) ----------
 window.Floriqa.DOC_CATS = [["contract", "Contracts"], ["payment", "Payment proofs"], ["travel", "Travel tickets"], ["accommodation", "Accommodation"], ["other", "Other documents"]];
 // petite fenêtre : titre + catégorie
-window.Floriqa.docDialog = ({ title = "", category = "other", heading = "Save to the booking files" } = {}) => new Promise((resolve) => {
+window.Floriqa.docDialog = ({ title = "", category = "other", heading = "Save to the booking files", travel = null } = {}) => new Promise((resolve) => {
   const esc = window.Floriqa.esc, w = document.createElement("div");
+  // billets : trajet (pays de départ, escales, pays d'arrivée) pour la feuille de route
+  const C = window.FloriqaCountries || [], ctx = window.Floriqa.travelCtx || {};
+  const opt = (v) => `<option value="">— Country —</option>${C.map((x) => `<option value="${x.c}" ${x.c === v ? "selected" : ""}>${esc(x.en)}</option>`).join("")}`;
+  let tv = travel || { dir: "out", route: [ctx.depart || "", ctx.arrival || ""] };
   w.className = "confirm-overlay";
   w.innerHTML = `<div class="card confirm-box" role="dialog" aria-modal="true"><h3>${esc(heading)}</h3>
     <label class="field" style="margin-top:.8rem"><span>Title (to recognise it at a glance)</span><input type="text" name="t" value="${esc(title)}" maxlength="150" placeholder="e.g. Signed contract, Deposit proof, Flight Tunis → Paris"></label>
     <label class="field"><span>Folder</span><select name="c">${window.Floriqa.DOC_CATS.map(([k, l]) => `<option value="${k}" ${k === category ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    ${C.length ? `<div class="dd-travel" hidden>
+      <div class="field"><span>This ticket is for</span><div class="dd-dir"><label><input type="radio" name="dir" value="out"> Outbound (to the event)</label><label><input type="radio" name="dir" value="back"> Return (after the event)</label></div></div>
+      <div class="field"><span>Route on this ticket — departure, stopovers, arrival</span><div class="dd-route"></div>
+        <button class="btn small" type="button" data-stop>+ Add a stopover</button></div></div>` : ""}
     <div class="toolbar" style="justify-content:flex-end;margin-top:1rem"><button class="btn" data-no>Cancel</button><button class="btn primary" data-yes>Save</button></div></div>`;
   document.body.appendChild(w);
-  const t = w.querySelector("[name=t]"), c = w.querySelector("[name=c]");
+  const t = w.querySelector("[name=t]"), c = w.querySelector("[name=c]"), box = w.querySelector(".dd-travel");
+  const readRoute = () => [...w.querySelectorAll(".dd-route select")].map((x) => x.value);
+  const drawRoute = () => {
+    const r = tv.route.length >= 2 ? tv.route : [...tv.route, "", ""].slice(0, 2), n = r.length;
+    w.querySelector(".dd-route").innerHTML = r.map((v, i) => `<div class="dd-stop"><span class="dd-k">${i === 0 ? "From" : i === n - 1 ? "To" : `Stop ${i}`}</span><select>${opt(v)}</select>
+      ${i > 0 && i < n - 1 ? `<button type="button" class="pg-x inline" data-rm="${i}">×</button>` : ""}</div>`).join("");
+    w.querySelectorAll("[data-rm]").forEach((x) => x.onclick = () => { tv.route = readRoute(); tv.route.splice(+x.dataset.rm, 1); drawRoute(); });
+  };
+  if (box) {
+    w.querySelector(`[name=dir][value=${tv.dir === "back" ? "back" : "out"}]`).checked = true;
+    w.querySelectorAll("[name=dir]").forEach((x) => x.onchange = () => { // aller : départ -> événement ; retour : événement -> destination du retour
+      if (!travel && readRoute().filter(Boolean).length <= 2) tv.route = x.value === "back" ? [ctx.arrival || "", ctx.ret || ctx.depart || ""] : [ctx.depart || "", ctx.arrival || ""];
+      else tv.route = readRoute();
+      tv.dir = x.value; drawRoute(); });
+    w.querySelector("[data-stop]").onclick = () => { tv.route = readRoute(); tv.route.splice(tv.route.length - 1, 0, ""); drawRoute(); };
+    const show = () => { box.hidden = c.value !== "travel"; };
+    c.onchange = show; show(); drawRoute();
+  }
   const done = (v) => { w.remove(); resolve(v); };
   w.querySelector("[data-no]").onclick = () => done(null);
   w.onclick = (e) => { if (e.target === w) done(null); };
-  w.querySelector("[data-yes]").onclick = () => { if (!t.value.trim()) return t.focus(); done({ title: t.value.trim(), category: c.value }); };
+  w.querySelector("[data-yes]").onclick = () => {
+    if (!t.value.trim()) return t.focus();
+    let trv = null;
+    if (box && c.value === "travel") {
+      const route = readRoute();
+      if (route.some((x) => !x)) { window.Floriqa.toast("Choose a country for each step of the route.", "err"); return; }
+      trv = { dir: w.querySelector("[name=dir]:checked").value, route };
+    }
+    done({ title: t.value.trim(), category: c.value, ...(box ? { travel: trv } : {}) });
+  };
   t.onkeydown = (e) => { if (e.key === "Enter") w.querySelector("[data-yes]").click(); };
   setTimeout(() => { t.focus(); t.select(); }, 30);
 });
+window.Floriqa.countryEN = (c) => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(c) || c; } catch { return c; } };
 // devine le dossier d'après le nom du fichier
 window.Floriqa.docGuess = (name) => {
   const n = String(name || "").toLowerCase();
@@ -396,16 +431,16 @@ window.Floriqa.mountDocs = async (box, bookingId, { edit = false, onChange } = {
     ${(docs || []).length ? window.Floriqa.DOC_CATS.filter(([k]) => by[k]).map(([k, l]) => `<div class="doc-cat"><div class="doc-cat-h">${l}</div>
       ${by[k].map((d) => `<div class="doc-row" data-id="${d.id}">
         <a href="#" class="doc-open" data-path="${esc(d.path)}">📄 <b>${esc(d.title)}</b></a>
-        <span class="muted doc-meta">${esc(d.name || "")}${d.size ? ` · ${fmtSize(d.size)}` : ""} · ${day(d.created_at)}</span>
+        <span class="muted doc-meta">${d.travel?.route ? `${d.travel.dir === "back" ? "Return" : "Outbound"} · ${d.travel.route.map((x) => esc(window.Floriqa.countryEN(x))).join(" → ")} · ` : ""}${esc(d.name || "")}${d.size ? ` · ${fmtSize(d.size)}` : ""} · ${day(d.created_at)}</span>
         ${edit ? `<span class="doc-act"><button class="btn small" data-ren title="Rename / move">✎</button><button class="btn small danger" data-del title="Remove from the files">×</button></span>` : ""}</div>`).join("")}</div>`).join("")
       : `<p class="muted" style="margin:.2rem 0">${edit ? "No document yet. Save the attachments received in the conversation (signed contract, payment proofs, tickets, hotel voucher…) or add one here." : "No document yet."}</p>`}
   </div>`;
-  const reload = () => { window.Floriqa.mountDocs(box, bookingId, { edit, onChange }); onChange && onChange(); };
+  const reload = () => { window.Floriqa.mountDocs(box, bookingId, { edit, onChange }); onChange && onChange(); window.dispatchEvent(new CustomEvent("floriqa-docs", { detail: bookingId })); };
   box.querySelectorAll(".doc-open").forEach((a) => a.onclick = (e) => { e.preventDefault(); window.Floriqa.docOpen(a.dataset.path); });
   if (!edit) return;
   box.querySelectorAll("[data-ren]").forEach((b) => b.onclick = async () => {
     const d = docs.find((x) => x.id === b.closest(".doc-row").dataset.id);
-    const r = await window.Floriqa.docDialog({ title: d.title, category: d.category, heading: "Rename or move" }); if (!r) return;
+    const r = await window.Floriqa.docDialog({ title: d.title, category: d.category, heading: "Rename or move", travel: d.travel }); if (!r) return;
     const { error } = await sb.from("floriqa_booking_docs").update(r).eq("id", d.id);
     if (error) return toast("Error: " + error.message, "err"); reload();
   });
@@ -418,16 +453,21 @@ window.Floriqa.mountDocs = async (box, bookingId, { edit = false, onChange } = {
     reload();
   });
   const up = box.querySelector("[data-up]");
-  if (up) up.onchange = async () => {
-    for (const f of [...up.files]) {
-      const r = await window.Floriqa.docDialog({ title: f.name.replace(/\.[^.]+$/, ""), category: window.Floriqa.docGuess(f.name) }); if (!r) continue;
-      const path = `docs/${bookingId}/${Date.now()}-${f.name.replace(/[^A-Za-z0-9._-]+/g, "_")}`;
-      const { error: e1 } = await sb.storage.from("floriqa-contracts").upload(path, f, { contentType: f.type || "application/octet-stream" });
-      if (e1) { toast("Upload failed: " + e1.message, "err"); continue; }
-      await sb.from("floriqa_booking_docs").insert({ booking_id: bookingId, ...r, path, name: f.name, size: f.size, type: f.type || null });
-    }
-    toast("Saved in the booking files."); reload();
-  };
+  if (up) up.onchange = async () => { await window.Floriqa.uploadDocs(bookingId, [...up.files]); reload(); };
+};
+// fichiers de l'ordinateur -> dossier du booking (titre, dossier, trajet pour un billet)
+window.Floriqa.uploadDocs = async (bookingId, files, { category } = {}) => {
+  const { sb, toast } = window.Floriqa; let n = 0;
+  for (const f of files) {
+    const r = await window.Floriqa.docDialog({ title: f.name.replace(/\.[^.]+$/, ""), category: category || window.Floriqa.docGuess(f.name) }); if (!r) continue;
+    const path = `docs/${bookingId}/${Date.now()}-${f.name.replace(/[^A-Za-z0-9._-]+/g, "_")}`;
+    const { error: e1 } = await sb.storage.from("floriqa-contracts").upload(path, f, { contentType: f.type || "application/octet-stream" });
+    if (e1) { toast("Upload failed: " + e1.message, "err"); continue; }
+    const { error: e2 } = await sb.from("floriqa_booking_docs").insert({ booking_id: bookingId, ...r, path, name: f.name, size: f.size, type: f.type || null });
+    if (e2) toast("Error: " + e2.message, "err"); else n++;
+  }
+  if (n) { toast("Saved in the booking files."); window.dispatchEvent(new CustomEvent("floriqa-docs", { detail: bookingId })); }
+  return n;
 };
 // pièce jointe d'un message -> dossier du booking (même fichier, pas de copie)
 window.Floriqa.saveAttachment = async (bookingId, att, messageId) => {
@@ -435,7 +475,7 @@ window.Floriqa.saveAttachment = async (bookingId, att, messageId) => {
   if (!r) return false;
   const { error } = await window.Floriqa.sb.from("floriqa_booking_docs").insert({ booking_id: bookingId, ...r, path: att.path, name: att.name, size: att.size || null, type: att.type || null, message_id: messageId || null });
   if (error) { window.Floriqa.toast("Error: " + error.message, "err"); return false; }
-  window.Floriqa.toast("Saved in the booking files."); return true;
+  window.Floriqa.toast("Saved in the booking files."); window.dispatchEvent(new CustomEvent("floriqa-docs", { detail: bookingId })); return true;
 };
 
 // ---------- press kit « studio » : dossiers en vignettes, fil d'Ariane ----------
