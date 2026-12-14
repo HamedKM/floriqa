@@ -185,6 +185,7 @@ window.Floriqa.convo = (msgs, o) => {
         <textarea name="note" placeholder="${esc(o.notePlaceholder || "Artist, team and Floriqa Agents only…")}"></textarea>
         <button class="btn" type="button" id="noteSend">${esc(o.noteButton || "Send note")}</button>
       </div>
+      ${o.rightExtra || ""}
     </section>
   </div>`;
 };

@@ -800,3 +800,5 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .sc-links { margin: .8rem 0 .2rem; padding: .7rem .8rem; border-radius: 10px; background: rgba(127,127,127,.06); }
 .sc-links .toolbar { gap: .5rem; align-items: center; }
 .sc-more { margin-top: .6rem; }
+.cv-slot:not(:empty) { margin-top: 1.2rem; }
+.cv-slot #ctBox > hr.sep:last-child { display: none; }

@@ -777,6 +777,8 @@ function mountSentContract(box, b, c, a, reload) {
   window.dealOpenQuestions = window.dealPromoterQuestions = window.dealRenegAll = null;
   const v = c.data?.version || 1, en = c.lang === "en";
   const st = c.status === "signed" ? "Active — signed and payment received" : "Sent — waiting for the signed contract and the payment";
+  { const slot = $("#slotP"); // contrat envoyé : sous la réponse au promoteur
+    if (slot && box.parentNode !== slot) { const hr = box.nextElementSibling; if (hr?.tagName === "HR") hr.remove(); slot.appendChild(box); } }
   box.innerHTML = `<div class="dl-sentbox">
     <div class="toolbar"><h3 class="grow" style="margin:0">Contract n° ${esc(c.number)}${v > 1 ? ` <span class="muted">(version ${v})</span>` : ""}</h3><span class="badge ${c.status === "signed" ? "accepted" : "in_progress"}">${esc(st)}</span></div>
     <p class="muted" style="margin:.3rem 0 .7rem">Sent ${c.data?.sent_at ? fmtDate(c.data.sent_at) : ""} to ${esc(b.email)}. The configuration is locked; the full terms are in “Contract details” at the top.${c.status !== "signed" ? " When the promoter replies with the signed contract and the proof of payment (attachments in the conversation), activate it." : ""}</p>
