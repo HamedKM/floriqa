@@ -846,3 +846,11 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .rt-stop-f { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 .7rem; }
 .rt-stop-f .field { margin-bottom: .4rem; }
 .rt-stop-f .rt-wide { grid-column: 1 / -1; }
+.rt-steps { list-style: none; padding: 0; margin: .5rem 0 .8rem; display: flex; flex-wrap: wrap; gap: .4rem; }
+.rt-steps li { display: flex; align-items: center; gap: .4rem; padding: .35rem .6rem; border-radius: 999px; background: rgba(255,255,255,.7); border: 1px solid rgba(127,127,127,.18); font-size: .85rem; }
+.rt-steps li small { color: var(--muted); font-size: .72rem; }
+.rt-steps .rt-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(127,127,127,.4); display: grid; place-items: center; font-size: .65rem; color: #fff; }
+.rt-steps li.done .rt-dot { background: #4fb878; border-color: #4fb878; }
+.rt-steps li.now { border-color: #e2b648; background: rgba(255,248,225,.9); font-weight: 600; }
+.rt-steps li.now .rt-dot { border-color: #e2b648; }
+.rt-steps li.next { opacity: .6; }

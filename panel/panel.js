@@ -110,12 +110,46 @@ async function showRoadmap(b) {
   const { data } = await sb.rpc("floriqa_my_roadmaps", { p_artist: b.artist_id });
   const r = (data || []).find((x) => x.booking_id === b.id);
   if (!r || !$("#rmView")) return;
+  setTimeout(() => showTravel(b, r), 0);
   const all = { ...(r.roadmap?.promoter || {}), ...(r.roadmap?.manager || {}) };
   const perfs = (r.data?.performances || []).map((p) => `${esc(p.date)} · ${esc(p.time)}${p.b2b ? ` · B2B ${esc(p.b2b)}` : ""}`).join("<br>");
   $("#rmView").innerHTML = `<hr class="sep"><h3 style="margin-bottom:.6rem">Roadmap</h3><dl class="kv">
     ${perfs ? `<dt>Performance(s)</dt><dd>${perfs}</dd>` : ""}
     ${Object.entries(RM_LBL).filter(([k]) => all[k]).map(([k, l]) => `<dt>${l}</dt><dd>${esc(all[k])}</dd>`).join("")}
-    </dl>${Object.keys(all).length ? "" : `<p class="muted">The day-of details will appear here as soon as the promoter or your Floriqa Agent fills them in.</p>`}`;
+    </dl>${Object.keys(all).length ? "" : `<p class="muted">The day-of details will appear here as soon as the promoter or your Floriqa Agent fills them in.</p>`}<div id="rmTravelView"></div>`;
+}
+// transport international vu par l'artiste : ce qui manque, et ses billets à ajouter quand c'est lui qui voyage par ses moyens / avec le budget du promoteur
+async function showTravel(b, r) {
+  const el = $("#rmTravelView"); if (!el) return;
+  const { data: docs } = await sb.from("floriqa_booking_docs").select("*").eq("booking_id", b.id).order("created_at");
+  const T = Floriqa.travelPlan({ data: r.data || {}, roadmap: r.roadmap || {}, booking: b, docs: docs || [] });
+  if (!T.intl) { el.innerHTML = ""; return; }
+  const cn = (x) => Floriqa.countryEN(x), mine = T.owner === "artist";
+  window.Floriqa.travelCtx = { depart: T.home, arrival: T.dest, ret: T.ret };
+  const STOP = { short: "short connection", long: "long layover", night: "overnight" };
+  const part = (name, ch, sts) => `<div class="rt-leg ${ch.ok ? "ok" : ""}"><div class="rt-lbl">${name}</div>
+    <div class="rt-path">${ch.path.map((x) => esc(cn(x))).join(" → ")}${ch.ok ? " ✓" : ` → <span class="rt-miss">missing: ${esc(cn(ch.cur))} → ${esc(cn(ch.to))}</span>`}</div>
+    ${ch.used.map((x) => `<div class="rt-t"><a href="#" class="rt-doc" data-path="${esc(x.path)}">📄 ${esc(x.title)}</a> <span class="muted">${x.travel.route.map((y) => esc(cn(y))).join(" → ")}</span>
+      ${x.uploaded_by === user.id ? `<button class="pg-x inline" type="button" data-tdel="${x.id}">Remove</button>` : ""}</div>`).join("")}
+    ${ch.other.map((x) => `<div class="rt-t muted">📄 ${esc(x.title)} (${x.travel.route.map((y) => esc(cn(y))).join(" → ")}) — not connected to the route${x.uploaded_by === user.id ? ` <button class="pg-x inline" type="button" data-tdel="${x.id}">Remove</button>` : ""}</div>`).join("")}
+    ${sts.map((st) => `<div class="rt-t">📍 Stopover in <b>${esc(cn(st.x))}</b>${st.s.layover ? ` — ${STOP[st.s.layover] || ""}` : ""}${st.s.note ? ` · ${esc(st.s.note)}` : ""}</div>`).join("")}</div>`;
+  el.innerHTML = `<div class="rt ${T.step === "done" ? "ready" : ""}" style="margin-top:1rem">
+    <div class="rt-head"><h4>✈️ International transport</h4><span class="badge ${T.step === "done" ? "accepted" : "in_progress"}">${esc(T.step === "tickets" && mine ? "Waiting for your tickets" : T.label)}</span></div>
+    <div class="muted rt-sub">${esc(cn(T.home))} → ${esc(cn(T.dest))} · back to ${esc(cn(T.ret))}</div>
+    <p class="rt-note">${T.owner === "promoter" ? "The promoter books your tickets; they will appear here." : T.mode === "budget" ? "The promoter pays you a transport budget: you buy your tickets and add them here." : "You travel by your own means: add your tickets here."}
+      ${mine ? " For each ticket, give the route: departure country, stopovers, arrival country. Floriqa checks that the whole trip is covered, there and back." : ""}</p>
+    ${T.mode === "budget" && !T.paid ? `<p class="muted">Floriqa is waiting for the promoter's payment of the transport budget; you can add your tickets as soon as you have them.</p>` : ""}
+    ${part("Outbound", T.out, T.sOut)}${part("Return", T.back, T.sBack)}
+    ${mine ? `<label class="btn small primary" style="margin-top:.5rem">+ Add my ticket<input type="file" hidden data-tk multiple></label>` : ""}
+  </div>`;
+  el.querySelectorAll(".rt-doc").forEach((a) => a.onclick = (e) => { e.preventDefault(); Floriqa.docOpen(a.dataset.path); });
+  el.querySelectorAll("[data-tdel]").forEach((x) => x.onclick = async () => {
+    if (!(await Floriqa.confirmBox({ title: "Remove this ticket?", text: "It will be removed from the booking.", ok: "Remove" }))) return;
+    const { error } = await sb.from("floriqa_booking_docs").delete().eq("id", x.dataset.tdel);
+    if (error) return toast("Error: " + error.message, "err"); showTravel(b, r);
+  });
+  const tk = el.querySelector("[data-tk]");
+  if (tk) tk.onchange = async () => { if (await Floriqa.uploadDocs(b.id, [...tk.files], { category: "travel", lock: true })) showTravel(b, r); };
 }
 
 async function openBooking(id) {

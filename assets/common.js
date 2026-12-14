@@ -351,8 +351,8 @@ window.Floriqa.perfsHtml = (b) => {
 // ---------- dossier d'un booking : documents enregistrés (contrat signé, preuves de paiement, billets, voucher…) ----------
 window.Floriqa.DOC_CATS = [["contract", "Contracts"], ["payment", "Payment proofs"], ["travel", "Travel tickets"], ["accommodation", "Accommodation"], ["other", "Other documents"]];
 // petite fenêtre : titre + catégorie
-window.Floriqa.docDialog = ({ title = "", category = "other", heading = "Save to the booking files", travel = null } = {}) => new Promise((resolve) => {
-  const esc = window.Floriqa.esc, w = document.createElement("div");
+window.Floriqa.docDialog = ({ title = "", category = "other", heading: headingIn,  travel = null, lock = false } = {}) => new Promise((resolve) => {
+  const esc = window.Floriqa.esc, w = document.createElement("div"), heading = headingIn || "Save to the booking files";
   // billets : trajet (pays de départ, escales, pays d'arrivée) pour la feuille de route
   const C = window.FloriqaCountries || [], ctx = window.Floriqa.travelCtx || {};
   const opt = (v) => `<option value="">— Country —</option>${C.map((x) => `<option value="${x.c}" ${x.c === v ? "selected" : ""}>${esc(x.en)}</option>`).join("")}`;
@@ -360,7 +360,7 @@ window.Floriqa.docDialog = ({ title = "", category = "other", heading = "Save to
   w.className = "confirm-overlay";
   w.innerHTML = `<div class="card confirm-box" role="dialog" aria-modal="true"><h3>${esc(heading)}</h3>
     <label class="field" style="margin-top:.8rem"><span>Title (to recognise it at a glance)</span><input type="text" name="t" value="${esc(title)}" maxlength="150" placeholder="e.g. Signed contract, Deposit proof, Flight Tunis → Paris"></label>
-    <label class="field"><span>Folder</span><select name="c">${window.Floriqa.DOC_CATS.map(([k, l]) => `<option value="${k}" ${k === category ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <label class="field" ${lock ? "hidden" : ""}><span>Folder</span><select name="c">${window.Floriqa.DOC_CATS.filter(([k]) => !lock || k === category).map(([k, l]) => `<option value="${k}" ${k === category ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     ${C.length ? `<div class="dd-travel" hidden>
       <div class="field"><span>This ticket is for</span><div class="dd-dir"><label><input type="radio" name="dir" value="out"> Outbound (to the event)</label><label><input type="radio" name="dir" value="back"> Return (after the event)</label></div></div>
       <div class="field"><span>Route on this ticket — departure, stopovers, arrival</span><div class="dd-route"></div>
@@ -401,6 +401,40 @@ window.Floriqa.docDialog = ({ title = "", category = "other", heading = "Save to
   t.onkeydown = (e) => { if (e.key === "Enter") w.querySelector("[data-yes]").click(); };
   setTimeout(() => { t.focus(); t.select(); }, 30);
 });
+// pays (anglais) pour les trajets des billets
+window.FloriqaCountries = window.FloriqaCountries || (() => { try { const n = new Intl.DisplayNames(["en"], { type: "region" });
+  return "AF AX AL DZ AS AD AO AI AG AR AM AW AU AT AZ BS BH BD BB BY BE BZ BJ BM BT BO BA BW BR BN BG BF BI CV KH CM CA KY CF TD CL CN CO KM CG CD CK CR CI HR CU CW CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FO FJ FI FR GF PF GA GM GE DE GH GI GR GL GD GP GU GT GG GN GW GY HT HN HK HU IS IN ID IR IQ IE IM IL IT JM JP JE JO KZ KE KI XK KW KG LA LV LB LS LR LY LI LT LU MO MG MW MY MV ML MT MH MQ MR MU YT MX FM MD MC MN ME MS MA MZ MM NA NR NP NL NC NZ NI NE NG MK NO OM PK PW PS PA PG PY PE PH PL PT PR QA RE RO RU RW BL KN LC MF PM VC WS SM ST SA SN RS SC SL SG SX SK SI SB SO ZA KR SS ES LK SD SR SE CH SY TW TJ TZ TH TL TG TO TT TN TR TM TC TV UG UA AE GB US UY UZ VU VA VE VN VG VI YE ZM ZW".split(" ").map((c) => ({ c, en: n.of(c) })).sort((a, b) => a.en.localeCompare(b.en)); } catch { return []; } })();
+// ---------- transport international d'un booking : état calculé depuis le contrat, la feuille de route et les billets ----------
+// owner : qui fournit les billets (promoteur / artiste) ; step : payment -> tickets -> stops -> validate -> done
+window.Floriqa.travelPlan = ({ data = {}, roadmap = {}, booking = {}, docs = [] }) => {
+  const tr = data.travel || {}, home = data.depart_code || "TN";
+  const dest = booking.country_code || data.country_code || (window.FloriqaCountries.find((x) => x.en.toLowerCase() === String(data.country || "").toLowerCase()) || {}).c || null;
+  const intl = !!(data.international || (home && dest && home !== dest));
+  if (!intl) return { intl: false };
+  const mode = tr.by !== "promoter" ? "own" : tr.mode === "budget" ? "budget" : "tickets", owner = mode === "tickets" ? "promoter" : "artist";
+  const ret = roadmap.return_to || home, stops = roadmap.stops || {};
+  const legs = (dir) => docs.filter((x) => x.category === "travel" && x.travel?.dir === dir && x.travel.route?.length >= 2);
+  const chain = (dir, from, to) => {
+    const left = [...legs(dir)], path = [from]; let cur = from; const used = [];
+    for (let k = 0; k < 20 && cur !== to; k++) { const i = left.findIndex((x) => x.travel.route[0] === cur); if (i < 0) break;
+      const x = left.splice(i, 1)[0]; used.push(x); path.push(...x.travel.route.slice(1)); cur = path.at(-1); }
+    return { ok: cur === to, path, cur, to, used, other: left };
+  };
+  const out = chain("out", home, dest), back = chain("back", dest, ret);
+  const stopDone = (s) => !!(s && s.layover && s.transport && s.visa && s.visa !== "check" && (s.layover !== "night" || s.stay));
+  const key = (dir, i, x) => `${dir}-${i}-${x}`;
+  const stopList = (dir, ch) => ch.ok ? ch.path.slice(1, -1).map((x, k) => ({ dir, i: k + 1, x, key: key(dir, k + 1, x), s: stops[key(dir, k + 1, x)] || {} })).map((st) => ({ ...st, done: stopDone(st.s) })) : [];
+  const sOut = stopList("out", out), sBack = stopList("back", back);
+  const tp = roadmap.travel_paid, paidDoc = tp && docs.find((x) => x.id === tp.doc);
+  const paid = mode !== "budget" || !!paidDoc;
+  const routeOk = out.ok && back.ok, stopsOk = [...sOut, ...sBack].every((x) => x.done);
+  const sig = [...out.used, ...back.used].map((x) => x.id).sort().join(",") + "|" + ret;
+  const validated = !!(roadmap.travel_ok && roadmap.travel_ok.sig === sig && routeOk && stopsOk);
+  const who = owner === "promoter" ? "the promoter" : "the artist";
+  const step = !paid ? "payment" : !routeOk ? "tickets" : !stopsOk ? "stops" : !validated ? "validate" : "done";
+  const label = { payment: "Waiting for the payment proof (transport budget)", tickets: `Waiting for ${who}'s tickets`, stops: "Stopovers to settle", validate: "Tickets complete — to validate by Floriqa", done: "Validated ✓" }[step];
+  return { intl, mode, owner, home, dest, ret, out, back, sOut, sBack, paid, paidDoc, routeOk, stopsOk, sig, validated, step, label, means: tr.means || [], travelers: +tr.travelers || 1 };
+};
 window.Floriqa.countryEN = (c) => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(c) || c; } catch { return c; } };
 // devine le dossier d'après le nom du fichier
 window.Floriqa.docGuess = (name) => {
@@ -456,10 +490,10 @@ window.Floriqa.mountDocs = async (box, bookingId, { edit = false, onChange } = {
   if (up) up.onchange = async () => { await window.Floriqa.uploadDocs(bookingId, [...up.files]); reload(); };
 };
 // fichiers de l'ordinateur -> dossier du booking (titre, dossier, trajet pour un billet)
-window.Floriqa.uploadDocs = async (bookingId, files, { category } = {}) => {
+window.Floriqa.uploadDocs = async (bookingId, files, { category, lock = false } = {}) => {
   const { sb, toast } = window.Floriqa; let n = 0;
   for (const f of files) {
-    const r = await window.Floriqa.docDialog({ title: f.name.replace(/\.[^.]+$/, ""), category: category || window.Floriqa.docGuess(f.name) }); if (!r) continue;
+    const r = await window.Floriqa.docDialog({ title: f.name.replace(/\.[^.]+$/, ""), category: category || window.Floriqa.docGuess(f.name), lock, heading: lock ? "Add a ticket" : undefined }); if (!r) continue;
     const path = `docs/${bookingId}/${Date.now()}-${f.name.replace(/[^A-Za-z0-9._-]+/g, "_")}`;
     const { error: e1 } = await sb.storage.from("floriqa-contracts").upload(path, f, { contentType: f.type || "application/octet-stream" });
     if (e1) { toast("Upload failed: " + e1.message, "err"); continue; }

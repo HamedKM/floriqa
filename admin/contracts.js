@@ -1105,87 +1105,76 @@ function mountRoadmap(box, c, reload, b) {
 }
 
 // ---------- feuille de route : transport international (selon ce que dit le contrat) ----------
-// billets (le promoteur achète) : trajet complet aller (pays de départ -> pays de l'événement) et retour (pays de l'événement -> destination du retour)
-// budget (le promoteur paie, l'artiste achète) : prêt quand la preuve de paiement contient le budget transport ; artiste : rappel, il voyage par ses propres moyens
+// les billets sont fournis par le promoteur (il les achète) ou par l'artiste (budget payé par le promoteur, ou ses propres moyens) ;
+// prêt quand le trajet est complet dans les deux sens (escales réglées) et validé par Floriqa ; budget : d'abord la preuve de paiement
 async function mountTravel(el, b, c) {
   if (!el) return;
-  const d = c.data || {}, tr = d.travel || {}, r = c.roadmap || {};
-  const home = d.depart_code || "TN", dest = b.country_code || codeOf(d.country);
-  if (!(d.international || (home && dest && home !== dest))) { el.innerHTML = ""; return; } // même pays : pas de transport international
-  const ret = r.return_to || home, cn = (x) => countryName(x, "en");
-  window.Floriqa.travelCtx = { depart: home, arrival: dest, ret };
+  const d = c.data || {}, r = c.roadmap || {};
   const { data: docs } = await sb.from("floriqa_booking_docs").select("*").eq("booking_id", b.id).order("created_at");
+  const T = Floriqa.travelPlan({ data: d, roadmap: r, booking: b, docs: docs || [] });
+  if (!T.intl) { el.innerHTML = ""; return; } // même pays : pas de transport international
+  const cn = (x) => countryName(x, "en");
+  window.Floriqa.travelCtx = { depart: T.home, arrival: T.dest, ret: T.ret };
   const saveR = async (patch) => { const { data: cur } = await sb.from("floriqa_contracts").select("roadmap").eq("id", c.id).single();
     const nr = { ...(cur?.roadmap || {}), ...patch }; const { error } = await sb.from("floriqa_contracts").update({ roadmap: nr }).eq("id", c.id);
     if (error) return toast("Error: " + error.message, "err"); c.roadmap = nr; mountTravel(el, b, c); };
-  const head = (ok, label) => `<div class="rt-head"><h4>✈️ International transport</h4><span class="badge ${ok ? "accepted" : "in_progress"}">${label}</span></div>
-    <div class="muted rt-sub">${esc(cn(home))} → ${esc(cn(dest))}${tr.by === "promoter" && tr.mode === "tickets" ? ` · back to ${esc(cn(ret))}` : ""}</div>`;
   const open = (x) => `<a href="#" class="rt-doc" data-path="${esc(x.path)}">📄 ${esc(x.title)}</a>`;
-  let html = "", ready = false;
-  if (tr.by !== "promoter") {
-    ready = true;
-    html = head(true, "Artist's own means") + `<p class="rt-note">The artist travels by their own means: the promoter neither books nor pays the international transport.</p>`;
-  } else if (tr.mode === "budget") {
+  const L = { plane: "✈️ Plane", train: "🚆 Train", car: "🚗 Car", bus: "🚌 Bus", boat: "⛴️ Boat" };
+  const who = T.owner === "promoter" ? "The promoter books and sends the tickets" : T.mode === "budget" ? "The promoter pays a transport budget; the artist buys the tickets and adds them in their panel" : "The artist travels by their own means and adds their tickets in their panel";
+  // étapes : qui doit faire quoi
+  const steps = [...(T.mode === "budget" ? [["payment", "Payment proof includes the transport budget", "Floriqa"]] : []),
+    ["tickets", "Tickets for the full route, both ways", T.owner === "promoter" ? "Promoter" : "Artist"], ["stops", "Stopovers settled", "Floriqa"], ["validate", "Tickets checked and validated", "Floriqa"]];
+  const order = ["payment", "tickets", "stops", "validate", "done"], at = order.indexOf(T.step);
+  const stepHtml = `<ol class="rt-steps">${steps.map(([k, l, w]) => { const i = order.indexOf(k), st = i < at ? "done" : i === at ? "now" : "next";
+    return `<li class="${st}"><span class="rt-dot">${st === "done" ? "✓" : ""}</span><span>${l}</span><small>${w}</small></li>`; }).join("")}</ol>`;
+  let budget = "";
+  if (T.mode === "budget") {
     const t = FloriqaContract.totals({ ...d, commission_pct: d.commission_pct ?? c.commission_pct }, "en"), m = (n) => FloriqaContract.money(n, t.cur);
-    const pays = (docs || []).filter((x) => x.category === "payment"), tp = r.travel_paid, proof = tp && (docs || []).find((x) => x.id === tp.doc);
-    ready = !!proof;
+    const pays = (docs || []).filter((x) => x.category === "payment");
     const lines = [[`Deposit — ${t.f.pct} % of the fee`, t.f.dep], ["Transport budget (the artist books the tickets)", t.trB], ["Visa fees", t.visa], ["Accommodation budget", t.accB],
       ["Meal budget (deposit part)", t.mealDep], [t.is15 ? "Agency share (15 %)" : "", t.ag]].filter(([l, v]) => l && v);
-    html = head(ready, ready ? "Ready" : "Waiting for the payment proof") + `
-      <p class="rt-note">The promoter pays a transport budget; the artist buys their tickets and travels on their own.</p>
-      <div class="rt-recap"><div class="rt-lbl">Paid by the promoter at signature</div>
+    budget = `<div class="rt-recap"><div class="rt-lbl">Paid by the promoter at signature</div>
         ${lines.map(([l, v]) => `<div class="rt-line"><span>${esc(l)}</span><b>${m(v)}</b></div>`).join("")}
         <div class="rt-line rt-tot"><span>Total</span><b>${m(t.atSign)}</b></div></div>
-      ${proof ? `<p class="rt-ok">✓ The payment proof includes the transport budget: ${open(proof)} <button class="pg-x inline" type="button" data-tp-undo>Undo</button></p>`
+      ${T.paidDoc ? `<p class="rt-ok">✓ The payment proof includes the transport budget: ${open(T.paidDoc)} <button class="pg-x inline" type="button" data-tp-undo>Undo</button></p>`
         : pays.length ? `<div class="rt-pick"><label class="field"><span>Payment proof that includes the transport budget (${m(t.trB)})</span>
             <select data-tp-doc>${pays.map((x) => `<option value="${x.id}">${esc(x.title)}</option>`).join("")}</select></label>
             <button class="btn small primary" type="button" data-tp-ok>Confirm</button></div>`
         : `<p class="muted">Save the promoter's payment proof in the booking files (folder “Payment proofs”), then confirm it here.</p>`}`;
-  } else {
-    // billets envoyés par le promoteur : on enchaîne les billets jusqu'à avoir le trajet complet
-    const legs = (dir) => (docs || []).filter((x) => x.category === "travel" && x.travel?.dir === dir && x.travel.route?.length >= 2);
-    const chain = (dir, from, to) => {
-      const left = [...legs(dir)], path = [from]; let cur = from, used = [];
-      for (let k = 0; k < 20 && cur !== to; k++) { const i = left.findIndex((x) => x.travel.route[0] === cur); if (i < 0) break;
-        const x = left.splice(i, 1)[0]; used.push(x); path.push(...x.travel.route.slice(1)); cur = path.at(-1); }
-      return { ok: cur === to, path, cur, used, other: left };
-    };
-    const out = chain("out", home, dest), back = chain("back", dest, ret);
-    // escales : chaque pays entre le départ et l'arrivée (dans un billet ou entre deux billets) ; questions à régler pour chacune
-    const stops = r.stops || {}, key = (dir, i, x) => `${dir}-${i}-${x}`;
-    const stopDone = (s) => !!(s && s.layover && s.transport && s.visa && s.visa !== "check" && (s.layover !== "night" || s.stay));
-    const stopList = (dir, ch) => ch.path.slice(1, -1).map((x, k) => ({ dir, i: k + 1, x, s: stops[key(dir, k + 1, x)] || {} }));
-    const sOut = out.ok ? stopList("out", out) : [], sBack = back.ok ? stopList("back", back) : [];
-    ready = out.ok && back.ok && [...sOut, ...sBack].every((st) => stopDone(st.s));
-    const L = { plane: "✈️ Plane", train: "🚆 Train", car: "🚗 Car", bus: "🚌 Bus", boat: "⛴️ Boat" };
-    const SQ = { layover: ["Layover", [["", "— Choose —"], ["short", "Short connection (stays in the airport)"], ["long", "Long layover (several hours, same day)"], ["night", "Overnight"]]],
-      stay: ["Night accommodation", [["", "— Choose —"], ["promoter", "Paid by the promoter"], ["artist", "Paid by the artist"], ["airport", "Not needed (stays at the airport)"]]],
-      transport: ["Transport in this country", [["", "— Choose —"], ["none", "Not needed"], ["free", "Needed — free (shuttle, same terminal…)"], ["promoter", "Paid transfer — paid by the promoter"], ["artist", "Paid transfer — paid by the artist"]]],
-      visa: ["Transit visa", [["", "— Choose —"], ["no", "Not needed"], ["yes", "Needed — obtained"], ["check", "To check"]]] };
-    const stopCard = (st) => { const s = st.s, ok = stopDone(s), k = key(st.dir, st.i, st.x);
-      const sel = (f) => `<label class="field"><span>${SQ[f][0]}</span><select data-sf="${f}">${SQ[f][1].map(([v, l]) => `<option value="${v}" ${s[f] === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
-      return `<div class="rt-stop ${ok ? "ok" : ""}" data-sk="${esc(k)}"><div class="rt-stop-h">📍 Stopover ${st.i} — <b>${esc(cn(st.x))}</b> ${ok ? "<span class='rt-ok'>✓</span>" : "<span class='rt-miss'>to settle</span>"}</div>
-        <div class="rt-stop-f">${sel("layover")}${s.layover === "night" ? sel("stay") : ""}${sel("transport")}${sel("visa")}
-          <label class="field rt-wide"><span>Details (times, hotel, transfer, who meets the artist…)</span><input type="text" data-sf="note" value="${esc(s.note || "")}"></label></div></div>`; };
-    const part = (name, ch, to, sts) => `<div class="rt-leg ${ch.ok && sts.every((st) => stopDone(st.s)) ? "ok" : ""}"><div class="rt-lbl">${name}</div>
-      <div class="rt-path">${ch.path.map((x) => esc(cn(x))).join(" → ")}${ch.ok ? " ✓" : ` → <span class="rt-miss">missing: ${esc(cn(ch.cur))} → ${esc(cn(to))}</span>`}</div>
-      ${ch.used.map((x) => `<div class="rt-t">${open(x)} <span class="muted">${x.travel.route.map((y) => esc(cn(y))).join(" → ")}</span></div>`).join("")}
-      ${ch.other.length ? `<div class="muted rt-t">Not connected to the route: ${ch.other.map((x) => `${open(x)} (${x.travel.route.map((y) => esc(cn(y))).join(" → ")})`).join(", ")}</div>` : ""}
-      ${sts.length ? `<div class="rt-stops">${sts.map(stopCard).join("")}</div>` : ch.ok ? `<div class="muted rt-t">Direct — no stopover.</div>` : ""}</div>`;
-    html = head(ready, ready ? "Ready" : out.ok && back.ok ? "Stopovers to settle" : "Tickets missing") + `
-      <p class="rt-note">The promoter books and sends the tickets${tr.means?.length ? ` (${tr.means.map((x) => L[x] || x).join(", ")})` : ""}${+tr.travelers > 1 ? ` for ${+tr.travelers} travellers` : ""}. Ready once the outbound and return routes are complete and every stopover is settled.</p>
-      ${part("Outbound", out, dest, sOut)}${part("Return", back, ret, sBack)}
-      <div class="rt-tools"><label class="field rt-ret"><span>Return to</span><select data-ret>${COUNTRIES.map((x) => `<option value="${x.c}" ${x.c === ret ? "selected" : ""}>${esc(x.en)}</option>`).join("")}</select></label>
-        <label class="btn small">+ Add a ticket<input type="file" hidden data-tk multiple></label></div>
-      <p class="muted" style="font-size:.82rem;margin:.4rem 0 0">Tickets received in the conversation: “Save to files” → folder “Travel tickets”, then enter the route (departure, stopovers, arrival).</p>`;
   }
-  el.innerHTML = `<div class="rt ${ready ? "ready" : ""}">${html}</div>`;
+  const SQ = { layover: ["Layover", [["", "— Choose —"], ["short", "Short connection (stays in the airport)"], ["long", "Long layover (several hours, same day)"], ["night", "Overnight"]]],
+    stay: ["Night accommodation", [["", "— Choose —"], ["promoter", "Paid by the promoter"], ["artist", "Paid by the artist"], ["airport", "Not needed (stays at the airport)"]]],
+    transport: ["Transport in this country", [["", "— Choose —"], ["none", "Not needed"], ["free", "Needed — free (shuttle, same terminal…)"], ["promoter", "Paid transfer — paid by the promoter"], ["artist", "Paid transfer — paid by the artist"]]],
+    visa: ["Transit visa", [["", "— Choose —"], ["no", "Not needed"], ["yes", "Needed — obtained"], ["check", "To check"]]] };
+  const stopCard = (st) => { const s = st.s;
+    const sel = (f) => `<label class="field"><span>${SQ[f][0]}</span><select data-sf="${f}">${SQ[f][1].map(([v, l]) => `<option value="${v}" ${s[f] === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
+    return `<div class="rt-stop ${st.done ? "ok" : ""}" data-sk="${esc(st.key)}"><div class="rt-stop-h">📍 Stopover ${st.i} — <b>${esc(cn(st.x))}</b> ${st.done ? "<span class='rt-ok'>✓</span>" : "<span class='rt-miss'>to settle</span>"}</div>
+      <div class="rt-stop-f">${sel("layover")}${s.layover === "night" ? sel("stay") : ""}${sel("transport")}${sel("visa")}
+        <label class="field rt-wide"><span>Details (times, hotel, transfer, who meets the artist…)</span><input type="text" data-sf="note" value="${esc(s.note || "")}"></label></div></div>`; };
+  const part = (name, ch, sts) => `<div class="rt-leg ${ch.ok && sts.every((x) => x.done) ? "ok" : ""}"><div class="rt-lbl">${name}</div>
+    <div class="rt-path">${ch.path.map((x) => esc(cn(x))).join(" → ")}${ch.ok ? " ✓" : ` → <span class="rt-miss">missing: ${esc(cn(ch.cur))} → ${esc(cn(ch.to))}</span>`}</div>
+    ${ch.used.map((x) => `<div class="rt-t">${open(x)} <span class="muted">${x.travel.route.map((y) => esc(cn(y))).join(" → ")}${x.uploaded_by && x.uploaded_by !== user.id ? " · added by the artist's side" : ""}</span></div>`).join("")}
+    ${ch.other.length ? `<div class="muted rt-t">Not connected to the route: ${ch.other.map((x) => `${open(x)} (${x.travel.route.map((y) => esc(cn(y))).join(" → ")})`).join(", ")}</div>` : ""}
+    ${sts.length ? `<div class="rt-stops">${sts.map(stopCard).join("")}</div>` : ch.ok ? `<div class="muted rt-t">Direct — no stopover.</div>` : ""}</div>`;
+  el.innerHTML = `<div class="rt ${T.step === "done" ? "ready" : ""}">
+    <div class="rt-head"><h4>✈️ International transport</h4><span class="badge ${T.step === "done" ? "accepted" : "in_progress"}">${esc(T.label)}</span></div>
+    <div class="muted rt-sub">${esc(cn(T.home))} → ${esc(cn(T.dest))} · back to ${esc(cn(T.ret))}</div>
+    <p class="rt-note">${who}${T.means.length && T.owner === "promoter" ? ` (${T.means.map((x) => L[x] || x).join(", ")})` : ""}${T.travelers > 1 ? ` — ${T.travelers} travellers` : ""}.</p>
+    ${stepHtml}${budget}
+    ${T.paid ? `${part("Outbound", T.out, T.sOut)}${part("Return", T.back, T.sBack)}
+    <div class="rt-tools"><label class="field rt-ret"><span>Return to</span><select data-ret>${COUNTRIES.map((x) => `<option value="${x.c}" ${x.c === T.ret ? "selected" : ""}>${esc(x.en)}</option>`).join("")}</select></label>
+      <label class="btn small">+ Add a ticket<input type="file" hidden data-tk multiple></label>
+      <span class="grow"></span>
+      ${T.step === "validate" ? `<button class="btn primary" type="button" data-tv-ok>✓ Validate the transport</button>` : T.step === "done" ? `<span class="rt-ok">Validated ${fmtDate(r.travel_ok.at)}</span> <button class="pg-x inline" type="button" data-tv-undo>Undo</button>` : ""}</div>
+    <p class="muted" style="font-size:.82rem;margin:.4rem 0 0">${T.owner === "promoter" ? "Tickets received in the conversation: “Save to files” → folder “Travel tickets”, then enter the route (departure, stopovers, arrival)." : "The artist adds their tickets in their panel (Roadmap). You can also add them here, or from the conversation with “Save to files” → “Travel tickets”."}</p>` : ""}
+  </div>`;
   el.querySelectorAll(".rt-doc").forEach((a) => a.onclick = (e) => { e.preventDefault(); Floriqa.docOpen(a.dataset.path); });
   const q = (s) => el.querySelector(s);
   if (q("[data-tp-ok]")) q("[data-tp-ok]").onclick = () => saveR({ travel_paid: { doc: q("[data-tp-doc]").value, at: new Date().toISOString() } });
   if (q("[data-tp-undo]")) q("[data-tp-undo]").onclick = () => saveR({ travel_paid: null });
+  if (q("[data-tv-ok]")) q("[data-tv-ok]").onclick = () => saveR({ travel_ok: { sig: T.sig, at: new Date().toISOString(), by: me.display_name || user.email } });
+  if (q("[data-tv-undo]")) q("[data-tv-undo]").onclick = () => saveR({ travel_ok: null });
   if (q("[data-ret]")) q("[data-ret]").onchange = (e) => saveR({ return_to: e.target.value });
-  // escale : enregistré à chaque réponse
   el.querySelectorAll(".rt-stop [data-sf]").forEach((f) => f.onchange = () => {
     const k = f.closest(".rt-stop").dataset.sk, st = { ...((c.roadmap || {}).stops || {}) }, cur = { ...(st[k] || {}), [f.dataset.sf]: f.value.trim() };
     if (cur.layover !== "night") delete cur.stay;
