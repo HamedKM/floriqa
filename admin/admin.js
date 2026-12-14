@@ -25,10 +25,19 @@ $$("[data-logout]").forEach((b) => b.addEventListener("click", async () => { awa
 async function boot() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session || session.user.is_anonymous) { show("auth"); return authFlow($("#auth"), { title: "Floriqa · Admin", onDone: boot }); }
+  // double vérification : code de l'application demandé si le compte l'a activée
+  if (await Floriqa.mfaNeeded()) { show("auth"); return Floriqa.mfaStep($("#auth"), { title: "Floriqa · Admin", onDone: boot }); }
   user = session.user;
   await sb.rpc("floriqa_claim_invite");
   const { data: m } = await sb.rpc("floriqa_staff_me");
   if (!m || (!m.is_super && !m.is_manager)) return show("denied");
+  // obligatoire pour l'équipe Floriqa : sans double vérification, on la met en place avant d'entrer
+  { const { data: fl } = await sb.auth.mfa.listFactors(); if (!(fl?.totp || []).some((x) => x.status === "verified")) {
+    show("auth"); const box = $("#auth");
+    box.innerHTML = `<h2 style="margin-bottom:.6rem">Floriqa · Admin</h2><p style="margin-bottom:1rem">To protect the artists' documents, <b>two-step verification is required</b> for the Floriqa team. It takes one minute: install an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, Authy…) and follow the steps.</p>`;
+    await Floriqa.mfaCard(box, { required: true }); box.addEventListener("mfa-on", () => setTimeout(boot, 600), { once: true });
+    const out = document.createElement("p"); out.innerHTML = `<a href="#" class="muted">Sign out</a>`; out.style.marginTop = "1rem"; out.querySelector("a").onclick = async (e) => { e.preventDefault(); await sb.auth.signOut(); location.reload(); }; box.appendChild(out);
+    return; } }
   me = { ...m, display_name: m.name, user_id: user.id };
   me.nego_all = !!(await sb.rpc("floriqa_negotiates_all")).data; // négocie pour tous les artistes (réglage negotiators_all)
   $("#who").textContent = `${m.name}${m.is_super ? "" : " · Floriqa Agent"}`;
@@ -45,6 +54,7 @@ async function boot() {
   if (m.is_super) loadAdmins();
   mountProspectsTab(); loadProspects();
   accountSettings($("#account"), { name: m.name, email: user.email, redirect: location.origin + location.pathname, fixedEmail: m.is_manager });
+  Floriqa.mfaCard($("#account"), { required: true });
   if (m.is_super) mountAgencySign();
   loadStorage();
   const qs = new URLSearchParams(location.search);
@@ -657,16 +667,49 @@ function openPresskit(id) {
     const box = $("#pkLinks"); if (!box) return;
     const { data, error } = await sb.rpc("floriqa_pk_links_of", { p_artist: a.id });
     if (error) { box.innerHTML = `<p class="muted">Error: ${esc(error.message)}</p>`; return; }
-    const ST = { active: ["accepted", "Active"], ended: ["archived", "Event over"], cancelled: ["declined", "Booking cancelled"], revoked: ["declined", "Revoked"], disabled: ["declined", "Press kit off"], no_date: ["new", "No event date"] };
+    const ST = { active: ["accepted", "Active"], locked: ["new", "Waiting for the active contract"], ended: ["archived", "Event over"], cancelled: ["declined", "Booking cancelled"], revoked: ["declined", "Revoked"], disabled: ["declined", "Press kit off"], no_date: ["new", "No event date"] };
+    // journal des accès des promoteurs (ouvertures, téléchargements, demandes de version complète)
+    const ids = (data || []).map((l) => l.id);
+    const { data: logs } = ids.length ? await sb.from("floriqa_pk_log").select("*").in("link_id", ids).order("at", { ascending: false }).limit(1000) : { data: [] };
+    const { data: rows } = ids.length ? await sb.from("floriqa_presskit_links").select("id, full_files").in("id", ids) : { data: [] };
+    const { data: cps } = ids.length ? await sb.from("floriqa_pk_copies").select("link_id").in("link_id", ids) : { data: [] };
+    const nCopies = (id) => (cps || []).filter((c) => c.link_id === id).length;
+    const fullOf = (id) => rows?.find((r) => r.id === id)?.full_files || [];
+    const logOf = (id) => (logs || []).filter((g) => g.link_id === id);
+    const asks = (l) => logOf(l.id).filter((g) => g.action === "ask_full" && !fullOf(l.id).includes(g.file_id)).filter((g, i, all) => all.findIndex((x) => x.file_id === g.file_id) === i);
+    const sum = (l) => { const g = logOf(l.id), o = g.filter((x) => x.action === "open"), d = g.filter((x) => x.action === "download");
+      return `<div class="muted" style="font-size:.8rem;margin-top:.2rem">👁 Opened ${o.length} time${o.length === 1 ? "" : "s"}${o[0] ? ` · last ${new Date(o[0].at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}` : ""} · ⤓ ${d.length} download${d.length === 1 ? "" : "s"}${g.some((x) => x.action === "denied") ? ` · <b style="color:#c0392b">refused attempts</b>` : ""}</div>`; };
     const day = (d) => d ? new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
-    const act = (data || []).filter((l) => l.info.state === "active");
+    const act = (data || []).filter((l) => ["active", "locked"].includes(l.info.state));
     box.innerHTML = (act.length ? `<p style="margin:0 0 .5rem"><b>${act.length} promoter${act.length > 1 ? "s" : ""} with an active link</b></p>` : "") + act.map((l) => { const st = ST[l.info.state] || ["", l.info.state]; const url = `${SITE}presskit.html?k=${l.token}`; return `
       <div class="file-row" data-lid="${l.id}" style="align-items:center">
-        <div class="grow"><b>${esc(l.organization || l.promoter || "Promoter")}</b> <span class="badge ${l.kind === "legal" ? "in_progress" : "new"}">${l.kind === "legal" ? "⚖️ Legal documents" : "📁 Press kit"}</span> <span class="muted">· ${esc(l.event || "")} · event ends ${day(l.info.ends)}</span></div>
+        <div class="grow"><b>${esc(l.organization || l.promoter || "Promoter")}</b> <span class="badge ${l.kind === "legal" ? "in_progress" : "new"}">${l.kind === "legal" ? "⚖️ Legal documents" : "📁 Press kit"}</span> <span class="muted">· ${esc(l.event || "")} · event ends ${day(l.info.ends)}</span>
+        ${sum(l)}${l.kind === "legal" && !nCopies(l.id) ? `<div class="ask-full">⚠️ <b>No copy prepared yet</b> — the promoter sees an empty page. Click “↻ Copies”.</div>` : ""}${l.kind === "legal" ? asks(l).map((g) => `<div class="ask-full">🔓 Asks for the <b>full version</b> of “${esc(g.name || "a document")}”${g.note ? ` — <i>${esc(g.note)}</i>` : ""} <button class="btn small primary" data-lfull="${g.file_id}">Allow</button></div>`).join("") : ""}</div>
         <span class="badge ${st[0]}">${st[1]}</span>
-        <div class="actions">${l.info.state === "active" ? `<button class="btn small" data-lcopy="${esc(url)}">Copy</button><a class="btn small" target="_blank" href="${esc(url)}">Open ↗</a><button class="btn small danger" data-lrev>Revoke</button>` : ""}
+        <div class="actions"><button class="btn small" data-llog title="Who opened and downloaded what, and when">Access log</button>${l.kind === "legal" ? `<button class="btn small" data-lprep title="Make the watermarked copies again (after a change in the documents or the hidden zones)">↻ Copies</button>` : ""}${["active", "locked"].includes(l.info.state) ? `<button class="btn small" data-lcopy="${esc(url)}">Copy</button><a class="btn small" target="_blank" href="${esc(url)}">Open ↗</a><button class="btn small danger" data-lrev>Revoke</button>` : ""}
           ${l.info.state === "revoked" ? `<button class="btn small" data-lnew="${l.booking_id}" data-lkind="${l.kind}">New link</button>` : ""}</div></div>`; }).join("");
     $$("[data-lcopy]", box).forEach((b) => b.onclick = () => Floriqa.copyText(b.dataset.lcopy));
+    const linkOf = (el) => (data || []).find((l) => l.id === el.closest("[data-lid]").dataset.lid);
+    const prep = async (l, full) => { const r = await Floriqa.pkLegalPrepare(sb, { id: l.id, artist_id: a.id, full_files: full ?? fullOf(l.id) }, { promoter: l.organization || l.promoter, event: l.event });
+      toast(r.skipped.length ? `${r.done} copies ready — not prepared: ${r.skipped.join(", ")}` : `${r.done} watermarked cop${r.done === 1 ? "y" : "ies"} ready for ${l.organization || l.promoter || "the promoter"}.`, r.skipped.length ? "err" : "ok"); };
+    $$("[data-lprep]", box).forEach((b) => b.onclick = async () => { await prep(linkOf(b)); pkRefresh(); });
+    $$("[data-lfull]", box).forEach((b) => b.onclick = async () => {
+      const l = linkOf(b), full = [...new Set([...fullOf(l.id), b.dataset.lfull])];
+      if (!await Floriqa.confirmBox({ title: "🔓 Send the full version", text: `${esc(l.organization || l.promoter || "The promoter")} will get this document <b>without hidden zones</b> (still watermarked in their name).`, ok: "Allow" })) return;
+      const { error } = await sb.from("floriqa_presskit_links").update({ full_files: full }).eq("id", l.id); if (error) return toast("Error: " + error.message, "err");
+      await prep(l, full); pkRefresh();
+    });
+    $$("[data-llog]", box).forEach((b) => b.onclick = () => {
+      const l = linkOf(b), g = logOf(l.id);
+      const A = { open: "👁 Opened the page", open_refused: "⛔ Tried to open (link not active)", view: "👁 Viewed", download: "⤓ Downloaded", denied: "⛔ Refused", ask_full: "🔓 Asked for the full version" };
+      const dev = (ua) => !ua ? "" : /iphone|ipad/i.test(ua) ? "iPhone / iPad" : /android/i.test(ua) ? "Android" : /mac os/i.test(ua) ? "Mac" : /windows/i.test(ua) ? "Windows" : /linux/i.test(ua) ? "Linux" : "Other";
+      const w = document.createElement("div"); w.className = "confirm-overlay"; w.style.alignItems = "flex-start"; w.style.overflow = "auto";
+      w.innerHTML = `<div class="card confirm-box" style="width:min(760px,100%);margin:2rem auto"><h3>Access log — ${esc(l.organization || l.promoter || "Promoter")} <span class="muted">(${l.kind === "legal" ? "legal documents" : "press kit"})</span></h3>
+        ${g.length ? `<table class="log-t"><tr><th>When</th><th>What</th><th>Document</th><th>Device</th><th>IP</th></tr>${g.map((x) => `<tr><td>${new Date(x.at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</td><td>${A[x.action] || esc(x.action)}${x.note ? `<br><span class="muted">${esc(x.note)}</span>` : ""}</td><td>${esc(x.name || "")}</td><td>${dev(x.ua)}</td><td class="muted">${esc(x.ip || "")}</td></tr>`).join("")}</table>`
+          : `<p class="muted" style="margin:.8rem 0">Nobody has opened this link yet.</p>`}
+        <div class="toolbar" style="justify-content:flex-end;margin-top:1rem"><button class="btn" data-x>Close</button></div></div>`;
+      document.body.appendChild(w); w.querySelector("[data-x]").onclick = () => w.remove(); w.onclick = (e) => { if (e.target === w) w.remove(); };
+    });
     $$("[data-lrev]", box).forEach((b) => b.onclick = async () => {
       if (!confirm("Revoke this link? The promoter won't be able to open the press kit anymore.")) return;
       const { error } = await sb.from("floriqa_presskit_links").update({ revoked_at: new Date().toISOString() }).eq("id", b.closest("[data-lid]").dataset.lid);
@@ -1259,14 +1302,25 @@ function mountPkStudio(a, folders, files, refresh) {
           <h4 class="pks-block">2 · Legal documents</h4><div class="pks-grid">${lgF.map(tile).join("") || `<p class="muted pks-empty">No folder yet.</p>`}</div>`;
       })() : `<div class="pks-grid" ${cur !== "none" ? `data-drop="${cur}"` : ""}>
         ${list.map((x) => `<div class="pks-item ${pkPick.has(x.id) ? "on" : ""}" data-id="${x.id}" title="Click to open">
-            <div class="pks-prev">${Floriqa.pkPrev(x)}</div><div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div><div class="muted pks-size">${fmtSize(x.size_bytes)}</div>
+            <div class="pks-prev">${Floriqa.pkPrev(x)}</div><div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div><div class="muted pks-size">${fmtSize(x.size_bytes)}</div>${fo?.legal ? lgTools(x) : ""}
             <button class="pks-pick" type="button" data-pick title="Select">${pkPick.has(x.id) ? "✓" : ""}</button></div>`).join("")
           + (cur !== "none" ? `<label class="pks-drop"><b>＋</b>Drop photos, videos or music here<u>or choose files</u><input type="file" multiple hidden data-add accept="${PK_ACCEPT}"></label>` : list.length ? "" : `<p class="muted pks-empty">Empty.</p>`)}
       </div>`}`;
     signThumbs(box); wire(list);
   };
+  // documents juridiques : zones masquées, consultation seule, date d'expiration
+  const lgTools = (x) => { const e = Floriqa.expiryState(x.expires_on), n = (x.mask || []).length;
+    return `<div class="pks-lg">
+      <button type="button" class="lg-b ${n ? "on" : ""}" data-lgmask title="Black out details the promoter does not need">▦ ${n ? `${n} hidden` : "Hide zones"}</button>
+      <button type="button" class="lg-b ${x.view_only ? "on" : ""}" data-lgview title="${x.view_only ? "The promoter can only look at it (no download)" : "The promoter can download a watermarked copy (3 times max)"}">${x.view_only ? "👁 View only" : "⤓ Download ok"}</button>
+      <label class="lg-exp ${e?.cls || ""}" title="Expiry date of the document">📅 <input type="date" data-lgexp value="${esc(x.expires_on || "")}">${e && e.cls !== "exp-ok" ? `<b>${e.txt}</b>` : ""}</label></div>`; };
   const go = (id) => { cur = id || null; pkPick.clear(); draw(); };
   const wire = (list) => {
+    $$(".pks-lg", box).forEach((z) => { const x = list.find((y) => y.id === z.closest(".pks-item").dataset.id); z.onclick = (e) => e.stopPropagation();
+      $("[data-lgmask]", z).onclick = async () => { if (await Floriqa.maskEditor(sb, x)) draw(); };
+      $("[data-lgview]", z).onclick = async () => { const { error } = await sb.from("floriqa_presskit_files").update({ view_only: !x.view_only }).eq("id", x.id); if (error) return toast("Error: " + error.message, "err"); x.view_only = !x.view_only; toast(x.view_only ? "View only: promoters can look at it but not download it." : "Promoters can download a watermarked copy."); draw(); };
+      $("[data-lgexp]", z).onchange = async (e) => { const v = e.target.value || null; const { error } = await sb.from("floriqa_presskit_files").update({ expires_on: v }).eq("id", x.id); if (error) return toast("Error: " + error.message, "err"); x.expires_on = v; toast(v ? `Expiry date saved: ${Floriqa.fmtDay(v)}.` : "Expiry date removed."); draw(); };
+    });
     $("[data-crumb]", box).onclick = () => go(null);
     $$(".pks-folder", box).forEach((el) => el.onclick = async (e) => {
       const f = folders.find((x) => x.id === el.dataset.folder);

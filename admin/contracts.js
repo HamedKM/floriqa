@@ -10,7 +10,7 @@ const BILL_FIELDS = [
   ["legal_name", "Artist's real name (fee invoice and contract)"], ["id_number", "CIN / passport n°"], ["id_date", "Issued on"],
   ["ministry_no", "Ministry of Culture registration n° (if applicable)"], ["ministry_date", "Registration date"], ["profession", "Profession (e.g. DJ / Producteur)"],
   ["billing_line", "Billing on promo material (e.g. Vulum (Kolok - Steyoyoke))"],
-  ["bank_holder", "Account holder (several members: the referent member or the project's company)"], ["bank_name", "Bank"], ["bank_branch", "Branch"], ["rib", "RIB"], ["iban", "IBAN"], ["bic", "BIC / SWIFT"],
+  ["bank_holder", "Account holder (several members: the referent member or the project's company)"], ["bank_name", "Bank"], ["rib", "RIB"], ["iban", "IBAN"], ["bic", "BIC / SWIFT"],
 ];
 
 // ---------- pays ----------
@@ -169,7 +169,7 @@ async function mountBilling(box, a) {
           <label class="field"><span>Company name</span><input type="text" name="company_name" value="${esc(b.company_name || "")}"></label>
           <label class="field"><span>Company tax ID (matricule fiscal)</span><input type="text" name="company_tax_id" value="${esc(b.company_tax_id || "")}"></label>
           <label class="field" style="grid-column:1/-1"><span>Company address</span><input type="text" name="company_address" value="${esc(b.company_address || "")}"></label></div></div>
-        <div class="bl-sub"><div class="bl-subh">🏦 Bank account</div><div class="row2">${F("bank_holder", "Account holder")}${F("bank_name", L.bank_name)}${F("bank_branch", L.bank_branch)}${F("rib", L.rib)}${F("iban", L.iban)}${F("bic", L.bic)}</div></div></section>
+        <div class="bl-sub"><div class="bl-subh">🏦 Bank account</div><div class="row2">${F("bank_holder", "Account holder")}${F("bank_name", L.bank_name)}${F("rib", L.rib)}${F("iban", L.iban)}${F("bic", L.bic)}</div></div></section>
       <button class="btn primary" type="submit">Save billing &amp; contract settings</button>
     </form>`;
   $$("#blForm [name=payee_kind]", box).forEach((r) => r.onchange = () => { const co = $("#blForm [name=payee_kind]:checked", box).value === "company";
@@ -906,6 +906,11 @@ function mountSentContract(box, b, c, a, reload) {
       <span class="grow"></span><button class="btn small" type="button" data-upd-view="${i}">View</button>
       ${u.signed ? `<span class="badge accepted">Signed by the promoter</span>` : `<button class="btn small primary" type="button" data-upd-ok="${i}">Signed update received</button>`}</div>`).join("")}
     </div>`;
+  // pièces d'identité de l'artiste qui expirent avant l'événement ou moins de 6 mois après
+  if (b.artist_id) Floriqa.legalExpiryIssues(sb, b.artist_id, (b.event_days || []).slice().sort().at(-1)).then((l) => {
+    if (!l.length || !box.querySelector(".sc")) return; const d = document.createElement("div"); d.className = "exp-alert";
+    d.innerHTML = `⚠️ <b>Check the artist's documents:</b> ${l.map((f) => `${esc(f.name)} — ${f.left < 0 ? "<b>expired before the event</b>" : `expires ${Floriqa.fmtDay(f.expires_on)} (${f.left} days after the event)`}`).join(" · ")}<br><span class="muted">Many countries require a passport valid 6 months after the trip.</span>`;
+    box.querySelector(".sc-head").after(d); });
   const ctx = { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email };
   $("#scPdf", box).onclick = async () => { const p = c.status === "signed" && c.data?.activation?.active_pdf;
     if (!p) return previewContract({ ...c, booking: ctx, artist: a?.name || b.artist_name });
@@ -938,10 +943,17 @@ function mountSentContract(box, b, c, a, reload) {
     const { data, error } = await sb.rpc("floriqa_pk_link_for_booking", { p_booking: b.id, p_kind: bt.dataset.kind });
     if (error) return toast("Error: " + error.message, "err");
     const link = `${SITE}presskit.html?k=${data.token}`;
+    // documents juridiques : le promoteur ne reçoit jamais les originaux, seulement des copies filigranées à son nom (zones masquées)
+    if (legal) {
+      const { data: lk } = await sb.from("floriqa_presskit_links").select("id, artist_id, full_files").eq("id", data.id).single();
+      const r = await Floriqa.pkLegalPrepare(sb, lk || { id: data.id, artist_id: b.artist_id, full_files: [] }, { promoter: b.organization || b.promoter, event: b.event });
+      if (!r.total) return toast("The Legal documents folder of this artist is empty — add the documents in Press & Docs first.", "err");
+      if (r.skipped.length) toast(`${r.skipped.length} document(s) could not be prepared: ${r.skipped.join(", ")}`, "err");
+    }
     // comme les boutons de questions : le texte va dans la réponse, on envoie ensuite depuis la conversation
     const text = legal
-      ? (en ? `Here are ${b.artist_name}'s legal documents for your bookings (hotel, travel, visa):\n${link}\nPlease use them only for these bookings and delete them afterwards. The link stays valid until the end of the event.`
-        : `Voici les documents juridiques de ${b.artist_name} pour vos réservations (hôtel, transport, visa) :\n${link}\nMerci de les utiliser uniquement pour ces réservations et de les supprimer ensuite. Le lien reste valable jusqu'à la fin de l'événement.`)
+      ? (en ? `Here are ${b.artist_name}'s legal documents for your bookings (hotel, travel, visa):\n${link}\nThe copies are issued in your name and can be downloaded a limited number of times. Please use them only for these bookings and delete them afterwards. If a detail you need is hidden, use the “Ask for the full version” button on the page. The link stays valid until the end of the event.`
+        : `Voici les documents juridiques de ${b.artist_name} pour vos réservations (hôtel, transport, visa) :\n${link}\nLes copies sont établies à votre nom et ne peuvent être téléchargées qu'un nombre limité de fois. Merci de les utiliser uniquement pour ces réservations et de les supprimer ensuite. Si une information dont vous avez besoin est masquée, utilisez le bouton « Demander la version complète » sur la page. Le lien reste valable jusqu'à la fin de l'événement.`)
       : (en ? `Here is ${b.artist_name}'s press kit for your event (photos, videos, music, biography), to share with your designers and social media team:\n${link}\nThe link stays valid until the end of the event.`
         : `Voici le dossier de presse de ${b.artist_name} pour votre événement (photos, vidéos, musique, biographie), à transmettre à vos graphistes et à votre community manager :\n${link}\nLe lien reste valable jusqu'à la fin de l'événement.`);
     if (!replyInsert(text, { replace: new RegExp(`presskit\\.html\\?k=${data.token}`) })) return toast("Open the conversation to add the link.", "err");

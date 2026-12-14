@@ -1045,3 +1045,28 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .cl-unit.own { border-color: rgba(138, 92, 246, .4); }
 .cl-unit.rm span { text-decoration: line-through; text-decoration-color: rgba(200,57,46,.5); }
 .mail-sign { font-size: .85rem; white-space: pre-line; padding: .35rem .2rem 0; border-top: 1px dashed rgba(127,127,127,.3); margin-top: .3rem; }
+
+/* ---------- sécurité des documents ---------- */
+.mk-box { width: min(900px, 100%); margin: 2rem auto; }
+.mk-stage { display: flex; justify-content: center; background: #1b1b1b; border-radius: 10px; padding: .6rem; min-height: 120px; align-items: center; }
+.mk-wrap { position: relative; display: inline-block; cursor: crosshair; touch-action: none; user-select: none; }
+.mk-wrap img { display: block; max-width: 100%; max-height: 66vh; }
+.mk-rect { position: absolute; background: rgba(0,0,0,.82); outline: 2px solid #e74c3c; cursor: pointer; }
+.mk-rect:hover { background: rgba(231,76,60,.55); }
+.mk-rect.ghost { background: rgba(231,76,60,.3); outline-style: dashed; pointer-events: none; }
+.mk-nav { display: flex; gap: .6rem; align-items: center; justify-content: center; margin-bottom: .5rem; }
+.pks-lg { display: flex; flex-direction: column; gap: .25rem; margin-top: .35rem; width: 100%; }
+.lg-b { font: inherit; font-size: .72rem; padding: .2rem .4rem; border-radius: 6px; border: 1px solid rgba(0,0,0,.15); background: rgba(0,0,0,.04); cursor: pointer; text-align: left; }
+.lg-b.on { background: #fdecea; border-color: #e6a39b; color: #9b2c1f; font-weight: 700; }
+.lg-exp { display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; font-size: .72rem; }
+.lg-exp input { font: inherit; font-size: .72rem; padding: .1rem .2rem; max-width: 128px; }
+.exp-bad, .exp-bad b { color: #c0392b; }
+.exp-warn, .exp-warn b { color: #b5651d; }
+.exp-alert { margin: .6rem 0; padding: .55rem .8rem; border-radius: 8px; background: #fff4e5; border: 1px solid #f3c98b; font-size: .86rem; line-height: 1.45; color: #5c3b0b; }
+.ask-full { margin-top: .35rem; padding: .35rem .6rem; border-radius: 8px; background: #fff4e5; font-size: .82rem; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; color: #5c3b0b; }
+.log-t { width: 100%; border-collapse: collapse; font-size: .82rem; margin-top: .8rem; }
+.log-t th, .log-t td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid rgba(0,0,0,.08); vertical-align: top; }
+.log-t th { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
+.mfa-setup { display: flex; gap: 1.2rem; align-items: flex-start; flex-wrap: wrap; margin-top: 1rem; padding: 1rem; border-radius: 10px; background: rgba(0,0,0,.04); }
+.mfa-qr { background: #fff; padding: .5rem; border-radius: 8px; }
+.mfa-qr img { width: 180px; height: 180px; display: block; }

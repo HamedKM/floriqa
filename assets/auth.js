@@ -5,6 +5,8 @@
 
   function authFlow(box, { title = "Sign in", onDone }) {
     let email = "";
+    // compte protégé par la double vérification : le code de l'application après le mot de passe
+    const done = async () => ((await window.Floriqa.mfaNeeded?.()) ? window.Floriqa.mfaStep(box, { title, onDone }) : onDone());
     const step = (html, bind) => { box.innerHTML = `<h2 style="margin-bottom:1rem">${title}</h2>${html}`; bind && bind(); };
 
     const askEmail = () => step(`
@@ -43,7 +45,7 @@
         e.preventDefault();
         const { error } = await sb.auth.signInWithPassword({ email, password: f.pw.value });
         if (error) return toast("Wrong password.", "err");
-        onDone();
+        done();
       });
     });
 
@@ -83,7 +85,7 @@
         const { error } = await sb.auth.updateUser({ password: f.pw.value });
         if (error) return toast(error.message, "err");
         toast("Password saved.");
-        onDone();
+        done();
       });
     });
 

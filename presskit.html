@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Press kit – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797270096" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797272323" />
   <style>
     .pk-sec { margin-top: 1.5rem; padding: 1.2rem; }
     .pk-sec h2 { font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 1rem; }
@@ -25,14 +25,19 @@
     .pk-legal ul { margin: .5rem 0 0 1.1rem; }
     .pk-legal li { margin-bottom: .25rem; }
     @media (max-width: 760px) { .pk-legal-cols { grid-template-columns: 1fr; } }
+    .lg-img { background: rgba(0,0,0,.25); border-radius: 10px; overflow: hidden; text-align: center; user-select: none; -webkit-user-select: none; }
+    .lg-img img { max-width: 100%; max-height: 80vh; display: block; margin: 0 auto; pointer-events: none; }
+    .lg-row { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; margin-top: .8rem; }
+    .dl-btn.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.6); }
+    @media print { .lg-doc { display: none !important; } }
     .pk-msg { padding: 1rem 1.2rem; margin-bottom: 1.5rem; white-space: pre-line; line-height: 1.5; }
   </style>
 </head>
 <body>
   <main class="page" id="content"><div class="glass soon">Loading…</div></main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797270096"></script>
-  <script src="assets/common.js?v=1797270096"></script>
+  <script src="assets/config.js?v=1797272323"></script>
+  <script src="assets/common.js?v=1797272323"></script>
   <script>
     const { esc, media, buildChrome, fmtSize, cfg } = Floriqa;
     buildChrome({});
@@ -49,11 +54,17 @@
       if (!/^[a-f0-9]{64}$/.test(key)) return fail();
       // un lien par booking : il ne marche que pendant le contrat ; ensuite -> page de tous les artistes
       const { data: pk } = await sb.rpc("floriqa_pk_open", { p_token: key });
+      sb.rpc("floriqa_pk_hit", { p_token: key }).then(() => {}, () => {}); // journal des ouvertures (vu par Floriqa)
+      if (pk && pk.state === "locked") {
+        el.innerHTML = `<div class="glass pk-sec" style="max-width:640px;margin:3rem auto;text-align:center"><h2>🔒 Legal documents</h2>
+          <p>These documents become available as soon as the booking contract is <b>signed and the payment received</b>.</p>
+          <p class="muted" style="margin-top:.6rem">Ces documents sont disponibles dès que le contrat de booking est <b>signé et le paiement reçu</b>.</p></div>`; return;
+      }
       if (!pk || pk.state !== "active") {
         location.replace("artists.html"); return;
       }
       const { data: a } = await sb.from("floriqa_artists")
-        .select("*, floriqa_tracks(title,audio_url,sort), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort)")
+        .select("id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links, floriqa_tracks(title,audio_url,sort), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort)")
         .eq("id", pk.artist_id).maybeSingle();
       if (!a) return fail();
       const [{ data: allFiles }, { data: folders }] = await Promise.all([
@@ -104,7 +115,8 @@
           </div>
         </div>
         <div class="artist-head" style="margin:1.4rem 0 1rem"><h1>${esc(a.name)}</h1><p class="tag">Legal documents</p></div>
-        ${folderHtml || `<div class="glass pk-sec"><p class="muted">No document has been added yet. Please contact Floriqa.</p></div>`}`;
+        <div id="lgDocs"><div class="glass pk-sec"><p class="muted">Loading…</p></div></div>`;
+        await legalDocs(a);
       } else {
 
       const by = (x, y) => x.sort - y.sort;
@@ -180,9 +192,37 @@
       el.addEventListener("play", (e) => el.querySelectorAll("audio,video").forEach((m) => m !== e.target && m.pause()), true);
     })();
 
+    // documents juridiques : copies filigranées au nom du promoteur, jamais les originaux
+    async function legalDocs(a) {
+      const box = document.getElementById("lgDocs"), { data: docs } = await sb.rpc("floriqa_pk_legal", { p_token: key });
+      if (!docs?.length) { box.innerHTML = `<div class="glass pk-sec"><p class="muted">Floriqa is preparing the documents for you. Please come back in a little while, or contact your Floriqa agent.<br>Floriqa prépare les documents pour vous : revenez un peu plus tard ou contactez votre agent Floriqa.</p></div>`; return; }
+      box.innerHTML = `<p class="muted" style="margin:0 0 1rem;font-size:.85rem">🔒 Each copy is watermarked in your name. Downloads are limited and recorded. · Chaque copie est filigranée à votre nom ; les téléchargements sont limités et enregistrés.</p>` + docs.map((d) => {
+        const left = Math.max(0, d.max - d.used);
+        return `<div class="glass pk-sec lg-doc" data-id="${esc(d.file_id)}">
+          <h2 style="margin-bottom:.6rem">${esc(d.name.replace(/ — copy for .*$/, ""))}</h2>
+          ${d.kind === "image" ? `<div class="lg-img"><img alt="" data-wm="${esc(d.path)}" draggable="false"></div>` : `<button class="dl-btn" data-view="${esc(d.path)}">Open the document</button>`}
+          <div class="lg-row">
+            ${d.view_only ? `<span class="muted">👁 Viewing only — no download for this document. · Consultation uniquement.</span>`
+              : left ? `<button class="dl-btn" data-dl="${esc(d.path)}" data-name="${esc(d.name)}">Download (${left} left)</button>` : `<span class="muted">Download limit reached — contact Floriqa if you need it again.</span>`}
+            ${d.masked ? `<span class="muted">Some details are hidden. ·</span> ${d.asked ? `<span class="muted">Full version requested — Floriqa will answer.</span>` : `<button class="dl-btn ghost" data-ask="${esc(d.file_id)}">Ask for the full version</button>`}` : ""}
+          </div></div>`; }).join("");
+      const imgs = [...box.querySelectorAll("[data-wm]")];
+      if (imgs.length) { const { data } = await Floriqa.pkStore(sb).createSignedUrls(imgs.map((x) => x.dataset.wm), 600); (data || []).forEach((d, i) => { if (d.signedUrl) imgs[i].src = d.signedUrl; }); }
+      box.oncontextmenu = (e) => { if (e.target.tagName === "IMG") e.preventDefault(); };
+      box.querySelectorAll("[data-view]").forEach((b) => b.onclick = async () => { const { data } = await Floriqa.pkStore(sb).createSignedUrls([b.dataset.view], 600); if (data?.[0]?.signedUrl) window.open(data[0].signedUrl, "_blank", "noopener"); else alert("This document cannot be opened right now."); });
+      box.querySelectorAll("[data-dl]").forEach((b) => b.onclick = async () => { b.disabled = true; await download(b.dataset.dl, b.dataset.name); setTimeout(() => legalDocs(a), 1500); });
+      box.querySelectorAll("[data-ask]").forEach((b) => b.onclick = async () => {
+        const why = prompt("Which hidden detail do you need, and what for? (e.g. passport number for the flight booking)\nQuelle information masquée vous faut-il, et pour quoi faire ?");
+        if (why === null) return;
+        const { error } = await sb.rpc("floriqa_pk_ask_full", { p_token: key, p_file: b.dataset.ask, p_note: why });
+        if (error) return alert("The request could not be sent. Please contact Floriqa.");
+        alert("Request sent to Floriqa. You will get the full version here if it is approved. · Demande envoyée à Floriqa."); legalDocs(a);
+      });
+    }
+
     async function download(path, name) {
       const { data, error } = await Floriqa.pkStore(sb).createSignedUrl(path, 600, { download: name });
-      if (error || !data) return alert("Download failed. Please try again.");
+      if (error || !data) return alert("This download is not available (limit reached or not allowed). Please contact Floriqa.");
       location.href = data.signedUrl;
     }
   </script>

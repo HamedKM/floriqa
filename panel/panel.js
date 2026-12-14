@@ -24,6 +24,7 @@ async function boot() {
     $("#auth").classList.remove("hidden"); $("#app").classList.add("hidden");
     return authFlow($("#auth"), { title: "Floriqa · Artists panel", onDone: boot });
   }
+  if (await Floriqa.mfaNeeded()) { $("#auth").classList.remove("hidden"); $("#app").classList.add("hidden"); return Floriqa.mfaStep($("#auth"), { title: "Floriqa · Artists panel", onDone: boot }); }
   user = session.user;
   await sb.rpc("floriqa_claim_invite");
   const { data } = await sb.rpc("floriqa_whoami");
@@ -238,6 +239,8 @@ async function openBooking(id) {
     if (error) return toast("Error: " + error.message, "err");
     if (data.state === "disabled") return toast("The press kit is turned off by Floriqa for now.", "err");
     if (data.state === "no_date") toast("No event date found yet: the link will open once the date is set.", "err");
+    if (data.state === "locked") toast("The legal documents link opens only once the contract is active (signed and paid).", "err");
+    if (bt.dataset.pkget === "legal") toast("Floriqa prepares copies watermarked in the promoter's name before they can see them — tell your Floriqa Agent you shared the link.");
     Floriqa.copyText(`${location.origin}${location.pathname.replace(/panel\/.*$/, "")}presskit.html?k=${data.token}`);
   });
   Floriqa.convoWire($("#noteForm"), msgs);
@@ -399,6 +402,7 @@ async function loadPresskit() {
       <div class="pks-name" title="${esc(f.name)}">${esc(f.name)}</div>
       ${wait ? `<span class="pks-flag wait">Removal waiting for approval</span>` : ""}
       <div class="muted pks-size">${fmtSize(f.size_bytes)}</div>
+      ${(() => { const e = Floriqa.expiryState(f.expires_on); return e ? `<div class="lg-exp ${e.cls}" title="Expiry date of the document">📅 ${Floriqa.fmtDay(f.expires_on)}${e.cls !== "exp-ok" ? ` · <b>${e.txt}</b>` : ""}</div>` : ""; })()}
       <div class="pk-act"><button class="btn small" data-dl title="Download">↓</button>${wait ? "" : `<button class="btn small danger" data-rmt>Remove</button>`}</div></div>`;
   };
   const pending = (x) => `<div class="pks-item"><div class="pks-prev">${Floriqa.pkPrev(x)}</div>
@@ -514,6 +518,7 @@ async function loadSettings() {
   const myName = artist?.person || me.admin_name || "";
   accountSettings($("#account"), { name: myName, email: me.email, redirect: location.origin + location.pathname,
     onName: (n) => { if (artist) { artist.person = n; (me.artists || []).forEach((x) => { if (x.id === artist.id) x.person = n; }); $("#who").textContent = `${n} · ${artist.kind === "member" ? "Artist" : "Team"}`; } } });
+  Floriqa.mfaCard($("#account")); // double vérification : conseillée, au choix de l'artiste
   // règle de validation pour chaque projet dont je suis artiste
   const mine = me.artists.filter((a) => a.kind === "member");
   if (!mine.length) { $("#teamRules").innerHTML = ""; return; }

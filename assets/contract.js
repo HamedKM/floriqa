@@ -271,7 +271,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       B.push({ kv: AGK });
     } else {
     par(T("Virement sur le compte de l'Artiste :", "Bank transfer to the Artist's account:"));
-    B.push({ kv: [[T("Titulaire", "Account holder"), b.bank_holder || b.legal_name], [T("Banque", "Bank"), b.bank_name], [T("Agence", "Branch"), b.bank_branch], ["RIB", b.rib], ["IBAN", b.iban], ["BIC / SWIFT", b.bic]].filter((x, i) => x[1] || i === 0 || x[0] === "RIB") });
+    B.push({ kv: [[T("Titulaire", "Account holder"), b.bank_holder || b.legal_name], [T("Banque", "Bank"), b.bank_name], ["RIB", b.rib], ["IBAN", b.iban], ["BIC / SWIFT", b.bic]].filter((x, i) => x[1] || i === 0 || x[0] === "RIB") });
     if (is15) {
       par(T(`**Part de l'Agence.** La part de l'Agence (15 % du cachet, soit **${money(agAmt, agCur)}**) s'ajoute au cachet ; elle est payée en totalité à la signature, directement à la Société MineBeat, qui émet sa propre facture. Elle n'est pas remboursable, sauf dans les cas prévus à l'article suivant.`,
         `**Agency share.** The Agency share (15% of the fee, i.e. **${money(agAmt, agCur)}**) comes on top of the fee; it is paid in full at signature, directly to Société MineBeat, which issues its own invoice. It is not refundable, except in the cases set out in the next article.`));
