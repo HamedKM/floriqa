@@ -131,7 +131,7 @@ async function showTravel(b, r) {
   const T = Floriqa.travelPlan({ data: r.data || {}, roadmap: r.roadmap || {}, booking: b, docs: docs || [], legs: legs || [], homeCity: ar0?.residence_city || "", next });
   const cn = (x) => Floriqa.countryEN(x), mine = T.owner === "artist";
   const evDays = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort();
-  const ctx = window.Floriqa.travelCtx = { local: (r.data || {}).transport || {}, stay: (r.data || {}).accommodation || {}, depart: T.home, arrival: T.dest, ret: T.ret, artistId: b.artist_id, bookingId: b.id, eventFirst: evDays[0] || "", eventLast: evDays.at(-1) || "", eventCity: b.city || "", homeCity: "", legs: legs || [], travel: (r.data || {}).travel || {} };
+  const ctx = window.Floriqa.travelCtx = { stops: (r.roadmap || {}).stops || {}, local: (r.data || {}).transport || {}, stay: (r.data || {}).accommodation || {}, depart: T.home, arrival: T.dest, ret: T.ret, artistId: b.artist_id, bookingId: b.id, eventFirst: evDays[0] || "", eventLast: evDays.at(-1) || "", eventCity: b.city || "", homeCity: "", legs: legs || [], travel: (r.data || {}).travel || {} };
   { const { data: ar } = await sb.from("floriqa_artists").select("residence_city").eq("id", b.artist_id).single(); ctx.homeCity = ar?.residence_city || ""; }
   const STOP = { short: "short connection", long: "long layover", night: "overnight" };
   const doc = (x) => { const d = (docs || []).find((y) => y.id === x.doc_id); return d ? `<a href="#" class="rt-doc" data-path="${esc(d.path)}">📄 ${esc(d.title)}</a>` : "📄 Ticket"; };

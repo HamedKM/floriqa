@@ -1278,7 +1278,7 @@ async function mountTravel(el, b, c) {
   const T = Floriqa.travelPlan({ data: d, roadmap: r, booking: b, docs: docs || [], legs: legs || [], homeCity: ar0?.residence_city || "", next });
   const cn = (x) => countryName(x, "en");
   const evDays = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort();
-  const ctx = window.Floriqa.travelCtx = { local: d.transport || {}, stay: d.accommodation || {}, depart: T.home, arrival: T.dest, ret: T.ret, artistId: b.artist_id, bookingId: b.id, eventFirst: evDays[0] || "", eventLast: evDays.at(-1) || "", eventCity: b.city || "", homeCity: "", legs: legs || [], travel: { ...(d.travel || {}), cur: d.fee_currency || "" } };
+  const ctx = window.Floriqa.travelCtx = { stops: r.stops || {}, local: d.transport || {}, stay: d.accommodation || {}, depart: T.home, arrival: T.dest, ret: T.ret, artistId: b.artist_id, bookingId: b.id, eventFirst: evDays[0] || "", eventLast: evDays.at(-1) || "", eventCity: b.city || "", homeCity: "", legs: legs || [], travel: { ...(d.travel || {}), cur: d.fee_currency || "" } };
   const saveR = async (patch) => { const { data: cur } = await sb.from("floriqa_contracts").select("roadmap").eq("id", c.id).single();
     const nr = { ...(cur?.roadmap || {}), ...patch }; const { error } = await sb.from("floriqa_contracts").update({ roadmap: nr }).eq("id", c.id);
     if (error) return toast("Error: " + error.message, "err"); c.roadmap = nr; mountTravel(el, b, c); };
@@ -1314,14 +1314,14 @@ async function mountTravel(el, b, c) {
   const stopCard = (st) => { const s = st.s;
     const sel = (f) => `<label class="field"><span>${SQ[f][0]}</span><select data-sf="${f}">${SQ[f][1].map(([v, l]) => `<option value="${v}" ${s[f] === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
     return `<div class="rt-stop ${st.done ? "ok" : ""}" data-sk="${esc(st.key)}"><div class="rt-stop-h">📍 Stopover in <b>${esc(cn(st.x))}</b>${st.wait ? ` · ⏱ ${esc(st.wait)} until the next movement` : ""} ${st.done ? "<span class='rt-ok'>✓</span>" : "<span class='rt-miss'>to settle</span>"}</div>
-      <div class="rt-stop-f">${sel("layover")}${s.layover === "night" ? sel("stay") : ""}${sel("transport")}${sel("visa")}
+      <div class="rt-stop-f">${sel("layover")}${s.layover === "night" ? sel("stay") : ""}${s.layover === "night" && s.stay && s.stay !== "airport" ? `<label class="field"><span>Hotel for the night</span><input type="text" data-sf="hotel" value="${esc(s.hotel || "")}" placeholder="Name and address"></label>` : ""}${sel("transport")}${sel("visa")}
         <label class="field rt-wide"><span>Details (times, hotel, transfer, who meets the artist…)</span><input type="text" data-sf="note" value="${esc(s.note || "")}"></label></div></div>`; };
   el.innerHTML = `<div class="rt ${T.step === "done" ? "ready" : ""}">
     <div class="rt-head"><h4>🧳 Transport</h4><span class="badge ${T.step === "done" ? "accepted" : "in_progress"}">${esc(T.label)}</span></div>
     <div class="muted rt-sub">${esc(T.startN.city || cn(T.home))} → ${esc(T.eventN.city || cn(T.dest))} · then ${esc(T.retN.gig ? T.retN.label.replace(/^\S+ /, "") : `back to ${T.retN.city || cn(T.ret)}`)} — door to door</div>
     <p class="rt-note">${who}${T.means.length && T.owner === "promoter" ? ` (${T.means.map((x) => L[x] || x).join(", ")})` : ""}${T.travelers > 1 ? ` — ${T.travelers} travellers` : ""}.</p>
     ${stepHtml}${budget}
-    ${T.paid ? `${Floriqa.legCards(T, { ctx, stop: stopCard, doc: (x) => { const dd = (docs || []).find((y) => y.id === x.doc_id); return dd ? open(dd) : "📄 Ticket"; } })}
+    ${T.paid ? `${Floriqa.legCards(T, { ctx, ask: true, siteEdit: true, stop: stopCard, doc: (x) => { const dd = (docs || []).find((y) => y.id === x.doc_id); return dd ? open(dd) : "📄 Ticket"; } })}
     <div class="rt-tools"><span class="grow"></span>
       ${T.step === "validate" ? `<button class="btn primary" type="button" data-tv-ok>✓ Validate the transport</button>` : T.step === "done" ? `<span class="rt-ok">Validated ${fmtDate(r.travel_ok.at)}</span> <button class="pg-x inline" type="button" data-tv-undo>Undo</button>` : ""}</div>
 ` : ""}
@@ -1338,7 +1338,20 @@ async function mountTravel(el, b, c) {
     if (cur.layover !== "night") delete cur.stay;
     st[k] = cur; saveR({ stops: st });
   });
-  Floriqa.legsWire(el, { booking: b, legs: legs || [], ctx, onDone: () => Floriqa.mountDocs($("#docBox"), b.id, { edit: true }) });
+  Floriqa.legsWire(el, { booking: b, legs: legs || [], ctx, onDone: () => { Floriqa.mountDocs($("#docBox"), b.id, { edit: true }); mountTravel(el, b, c); } });
+  // sur place : hôtel (nom), même lieu que l'événement, pas d'hôtel
+  el.querySelectorAll("[data-site]").forEach((f) => f.onchange = () => { const cur = { ...((c.roadmap || {}).site || {}) }, k = f.dataset.site;
+    cur[k] = f.type === "checkbox" ? f.checked : f.value.trim(); saveR({ site: cur }); });
+  // demander au promoteur : la question va dans la réponse (on l'envoie ensuite depuis la conversation)
+  el.querySelectorAll("[data-ask]").forEach((bt) => bt.onclick = (e) => { e.stopPropagation(); let o = {}; try { o = JSON.parse(bt.dataset.ask); } catch {}
+    const fr = c.lang !== "en", who = (b.promoter || "").trim();
+    const text = o.k === "driver" ? (fr ? `Pour le trajet ${o.a} → ${o.b} (${o.when}) : pouvez-vous nous confirmer le nom et le numéro de téléphone de la personne qui récupère ${b.artist_name} ?` : `For the transfer ${o.a} → ${o.b} (${o.when}): could you confirm the name and phone number of the person picking ${b.artist_name} up?`)
+      : o.k === "ticket" ? (fr ? `Pour le trajet ${o.a} → ${o.b} (${o.when}) : pouvez-vous nous envoyer le billet de ${b.artist_name} ?` : `For the trip ${o.a} → ${o.b} (${o.when}): could you send us ${b.artist_name}'s ticket?`)
+      : o.by === "promoter" ? (fr ? `Pour le trajet ${o.a} → ${o.b}${o.when ? ` (${o.when})` : ""} : comment est-il prévu ? Si quelqu'un récupère ${b.artist_name}, merci de nous indiquer son nom et son numéro de téléphone.` : `For the transfer ${o.a} → ${o.b}${o.when ? ` (${o.when})` : ""}: how is it organised? If someone picks ${b.artist_name} up, please send us their name and phone number.`)
+      : (fr ? `Pour le trajet ${o.a} → ${o.b}${o.when ? ` (${o.when})` : ""} : est-ce que vous pouvez le prendre en charge (par exemple un chauffeur) ? Si oui, merci de nous indiquer le nom et le numéro de la personne.` : `For the transfer ${o.a} → ${o.b}${o.when ? ` (${o.when})` : ""}: could you take care of it (a driver, for example)? If so, please send us the person's name and phone number.`);
+    if (!replyInsert(text)) return toast("Open the conversation to add the question.", "err");
+    const ta = $("#msgForm textarea[name=body]"); if (ta) { ta.focus(); ta.scrollIntoView({ behavior: "smooth", block: "center" }); }
+    toast("Question added to your reply to the promoter."); });
   // un billet enregistré depuis la conversation ou les fichiers : la section se met à jour
   if (window._rtDocs) window.removeEventListener("floriqa-docs", window._rtDocs);
   window._rtDocs = (ev) => { if (ev.detail === b.id && document.body.contains(el)) mountTravel(el, b, c); };
