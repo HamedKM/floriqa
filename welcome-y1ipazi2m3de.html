@@ -177,14 +177,14 @@
       $("#step").innerHTML = `<div class="jn-step">
         <div class="jn-kicker">${esc(s.k)}</div>
         <h1>${who && s.h.startsWith("{hi}") ? `Hello ${esc(who)},<br>` : ""}${esc(s.h.replace("{hi}", ""))}</h1>
-        ${(s.p || []).map((t) => `<p>${esc(t)}</p>`).join("")}
+        ${(s.form && who && invEmail ? [lang === "fr" ? `Clique simplement ci-dessous : on revient vers toi par e-mail (${invEmail}) pour un petit échange.` : `Just click below: we'll get back to you by e-mail (${invEmail}) for a quick chat.`] : (s.p || [])).map((t) => `<p>${esc(t)}</p>`).join("")}
         ${s.cases ? `<div class="jn-cases">${s.cases.map(([t, pc, d]) => `<div class="jn-case"><b class="pc">${esc(pc)}</b><div><div class="t">${esc(t)}</div><div class="d">${esc(d)}</div></div></div>`).join("")}</div>` : ""}
         ${s.list ? `<ul class="jn-list">${s.list.map((t, k) => `<li><span class="n">${k + 1}</span><span>${esc(t)}</span></li>`).join("")}</ul>` : ""}
         ${s.form ? (sent ? `<p style="font-size:1.1rem;margin-top:.6rem">✓ ${esc(L.f.done)}</p>
           <div class="jn-cta"><a class="jn-btn jn-ghost" href="artists.html">${esc(L.f.artists)}</a></div>`
           : `<form class="jn-form" id="jf">
-          <input name="name" placeholder="${esc(L.f.name)}" value="${esc(who)}" maxlength="120">
-          <input name="contact" placeholder="${esc(L.f.contact)}" maxlength="200" value="${esc(invEmail)}">
+          <input name="name" placeholder="${esc(L.f.name)}" value="${esc(who)}" maxlength="120" ${who && invEmail ? "type=\"hidden\"" : ""}>
+          <input name="contact" placeholder="${esc(L.f.contact)}" maxlength="200" value="${esc(invEmail)}" ${who && invEmail ? "type=\"hidden\"" : ""}>
           <input name="links" placeholder="${esc(L.f.links)}" maxlength="500">
           <div class="jn-cta" style="margin-top:.4rem"><button class="jn-btn" type="submit">${esc(L.f.send)}</button>
             <a class="jn-btn jn-ghost" href="artists.html" target="_blank">${esc(L.f.artists)}</a></div>
