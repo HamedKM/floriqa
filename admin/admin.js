@@ -444,7 +444,6 @@ function artistForm(a) {
     ${isNew ? "" : `
     <hr class="sep">
     <h3>Photo on the artists page</h3>
-    <p class="muted" style="margin:.3rem 0 .8rem">The square photo shown on floriqa.xyz/artists, next to the other artists. Chosen by Floriqa only — the artist can't change it. Until the artist sets their own page photo (in Pages), this one is also used on their page.</p>
     <div class="field">${a.card_url ? `<img class="thumb" style="width:110px;height:110px;margin-bottom:.5rem" src="${esc(media(a.card_url))}">` : `<p class="muted">No photo yet.</p>`}
       <div class="toolbar" style="margin:0"><label class="btn small">${a.card_url ? "Replace the photo" : "Upload a photo"}<input type="file" accept="image/*" data-up="card_url" hidden></label><button class="btn small" type="button" data-pkpick="card_url">From press kit…</button></div></div>
     <hr class="sep">
