@@ -356,16 +356,16 @@ window.Floriqa.artistPlaces = async (artistId) => {
   const F = window.Floriqa, sb = F.sb; F._places ||= {};
   const hit = F._places[artistId]; if (hit && Date.now() - hit.t < 60000) return hit.v;
   const [{ data: art }, { data: bks }, { data: trips }] = await Promise.all([
-    sb.from("floriqa_artists").select("residence_code").eq("id", artistId).single(),
+    sb.from("floriqa_artists").select("residence_code, residence_city").eq("id", artistId).single(),
     sb.from("floriqa_bookings").select("id, event, city, country, country_code, event_days, status").eq("artist_id", artistId),
     sb.from("floriqa_artist_trips").select("*").eq("artist_id", artistId)]);
   const live = (bks || []).filter((b) => !["cancelled", "unsuccessful"].includes(b.status));
   const { data: legs } = await sb.from("floriqa_travel_legs").select("*").eq("artist_id", artistId);
   const home = art?.residence_code || "TN", code = (n) => (window.FloriqaCountries.find((x) => x.en.toLowerCase() === String(n || "").toLowerCase()) || {}).c || null;
   const moves = (legs || []).filter((x) => x.arr || x.dep).map((x) => ({ to: x.to_country, to_city: x.to_city, to_airport: x.to_place, a: String(x.arr || x.dep).slice(0, 10) })).sort((p, q) => p.a.localeCompare(q.a));
-  const v = { home,
+  const v = { home, homeCity: art?.residence_city || "",
     where: (day) => { const tr = (trips || []).find((t) => t.start_date <= day && t.end_date >= day); if (tr) return { c: tr.country, city: tr.city || "", why: "trip" };
-      const last = moves.filter((x) => x.a <= day).at(-1); return last ? { c: last.to, city: last.to_city || "", airport: last.to_airport || "", why: "tickets" } : { c: home, city: "", why: "home" }; },
+      const last = moves.filter((x) => x.a <= day).at(-1); return last ? { c: last.to, city: last.to_city || "", airport: last.to_airport || "", why: "tickets" } : { c: home, city: art?.residence_city || "", why: "home" }; },
     next: (day, except) => live.filter((b) => b.id !== except).flatMap((b) => (b.event_days || []).map((x) => ({ b, d: String(x).slice(0, 10) }))).filter((x) => x.d >= day).sort((p, q) => p.d.localeCompare(q.d))
       .map(({ b, d }) => ({ c: b.country_code || code(b.country), city: b.city || "", event: b.event || "Event", day: d }))[0] || null };
   F._places[artistId] = { t: Date.now(), v }; return v;
@@ -424,7 +424,7 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
     box.innerHTML = `<p class="muted">Loading…</p>`;
     try {
       const [{ data: art }, { data: bks }, { data: trips }] = await Promise.all([
-        sb.from("floriqa_artists").select("id, name, residence_code, photo_url").eq("id", a.id).single(),
+        sb.from("floriqa_artists").select("id, name, residence_code, residence_city, photo_url").eq("id", a.id).single(),
         sb.from("floriqa_bookings").select("id, event, venue, city, country, country_code, event_days, perf_time, status").eq("artist_id", a.id),
         sb.from("floriqa_artist_trips").select("*").eq("artist_id", a.id).order("start_date")]);
       const liveIds = (bks || []).filter((b) => !["cancelled", "unsuccessful"].includes(b.status)).map((b) => b.id);
@@ -440,7 +440,7 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
     } catch (e) { box.innerHTML = `<p class="muted">Could not load the calendar.</p>`; return; }
   }
   const { art, bks, trips, docs, rms } = st.cache[a.id];
-  const home = art?.residence_code || "TN";
+  const home = art?.residence_code || "TN", homeCity = art?.residence_city || "";
   const live = (bks || []).filter((b) => !["cancelled", "unsuccessful"].includes(b.status));
   const tickets = (docs || []).map((x) => ({ ...x, from: x.from_country, to: x.to_country, from_airport: x.from_place, to_airport: x.to_place, dep: x.dep ? String(x.dep).slice(0, 16) : "", arr: x.arr ? String(x.arr).slice(0, 16) : "",
     title: x._proof?.title || "", path: x._proof?.path || "", ok: F.legOk(x) }));
@@ -463,9 +463,9 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
   confirmed.forEach((b) => (b.event_days || []).forEach((dd) => { const day = String(dd).slice(0, 10), p = perfList(b, day)[0];
     facts.push({ t: `${day}T${t24(p) || "20:00"}`, c: b.country_code || codeOf(b.country), city: b.city || "", why: "performance", gap: true }); }));
   (trips || []).forEach((t) => { facts.push({ t: t.start_date + "T00:00", c: t.country, city: t.city || "", why: t.kind === "work" ? "work trip" : "personal trip" });
-    const e = new Date(t.end_date + "T12:00"); e.setDate(e.getDate() + 1); facts.push({ t: ymd(e) + "T00:00", c: home, city: "", why: "home" }); });
+    const e = new Date(t.end_date + "T12:00"); e.setDate(e.getDate() + 1); facts.push({ t: ymd(e) + "T00:00", c: home, city: homeCity, why: "home" }); });
   facts.sort((p, q) => p.t.localeCompare(q.t));
-  const locAt = (T) => facts.filter((f) => f.c && f.t <= T).at(-1) || { c: home, city: "", why: "home" };
+  const locAt = (T) => facts.filter((f) => f.c && f.t <= T).at(-1) || { c: home, city: homeCity, why: "home" };
   // pays (et villes) où passe l'artiste dans la journée, dans l'ordre
   const daySeq = (day) => {
     // changement de pays qu'aucun trajet n'explique (ex. performance à l'étranger sans trajet pour y aller)
@@ -500,7 +500,7 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
   const undated = [...new Set(tickets.filter((x) => !x.arr && !x.dep).map((x) => x.doc))];
   box.innerHTML = `<div class="ac">
     <div class="toolbar ac-bar">${art?.photo_url ? `<img class="ac-ph" src="${esc(art.photo_url)}" alt="">` : `<span class="ac-ph ac-ph0">${esc((a.name || "?")[0])}</span>`}${artists.length > 1 ? `<select data-ac-artist>${artists.map((x) => `<option value="${x.id}" ${x.id === a.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>` : `<h3 style="margin:0">${esc(a.name)}</h3>`}
-      <span class="muted">Lives in ${F.flag(home)} ${esc(cn(home))}</span><span class="grow"></span>
+      <span class="muted">Lives in ${F.flag(home)} ${homeCity ? `${esc(homeCity)}, ` : ""}${esc(cn(home))}</span><span class="grow"></span>
       <button class="btn small" data-ac-m="-1">‹</button><b class="ac-month">${esc(mName)}</b><button class="btn small" data-ac-m="1">›</button><button class="btn small" data-ac-m="0">Today</button></div>
     ${undated.length ? `<p class="muted" style="font-size:.85rem">⚠️ ${undated.length} ticket${undated.length > 1 ? "s have" : " has"} no date yet (${undated.map((x) => esc(x.title)).join(", ")}): add the departure and arrival dates in the booking files so the calendar can place them.</p>` : ""}
     <div class="ac-grid">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((x) => `<div class="ac-wd">${x}</div>`).join("")}${days.map(cell).join("")}</div>
@@ -602,7 +602,7 @@ window.Floriqa.legDialog = ({ leg = null, ctx = {} } = {}) => new Promise((resol
     let tgt = null, why = "";
     if (ctx.eventFirst && day <= ctx.eventFirst && ctx.arrival) { tgt = { c: ctx.arrival, city: ctx.eventCity || "" }; why = `🎧 The event is in ${F.countryEN(ctx.arrival)}${ctx.eventCity ? ` (${ctx.eventCity})` : ""}`; }
     else { const n = P.next(day, ctx.bookingId); if (n?.c && n.c !== at.c) { tgt = { c: n.c, city: n.city }; why = `🎧 Next performance: ${n.event} in ${F.countryEN(n.c)}${n.city ? ` (${n.city})` : ""} on ${n.day}`; }
-      else { tgt = { c: P.home, city: "" }; why = `🏠 Back home (${F.countryEN(P.home)})`; } }
+      else { tgt = { c: P.home, city: P.homeCity }; why = `🏠 Back home (${P.homeCity ? `${P.homeCity}, ` : ""}${F.countryEN(P.home)})`; } }
     if (tgt && to.dataset.auto === "1") { to.value = tgt.c; if (!val("to_city")) q("[name=to_city]").value = tgt.city || ""; }
     q("[data-h=to]").textContent = why ? `${why} — you can change it.` : "";
   });

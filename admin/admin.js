@@ -404,6 +404,8 @@ function artistForm(a) {
       <div class="row2">
         <label class="field"><span>Country of residence</span><select name="residence_code">${COUNTRIES.map((x) => `<option value="${x.c}" ${(a.residence_code || "TN") === x.c ? "selected" : ""}>${esc(x.en)}</option>`).join("")}</select>
           <small class="muted">If the event is in this country, the whole negotiation is in its currency; otherwise in euros.</small></label>
+        <label class="field"><span>City of residence</span><input type="text" name="residence_city" value="${esc(a.residence_city || "")}" placeholder="e.g. Tunis">
+          <small class="muted">Where the artist starts and ends their trips — used for the calendar and the transport within a country.</small></label>
         <label class="field"><span>Order on the artists page</span><input type="number" name="sort" value="${a.sort}"></label>
         <label class="field"><span>Visible on the site</span><select name="published"><option value="1" ${a.published ? "selected" : ""}>Yes</option><option value="0" ${a.published ? "" : "selected"}>No (hidden)</option></select></label>
       </div>
@@ -455,7 +457,7 @@ function artistForm(a) {
     e.preventDefault();
     const fd = new FormData(form);
     const g = (k) => (fd.get(k) || "").toString().trim() || null;
-    const row = { name: g("name"), slug: slugify(g("slug") || ""), sort: +fd.get("sort") || 0, published: fd.get("published") === "1", residence_code: fd.get("residence_code") || "TN", perf_types: PERF_TYPES.filter((t) => fd.getAll("perf_types").includes(t)) };
+    const row = { name: g("name"), slug: slugify(g("slug") || ""), sort: +fd.get("sort") || 0, published: fd.get("published") === "1", residence_code: fd.get("residence_code") || "TN", residence_city: g("residence_city") || null, perf_types: PERF_TYPES.filter((t) => fd.getAll("perf_types").includes(t)) };
     if (!row.perf_types.length) return toast("Choose at least one type of performance.", "err");
     const q = isNew ? sb.from("floriqa_artists").insert(row).select().single() : sb.from("floriqa_artists").update(row).eq("id", a.id).select().single();
     const { data, error } = await q;
