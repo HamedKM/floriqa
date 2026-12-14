@@ -22,24 +22,36 @@ const managersOf = (artistId) => links.filter((l) => l.artist_id === artistId).m
 
 $$("[data-logout]").forEach((b) => b.addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); }));
 
-// ---------- page d'invitation d'un artiste (prospection) : lien avec son nom ----------
+// ---------- page d'invitation d'un artiste (prospection) : un lien personnel par artiste, gardé dans une liste ----------
 function mountInviteLink(box) {
   const card = document.createElement("div"); card.className = "card"; box.prepend(card);
   card.innerHTML = `<h3 style="margin-bottom:.3rem">🌸 Artist invitation page</h3>
-    <p class="muted" style="margin-bottom:.8rem">The page that presents Floriqa to an artist you want to sign (“Hello …, on aime ce que tu fais”). Type the artist's name to get their personal link.</p>
-    <div class="row2"><label class="field"><span>Artist name</span><input type="text" data-iv-name maxlength="60" placeholder="e.g. Nova"></label>
-      <label class="field"><span>Language</span><select data-iv-lang><option value="">Automatic (from their phone / computer)</option><option value="fr">French</option><option value="en">English</option></select></label></div>
-    <div class="iv-link"><code data-iv-out class="muted">Type a name first.</code></div>
-    <div class="toolbar" style="margin-top:.6rem"><button class="btn small primary" data-iv-copy disabled>Copy the link</button><a class="btn small" data-iv-open target="_blank" rel="noopener" aria-disabled="true">Open ↗</a></div>`;
-  const nm = card.querySelector("[data-iv-name]"), lg = card.querySelector("[data-iv-lang]"), out = card.querySelector("[data-iv-out]"), cp = card.querySelector("[data-iv-copy]"), op = card.querySelector("[data-iv-open]");
-  const upd = () => {
-    const n = nm.value.trim(), q = new URLSearchParams(); if (n) q.set("name", n); if (lg.value) q.set("lang", lg.value);
-    const url = `${SITE}welcome-y1ipazi2m3de.html${q.toString() ? "?" + q : ""}`;
-    out.textContent = n ? url : "Type a name first."; out.classList.toggle("muted", !n); cp.disabled = !n; op.href = n ? url : "#"; op.toggleAttribute("aria-disabled", !n);
+    <p class="muted" style="margin-bottom:.8rem">The page that presents Floriqa to an artist you want to sign (“Hello …, on aime ce que tu fais”). Create a personal link with the artist's name. A deleted link stops showing the name.</p>
+    <form class="toolbar" data-iv-form style="align-items:flex-end;flex-wrap:wrap"><label class="field" style="margin:0;flex:1;min-width:180px"><span>Artist name</span><input type="text" name="n" maxlength="60" required placeholder="e.g. Nova"></label>
+      <label class="field" style="margin:0"><span>Language</span><select name="l"><option value="">Automatic</option><option value="fr">French</option><option value="en">English</option></select></label>
+      <button class="btn primary" type="submit">Create the link</button></form>
+    <div data-iv-list style="margin-top:.8rem"></div>`;
+  const list = card.querySelector("[data-iv-list]"), url = (r) => `${SITE}welcome-y1ipazi2m3de.html?i=${r.id}`;
+  const paint = async () => {
+    const { data, error } = await sb.from("floriqa_invite_links").select("*").order("created_at", { ascending: false });
+    if (error) { list.innerHTML = `<p class="muted">Error: ${esc(error.message)}</p>`; return; }
+    list.innerHTML = (data || []).map((r) => `<div class="file-row" data-iv="${esc(r.id)}" style="align-items:center">
+      <div class="grow"><b>${esc(r.name)}</b> <span class="muted">· ${r.lang ? r.lang.toUpperCase() : "auto"} · created ${new Date(r.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · ${r.opens ? `opened ${r.opens} time${r.opens > 1 ? "s" : ""}, last ${new Date(r.last_open).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}` : "not opened yet"}</span>
+        <div class="iv-link" style="margin-top:.3rem">${esc(url(r))}</div></div>
+      <div class="actions"><button class="btn small primary" data-iv-copy>Copy</button><a class="btn small" target="_blank" rel="noopener" href="${esc(url(r))}">Open ↗</a><button class="btn small danger" data-iv-del>Delete</button></div></div>`).join("") || `<p class="muted">No link yet.</p>`;
+    list.querySelectorAll("[data-iv]").forEach((row) => { const r = data.find((x) => x.id === row.dataset.iv);
+      row.querySelector("[data-iv-copy]").onclick = () => Floriqa.copyText(url(r));
+      row.querySelector("[data-iv-del]").onclick = async () => {
+        if (!confirm(`Delete the link for ${r.name}? The page will no longer show their name.`)) return;
+        const { error } = await sb.from("floriqa_invite_links").delete().eq("id", r.id); if (error) return toast("Error: " + error.message, "err"); toast("Link deleted."); paint(); }; });
   };
-  nm.oninput = lg.onchange = upd;
-  cp.onclick = () => Floriqa.copyText(out.textContent);
-  op.onclick = (e) => { if (!nm.value.trim()) e.preventDefault(); };
+  card.querySelector("[data-iv-form]").onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target, n = f.n.value.trim(); if (!n) return;
+    const { data, error } = await sb.from("floriqa_invite_links").insert({ name: n, lang: f.l.value || null }).select().single();
+    if (error) return toast("Error: " + error.message, "err");
+    f.reset(); Floriqa.copyText(url(data)); toast(`Link for ${n} created and copied.`); paint();
+  };
+  paint();
 }
 
 async function boot() {

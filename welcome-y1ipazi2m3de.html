@@ -12,7 +12,7 @@
   <meta property="og:type" content="website" />
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797274000" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797274174" />
   <style>
     .jn { max-width: 640px; margin: 0 auto; }
     .jn-lang { display: flex; justify-content: flex-end; gap: .3rem; margin-bottom: .8rem; }
@@ -84,8 +84,8 @@
     </div>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797274000"></script>
-  <script src="assets/common.js?v=1797274000"></script>
+  <script src="assets/config.js?v=1797274174"></script>
+  <script src="assets/common.js?v=1797274174"></script>
   <script>
     Floriqa.buildChrome({});
     const MAIL = "management@floriqa.xyz";
@@ -164,7 +164,7 @@
     const q = new URLSearchParams(location.search);
     let lang = q.get("lang") === "fr" ? "fr" : q.get("lang") === "en" ? "en" : (navigator.language || "").startsWith("fr") ? "fr" : "en";
     let i = 0, sent = false;
-    const who = (q.get("name") || "").trim().slice(0, 60);
+    let who = (q.get("name") || "").trim().slice(0, 60);
     const $ = (s) => document.querySelector(s);
     const esc = Floriqa.esc;
 
@@ -218,6 +218,10 @@
       sent = true; render();
     });
     render();
+    // lien personnel créé dans l'admin (?i=…) : nom de l'artiste et langue ; un lien supprimé redevient la page générale
+    if (q.get("i")) Floriqa.sb.rpc("floriqa_invite_open", { p_id: q.get("i").slice(0, 40) }).then(({ data }) => {
+      if (!data) return; who = String(data.name || "").slice(0, 60); if (data.lang === "fr" || data.lang === "en") lang = data.lang; render();
+    });
   </script>
 </body>
 </html>
