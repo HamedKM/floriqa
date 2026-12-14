@@ -457,7 +457,6 @@ function artistForm(a) {
     <div id="blBox"></div>
     <hr class="sep">
     <h3>Contacts — Artists panel access</h3>
-    <p class="muted" style="margin:.3rem 0 .8rem">They sign in at <b>${esc(SITE)}panel/</b> with this e-mail. <b>Artists</b> (the members of the project) see bookings, the artist page and rooms. <b>Team</b> sees bookings and the artist page only — never rooms.</p>
     <h4 style="margin-bottom:.4rem">Artists / members</h4>
     <div>${contacts.filter((c) => c.kind === "member").map(contactRow).join("") || `<p class="muted">No artist e-mail yet.</p>`}</div>
     <h4 style="margin:.8rem 0 .4rem">Team</h4>
