@@ -459,13 +459,17 @@ function artistForm(a) {
     <h3>Contacts — Artists panel access</h3>
     <h4 style="margin-bottom:.4rem">Artists / members</h4>
     <div>${contacts.filter((c) => c.kind === "member").map(contactRow).join("") || `<p class="muted">No artist e-mail yet.</p>`}</div>
-    <h4 style="margin:.8rem 0 .4rem">Team</h4>
-    <div>${contacts.filter((c) => c.kind === "team").map(contactRow).join("") || `<p class="muted">No team member.</p>`}</div>
-    <form id="ctForm" class="toolbar" style="margin-top:.6rem">
+    <form class="toolbar ct-form" data-kind="member" style="margin-top:.5rem">
       <input type="email" name="email" required placeholder="e-mail" style="max-width:240px">
       <input type="text" name="name" placeholder="Name" style="max-width:170px">
-      <select name="kind" style="width:auto"><option value="member">Artist / member</option><option value="team">Team</option></select>
-      <button class="btn" type="submit">Add contact</button>
+      <button class="btn" type="submit">＋ Add an artist / member</button>
+    </form>
+    <h4 style="margin:1rem 0 .4rem">Team</h4>
+    <div>${contacts.filter((c) => c.kind === "team").map(contactRow).join("") || `<p class="muted">No team member.</p>`}</div>
+    <form class="toolbar ct-form" data-kind="team" style="margin-top:.5rem">
+      <input type="email" name="email" required placeholder="e-mail" style="max-width:240px">
+      <input type="text" name="name" placeholder="Name" style="max-width:170px">
+      <button class="btn" type="submit">＋ Add a team member</button>
     </form>
     <p class="muted">Team page changes need approval from: <b>${a.edit_approval === "none" ? "nobody" : a.edit_approval === "selected" ? esc((a.edit_approvers || []).join(", ")) : a.edit_approval === "all" ? "all artists" : "one artist"}</b> (set by the artists in their settings).</p>
 
@@ -500,13 +504,13 @@ function artistForm(a) {
     if (add.length) { const { error } = await sb.from("floriqa_artist_managers").insert(add.map((m) => ({ artist_id: a.id, manager_email: m }))); if (error) return toast("Error: " + error.message, "err"); }
     toast("Floriqa Agents saved."); await loadManagers(); loadArtists();
   };
-  $("#ctForm").onsubmit = async (e) => {
+  $$(".ct-form").forEach((f) => f.onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    const { error } = await sb.from("floriqa_contacts").insert({ artist_id: a.id, email: fd.get("email").trim().toLowerCase(), name: fd.get("name").trim() || null, kind: fd.get("kind") });
+    const { error } = await sb.from("floriqa_contacts").insert({ artist_id: a.id, email: fd.get("email").trim().toLowerCase(), name: fd.get("name").trim() || null, kind: f.dataset.kind });
     if (error) return toast(error.code === "23505" ? "This e-mail is already on this artist." : "Error: " + error.message, "err");
     toast("Contact added."); loadArtists();
-  };
+  });
   $$("[data-cid]").forEach((row) => $("[data-cdel]", row).onclick = async () => {
     if (!confirm("Remove this contact? They will lose access to this artist in the Artists panel.")) return;
     await sb.from("floriqa_contacts").delete().eq("id", row.dataset.cid); loadArtists();
