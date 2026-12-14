@@ -949,3 +949,4 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 @media (max-width: 640px) { .lg-card { grid-template-columns: 30px 1fr; } .lg-arrow { display: none; } .lg-pf { grid-column: 1 / -1; } .lg-g { grid-template-columns: 1fr; } }
 .ac-n { display: inline-flex; align-items: center; gap: .35rem; }
 .ac-nj { width: 18px; height: 18px; border-radius: 50%; background: #d64545; color: #fff; font-size: .7rem; font-weight: 800; display: inline-grid; place-items: center; }
+.lg-card.gap { border-style: dashed; border-left: 4px solid #d64545; background: rgba(253,236,236,.6); }

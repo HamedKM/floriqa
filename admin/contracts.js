@@ -1116,10 +1116,11 @@ async function mountTravel(el, b, c) {
   if (!T.intl) { el.innerHTML = ""; return; } // même pays : pas de transport international
   const cn = (x) => countryName(x, "en");
   const evDays = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort();
-  const ctx = window.Floriqa.travelCtx = { depart: T.home, arrival: T.dest, ret: T.ret, artistId: b.artist_id, bookingId: b.id, eventFirst: evDays[0] || "", eventCity: b.city || "", legs: legs || [] };
+  const ctx = window.Floriqa.travelCtx = { depart: T.home, arrival: T.dest, ret: T.ret, artistId: b.artist_id, bookingId: b.id, eventFirst: evDays[0] || "", eventLast: evDays.at(-1) || "", eventCity: b.city || "", homeCity: "", legs: legs || [] };
   const saveR = async (patch) => { const { data: cur } = await sb.from("floriqa_contracts").select("roadmap").eq("id", c.id).single();
     const nr = { ...(cur?.roadmap || {}), ...patch }; const { error } = await sb.from("floriqa_contracts").update({ roadmap: nr }).eq("id", c.id);
     if (error) return toast("Error: " + error.message, "err"); c.roadmap = nr; mountTravel(el, b, c); };
+  { const { data: ar } = await sb.from("floriqa_artists").select("residence_city").eq("id", b.artist_id).single(); ctx.homeCity = ar?.residence_city || ""; }
   const open = (x) => `<a href="#" class="rt-doc" data-path="${esc(x.path)}">📄 ${esc(x.title)}</a>`;
   const L = { plane: "✈️ Plane", train: "🚆 Train", car: "🚗 Car", bus: "🚌 Bus", boat: "⛴️ Boat" };
   const who = T.owner === "promoter" ? "The promoter books and sends the tickets" : T.mode === "budget" ? "The promoter pays a transport budget; the artist buys the tickets and adds them in their panel" : "The artist travels by their own means and adds their tickets in their panel";
@@ -1158,7 +1159,7 @@ async function mountTravel(el, b, c) {
     <div class="muted rt-sub">${esc(cn(T.home))} → ${esc(cn(T.dest))} · back to ${esc(cn(T.ret))}</div>
     <p class="rt-note">${who}${T.means.length && T.owner === "promoter" ? ` (${T.means.map((x) => L[x] || x).join(", ")})` : ""}${T.travelers > 1 ? ` — ${T.travelers} travellers` : ""}.</p>
     ${stepHtml}${budget}
-    ${T.paid ? `${Floriqa.legCards(T, { stop: stopCard, doc: (x) => { const dd = (docs || []).find((y) => y.id === x.doc_id); return dd ? open(dd) : "📄 Ticket"; } })}
+    ${T.paid ? `${Floriqa.legCards(T, { ctx, stop: stopCard, doc: (x) => { const dd = (docs || []).find((y) => y.id === x.doc_id); return dd ? open(dd) : "📄 Ticket"; } })}
     <div class="rt-tools"><span class="grow"></span>
       ${T.step === "validate" ? `<button class="btn primary" type="button" data-tv-ok>✓ Validate the transport</button>` : T.step === "done" ? `<span class="rt-ok">Validated ${fmtDate(r.travel_ok.at)}</span> <button class="pg-x inline" type="button" data-tv-undo>Undo</button>` : ""}</div>
 ` : ""}

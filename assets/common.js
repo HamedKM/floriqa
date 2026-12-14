@@ -561,8 +561,8 @@ window.Floriqa.legLabel = (x) => { const F = window.Floriqa, d = x.dep ? new Dat
   return `${d}${(F.MODES[x.mode] || ["", ""])[0]} ${x.from_city || F.countryEN(x.from_country || "")} → ${x.to_city || F.countryEN(x.to_country || "")}`; };
 window.Floriqa.legOk = (x) => !!(x.own_means || x.doc_id);
 // fenêtre d'un trajet ; null = annulé ; { del: true } = supprimer
-window.Floriqa.legDialog = ({ leg = null, ctx = {} } = {}) => new Promise((resolve) => {
-  const F = window.Floriqa, esc = F.esc, C = window.FloriqaCountries || [], x = { mode: "plane", own_means: false, ...(leg || {}) };
+window.Floriqa.legDialog = ({ leg = null, ctx = {}, preset = null } = {}) => new Promise((resolve) => {
+  const F = window.Floriqa, esc = F.esc, C = window.FloriqaCountries || [], x = { mode: "plane", own_means: false, ...(preset || {}), ...(leg || {}) };
   const opt = (v) => `<option value="">— Country —</option>${C.map((c) => `<option value="${c.c}" ${c.c === v ? "selected" : ""}>${esc(c.en)}</option>`).join("")}`;
   const dt = (v) => v ? String(v).slice(0, 16) : "";
   const w = document.createElement("div"); w.className = "confirm-overlay";
@@ -641,7 +641,7 @@ window.Floriqa.saveLeg = async ({ bookingId, artistId, leg = null, r }) => {
   return true;
 };
 // cartes des trajets, dans l'ordre des dates, avec le temps jusqu'au trajet suivant et les escales ; état aller / retour
-window.Floriqa.legCards = (T, { stop, doc, canEdit = () => true, canAdd = true }) => {
+window.Floriqa.legCards = (T, { stop, doc, canEdit = () => true, canAdd = true, ctx = {} }) => {
   const F = window.Floriqa, esc = F.esc, cn = F.countryEN;
   const t = (s) => s ? new Date(s).toLocaleString("en-GB", { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "time ?";
   const side = (c, city, pl, when) => `<div class="lg-pt"><b>${F.flag(c)} ${esc(city || cn(c))}</b>${city ? ` <span class="muted">${esc(cn(c))}</span>` : ""}${pl ? `<div class="muted">${esc(pl)}</div>` : ""}<div class="lg-when">${esc(t(when))}</div></div>`;
@@ -655,9 +655,17 @@ window.Floriqa.legCards = (T, { stop, doc, canEdit = () => true, canAdd = true }
     if (nx) { const st = T.stopAt[x.id], w = F.dur(x.arr, nx.dep);
       rows.push(st ? stop({ ...st, wait: w }) : `<div class="rt-wait muted">⏱ ${esc(w || "time unknown")}${x.to_country ? ` in ${esc(x.to_city || cn(x.to_country))}` : ""}</div>`); }
   });
-  const gaps = [...(T.out.ok ? [] : [[T.out.cur, T.out.to, "outbound"]]), ...(T.back.ok ? [] : [[T.back.cur, T.back.to, "return"]])];
+  // trajet manquant : une carte à sa place (aller après les trajets de l'aller, retour à la fin), cliquable pour l'ajouter
+  const city = (c) => c === ctx.depart ? ctx.homeCity || "" : c === ctx.arrival ? ctx.eventCity || "" : "";
+  const fd = (s) => s ? new Date(s + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" }) : "";
+  const gapCard = (a, b, dir) => { const ca = city(a), cb = city(b), d = dir === "out" ? (ctx.eventFirst ? `before ${fd(ctx.eventFirst)}` : "") : (ctx.eventLast ? `after ${fd(ctx.eventLast)}` : "");
+    return `<div class="lg-card gap ${canAdd ? "edit" : ""}" data-leg-gap="${dir}" data-from="${esc(a)}" data-to="${esc(b)}" data-fc="${esc(ca)}" data-tc="${esc(cb)}" title="${canAdd ? "Add this trajet" : ""}">
+      <div class="lg-ic">❔</div><div class="lg-pt"><b>${F.flag(a)} ${esc(ca || cn(a))}</b>${ca ? ` <span class="muted">${esc(cn(a))}</span>` : ""}<div class="lg-when">${esc(d)}</div></div><div class="lg-arrow">→</div>
+      <div class="lg-pt"><b>${F.flag(b)} ${esc(cb || cn(b))}</b>${cb ? ` <span class="muted">${esc(cn(b))}</span>` : ""}<div class="muted" style="font-size:.8rem">${dir === "out" ? "Outbound" : "Return"}</div></div>
+      <div class="lg-pf"><span class="lg-alert">⚠️ Missing trajet</span>${canAdd ? `<div><span class="btn small">+ Add</span></div>` : ""}</div></div>`; };
+  if (!T.out.ok) { const k = T.out.moves.length ? rows.findIndex((r) => r.includes(`data-leg="${T.out.moves.at(-1).id}"`)) + 1 : 0; rows.splice(k, 0, gapCard(T.out.cur, T.out.to, "out")); }
+  if (!T.back.ok) rows.push(gapCard(T.back.cur, T.back.to, "back"));
   return `<div class="lg-list">${rows.join("") || `<p class="muted">No trajet yet.</p>`}</div>
-    ${gaps.map(([a, b, n]) => `<div class="lg-gap">⚠️ Missing a trajet (${n}): ${F.flag(a)} ${esc(cn(a))} → ${F.flag(b)} ${esc(cn(b))}</div>`).join("")}
     ${canAdd ? `<button class="btn small primary" type="button" data-leg-add style="margin-top:.6rem">+ Add a trajet</button>` : ""}`;
 };
 window.Floriqa.legsWire = (el, { booking, legs, ctx, canEdit = () => true, onDone }) => {
@@ -665,6 +673,9 @@ window.Floriqa.legsWire = (el, { booking, legs, ctx, canEdit = () => true, onDon
   const go = async (leg) => { const r = await F.legDialog({ leg, ctx }); if (!r) return; if (await F.saveLeg({ bookingId: booking.id, artistId: booking.artist_id, leg, r })) onDone && onDone(); };
   el.querySelectorAll("[data-leg]").forEach((c) => c.onclick = (e) => { if (e.target.closest("a, button")) return; const x = legs.find((l) => l.id === c.dataset.leg); if (x && canEdit(x)) go(x); });
   const add = el.querySelector("[data-leg-add]"); if (add) add.onclick = () => go(null);
+  el.querySelectorAll("[data-leg-gap]").forEach((c) => c.onclick = async () => { if (!c.classList.contains("edit")) return;
+    const r = await F.legDialog({ ctx, preset: { from_country: c.dataset.from, to_country: c.dataset.to, from_city: c.dataset.fc || null, to_city: c.dataset.tc || null } }); if (!r) return;
+    if (await F.saveLeg({ bookingId: booking.id, artistId: booking.artist_id, r })) onDone && onDone(); });
 };
 // clics sur les lignes du voyage : billet manquant -> choisir le fichier + horaires (et escales) ; billet -> modifier ses mouvements
 window.Floriqa.travelWire = (el, { bookingId, docs, canEdit, onDone, lock = false }) => {
