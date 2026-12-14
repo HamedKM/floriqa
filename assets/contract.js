@@ -61,7 +61,52 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
   const fmtStamp = (ts, lang) => ts ? new Date(ts).toLocaleString(lang === "en" ? "en-GB" : "fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" }) : "";
 
   // ---------- contenu (blocs neutres : title, h, p, ol, ul, kv, rider, sign, pagebreak) ----------
-  function build(c) {
+  // ---------- clauses spéciales de l'artiste : ajout dans un article, ou contradiction (modifie / supprime une clause par défaut) ----------
+  const plain = (t) => String(t || "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+  // unités d'un contrat : par article, chaque paragraphe et chaque point de liste ; [{ art, title, units: [{ b, i, text }] }]
+  function sections(B) {
+    const out = []; let cur = null;
+    B.forEach((x, b) => {
+      if (x.h) { cur = x.art ? { art: x.art, title: x.h, units: [] } : null; if (cur) out.push(cur); return; }
+      if (!cur || x.pagebreak || x.sign) { if (x.pagebreak || x.sign) cur = null; return; }
+      if (x.p) cur.units.push({ b, i: -1, text: plain(x.p) });
+      else if (x.ol || x.ul) (x.ol || x.ul).forEach((t, i) => cur.units.push({ b, i, text: plain(t) }));
+      else if (x.kv) cur.units.push({ b, i: -1, text: x.kv.map(([k, v]) => `${k}: ${v}`).join(" · "), kv: true });
+    });
+    return out;
+  }
+  const match = (text, snip) => { const a = plain(text).toLowerCase(), z = plain(snip).toLowerCase().slice(0, 70); return !!z && a.startsWith(z.slice(0, Math.min(z.length, 45))); };
+  function applyClauses(B, c) {
+    const list = ((c.data || {}).clauses || []).filter((x) => x && x.art && (x.text || x.action === "remove"));
+    if (!list.length) return B;
+    const L = c.lang === "en" ? "en" : "fr", T = (fr, en) => (L === "en" ? en || fr : fr);
+    const fr = L === "fr" ? B : buildBase({ ...c, lang: "fr" }), S = sections(fr), drop = new Set(), adds = {};
+    B = B.map((x) => ({ ...x, ...(x.ol ? { ol: [...x.ol] } : {}), ...(x.ul ? { ul: [...x.ul] } : {}) }));
+    list.forEach((k) => {
+      const sec = S.find((x) => x.art === k.art); if (!sec) return;
+      const u = k.contra ? sec.units.find((y) => match(y.text, k.target)) : null;
+      const txt = T(k.text, k.text_en);
+      if (u) {
+        if (k.action === "remove") { drop.add(`${u.b}:${u.i}`); return; }
+        if (u.i < 0) B[u.b] = { p: txt }; else (B[u.b].ol || B[u.b].ul)[u.i] = txt;
+        return;
+      }
+      if (k.action === "remove") return;
+      const lastB = sec.units.length ? sec.units.at(-1).b : fr.findIndex((x) => x.art === k.art);
+      (adds[lastB] ||= []).push(txt);
+    });
+    const out = [];
+    B.forEach((x, b) => {
+      if (x.ol || x.ul) { const key = x.ol ? "ol" : "ul", items = x[key].filter((_, i) => !drop.has(`${b}:${i}`)); if (items.length) out.push({ ...x, [key]: items }); }
+      else if (!drop.has(`${b}:-1`)) out.push(x);
+      if (adds[b]) { const last = out.at(-1); if (last && last.ol) last.ol.push(...adds[b]); else adds[b].forEach((t) => out.push({ p: t })); }
+    });
+    return out;
+  }
+  // articles et clauses par défaut d'un contrat (en français), pour choisir où ajouter / quoi contredire
+  function defaultClauses(c) { return sections(buildBase({ ...c, lang: "fr", data: { ...(c.data || {}), clauses: [] } })); }
+  function build(c) { return applyClauses(buildBase(c), c); }
+  function buildBase(c) {
     const L = c.lang === "en" ? "en" : "fr";
     const T = (fr, en) => (L === "en" ? en : fr);
     const nTxt = (n) => { n = +n || 0; const w = (L === "en" ? NUM_EN : NUM_FR)[n]; return w ? `${w} (${n})` : String(n); };
@@ -90,7 +135,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     const B = [];
     let art = 0;
     const h = (t) => B.push({ h: t }), par = (t) => B.push({ p: t }), ol = (items) => B.push({ ol: items.filter(Boolean) }), ul = (items) => B.push({ ul: items.filter(Boolean) });
-    const article = (fr, en) => { art += 1; h(`Article ${art}${T(" : ", ": ")}${T(fr, en)}`); return art; };
+    const article = (fr, en) => { art += 1; B.push({ h: `Article ${art}${T(" : ", ": ")}${T(fr, en)}`, art: fr }); return art; };
     const promoterName = p.kind === "person" ? blank(p.full_name) : blank(p.company);
     const full = f.pct >= 100; // l'artiste demande 100 % à la signature : plus de deuxième tranche
     // seuil d'annulation (jours) et délai de remboursement = moitié du seuil, 5 jours minimum
@@ -556,5 +601,5 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     if (open) p.open(); else p.download(name);
   }
 
-  window.FloriqaContract = { build, amendment, html, pdf, codeOf, feeParts, totals, money, AGENCY, DEFAULT_RIDER, preload: () => loadPdf().catch(() => {}) };
+  window.FloriqaContract = { build, amendment, html, pdf, codeOf, defaultClauses, feeParts, totals, money, AGENCY, DEFAULT_RIDER, preload: () => loadPdf().catch(() => {}) };
 })();

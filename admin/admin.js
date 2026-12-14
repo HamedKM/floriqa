@@ -621,7 +621,7 @@ function openPresskit(id) {
     </details>`).join("")}
     <hr class="sep">`;
   $("#pkDetail").innerHTML = `
-    <div class="toolbar"><h3 class="grow">${esc(a.name)} — press kit</h3></div>
+    <div class="toolbar"><h3 class="grow">${esc(a.name)} — Press &amp; Docs</h3></div>
     ${reqHtml}
     <h3 style="font-size:1rem">🔒 Promoters with access</h3>
     ${pk ? `
@@ -633,7 +633,9 @@ function openPresskit(id) {
       <div id="pkStudio"></div>
       <div class="progress hidden" id="pkProg"><i></i></div>`
     : `<button class="btn primary" id="pkCreate">Activate the press kit</button>`}
+    <div id="pkDocs" style="margin-top:1.2rem"></div>
   `;
+  if (typeof mountPressDocs === "function") mountPressDocs($("#pkDocs"), a);
   wirePkRequests();
   const newToken = () => crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
   if (!pk) {
