@@ -911,3 +911,9 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .rt-mv[data-mv-doc], .rt-mv[data-mv-add] { cursor: pointer; border-radius: 8px; }
 .rt-mv[data-mv-doc]:hover, .rt-mv[data-mv-add]:hover { background: rgba(34,58,92,.05); }
 .rt-mv-miss .rt-mv-r { color: #c0392b; }
+.dd-place { display: grid; grid-template-columns: 44px 1.3fr 1fr 1fr; gap: .4rem; align-items: center; margin-top: .35rem; }
+.dd-place input, .dd-place select { min-width: 0; }
+.dd-pk { font-size: .8rem; color: var(--muted); }
+.dd-hint { font-size: .78rem; margin: .15rem 0 0 50px; min-height: 0; }
+.dd-hint:empty { display: none; }
+@media (max-width: 600px) { .dd-place { grid-template-columns: 1fr; } .dd-hint { margin-left: 0; } }

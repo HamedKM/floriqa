@@ -351,6 +351,25 @@ window.Floriqa.perfsHtml = (b) => {
 // ---------- dossier d'un booking : documents enregistrés (contrat signé, preuves de paiement, billets, voucher…) ----------
 window.Floriqa.DOC_CATS = [["contract", "Contracts"], ["payment", "Payment proofs"], ["travel", "Travel tickets"], ["accommodation", "Accommodation"], ["other", "Other documents"]];
 // petite fenêtre : titre + catégorie
+// où se trouve l'artiste un jour donné (même logique que le calendrier) et son prochain événement ; gardé 1 min en mémoire
+window.Floriqa.artistPlaces = async (artistId) => {
+  const F = window.Floriqa, sb = F.sb; F._places ||= {};
+  const hit = F._places[artistId]; if (hit && Date.now() - hit.t < 60000) return hit.v;
+  const [{ data: art }, { data: bks }, { data: trips }] = await Promise.all([
+    sb.from("floriqa_artists").select("residence_code").eq("id", artistId).single(),
+    sb.from("floriqa_bookings").select("id, event, city, country, country_code, event_days, status").eq("artist_id", artistId),
+    sb.from("floriqa_artist_trips").select("*").eq("artist_id", artistId)]);
+  const live = (bks || []).filter((b) => !["cancelled", "unsuccessful"].includes(b.status));
+  const { data: docs } = live.length ? await sb.from("floriqa_booking_docs").select("booking_id, travel").eq("category", "travel").in("booking_id", live.map((b) => b.id)) : { data: [] };
+  const home = art?.residence_code || "TN", code = (n) => (window.FloriqaCountries.find((x) => x.en.toLowerCase() === String(n || "").toLowerCase()) || {}).c || null;
+  const moves = (docs || []).flatMap((d) => F.travelSegs(d.travel)).filter((x) => x.arr || x.dep).map((x) => ({ ...x, a: (x.arr || x.dep).slice(0, 10) })).sort((p, q) => p.a.localeCompare(q.a));
+  const v = { home,
+    where: (day) => { const tr = (trips || []).find((t) => t.start_date <= day && t.end_date >= day); if (tr) return { c: tr.country, city: tr.city || "", why: "trip" };
+      const last = moves.filter((x) => x.a <= day).at(-1); return last ? { c: last.to, city: last.to_city || "", airport: last.to_airport || "", why: "tickets" } : { c: home, city: "", why: "home" }; },
+    next: (day, except) => live.filter((b) => b.id !== except).flatMap((b) => (b.event_days || []).map((x) => ({ b, d: String(x).slice(0, 10) }))).filter((x) => x.d >= day).sort((p, q) => p.d.localeCompare(q.d))
+      .map(({ b, d }) => ({ c: b.country_code || code(b.country), city: b.city || "", event: b.event || "Event", day: d }))[0] || null };
+  F._places[artistId] = { t: Date.now(), v }; return v;
+};
 // billet : liste de mouvements (de A à B, départ et arrivée), aller et/ou retour ; un billet aller-retour couvre toutes ses lignes ;
 // anciens billets (trajet + 2 dates) convertis
 window.Floriqa.travelSegs = (t) => {
@@ -366,8 +385,8 @@ window.Floriqa.docDialog = ({ title = "", category = "other", heading: headingIn
   const esc = window.Floriqa.esc, w = document.createElement("div"), heading = headingIn || "Save to the booking files";
   const C = window.FloriqaCountries || [], ctx = window.Floriqa.travelCtx || {}, F = window.Floriqa;
   const opt = (v) => `<option value="">— Country —</option>${C.map((x) => `<option value="${x.c}" ${x.c === v ? "selected" : ""}>${esc(x.en)}</option>`).join("")}`;
-  let segs = F.travelSegs(travel);
-  if (!segs.length) segs = [{ dir: "out", from: ctx.depart || "", to: ctx.arrival || "", dep: "", arr: "" }];
+  let segs = Array.isArray(travel?.segs) ? travel.segs.map((x) => ({ ...x })) : F.travelSegs(travel);
+  if (!segs.length) segs = [{ dir: "out", from: "", to: "", dep: "", arr: "" }];
   w.className = "confirm-overlay";
   w.innerHTML = `<div class="card confirm-box dd-box" role="dialog" aria-modal="true"><h3>${esc(heading)}</h3>
     <label class="field" style="margin-top:.8rem"><span>Title (to recognise it at a glance)</span><input type="text" name="t" value="${esc(title)}" maxlength="150" placeholder="e.g. Signed contract, Deposit proof, Flight Tunis → Paris"></label>
@@ -378,8 +397,27 @@ window.Floriqa.docDialog = ({ title = "", category = "other", heading: headingIn
     <div class="toolbar" style="justify-content:flex-end;margin-top:1rem"><button class="btn" data-no>Cancel</button><button class="btn primary" data-yes>Save</button></div></div>`;
   document.body.appendChild(w);
   const t = w.querySelector("[name=t]"), c = w.querySelector("[name=c]"), box = w.querySelector(".dd-travel");
-  const read = () => [...w.querySelectorAll(".dd-seg")].map((r) => ({ dir: r.querySelector("[data-k=dir]").value, from: r.querySelector("[data-k=from]").value, to: r.querySelector("[data-k=to]").value,
-    dep: r.querySelector("[data-k=dep]").value, arr: r.querySelector("[data-k=arr]").value }));
+  const K = ["dir", "from", "to", "dep", "arr", "from_city", "from_airport", "to_city", "to_airport"];
+  const read = () => [...w.querySelectorAll(".dd-seg")].map((r) => Object.fromEntries(K.map((k) => [k, (r.querySelector(`[data-k=${k}]`)?.value || "").trim()])));
+  // la date choisie : départ = là où le calendrier place l'artiste ; arrivée du retour = son prochain événement (autre contrat) sinon chez lui — modifiables
+  if (ctx.artistId && F._places) delete F._places[ctx.artistId];
+  const places = ctx.artistId ? F.artistPlaces(ctx.artistId).catch(() => null) : Promise.resolve(null);
+  const suggest = async (row, i) => {
+    const day = row.querySelector("[data-k=dep]").value.slice(0, 10), P = await places; if (!day || !P) return;
+    const fr = row.querySelector("[data-k=from]"), to = row.querySelector("[data-k=to]"), dir = row.querySelector("[data-k=dir]").value;
+    const prev = i ? read()[i - 1] : null;
+    const at = prev?.to ? { c: prev.to, city: prev.to_city, airport: prev.to_airport, why: "previous" } : P.where(day);
+    if (fr.dataset.auto === "1" || !fr.value) { fr.value = at.c || ""; if (!row.querySelector("[data-k=from_city]").value) row.querySelector("[data-k=from_city]").value = at.city || "";
+      if (!row.querySelector("[data-k=from_airport]").value) row.querySelector("[data-k=from_airport]").value = at.airport || ""; fr.dataset.auto = "1"; }
+    row.querySelector("[data-h=from]").textContent = at.c ? `📍 ${at.why === "previous" ? "Arrival of the previous movement" : `According to the calendar, the artist is in ${F.countryEN(at.c)}${at.city ? ` (${at.city})` : ""} that day`} — you can change it.` : "";
+    let tgt = null, why = "";
+    if (dir === "back") { const n = P.next(day, ctx.bookingId); if (n?.c) { tgt = { c: n.c, city: n.city }; why = `🎧 Next performance: ${n.event} in ${F.countryEN(n.c)}${n.city ? ` (${n.city})` : ""} on ${n.day}`; }
+      else { tgt = { c: ctx.ret || P.home, city: "" }; why = `🏠 Back home (${F.countryEN(ctx.ret || P.home)})`; } }
+    else if (ctx.arrival) { tgt = { c: ctx.arrival, city: "" }; why = `🎧 The event is in ${F.countryEN(ctx.arrival)}`; }
+    if (tgt && (to.dataset.auto === "1" || !to.value) && i === read().length - 1) { to.value = tgt.c; if (tgt.city && !row.querySelector("[data-k=to_city]").value) row.querySelector("[data-k=to_city]").value = tgt.city; to.dataset.auto = "1"; }
+    row.querySelector("[data-h=to]").textContent = why ? `${why} — you can change it.` : "";
+    gaps();
+  };
   const gaps = () => w.querySelectorAll(".dd-gap").forEach((g) => { const i = +g.dataset.i, L = read(), p = L[i], n = L[i + 1];
     g.textContent = p && n && p.arr && n.dep ? `⏱ ${F.dur(p.arr, n.dep)} until the next movement${p.to ? ` (in ${F.countryEN(p.to)})` : ""}` : ""; });
   const draw = () => {
@@ -387,9 +425,16 @@ window.Floriqa.docDialog = ({ title = "", category = "other", heading: headingIn
       <div class="dd-seg-h"><b>${i + 1}</b><select data-k="dir"><option value="out" ${x.dir !== "back" ? "selected" : ""}>Outbound (to the event)</option><option value="back" ${x.dir === "back" ? "selected" : ""}>Return (after the event)</option></select>
         <button type="button" class="btn small" data-split="${i}" title="The ticket stops in another country before ${esc(x.to ? F.countryEN(x.to) : "the arrival")}">+ Stopover</button>
         ${segs.length > 1 ? `<button type="button" class="btn small" data-rm="${i}" title="Remove this movement">×</button>` : ""}</div>
-      <div class="dd-seg-g"><label class="field"><span>From</span><select data-k="from">${opt(x.from)}</select></label><label class="field"><span>To</span><select data-k="to">${opt(x.to)}</select></label>
-        <label class="field"><span>Departure (local time)</span><input type="datetime-local" data-k="dep" value="${esc(x.dep || "")}"></label>
-        <label class="field"><span>Arrival (local time)</span><input type="datetime-local" data-k="arr" value="${esc(x.arr || "")}"></label></div></div>`).join("");
+      <div class="dd-seg-g"><label class="field"><span>Departure (local time)</span><input type="datetime-local" data-k="dep" value="${esc(x.dep || "")}"></label>
+        <label class="field"><span>Arrival (local time)</span><input type="datetime-local" data-k="arr" value="${esc(x.arr || "")}"></label></div>
+      <div class="dd-place"><span class="dd-pk">From</span><select data-k="from" data-auto="${x.from ? 0 : 1}">${opt(x.from)}</select><input type="text" data-k="from_city" placeholder="City" value="${esc(x.from_city || "")}"><input type="text" data-k="from_airport" placeholder="Airport / station" value="${esc(x.from_airport || "")}"></div>
+      <div class="dd-hint muted" data-h="from"></div>
+      <div class="dd-place"><span class="dd-pk">To</span><select data-k="to" data-auto="${x.to ? 0 : 1}">${opt(x.to)}</select><input type="text" data-k="to_city" placeholder="City" value="${esc(x.to_city || "")}"><input type="text" data-k="to_airport" placeholder="Airport / station" value="${esc(x.to_airport || "")}"></div>
+      <div class="dd-hint muted" data-h="to"></div></div>`).join("");
+    w.querySelectorAll(".dd-seg").forEach((row, i) => {
+      row.querySelectorAll("select[data-k=from], select[data-k=to]").forEach((sl) => sl.addEventListener("change", () => { sl.dataset.auto = "0"; }));
+      row.querySelector("[data-k=dep]").addEventListener("change", () => suggest(row, i));
+    });
     w.querySelectorAll("[data-rm]").forEach((x) => x.onclick = () => { segs = read(); segs.splice(+x.dataset.rm, 1); draw(); });
     w.querySelectorAll("[data-split]").forEach((x) => x.onclick = () => { segs = read(); const i = +x.dataset.split, g = segs[i];
       segs.splice(i, 1, { ...g, to: "", arr: "" }, { dir: g.dir, from: "", to: g.to, dep: "", arr: g.arr }); draw(); });
@@ -414,7 +459,7 @@ window.Floriqa.docDialog = ({ title = "", category = "other", heading: headingIn
       const L = read();
       if (L.some((x) => !x.from || !x.to)) { F.toast("Choose the departure and arrival country of each movement.", "err"); return; }
       if (L.some((x) => x.dep && x.arr && x.arr < x.dep)) { F.toast("A movement arrives before it leaves.", "err"); return; }
-      trv = { segs: L.map((x) => ({ dir: x.dir, from: x.from, to: x.to, ...(x.dep ? { dep: x.dep } : {}), ...(x.arr ? { arr: x.arr } : {}) })) };
+      trv = { segs: L.map((x) => Object.fromEntries(Object.entries(x).filter(([, v]) => v))) };
     }
     done({ title: t.value.trim(), category: c.value, ...(box ? { travel: trv } : {}) });
   };
@@ -567,7 +612,8 @@ window.Floriqa.travelLines = (ch, sts, { stop, doc }) => {
   const t = (s) => s ? new Date(s).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "time ?";
   const rows = [];
   ch.moves.forEach((m, k) => {
-    rows.push(`<div class="rt-mv" data-mv-doc="${esc(m.doc.id)}" title="Open to edit the times or the ticket"><span class="rt-mv-r">${F.flag(m.from)} ${esc(cn(m.from))} → ${F.flag(m.to)} ${esc(cn(m.to))}</span><span class="rt-mv-t">${esc(t(m.dep))} → ${esc(t(m.arr))}</span><span class="rt-mv-d">${doc(m.doc)}</span></div>`);
+    const pl = (c, city, ap) => `${F.flag(c)} ${esc(city || cn(c))}${ap ? ` <small class="muted">${esc(ap)}</small>` : ""}`;
+    rows.push(`<div class="rt-mv" data-mv-doc="${esc(m.doc.id)}" title="Open to edit the times or the ticket"><span class="rt-mv-r">${pl(m.from, m.from_city, m.from_airport)} → ${pl(m.to, m.to_city, m.to_airport)}</span><span class="rt-mv-t">${esc(t(m.dep))} → ${esc(t(m.arr))}</span><span class="rt-mv-d">${doc(m.doc)}</span></div>`);
     if (k < ch.moves.length - 1) { const st = sts[k];
       rows.push(st ? stop(st) : `<div class="rt-wait muted">⏱ ${esc(F.dur(m.arr, ch.moves[k + 1].dep) || "time unknown")} in ${esc(cn(m.to))}</div>`); }
   });

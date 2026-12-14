@@ -126,7 +126,7 @@ async function showTravel(b, r) {
   const T = Floriqa.travelPlan({ data: r.data || {}, roadmap: r.roadmap || {}, booking: b, docs: docs || [] });
   if (!T.intl) { el.innerHTML = ""; return; }
   const cn = (x) => Floriqa.countryEN(x), mine = T.owner === "artist";
-  window.Floriqa.travelCtx = { depart: T.home, arrival: T.dest, ret: T.ret };
+  window.Floriqa.travelCtx = { depart: T.home, arrival: T.dest, ret: T.ret, artistId: b.artist_id, bookingId: b.id };
   const STOP = { short: "short connection", long: "long layover", night: "overnight" };
   const part = (name, ch, sts) => `<div class="rt-leg ${ch.ok ? "ok" : ""}"><div class="rt-lbl">${name} · ${ch.path.map((x) => esc(cn(x))).join(" → ")}${ch.ok ? " ✓" : ""}</div>
     ${Floriqa.travelLines(ch, sts, { stop: (st) => `<div class="rt-wait">📍 Stopover in <b>${esc(cn(st.x))}</b>${st.wait ? ` · ⏱ ${esc(st.wait)}` : ""}${st.s.layover ? ` — ${STOP[st.s.layover] || ""}` : ""}${st.s.note ? ` · ${esc(st.s.note)}` : ""}</div>`,
