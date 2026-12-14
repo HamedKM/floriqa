@@ -102,5 +102,10 @@ Deno.serve(async (req) => {
     const left = geo(await range(key, mv.o, mv.o + mv.len)).length;
     return json({ key, size, size2, status: size2 === size && !left ? "cleaned" : "check", left, parts: n });
   }
+  if (body.action === "del") { // suppression définitive de fichiers précis (demandée par Floriqa)
+    const done: string[] = [];
+    for (const key of (body.keys || []).slice(0, 50)) { if (!/^[0-9a-f-]{36}\/[^/]+$/.test(key)) continue; const r = await s3("DELETE", keyPath(key), ""); if (r.ok || r.status === 404) done.push(key); }
+    return json({ removed: done });
+  }
   return json({ error: "unknown action" }, 400);
 });
