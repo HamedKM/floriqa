@@ -906,7 +906,8 @@ async function activateDialog(b, c) {
   const atts = (msgs || []).flatMap((mm) => (mm.attachments || []).map((a, i) => ({ ...a, key: `${mm.id}:${i}`, mid: mm.id, at: mm.created_at }))).filter((a) => a.path && !inFiles.has(a.path));
   const slots = [["contract", "contract", "📝 Contract signed by the promoter", "Signed contract", ""],
     ["artist", "payment", "💶 Proof of payment to the artist", "Payment proof — artist", `${+c.data?.deposit_pct >= 100 ? "Full fee" : "Deposit"} and amounts due to the artist at signature: ${m(t.atSignArtist)}`],
-    ...(needAg ? [["agency", "payment", "🏢 Proof of payment to the agency", "Payment proof — agency", `Agency share (15 %): ${m(t.ag)}`]] : [])];
+    ...(needAg ? [["agency", "payment", "🏢 Proof of payment to the agency", "Payment proof — agency", `From the promoter — agency share (15 %): ${m(t.ag)}`]] : []),
+    ["commission", "commission", "🎧 Artist's payment to the agency", "Commission proof — artist", `From the artist — commission ${commissionInfo(c, b).pct} % of the net fee: ${commissionInfo(c, b).label}. Without it, the gig does not go ahead.`]];
   // preuves déposées par le promoteur avec sa signature en ligne
   const proofs = (c.proof || []).map((p, i) => ({ ...p, key: `proof:${i}` })).filter((p) => p.path && !inFiles.has(p.path));
   const pick = {}, prev = c.data?.activation || {}, isPdf = (x) => /pdf/i.test(x.type || "") || /\.pdf$/i.test(x.name || x.path || "");
@@ -921,12 +922,13 @@ async function activateDialog(b, c) {
   const pool = [...proofs.map((p) => ({ proof: p, title: p.name })), ...(docs || []).filter((d) => d.category === "payment" && !Object.values(pick).includes(d)),
     ...fromPromoter.filter((x) => !isPdf(x) || !/contra|sign/i.test(x.name || "")).map((x) => ({ att: x, title: x.name }))];
   if (!pick.contract) { const x = fromPromoter.find((y) => isPdf(y) && /contra|sign/i.test(y.name || "")); if (x) pick.contract = { att: x, title: x.name }; }
+  if (!pick.commission) { const d = (docs || []).find((y) => y.category === "commission"); if (d) pick.commission = d; }
   for (const k of ["artist", "agency"]) if (slots.some(([s]) => s === k) && !pick[k] && pool.length) pick[k] = pool.shift();
   return new Promise((resolve) => {
     const w = document.createElement("div"); w.className = "confirm-overlay";
     const draw = () => {
       w.innerHTML = `<div class="card confirm-box dd-box" role="dialog" aria-modal="true"><h3>✅ Activate the contract</h3>
-        <p style="margin:.6rem 0">Check the ${slots.length === 3 ? "three" : "two"} documents below — those already received are filled in. All of them are needed.${needAg ? "" : ` <span class="muted">(No agency share in this contract: no payment to the agency.)</span>`}</p>
+        <p style="margin:.6rem 0">Check the ${["", "one", "two", "three", "four"][slots.length]} documents below — those already received are filled in. All of them are needed.${needAg ? "" : ` <span class="muted">(10 % contract: the promoter pays nothing to the agency.)</span>`}</p>
         ${slots.map(([k, cat, label, , hint]) => { const ex = [...(docs || [])].sort((p, q) => (q.category === cat) - (p.category === cat)), cur = pick[k];
           return `<div class="act-slot ${cur ? "ok" : ""}"><div class="act-h"><b>${label}</b>${cur ? `<span class="rt-ok">✓ ${esc(cur.title || cur.file?.name || "")}</span>` : `<span class="lg-alert">Missing</span>`}</div>
             ${hint ? `<div class="muted" style="font-size:.85rem">${esc(hint)}</div>` : ""}
@@ -986,7 +988,7 @@ function activeMailText(b, c) {
 function activeMailBox(b, c, proofs) {
   return new Promise((resolve) => {
     const w = document.createElement("div"); w.className = "confirm-overlay";
-    const n = new Set(Object.values(proofs).filter((x) => x && x !== "online")).size;
+    const n = new Set(Object.entries(proofs).filter(([k, x]) => x && x !== "online" && k !== "commission").map(([, x]) => x)).size;
     w.innerHTML = `<div class="card confirm-box dd-box" role="dialog" aria-modal="true"><h3>✉️ E-mail to the promoter</h3>
       <p style="margin:.6rem 0">To <b>${esc(b.email || "")}</b> — attached: <b>the final contract</b> (signed by both parties, with our stamp) and, at the end of the same PDF, ${n} document${n > 1 ? "s" : ""} (${proofs.contract === "online" ? "proofs of payment" : "signed copy and proofs of payment"}). The contract becomes active when you send.</p>
       <textarea rows="9" style="width:100%">${esc(activeMailText(b, c))}</textarea>
@@ -1006,7 +1008,8 @@ async function activateFlow(btn, b, c, a, after) {
   btn.textContent = "Sending…";
   const { data: fresh } = await sb.from("floriqa_contracts").select("status").eq("id", c.id).single();
   if (fresh?.status === "signed") { toast("This contract is already active.", "err"); return after(); }
-  await sb.from("floriqa_contracts").update({ status: "signed", updated_at: new Date().toISOString(), commission_due: c.commission_due || commissionDue(c, b), data: { ...(c.data || {}), activation: { ...proofs, at: new Date().toISOString(), by: me.display_name || user.email } } }).eq("id", c.id);
+  await sb.from("floriqa_contracts").update({ status: "signed", updated_at: new Date().toISOString(), commission_due: c.commission_due || commissionDue(c, b),
+    commission_status: "paid", commission_paid_at: new Date().toISOString(), data: { ...(c.data || {}), activation: { ...proofs, at: new Date().toISOString(), by: me.display_name || user.email } } }).eq("id", c.id);
   await sb.from("floriqa_bookings").update({ status: b.docs_sent?.presskit && b.docs_sent?.legal ? "confirmed" : "awaiting_docs", hold_until: null }).eq("id", b.id);
   toast("Contract active — preparing the final contract…");
   try { const ok = await sendActiveContract(b, { ...c, data: { ...(c.data || {}), activation: proofs } }, proofs, a, text); toast(ok ? "Final contract (signed + stamped, with the payment proofs) sent to the promoter." : "Final contract saved, but the e-mail failed.", ok ? "ok" : "err"); }
@@ -1018,7 +1021,7 @@ async function sendActiveContract(b, c, proofs, a, mailText) {
   const { data: docs } = await sb.from("floriqa_booking_docs").select("*").in("id", [...new Set(Object.values(proofs))].filter((x) => typeof x === "string" && /^[0-9a-f-]{36}$/.test(x)));
   const get = (id) => (docs || []).find((d) => d.id === id);
   const annex = [[proofs.contract, en ? "Contract signed by the promoter" : "Contrat signé par le promoteur"], [proofs.artist, en ? "Proof of payment to the artist" : "Preuve de paiement à l'artiste"],
-    [proofs.agency, en ? "Proof of payment to the agency" : "Preuve de paiement à l'agence"]].filter(([id]) => id && get(id))
+    [proofs.agency, en ? "Proof of payment to the agency" : "Preuve de paiement à l'agence"]].filter(([id]) => id && get(id) && id !== proofs.commission)
     .reduce((acc, [id, t]) => { const x = acc.find((y) => y[0] === id); if (x) x[1] += " / " + t; else acc.push([id, t]); return acc; }, []);
   // 1. le contrat, signé et tamponné par l'agence
   const now = new Date().toISOString(), seal = await ppSeal(c);
@@ -1171,8 +1174,7 @@ async function mountContract(box, b, a) {
 const cmAddDays = (d, n) => { const x = new Date(String(d).slice(0, 10) + "T12:00:00"); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
 const lastDay = (b) => (b?.event_days || []).slice().sort().pop() || null;
 function commissionDue(c, b) {
-  if (+c.commission_pct === 10) { const l = lastDay(b); return l ? cmAddDays(l, 1) : null; }
-  return new Date().toISOString().slice(0, 10);
+  return new Date().toISOString().slice(0, 10); // 10 % comme 15 % : payée dès que l'artiste a reçu le paiement du promoteur, avant l'activation
 }
 function commissionInfo(c, b) {
   const pct = +c.commission_pct === 10 ? 10 : 15, fee = +c.data?.fee_amount || 0, cur = c.data?.fee_currency || "€";
@@ -1185,7 +1187,7 @@ function commissionInfo(c, b) {
 function mountCommission(box, c, b, reload) {
   if (!box) return;
   const k = commissionInfo(c, b), st = c.commission_status || "pending";
-  const when = k.pct === 15 ? "due as soon as the promoter's deposit is received" : "due after the event, only if it took place";
+  const when = "due as soon as the artist has received the promoter's payment — required to activate the contract";
   let line;
   if (st === "paid") line = `✓ Paid${c.commission_paid_at ? ` on ${fmtDay(c.commission_paid_at)}` : ""}${c.commission_invoice ? ` · MineBeat invoice n° <b>${esc(c.commission_invoice)}</b>` : ""}`;
   else if (st === "waived") line = `Not due${c.commission_note ? ` — ${esc(c.commission_note)}` : ""}`;

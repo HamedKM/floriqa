@@ -107,6 +107,27 @@ function renderBookings() {
 }
 // feuille de route : infos logistiques du jour J (promoteur + manager), visible une fois le booking confirmé
 const RM_LBL = { arrival: "Arrival / pick-up plan", pickup: "Driver", hotel: "Hotel", soundcheck: "Soundcheck", set: "Set time", loge: "Dressing room", liaison: "Liaison on site", guests: "Guest list", notes: "Notes" };
+// commission de l'agence : dès que le promoteur a payé, l'artiste envoie la preuve de sa part ; sans elle, le contrat n'est pas activé et le gig ne se fait pas
+async function showCommission(b) {
+  const el = $("#cmView"); if (!el) return;
+  const { data } = await sb.rpc("floriqa_my_commissions", { p_artist: b.artist_id });
+  const k = (data || []).find((x) => x.booking_id === b.id); if (!k) { el.innerHTML = ""; return; }
+  const amt = `${Number(k.amount).toLocaleString("fr-FR")} ${k.currency}`;
+  el.innerHTML = k.proof_id ? `<div class="pg-note" style="margin-top:1rem">✓ <b>Agency commission</b> — your proof of payment (${esc(String(+k.pct))} %, ${esc(amt)}) has been received.${k.status === "signed" ? "" : " Your Floriqa Agent activates the contract."}</div>`
+    : k.status === "signed" ? "" : `<div class="pg-note" style="margin-top:1rem;border-left:3px solid #e8913a"><b>⚠️ Your payment to the agency is needed</b><br>
+      The promoter has paid. Please pay the agency commission now — <b>${esc(String(+k.pct))} % of the net fee = ${esc(amt)}</b> — and send the proof below.
+      <b>The contract is activated, and the gig goes ahead, only once we receive it.</b>
+      <div style="margin-top:.6rem"><label class="btn small primary">Send my proof of payment<input type="file" hidden id="cmUp" accept="image/*,application/pdf"></label></div></div>`;
+  const up = $("#cmUp", el); if (!up) return;
+  up.onchange = async () => { const f = up.files[0]; if (!f) return;
+    const path = `docs/${b.id}/${Date.now()}-${f.name.replace(/[^A-Za-z0-9._-]+/g, "_")}`;
+    const { error: e1 } = await sb.storage.from("floriqa-contracts").upload(path, f, { contentType: f.type || "application/octet-stream" });
+    if (e1) return toast("Upload failed: " + e1.message, "err");
+    const { error } = await sb.from("floriqa_booking_docs").insert({ booking_id: b.id, title: "Commission proof — artist", category: "commission", path, name: f.name, size: f.size, type: f.type || null, uploaded_by: user.id });
+    if (error) return toast("Error: " + error.message, "err");
+    await sb.from("floriqa_messages").insert({ booking_id: b.id, author_kind: "artist", visibility: "internal", author: user.id, author_name: me?.display_name || "Artist", body: `I paid the agency commission (${+k.pct} %, ${amt}) — proof sent.`, attachments: [{ name: f.name, path, size: f.size, type: f.type || null }] });
+    toast("Proof sent — thank you!"); showCommission(b); Floriqa.mountDocs($("#docView"), b.id, { edit: false }); };
+}
 async function showRoadmap(b) {
   const { data } = await sb.rpc("floriqa_my_roadmaps", { p_artist: b.artist_id });
   const r = (data || []).find((x) => x.booking_id === b.id);
@@ -187,6 +208,7 @@ async function openBooking(id) {
           <dt>Before</dt><dd class="muted">${pl(f.perfs) || esc(f.dates || "")}<br>${esc(f.venue || "")}${f.city ? `, ${esc(f.city)}` : ""}</dd></dl>
         <label class="field" style="margin-top:.6rem"><span>Comment for your Floriqa Agent (optional)</span><input type="text" id="ppNote"></label>
         <div class="toolbar" style="margin:0"><button class="btn primary" type="button" data-pp="1">Accept the new proposal</button><button class="btn danger" type="button" data-pp="0">Decline</button></div></div>`; })() : ""}
+    <div id="cmView"></div>
     <div id="rmView"></div>
     <div id="docView" style="margin-top:1rem"></div>
     <hr class="sep">
@@ -198,6 +220,7 @@ async function openBooking(id) {
     ${["negotiating", "awaiting_payment", "awaiting_docs", "confirmed"].includes(b.status) ? `<hr class="sep"><div class="pg-note"><b>Links for this promoter</b> — two separate links, personal to this booking: the <b>press kit</b> (for their designers and social media) and the <b>legal documents</b> (for hotel, travel and visa). Both stop working by themselves once the event is over, or if the booking is cancelled.
       <div style="margin-top:.5rem;display:flex;gap:.5rem;flex-wrap:wrap"><button class="btn small" type="button" data-pkget="presskit" title="Photos, videos, music, presentation — for designers and social media">Copy the press kit link</button><button class="btn small" type="button" data-pkget="legal" title="Only the legal documents — for hotel, travel and visa">Copy the legal documents link</button></div></div>` : ""}`;
   if (["awaiting_docs", "confirmed", "completed"].includes(b.status)) showRoadmap(b);
+  showCommission(b);
   Floriqa.mountDocs($("#docView"), b.id, { edit: false });
   $$("#ppAsk [data-pp]").forEach((bt) => bt.onclick = async () => {
     const yes = bt.dataset.pp === "1", note = $("#ppNote").value.trim();

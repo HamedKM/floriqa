@@ -349,7 +349,7 @@ window.Floriqa.perfsHtml = (b) => {
 };
 
 // ---------- dossier d'un booking : documents enregistrés (contrat signé, preuves de paiement, billets, voucher…) ----------
-window.Floriqa.DOC_CATS = [["contract", "Contracts"], ["payment", "Payment proofs"], ["travel", "Travel tickets"], ["accommodation", "Accommodation"], ["other", "Other documents"]];
+window.Floriqa.DOC_CATS = [["contract", "Contracts"], ["payment", "Payment proofs"], ["commission", "Agency commission (artist)"], ["travel", "Travel tickets"], ["accommodation", "Accommodation"], ["other", "Other documents"]];
 // petite fenêtre : titre + catégorie
 // où se trouve l'artiste un jour donné (même logique que le calendrier) et son prochain événement ; gardé 1 min en mémoire
 window.Floriqa.artistPlaces = async (artistId) => {
