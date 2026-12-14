@@ -135,6 +135,27 @@ window.Floriqa.confirmBox = ({ title, text, ok = "Confirm", cancel = "Cancel" },
   wrap.querySelector("[data-yes]").focus();
 });
 
+// fenêtre du site avec un champ à remplir (à la place de la fenêtre du navigateur) ; null si annulé
+window.Floriqa.promptBox = ({ title, text = "", label = "", value = "", placeholder = "", ok = "OK", cancel = "Cancel", required = false }) => new Promise((resolve) => {
+  const esc = window.Floriqa.esc;
+  const wrap = document.createElement("div");
+  wrap.className = "confirm-overlay";
+  wrap.innerHTML = `<div class="card confirm-box" role="dialog" aria-modal="true">
+    <h3>${title}</h3>${text ? `<p style="margin:.7rem 0">${text}</p>` : ""}
+    <label class="field" style="margin:.8rem 0 0">${label ? `<span>${esc(label)}</span>` : ""}<input type="text" value="${esc(value)}" placeholder="${esc(placeholder)}"></label>
+    <div class="toolbar" style="justify-content:flex-end;margin-top:1rem"><button class="btn" data-no>${esc(cancel)}</button><button class="btn primary" data-yes>${esc(ok)}</button></div></div>`;
+  const inp = wrap.querySelector("input");
+  const done = (v) => { wrap.remove(); document.removeEventListener("keydown", key); resolve(v); };
+  const yes = () => { if (required && !inp.value.trim()) { inp.focus(); return; } done(inp.value); };
+  const key = (e) => { if (e.key === "Escape") done(null); if (e.key === "Enter" && document.activeElement === inp) { e.preventDefault(); yes(); } };
+  wrap.querySelector("[data-no]").onclick = () => done(null);
+  wrap.querySelector("[data-yes]").onclick = yes;
+  wrap.onclick = (e) => { if (e.target === wrap) done(null); };
+  document.addEventListener("keydown", key);
+  document.body.appendChild(wrap);
+  inp.focus(); inp.select();
+});
+
 // ---------- devise d'un booking ----------
 // règle : tout en TND seulement si tout le monde est en Tunisie (événement en Tunisie ET artiste résidant en Tunisie) ;
 // dès qu'un autre pays est impliqué, tout est en euros (cachet, avance, commission de l'agence).

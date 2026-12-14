@@ -220,7 +220,7 @@
       on("[data-edok]", () => { draft.tagline = $("[data-ed=tag]", pv).value.trim() || null; draft.bio = $("[data-ed=bio]", pv).value.trim() || null; editingText = false; render(); });
       on("[data-edno]", () => { editingText = false; render(); });
       on("[data-tdel]", (b) => { if (confirm(`Remove "${draft.tracks[+b.dataset.tdel].title}" from the page?`)) { draft.tracks.splice(+b.dataset.tdel, 1); render(); } });
-      on("[data-tren]", (b) => { const t = draft.tracks[+b.dataset.tren], n = prompt("Track title:", t.title); if (n && n.trim()) { t.title = n.trim().slice(0, 120); render(); } });
+      on("[data-tren]", async (b) => { const t = draft.tracks[+b.dataset.tren], n = await Floriqa.promptBox({ title: "Rename the track", label: "Track title", value: t.title, ok: "Rename", required: true }); if (n && n.trim()) { t.title = n.trim().slice(0, 120); render(); } });
       on("[data-vdel]", (b) => { if (confirm("Remove this video from the page?")) { draft.videos.splice(+b.dataset.vdel, 1); render(); } });
       on("[data-gdel]", (b) => { draft.gallery.splice(+b.dataset.gdel, 1); render(); });
       on("[data-addtrack]", async (b) => {

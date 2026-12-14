@@ -299,7 +299,7 @@ async function showProspect(id) {
     $("[data-omail]", card).onclick = () => composeProspectMail(p, o);
     $("[data-olog]", card).onclick = () => logContact(p, o);
     $("[data-onote]", card).onclick = async () => {
-      const t = prompt("Note (internal):"); if (!t || !t.trim()) return;
+      const t = await Floriqa.promptBox({ title: "Internal note", label: "Note", ok: "Add note", required: true }); if (!t || !t.trim()) return;
       await sb.from("floriqa_outreach_events").insert({ outreach_id: o.id, kind: "note", detail: t.trim(), by_name: me.display_name });
       showProspect(p.id);
     };

@@ -1234,7 +1234,7 @@ function mountPkStudio(a, folders, files, refresh) {
     $$(".pks-folder", box).forEach((el) => el.onclick = async (e) => {
       const f = folders.find((x) => x.id === el.dataset.folder);
       if (e.target.closest("[data-fren]")) {
-        const name = prompt("New folder name:", f.name); if (!name || !name.trim()) return;
+        const name = await Floriqa.promptBox({ title: "Rename the folder", label: "Folder name", value: f.name, ok: "Rename", required: true }); if (!name || !name.trim()) return;
         await sb.from("floriqa_presskit_folders").update({ name: name.trim().slice(0, 120) }).eq("id", f.id); return refresh();
       }
       if (e.target.closest("[data-fdel]")) {
@@ -1247,7 +1247,7 @@ function mountPkStudio(a, folders, files, refresh) {
     });
     if (!cur) pkFolderReorder(box, folders);
     if ($("[data-fnew]", box)) $("[data-fnew]", box).onclick = async () => {
-      const name = prompt("Name of the new folder (e.g. Live photos 2026):"); if (!name || !name.trim()) return;
+      const name = await Floriqa.promptBox({ title: "New folder", label: "Folder name", placeholder: "e.g. Live photos 2026", ok: "Create", required: true }); if (!name || !name.trim()) return;
       const { error } = await sb.from("floriqa_presskit_folders").insert({ artist_id: a.id, name: name.trim().slice(0, 120), sort: (folders.at(-1)?.sort || 0) + 1 });
       if (error) return toast("Error: " + error.message, "err"); toast("Folder created."); refresh();
     };

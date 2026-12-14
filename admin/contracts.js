@@ -1040,17 +1040,17 @@ function mountCommission(box, c, b, reload) {
       ${st !== "pending" ? `<button class="btn small" id="cmUndo">Undo</button>` : ""}
     </div></div>`;
   const up = async (patch) => { const { error } = await sb.from("floriqa_contracts").update(patch).eq("id", c.id); if (error) return toast("Error: " + error.message, "err"); reload(); };
-  if ($("#cmPaid", box)) $("#cmPaid", box).onclick = () => {
-    const inv = prompt("MineBeat invoice number for this commission (optional):", c.commission_invoice || "");
+  if ($("#cmPaid", box)) $("#cmPaid", box).onclick = async () => {
+    const inv = await Floriqa.promptBox({ title: "✅ Commission paid", text: "The artist has paid the agency commission.", label: "MineBeat invoice number (optional)", value: c.commission_invoice || "", placeholder: "e.g. MB-2026-014", ok: "Mark as paid" });
     if (inv === null) return;
     up({ commission_status: "paid", commission_paid_at: new Date().toISOString(), commission_invoice: inv.trim() || null, commission_due: k.due });
   };
-  if ($("#cmWaive", box)) $("#cmWaive", box).onclick = () => {
-    const why = prompt("Why is the commission not due? (e.g. event did not take place, artist's illness, amicable arrangement)");
+  if ($("#cmWaive", box)) $("#cmWaive", box).onclick = async () => {
+    const why = await Floriqa.promptBox({ title: "Commission not due", label: "Why is the commission not due?", placeholder: "e.g. event did not take place, artist's illness, amicable arrangement", ok: "Confirm" });
     if (why === null) return; up({ commission_status: "waived", commission_note: why.trim() || null });
   };
-  if ($("#cmRefund", box)) $("#cmRefund", box).onclick = () => {
-    const why = prompt("Reason for the refund (e.g. artist's illness: the artist repaid the agency share returned to the promoter):");
+  if ($("#cmRefund", box)) $("#cmRefund", box).onclick = async () => {
+    const why = await Floriqa.promptBox({ title: "Commission refunded", label: "Reason for the refund", placeholder: "e.g. artist's illness: the artist repaid the agency share returned to the promoter", ok: "Confirm" });
     if (why === null) return; up({ commission_status: "refunded", commission_note: why.trim() || null });
   };
   if ($("#cmUndo", box)) $("#cmUndo", box).onclick = () => up({ commission_status: "pending", commission_paid_at: null, commission_note: null });
