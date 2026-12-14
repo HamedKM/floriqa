@@ -157,7 +157,7 @@ async function mountBilling(box, a) {
     <datalist id="ctyList">${COUNTRIES.map((x) => `<option value="${esc(x.en)}">`).join("")}</datalist>
     <form id="blForm">
       <section class="bl-card"><h4>🎧 Artist</h4>
-        <div class="row2">${F("legal_name", L.legal_name)}${F("profession", L.profession)}${F("id_number", L.id_number)}${F("id_date", L.id_date)}
+        <div class="row2">${F("legal_name", b.payee_kind === "company" ? "Artist's real name (contract)" : L.legal_name).replace("<span>", '<span data-lnl>')}${F("profession", L.profession)}${F("id_number", L.id_number)}${F("id_date", L.id_date)}
           ${F("ministry_no", L.ministry_no)}${F("ministry_date", L.ministry_date)}${F("billing_line", L.billing_line)}
           <label class="field"><span>Nationality / nationalities (comma separated)</span><input type="text" name="nats" list="ctyList" value="${esc(nats)}" placeholder="Tunisia, France"></label></div></section>
       <section class="bl-card"><h4>🏠 Residence</h4>
@@ -172,7 +172,8 @@ async function mountBilling(box, a) {
         <div class="bl-sub"><div class="bl-subh">🏦 Bank account</div><div class="row2">${F("bank_holder", "Account holder")}${F("bank_name", L.bank_name)}${F("bank_branch", L.bank_branch)}${F("rib", L.rib)}${F("iban", L.iban)}${F("bic", L.bic)}</div></div></section>
       <button class="btn primary" type="submit">Save billing &amp; contract settings</button>
     </form>`;
-  $$("#blForm [name=payee_kind]", box).forEach((r) => r.onchange = () => { $("#blForm [data-co]", box).hidden = $("#blForm [name=payee_kind]:checked", box).value !== "company"; });
+  $$("#blForm [name=payee_kind]", box).forEach((r) => r.onchange = () => { const co = $("#blForm [name=payee_kind]:checked", box).value === "company";
+    $("#blForm [data-co]", box).hidden = !co; $("#blForm [data-lnl]", box).textContent = co ? "Artist's real name (contract)" : L.legal_name; });
   $("#blForm", box).onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target), row = { artist_id: a.id, updated_at: new Date().toISOString() };
