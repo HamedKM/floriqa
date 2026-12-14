@@ -779,23 +779,24 @@ function mountSentContract(box, b, c, a, reload) {
   const st = c.status === "signed" ? "Active — signed and payment received" : "Sent — waiting for the signed contract and the payment";
   { const slot = $("#slotP"); // contrat envoyé : sous la réponse au promoteur
     if (slot && box.parentNode !== slot) { const hr = box.nextElementSibling; if (hr?.tagName === "HR") hr.remove(); slot.appendChild(box); } }
-  box.innerHTML = `<div class="dl-sentbox">
-    <div class="toolbar"><h3 class="grow" style="margin:0">Contract n° ${esc(c.number)}${v > 1 ? ` <span class="muted">(version ${v})</span>` : ""}</h3><span class="badge ${c.status === "signed" ? "accepted" : "in_progress"}">${esc(st)}</span></div>
-    <p class="muted" style="margin:.3rem 0 .7rem">Sent ${c.data?.sent_at ? fmtDate(c.data.sent_at) : ""} to ${esc(b.email)}. The configuration is locked; the full terms are in “Contract details” at the top.${c.status !== "signed" ? " When the promoter replies with the signed contract and the proof of payment (attachments in the conversation), activate it." : ""}</p>
-    <div class="toolbar">
-      <button class="btn" type="button" id="scPdf">View the contract</button>
-      ${c.status !== "signed" ? `<button class="btn primary" type="button" id="scOn">Contract signed + payment received</button>` : ""}
+  const signed = c.status === "signed", sentOn = (k) => b.docs_sent?.[k] ? `<small class="sc-ok">✓ Sent ${fmtDate(b.docs_sent[k])}</small>` : `<small class="muted">Not sent yet</small>`;
+  box.innerHTML = `<div class="dl-sentbox sc">
+    <div class="sc-head">
+      <div><h3>Contract n° ${esc(c.number)}${v > 1 ? ` <span class="muted">(v${v})</span>` : ""}</h3>
+        <div class="muted sc-meta">Sent ${c.data?.sent_at ? fmtDate(c.data.sent_at) : ""} · ${esc(b.email)}</div></div>
+      <span class="badge ${signed ? "accepted" : "in_progress"}" title="${esc(st)}">${signed ? "Active" : "Waiting"}</span>
     </div>
-    ${c.status === "signed" ? `<div class="sc-links">
-      <div class="muted" style="font-size:.85rem;margin-bottom:.4rem">Add a link to your reply to the promoter, then send it from the conversation:</div>
-      <div class="toolbar">
-        <button class="btn" type="button" id="scPk" data-kind="presskit" title="Photos, videos, music, presentation — for the promoter's designers and community manager">📁 Press-kit link</button>${b.docs_sent?.presskit ? `<span class="badge accepted">✓ Sent ${fmtDate(b.docs_sent.presskit)}</span>` : ""}
-        <button class="btn" type="button" id="scLegal" data-kind="legal" title="Only the Legal documents folder — for hotel, travel and visa bookings">⚖️ Legal documents link</button>${b.docs_sent?.legal ? `<span class="badge accepted">✓ Sent ${fmtDate(b.docs_sent.legal)}</span>` : ""}
-      </div></div>` : ""}
-    <div class="toolbar sc-more">
+    ${signed ? `<div class="sc-sec"><div class="sc-lbl">Add to your reply to the promoter</div>
+      <div class="sc-grid">
+        <button class="sc-card" type="button" id="scPk" data-kind="presskit" title="Photos, videos, music, presentation — for the promoter's designers and community manager"><b>📁 Press kit</b>${sentOn("presskit")}</button>
+        <button class="sc-card" type="button" id="scLegal" data-kind="legal" title="Only the Legal documents folder — for hotel, travel and visa bookings"><b>⚖️ Legal documents</b>${sentOn("legal")}</button>
+      </div></div>`
+    : `<div class="sc-sec"><p class="muted" style="margin:0 0 .6rem">Waiting for the signed contract and the payment.</p><button class="btn primary" type="button" id="scOn">Contract signed + payment received</button></div>`}
+    <div class="sc-foot">
+      <button class="btn small" type="button" id="scPdf">View the contract</button>
+      ${signed ? `<button class="btn small" type="button" id="scPost">Postpone or cancel</button>` : ""}
       <span class="grow"></span>
-      ${c.status === "signed" ? `<button class="btn" type="button" id="scPost">Postpone or cancel</button>` : ""}
-      <button class="btn danger" type="button" id="scReneg">Renegotiate the contract</button>
+      <button class="btn small danger" type="button" id="scReneg">Renegotiate</button>
     </div>
     ${(c.data?.amendments || []).map((u, i) => `<div class="pp-upd">📄 <b>Update n° ${u.n}</b> — new date ${esc(ppList(u.to))} <span class="muted">(was ${esc(ppList(u.from))}) · sent ${fmtDate(u.at)}</span>
       <span class="grow"></span><button class="btn small" type="button" data-upd-view="${i}">View</button>
@@ -906,8 +907,10 @@ async function mountContract(box, b, a) {
   const { data: c } = await sb.from("floriqa_contracts").select("*").eq("booking_id", b.id).maybeSingle();
   // nouveau processus : envoi / renégociation / activation dans les Deal terms ; ici seulement le suivi d'un contrat actif
   if (!c || c.status !== "signed") { box.innerHTML = ""; return; }
-  box.innerHTML = `<h3>After signature</h3><div id="cmBox" style="margin-top:.6rem"></div><div id="rmBox" style="margin-top:.8rem"></div><hr class="sep">`;
-  { const reload = () => mountContract(box, b, a); mountRoadmap($("#rmBox", box), c, reload); mountCommission($("#cmBox", box), c, b, reload); }
+  box.innerHTML = `<h3>After signature</h3><div id="cmBox" style="margin-top:.6rem"></div><hr class="sep">`;
+  // feuille de route : bloc ouvert, pleine largeur, au-dessus des fichiers du booking
+  const rm = $("#rmMain"); if (rm) rm.innerHTML = `<div id="rmBox"></div><hr class="sep">`;
+  { const reload = () => mountContract(box, b, a); if ($("#rmBox")) mountRoadmap($("#rmBox"), c, reload); mountCommission($("#cmBox", box), c, b, reload); }
   return;
   const link = c ? `${SITE}contract.html?k=${c.token}` : "";
   const bkInfo = { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email };
@@ -1083,7 +1086,7 @@ const RM_FIELDS = [["arrival", "Artist arrival (time / flight)"], ["pickup", "Pi
   ["soundcheck", "Soundcheck"], ["set", "Set time (confirmed)"], ["loge", "Dressing room"], ["liaison", "Liaison on site (name, phone)"], ["guests", "Guest list contact / deadline"], ["notes", "Notes"]];
 function mountRoadmap(box, c, reload) {
   const r = c.roadmap || {}, pr = r.promoter || {}, mg = r.manager || {};
-  box.innerHTML = `<details><summary style="cursor:pointer"><b>Roadmap (day-of logistics)</b> <span class="muted">— shown to the artist and their team in their panel</span></summary>
+  box.innerHTML = `<details open class="rm-block"><summary style="cursor:pointer"><h3 style="display:inline;margin:0">Roadmap (day-of logistics)</h3> <span class="muted">— shown to the artist and their team in their panel</span></summary>
     ${Object.keys(pr).length ? `<p class="muted" style="margin:.5rem 0">From the promoter${r.promoter_at ? ` (${fmtDate(r.promoter_at)})` : ""}:</p>
       <dl class="kv">${RM_FIELDS.filter(([k]) => pr[k]).map(([k, l]) => `<dt>${l}</dt><dd>${esc(pr[k])}</dd>`).join("")}</dl>` : `<p class="muted" style="margin:.5rem 0">The promoter hasn't filled in their part yet (on the contract page).</p>`}
     <form id="rmForm" style="margin-top:.6rem"><p class="muted" style="margin-bottom:.4rem">Your part (overrides / additions):</p>

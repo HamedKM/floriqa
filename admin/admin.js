@@ -162,6 +162,7 @@ async function showBooking(id) {
     <hr class="sep">
     ${b.artist_id && nego ? `<div id="dlBox"></div><hr class="sep">` : ""}
     <div id="ctBox"></div>
+    <div id="rmMain"></div>
     <div id="docBox"></div><hr class="sep">
     <div class="bk-foot">
       <label class="field"><span>Status</span>

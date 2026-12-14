@@ -802,3 +802,15 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .sc-more { margin-top: .6rem; }
 .cv-slot:not(:empty) { margin-top: 1.2rem; }
 .cv-slot #ctBox > hr.sep:last-child { display: none; }
+.sc .sc-head { display: flex; align-items: flex-start; gap: .8rem; justify-content: space-between; }
+.sc .sc-head h3 { margin: 0; font-size: 1.05rem; }
+.sc .sc-meta { font-size: .82rem; margin-top: .15rem; word-break: break-all; }
+.sc .sc-sec { margin: .9rem 0 .2rem; }
+.sc .sc-lbl { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: .45rem; }
+.sc .sc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .5rem; }
+.sc .sc-card { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  padding: .7rem .8rem; border-radius: 10px; border: 1px solid rgba(127,127,127,.22); background: rgba(255,255,255,.75); transition: border-color .15s, box-shadow .15s; }
+.sc .sc-card:hover { border-color: rgba(34,58,92,.5); box-shadow: 0 3px 12px rgba(0,0,0,.06); }
+.sc .sc-card small { font-size: .78rem; }
+.sc .sc-ok { color: #2e8b57; font-weight: 600; }
+.sc .sc-foot { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: .9rem; padding-top: .7rem; border-top: 1px solid rgba(127,127,127,.15); }
