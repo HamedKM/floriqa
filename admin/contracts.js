@@ -1064,7 +1064,7 @@ async function stampDialog(c, pages) {
       <div class="toolbar" style="justify-content:flex-end;margin-top:.6rem"><button class="btn" data-no>Cancel</button><button class="btn primary" data-yes>Next: the e-mail to the promoter</button></div></div>`;
     document.body.appendChild(w);
     const wrap = w.querySelector(".st-wrap"), s = w.querySelector(".st-seal"), sz = w.querySelector("[data-sz]");
-    const pos = { x: .62, y: .55, w: .26 }; // en fraction de la page
+    const pos = { x: .55, y: .3, w: .26 }; // en fraction de la page (cadre « Agence » de la page de signature)
     const put = () => { s.style.left = pos.x * 100 + "%"; s.style.top = pos.y * 100 + "%"; s.style.width = pos.w * 100 + "%"; };
     put(); sz.oninput = () => { pos.w = sz.value / 100; put(); };
     s.onpointerdown = (e) => { e.preventDefault(); s.setPointerCapture(e.pointerId); const r = wrap.getBoundingClientRect(), ox = e.clientX - s.getBoundingClientRect().left, oy = e.clientY - s.getBoundingClientRect().top;

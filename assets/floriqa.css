@@ -998,11 +998,11 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .vf-ok { margin: .5rem 0; padding: .5rem .8rem; border-radius: 10px; background: rgba(79, 184, 120, .12); color: #1d6b3a; font-size: .9rem; }
 .vf-bar { display: flex; gap: .6rem; align-items: center; margin: .6rem 0; flex-wrap: wrap; }
 .vf-two { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
-.vf-two img { width: 100%; border: 1px solid rgba(127,127,127,.3); border-radius: 6px; background: #fff; display: block; }
+.vf-two img { width: 100%; max-height: 70vh; object-fit: contain; border: 1px solid rgba(127,127,127,.3); border-radius: 6px; background: #fff; display: block; }
 .vf-rev img { filter: grayscale(1) brightness(1.04) contrast(14); }
 .vf-none { padding: 3rem 1rem; text-align: center; border: 1px dashed rgba(127,127,127,.4); border-radius: 6px; color: #888; }
 .vf-checks { display: grid; gap: .2rem; margin-top: .8rem; }
-.st-wrap { position: relative; width: min(640px, 100%); margin: 0 auto; touch-action: none; }
+.st-wrap { position: relative; width: min(600px, 100%, calc(66vh / 1.414)); margin: 0 auto; touch-action: none; }
 .st-page { width: 100%; display: block; border: 1px solid rgba(127,127,127,.3); border-radius: 6px; }
 .st-seal { position: absolute; cursor: move; user-select: none; outline: 1px dashed rgba(34, 58, 92, .6); }
 @media (max-width: 760px) { .vf-two { grid-template-columns: 1fr; } }
