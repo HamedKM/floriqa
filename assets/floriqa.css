@@ -923,3 +923,27 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .ac-tm { font-weight: 700; font-size: .85rem; padding-top: .05rem; }
 .ac-x.ac-fly { background: rgba(232,145,74,.13); }
 .ac-day .ac-where { line-height: 1.6; }
+.ac-b.r { background: #d64545; }
+.ac-warn { margin-right: 2px; }
+.lg-modes { display: flex; flex-wrap: wrap; gap: .4rem; margin: .8rem 0 .4rem; }
+.lg-mode { cursor: pointer; }
+.lg-mode input { display: none; }
+.lg-mode span { display: inline-block; padding: .4rem .75rem; border-radius: 999px; border: 1px solid rgba(127,127,127,.3); font-size: .9rem; }
+.lg-mode input:checked + span { background: #223a5c; color: #fff; border-color: #223a5c; }
+.lg-side { border: 1px solid rgba(127,127,127,.2); border-radius: 10px; padding: .55rem .7rem; margin-top: .5rem; background: rgba(255,255,255,.6); }
+.lg-k { font-weight: 700; margin-bottom: .3rem; }
+.lg-g { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .6rem; }
+.lg-g .field { margin-bottom: .35rem; }
+.lg-own { display: flex; gap: .45rem; align-items: center; margin: .8rem 0 .3rem; cursor: pointer; flex-wrap: wrap; }
+.lg-own input { width: auto; }
+.lg-list { display: flex; flex-direction: column; gap: .35rem; margin-top: .5rem; }
+.lg-card { display: grid; grid-template-columns: 36px 1fr 20px 1fr auto; gap: .6rem; align-items: center; padding: .6rem .75rem; border-radius: 10px; background: rgba(255,255,255,.85); border: 1px solid rgba(127,127,127,.18); border-left: 4px solid #4fb878; }
+.lg-card.miss { border-left-color: #e8914a; }
+.lg-card.edit { cursor: pointer; } .lg-card.edit:hover { box-shadow: 0 3px 12px rgba(0,0,0,.07); }
+.lg-ic { font-size: 1.4rem; text-align: center; }
+.lg-pt { font-size: .9rem; line-height: 1.35; } .lg-pt .muted { font-size: .8rem; }
+.lg-when { font-size: .8rem; color: #223a5c; font-weight: 600; }
+.lg-arrow { color: var(--muted); }
+.lg-alert { color: #c0392b; font-weight: 700; font-size: .85rem; white-space: nowrap; }
+.lg-gap { color: #c0392b; font-size: .9rem; margin-top: .5rem; }
+@media (max-width: 640px) { .lg-card { grid-template-columns: 30px 1fr; } .lg-arrow { display: none; } .lg-pf { grid-column: 1 / -1; } .lg-g { grid-template-columns: 1fr; } }

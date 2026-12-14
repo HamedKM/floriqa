@@ -1110,11 +1110,13 @@ function mountRoadmap(box, c, reload, b) {
 async function mountTravel(el, b, c) {
   if (!el) return;
   const d = c.data || {}, r = c.roadmap || {};
-  const { data: docs } = await sb.from("floriqa_booking_docs").select("*").eq("booking_id", b.id).order("created_at");
-  const T = Floriqa.travelPlan({ data: d, roadmap: r, booking: b, docs: docs || [] });
+  const [{ data: docs }, { data: legs }] = await Promise.all([sb.from("floriqa_booking_docs").select("*").eq("booking_id", b.id).order("created_at"),
+    sb.from("floriqa_travel_legs").select("*").eq("booking_id", b.id)]);
+  const T = Floriqa.travelPlan({ data: d, roadmap: r, booking: b, docs: docs || [], legs: legs || [] });
   if (!T.intl) { el.innerHTML = ""; return; } // même pays : pas de transport international
   const cn = (x) => countryName(x, "en");
-  window.Floriqa.travelCtx = { depart: T.home, arrival: T.dest, ret: T.ret, artistId: b.artist_id, bookingId: b.id };
+  const evDays = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort();
+  const ctx = window.Floriqa.travelCtx = { depart: T.home, arrival: T.dest, ret: T.ret, artistId: b.artist_id, bookingId: b.id, eventFirst: evDays[0] || "", eventCity: b.city || "", legs: legs || [] };
   const saveR = async (patch) => { const { data: cur } = await sb.from("floriqa_contracts").select("roadmap").eq("id", c.id).single();
     const nr = { ...(cur?.roadmap || {}), ...patch }; const { error } = await sb.from("floriqa_contracts").update({ roadmap: nr }).eq("id", c.id);
     if (error) return toast("Error: " + error.message, "err"); c.roadmap = nr; mountTravel(el, b, c); };
@@ -1123,7 +1125,7 @@ async function mountTravel(el, b, c) {
   const who = T.owner === "promoter" ? "The promoter books and sends the tickets" : T.mode === "budget" ? "The promoter pays a transport budget; the artist buys the tickets and adds them in their panel" : "The artist travels by their own means and adds their tickets in their panel";
   // étapes : qui doit faire quoi
   const steps = [...(T.mode === "budget" ? [["payment", "Payment proof includes the transport budget", "Floriqa"]] : []),
-    ["tickets", "Tickets for the full route, both ways", T.owner === "promoter" ? "Promoter" : "Artist"], ["stops", "Stopovers settled", "Floriqa"], ["validate", "Tickets checked and validated", "Floriqa"]];
+    ["tickets", "Trajets for the full route, both ways, with tickets", T.owner === "promoter" ? "Promoter" : "Artist"], ["stops", "Stopovers settled", "Floriqa"], ["validate", "Trajets checked and validated", "Floriqa"]];
   const order = ["payment", "tickets", "stops", "validate", "done"], at = order.indexOf(T.step);
   const stepHtml = `<ol class="rt-steps">${steps.map(([k, l, w]) => { const i = order.indexOf(k), st = i < at ? "done" : i === at ? "now" : "next";
     return `<li class="${st}"><span class="rt-dot">${st === "done" ? "✓" : ""}</span><span>${l}</span><small>${w}</small></li>`; }).join("")}</ol>`;
@@ -1151,18 +1153,15 @@ async function mountTravel(el, b, c) {
     return `<div class="rt-stop ${st.done ? "ok" : ""}" data-sk="${esc(st.key)}"><div class="rt-stop-h">📍 Stopover in <b>${esc(cn(st.x))}</b>${st.wait ? ` · ⏱ ${esc(st.wait)} until the next movement` : ""} ${st.done ? "<span class='rt-ok'>✓</span>" : "<span class='rt-miss'>to settle</span>"}</div>
       <div class="rt-stop-f">${sel("layover")}${s.layover === "night" ? sel("stay") : ""}${sel("transport")}${sel("visa")}
         <label class="field rt-wide"><span>Details (times, hotel, transfer, who meets the artist…)</span><input type="text" data-sf="note" value="${esc(s.note || "")}"></label></div></div>`; };
-  const part = (name, ch, sts) => `<div class="rt-leg ${ch.ok && sts.every((x) => x.done) ? "ok" : ""}"><div class="rt-lbl">${name} · ${ch.path.map((x) => esc(cn(x))).join(" → ")}${ch.ok ? " ✓" : ""}</div>
-    ${Floriqa.travelLines(ch, sts, { stop: (st) => stopCard(st), doc: (x) => `${open(x)}${x.uploaded_by && x.uploaded_by !== user.id ? ` <small class="muted">(artist's side)</small>` : ""}` })}
-    ${ch.ok && !sts.length ? `<div class="muted rt-t">Direct — no stopover.</div>` : ""}</div>`;
   el.innerHTML = `<div class="rt ${T.step === "done" ? "ready" : ""}">
     <div class="rt-head"><h4>✈️ International transport</h4><span class="badge ${T.step === "done" ? "accepted" : "in_progress"}">${esc(T.label)}</span></div>
     <div class="muted rt-sub">${esc(cn(T.home))} → ${esc(cn(T.dest))} · back to ${esc(cn(T.ret))}</div>
     <p class="rt-note">${who}${T.means.length && T.owner === "promoter" ? ` (${T.means.map((x) => L[x] || x).join(", ")})` : ""}${T.travelers > 1 ? ` — ${T.travelers} travellers` : ""}.</p>
     ${stepHtml}${budget}
-    ${T.paid ? `${part("Outbound", T.out, T.sOut)}${part("Return", T.back, T.sBack)}
+    ${T.paid ? `${Floriqa.legCards(T, { stop: stopCard, doc: (x) => { const dd = (docs || []).find((y) => y.id === x.doc_id); return dd ? open(dd) : "📄 Ticket"; } })}
     <div class="rt-tools"><span class="grow"></span>
       ${T.step === "validate" ? `<button class="btn primary" type="button" data-tv-ok>✓ Validate the transport</button>` : T.step === "done" ? `<span class="rt-ok">Validated ${fmtDate(r.travel_ok.at)}</span> <button class="pg-x inline" type="button" data-tv-undo>Undo</button>` : ""}</div>
-    <p class="muted" style="font-size:.82rem;margin:.4rem 0 0">Click a missing line to add its ticket (times, stopovers), or a ticket line to edit it.</p>` : ""}
+` : ""}
   </div>`;
   el.querySelectorAll(".rt-doc").forEach((a) => a.onclick = (e) => { e.preventDefault(); Floriqa.docOpen(a.dataset.path); });
   const q = (s) => el.querySelector(s);
@@ -1176,7 +1175,7 @@ async function mountTravel(el, b, c) {
     if (cur.layover !== "night") delete cur.stay;
     st[k] = cur; saveR({ stops: st });
   });
-  Floriqa.travelWire(el, { bookingId: b.id, docs: docs || [], canEdit: () => true, onDone: () => Floriqa.mountDocs($("#docBox"), b.id, { edit: true }) });
+  Floriqa.legsWire(el, { booking: b, legs: legs || [], ctx, onDone: () => Floriqa.mountDocs($("#docBox"), b.id, { edit: true }) });
   // un billet enregistré depuis la conversation ou les fichiers : la section se met à jour
   if (window._rtDocs) window.removeEventListener("floriqa-docs", window._rtDocs);
   window._rtDocs = (ev) => { if (ev.detail === b.id && document.body.contains(el)) mountTravel(el, b, c); };

@@ -360,9 +360,9 @@ window.Floriqa.artistPlaces = async (artistId) => {
     sb.from("floriqa_bookings").select("id, event, city, country, country_code, event_days, status").eq("artist_id", artistId),
     sb.from("floriqa_artist_trips").select("*").eq("artist_id", artistId)]);
   const live = (bks || []).filter((b) => !["cancelled", "unsuccessful"].includes(b.status));
-  const { data: docs } = live.length ? await sb.from("floriqa_booking_docs").select("booking_id, travel").eq("category", "travel").in("booking_id", live.map((b) => b.id)) : { data: [] };
+  const { data: legs } = await sb.from("floriqa_travel_legs").select("*").eq("artist_id", artistId);
   const home = art?.residence_code || "TN", code = (n) => (window.FloriqaCountries.find((x) => x.en.toLowerCase() === String(n || "").toLowerCase()) || {}).c || null;
-  const moves = (docs || []).flatMap((d) => F.travelSegs(d.travel)).filter((x) => x.arr || x.dep).map((x) => ({ ...x, a: (x.arr || x.dep).slice(0, 10) })).sort((p, q) => p.a.localeCompare(q.a));
+  const moves = (legs || []).filter((x) => x.arr || x.dep).map((x) => ({ to: x.to_country, to_city: x.to_city, to_airport: x.to_place, a: String(x.arr || x.dep).slice(0, 10) })).sort((p, q) => p.a.localeCompare(q.a));
   const v = { home,
     where: (day) => { const tr = (trips || []).find((t) => t.start_date <= day && t.end_date >= day); if (tr) return { c: tr.country, city: tr.city || "", why: "trip" };
       const last = moves.filter((x) => x.a <= day).at(-1); return last ? { c: last.to, city: last.to_city || "", airport: last.to_airport || "", why: "tickets" } : { c: home, city: "", why: "home" }; },
@@ -381,94 +381,31 @@ window.Floriqa.travelSegs = (t) => {
 window.Floriqa.dur = (a, b) => { if (!a || !b) return ""; const m = Math.round((new Date(b) - new Date(a)) / 60000); if (isNaN(m)) return "";
   if (m < 0) return "⚠️ leaves before the previous arrival"; const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mn = m % 60;
   return [d ? `${d} d` : "", h ? `${h} h` : "", mn && !d ? `${String(mn).padStart(2, "0")} min` : ""].filter(Boolean).join(" ") || "0 min"; };
-window.Floriqa.docDialog = ({ title = "", category = "other", heading: headingIn, travel = null, lock = false, askFile = false } = {}) => new Promise((resolve) => {
-  const esc = window.Floriqa.esc, w = document.createElement("div"), heading = headingIn || "Save to the booking files";
-  const C = window.FloriqaCountries || [], ctx = window.Floriqa.travelCtx || {}, F = window.Floriqa;
-  const opt = (v) => `<option value="">— Country —</option>${C.map((x) => `<option value="${x.c}" ${x.c === v ? "selected" : ""}>${esc(x.en)}</option>`).join("")}`;
-  let segs = Array.isArray(travel?.segs) ? travel.segs.map((x) => ({ ...x })) : F.travelSegs(travel);
-  if (!segs.length) segs = [{ dir: "out", from: "", to: "", dep: "", arr: "" }];
+window.Floriqa.docDialog = ({ title = "", category = "other", heading: headingIn, lock = false, legs = null } = {}) => new Promise((resolve) => {
+  const esc = window.Floriqa.esc, w = document.createElement("div"), heading = headingIn || "Save to the booking files", F = window.Floriqa;
+  // billet enregistré depuis la conversation : à quel trajet il sert de preuve
+  const L = (legs || []).filter((x) => !x.own_means);
   w.className = "confirm-overlay";
-  w.innerHTML = `<div class="card confirm-box dd-box" role="dialog" aria-modal="true"><h3>${esc(heading)}</h3>
+  w.innerHTML = `<div class="card confirm-box" role="dialog" aria-modal="true"><h3>${esc(heading)}</h3>
     <label class="field" style="margin-top:.8rem"><span>Title (to recognise it at a glance)</span><input type="text" name="t" value="${esc(title)}" maxlength="150" placeholder="e.g. Signed contract, Deposit proof, Flight Tunis → Paris"></label>
-    ${askFile ? `<label class="field"><span>Ticket (photo or PDF)</span><input type="file" name="f" accept="image/*,application/pdf"></label>` : ""}
     <label class="field" ${lock ? "hidden" : ""}><span>Folder</span><select name="c">${F.DOC_CATS.filter(([k]) => !lock || k === category).map(([k, l]) => `<option value="${k}" ${k === category ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-    ${C.length ? `<div class="dd-travel" hidden><div class="muted" style="font-size:.85rem;margin-bottom:.5rem">Movements covered by this ticket — one line per flight, train, bus or boat. A round-trip ticket: add its outbound and return lines here, the same ticket proves them all.</div>
-      <div class="dd-segs"></div>
-      <div class="toolbar" style="gap:.4rem;margin-top:.5rem"><button class="btn small" type="button" data-add="out">+ Outbound movement</button><button class="btn small" type="button" data-add="back">+ Return movement</button></div></div>` : ""}
+    ${L.length ? `<label class="field dd-leg" hidden><span>Proof for the trajet</span><select name="leg"><option value="">— Not linked to a trajet —</option>${L.map((x) => `<option value="${x.id}" ${!x.doc_id ? "" : ""}>${esc(F.legLabel(x))}${x.doc_id ? " (replace the proof)" : ""}</option>`).join("")}</select></label>` : ""}
     <div class="toolbar" style="justify-content:flex-end;margin-top:1rem"><button class="btn" data-no>Cancel</button><button class="btn primary" data-yes>Save</button></div></div>`;
   document.body.appendChild(w);
-  const t = w.querySelector("[name=t]"), c = w.querySelector("[name=c]"), box = w.querySelector(".dd-travel");
-  const K = ["dir", "from", "to", "dep", "arr", "from_city", "from_airport", "to_city", "to_airport"];
-  const read = () => [...w.querySelectorAll(".dd-seg")].map((r) => Object.fromEntries(K.map((k) => [k, (r.querySelector(`[data-k=${k}]`)?.value || "").trim()])));
-  // la date choisie : départ = là où le calendrier place l'artiste ; arrivée du retour = son prochain événement (autre contrat) sinon chez lui — modifiables
-  if (ctx.artistId && F._places) delete F._places[ctx.artistId];
-  const places = ctx.artistId ? F.artistPlaces(ctx.artistId).catch(() => null) : Promise.resolve(null);
-  const suggest = async (row, i) => {
-    const day = row.querySelector("[data-k=dep]").value.slice(0, 10), P = await places; if (!day || !P) return;
-    const fr = row.querySelector("[data-k=from]"), to = row.querySelector("[data-k=to]"), dir = row.querySelector("[data-k=dir]").value;
-    const prev = i ? read()[i - 1] : null;
-    const at = prev?.to ? { c: prev.to, city: prev.to_city, airport: prev.to_airport, why: "previous" } : P.where(day);
-    if (fr.dataset.auto === "1" || !fr.value) { fr.value = at.c || ""; if (!row.querySelector("[data-k=from_city]").value) row.querySelector("[data-k=from_city]").value = at.city || "";
-      if (!row.querySelector("[data-k=from_airport]").value) row.querySelector("[data-k=from_airport]").value = at.airport || ""; fr.dataset.auto = "1"; }
-    row.querySelector("[data-h=from]").textContent = at.c ? `📍 ${at.why === "previous" ? "Arrival of the previous movement" : `According to the calendar, the artist is in ${F.countryEN(at.c)}${at.city ? ` (${at.city})` : ""} that day`} — you can change it.` : "";
-    let tgt = null, why = "";
-    if (dir === "back") { const n = P.next(day, ctx.bookingId); if (n?.c) { tgt = { c: n.c, city: n.city }; why = `🎧 Next performance: ${n.event} in ${F.countryEN(n.c)}${n.city ? ` (${n.city})` : ""} on ${n.day}`; }
-      else { tgt = { c: ctx.ret || P.home, city: "" }; why = `🏠 Back home (${F.countryEN(ctx.ret || P.home)})`; } }
-    else if (ctx.arrival) { tgt = { c: ctx.arrival, city: "" }; why = `🎧 The event is in ${F.countryEN(ctx.arrival)}`; }
-    if (tgt && (to.dataset.auto === "1" || !to.value) && i === read().length - 1) { to.value = tgt.c; if (tgt.city && !row.querySelector("[data-k=to_city]").value) row.querySelector("[data-k=to_city]").value = tgt.city; to.dataset.auto = "1"; }
-    row.querySelector("[data-h=to]").textContent = why ? `${why} — you can change it.` : "";
-    gaps();
-  };
-  const gaps = () => w.querySelectorAll(".dd-gap").forEach((g) => { const i = +g.dataset.i, L = read(), p = L[i], n = L[i + 1];
-    g.textContent = p && n && p.arr && n.dep ? `⏱ ${F.dur(p.arr, n.dep)} until the next movement${p.to ? ` (in ${F.countryEN(p.to)})` : ""}` : ""; });
-  const draw = () => {
-    w.querySelector(".dd-segs").innerHTML = segs.map((x, i) => `${i ? `<div class="dd-gap muted" data-i="${i - 1}"></div>` : ""}<div class="dd-seg">
-      <div class="dd-seg-h"><b>${i + 1}</b><select data-k="dir"><option value="out" ${x.dir !== "back" ? "selected" : ""}>Outbound (to the event)</option><option value="back" ${x.dir === "back" ? "selected" : ""}>Return (after the event)</option></select>
-        <button type="button" class="btn small" data-split="${i}" title="The ticket stops in another country before ${esc(x.to ? F.countryEN(x.to) : "the arrival")}">+ Stopover</button>
-        ${segs.length > 1 ? `<button type="button" class="btn small" data-rm="${i}" title="Remove this movement">×</button>` : ""}</div>
-      <div class="dd-seg-g"><label class="field"><span>Departure (local time)</span><input type="datetime-local" data-k="dep" value="${esc(x.dep || "")}"></label>
-        <label class="field"><span>Arrival (local time)</span><input type="datetime-local" data-k="arr" value="${esc(x.arr || "")}"></label></div>
-      <div class="dd-place"><span class="dd-pk">From</span><select data-k="from" data-auto="${x.from && !x.auto ? 0 : 1}">${opt(x.from)}</select><input type="text" data-k="from_city" placeholder="City" value="${esc(x.from_city || "")}"><input type="text" data-k="from_airport" placeholder="Airport / station" value="${esc(x.from_airport || "")}"></div>
-      <div class="dd-hint muted" data-h="from"></div>
-      <div class="dd-place"><span class="dd-pk">To</span><select data-k="to" data-auto="${x.to && !x.auto ? 0 : 1}">${opt(x.to)}</select><input type="text" data-k="to_city" placeholder="City" value="${esc(x.to_city || "")}"><input type="text" data-k="to_airport" placeholder="Airport / station" value="${esc(x.to_airport || "")}"></div>
-      <div class="dd-hint muted" data-h="to"></div></div>`).join("");
-    w.querySelectorAll(".dd-seg").forEach((row, i) => {
-      row.querySelectorAll("select[data-k=from], select[data-k=to]").forEach((sl) => sl.addEventListener("change", () => { sl.dataset.auto = "0"; }));
-      row.querySelector("[data-k=dep]").addEventListener("change", () => suggest(row, i));
-    });
-    w.querySelectorAll("[data-rm]").forEach((x) => x.onclick = () => { segs = read(); segs.splice(+x.dataset.rm, 1); draw(); });
-    w.querySelectorAll("[data-split]").forEach((x) => x.onclick = () => { segs = read(); const i = +x.dataset.split, g = segs[i];
-      segs.splice(i, 1, { ...g, to: "", arr: "" }, { dir: g.dir, from: "", to: g.to, dep: "", arr: g.arr }); draw(); });
-    // l'escale choisie comme arrivée d'un mouvement devient le départ du suivant
-    w.querySelectorAll(".dd-seg [data-k=to]").forEach((x, i) => x.addEventListener("change", () => { const nx = w.querySelectorAll(".dd-seg [data-k=from]")[i + 1]; if (nx && !nx.value) nx.value = x.value; }));
-    w.querySelectorAll(".dd-seg input, .dd-seg select").forEach((x) => x.addEventListener("change", gaps));
-    gaps();
-  };
-  if (box) {
-    w.querySelectorAll("[data-add]").forEach((bt) => bt.onclick = () => { segs = read(); const dir = bt.dataset.add, last = [...segs].reverse().find((x) => x.dir === dir);
-      segs.push(last ? { dir, from: last.to, to: "", dep: "", arr: "" } : { dir, from: dir === "back" ? ctx.arrival || "" : ctx.depart || "", to: dir === "back" ? ctx.ret || ctx.depart || "" : ctx.arrival || "", dep: "", arr: "" }); draw(); });
-    const show = () => { box.hidden = c.value !== "travel"; };
-    c.onchange = show; show(); draw();
-  }
+  const t = w.querySelector("[name=t]"), c = w.querySelector("[name=c]"), lg = w.querySelector(".dd-leg");
+  if (lg) { const show = () => { lg.hidden = c.value !== "travel"; }; c.onchange = show; show(); }
   const done = (v) => { w.remove(); resolve(v); };
   w.querySelector("[data-no]").onclick = () => done(null);
   w.onclick = (e) => { if (e.target === w) done(null); };
   w.querySelector("[data-yes]").onclick = () => {
     if (!t.value.trim()) return t.focus();
-    const fi = w.querySelector("[name=f]");
-    if (fi && !fi.files.length) { F.toast("Add the ticket (photo or PDF).", "err"); return fi.focus(); }
-    let trv = null;
-    if (box && c.value === "travel") {
-      const L = read();
-      if (L.some((x) => !x.from || !x.to)) { F.toast("Choose the departure and arrival country of each movement.", "err"); return; }
-      if (L.some((x) => x.dep && x.arr && x.arr < x.dep)) { F.toast("A movement arrives before it leaves.", "err"); return; }
-      trv = { segs: L.map((x) => Object.fromEntries(Object.entries(x).filter(([, v]) => v))) };
-    }
-    done({ title: t.value.trim(), category: c.value, ...(box ? { travel: trv } : {}), ...(fi ? { file: fi.files[0] } : {}) });
+    const leg = lg && !lg.hidden ? w.querySelector("[name=leg]").value : "";
+    done({ title: t.value.trim(), category: c.value, ...(leg ? { _leg: leg } : {}) });
   };
   t.onkeydown = (e) => { if (e.key === "Enter") w.querySelector("[data-yes]").click(); };
   setTimeout(() => { t.focus(); t.select(); }, 30);
 });
+
 
 // pays (anglais) pour les trajets des billets
 window.FloriqaCountries = window.FloriqaCountries || (() => { try { const n = new Intl.DisplayNames(["en"], { type: "region" });
@@ -492,8 +429,11 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
         sb.from("floriqa_artist_trips").select("*").eq("artist_id", a.id).order("start_date")]);
       const liveIds = (bks || []).filter((b) => !["cancelled", "unsuccessful"].includes(b.status)).map((b) => b.id);
       const [{ data: docs }, { data: cs }] = await Promise.all([
-        liveIds.length ? sb.from("floriqa_booking_docs").select("id, booking_id, title, path, travel").eq("category", "travel").in("booking_id", liveIds) : Promise.resolve({ data: [] }),
+        sb.from("floriqa_travel_legs").select("*").eq("artist_id", a.id),
         sb.from("floriqa_contracts").select("booking_id, roadmap").eq("artist_id", a.id).eq("status", "signed")]);
+      const ids = (docs || []).map((x) => x.doc_id).filter(Boolean);
+      const { data: pf } = ids.length ? await sb.from("floriqa_booking_docs").select("id, title, path").in("id", ids) : { data: [] };
+      (docs || []).forEach((x) => { const p = (pf || []).find((y) => y.id === x.doc_id); x._proof = p || null; });
       const rms = {}; (cs || []).forEach((x) => { rms[x.booking_id] = x.roadmap || {}; });
       if (!Object.keys(rms).length) { const { data: mr } = await sb.rpc("floriqa_my_roadmaps", { p_artist: a.id }); (mr || []).forEach((x) => { rms[x.booking_id] = x.roadmap || {}; }); }
       st.cache[a.id] = { art, bks, trips, docs, rms };
@@ -502,11 +442,12 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
   const { art, bks, trips, docs, rms } = st.cache[a.id];
   const home = art?.residence_code || "TN";
   const live = (bks || []).filter((b) => !["cancelled", "unsuccessful"].includes(b.status));
-  const tickets = (docs || []).flatMap((d) => F.travelSegs(d.travel).map((g, n) => ({ ...g, doc: d, n, booking_id: d.booking_id, title: d.title, path: d.path })));
+  const tickets = (docs || []).map((x) => ({ ...x, from: x.from_country, to: x.to_country, from_airport: x.from_place, to_airport: x.to_place, dep: x.dep ? String(x.dep).slice(0, 16) : "", arr: x.arr ? String(x.arr).slice(0, 16) : "",
+    title: x._proof?.title || "", path: x._proof?.path || "", ok: F.legOk(x) }));
   const RMK = [["arrival", "Arrival"], ["pickup", "Pick-up"], ["hotel", "Hotel"], ["soundcheck", "Soundcheck"], ["set", "Set"], ["loge", "Dressing room"], ["liaison", "Liaison"]];
   const rmOf = (id) => { const r = rms[id] || {}; return { ...(r.promoter || {}), ...(r.manager || {}) }; };
   const nightIn = (x) => { const st = (rms[x.booking_id] || {}).stops || {};
-    return Object.entries(st).some(([k, v]) => k.startsWith(x.dir + "-") && k.endsWith("-" + x.to) && v.layover === "night") ? [x.to] : []; };
+    return Object.entries(st).some(([k, v]) => k.endsWith("-" + x.to) && v.layover === "night") ? [x.to] : []; };
   const dated = tickets.filter((x) => x.arr || x.dep).map((x) => ({ ...x, d0: x.dep || x.arr, d1: x.arr || x.dep })).map((x) => ({ ...x, dep: x.d0, arr: x.d1, rdep: x.dep, rarr: x.arr })).sort((p, q) => p.arr.localeCompare(q.arr));
   const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const hm = (s) => String(s || "").slice(11, 16);
@@ -516,23 +457,28 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
   const t24 = (s) => { const m = /(\d{1,2}):(\d{2})\s*(AM|PM)?/i.exec(s || ""); if (!m) return ""; let h = +m[1]; if (m[3]) { h %= 12; if (/pm/i.test(m[3])) h += 12; } return `${String(h).padStart(2, "0")}:${m[2]}`; };
   const confirmed = live.filter((b) => !["new", "negotiating"].includes(b.status));
   const facts = [];
-  dated.forEach((x) => facts.push({ t: x.arr.length > 10 ? x.arr : x.arr + "T23:59", c: x.to, city: x.to_city || "", why: "ticket" }));
+  // départ d'un trajet : l'artiste doit déjà y être (sinon ⚠️) ; arrivée : il y est
+  dated.forEach((x) => { if (x.rdep && x.from) facts.push({ t: x.rdep, c: x.from, city: x.from_city || "", why: "trajet", gap: true });
+    facts.push({ t: x.arr.length > 10 ? x.arr : x.arr + "T23:59", c: x.to, city: x.to_city || "", why: "ticket" }); });
   confirmed.forEach((b) => (b.event_days || []).forEach((dd) => { const day = String(dd).slice(0, 10), p = perfList(b, day)[0];
-    facts.push({ t: `${day}T${t24(p) || "20:00"}`, c: b.country_code || codeOf(b.country), city: b.city || "", why: "performance" }); }));
+    facts.push({ t: `${day}T${t24(p) || "20:00"}`, c: b.country_code || codeOf(b.country), city: b.city || "", why: "performance", gap: true }); }));
   (trips || []).forEach((t) => { facts.push({ t: t.start_date + "T00:00", c: t.country, city: t.city || "", why: t.kind === "work" ? "work trip" : "personal trip" });
     const e = new Date(t.end_date + "T12:00"); e.setDate(e.getDate() + 1); facts.push({ t: ymd(e) + "T00:00", c: home, city: "", why: "home" }); });
   facts.sort((p, q) => p.t.localeCompare(q.t));
   const locAt = (T) => facts.filter((f) => f.c && f.t <= T).at(-1) || { c: home, city: "", why: "home" };
   // pays (et villes) où passe l'artiste dans la journée, dans l'ordre
   const daySeq = (day) => {
-    const seq = [], push = (x) => { const l = seq.at(-1); if (!l || l.c !== x.c || (x.city && l.city !== x.city)) seq.push(x); else if (x.city && !l.city) l.city = x.city; };
+    // changement de pays qu'aucun trajet n'explique (ex. performance à l'étranger sans trajet pour y aller)
+    const seq = [], push = (x) => { const l = seq.at(-1); if (!l || l.c !== x.c || (x.city && l.city !== x.city)) seq.push({ ...x, nojump: !!(x.gap && l?.c && l.c !== x.c) }); else if (x.city && !l.city) l.city = x.city; };
     const night = dated.find((x) => x.dep < day + "T00:00" && x.arr > day + "T00:00");
     push(night ? { c: null } : locAt(day + "T00:00"));
     facts.filter((f) => f.c && f.t > day + "T00:00" && f.t <= day + "T23:59").forEach(push);
     return seq;
   };
   const where = (day) => daySeq(day).at(-1);
-  const place = (x) => x.c ? `${F.flag(x.c)} ${esc(x.city || cn(x.c))}` : "✈️";
+  const place = (x) => x.c ? `${x.nojump ? `<span class="ac-warn" title="No trajet shows how the artist got here">⚠️</span>` : ""}${F.flag(x.c)} ${esc(x.city || cn(x.c))}` : "✈️";
+  // le jour d'avant aussi : si l'artiste n'est pas au bon endroit à minuit, le saut apparaît au jour de la performance
+  const jumps = (seq) => seq.filter((x) => x.nojump);
   const m0 = st.m, first = new Date(m0), start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
   const days = Array.from({ length: 42 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
   const today = ymd(new Date());
@@ -545,7 +491,8 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
     const mv = dated.filter((x) => x.dep.slice(0, 10) === day), intl = mv.filter((x) => x.from !== x.to).length, nat = mv.length - intl;
     const tr = (trips || []).filter((t) => t.start_date === day).length;
     const bub = (n, cls, tip) => n ? `<span class="ac-b ${cls}" title="${esc(tip)}">${n}</span>` : "";
-    const items = [bub(conf, "g", "Performance(s)"), bub(tent, "g tent", "Not confirmed yet"), bub(intl, "o", "International transport"), bub(nat, "b", "National transport"), bub(tr, "v", "Personal / work trip")].join("");
+    const nj = jumps(seq).length;
+    const items = [nj ? `<span class="ac-b r" title="Country change with no trajet">!</span>` : "", bub(conf, "g", "Performance(s)"), bub(tent, "g tent", "Not confirmed yet"), bub(intl, "o", "International transport"), bub(nat, "b", "National transport"), bub(tr, "v", "Personal / work trip")].join("");
     return `<div class="ac-d ${inM ? "" : "out"} ${abroad ? "abroad" : ""} ${day === today ? "today" : ""}" data-day="${day}" title="Open the day">
       <div class="ac-h"><span class="ac-n">${d.getDate()}</span></div><div class="ac-loc">${seq.map(place).join(" → ")}</div><div class="ac-bs">${items}</div></div>`;
   };
@@ -557,7 +504,7 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
       <button class="btn small" data-ac-m="-1">‹</button><b class="ac-month">${esc(mName)}</b><button class="btn small" data-ac-m="1">›</button><button class="btn small" data-ac-m="0">Today</button></div>
     ${undated.length ? `<p class="muted" style="font-size:.85rem">⚠️ ${undated.length} ticket${undated.length > 1 ? "s have" : " has"} no date yet (${undated.map((x) => esc(x.title)).join(", ")}): add the departure and arrival dates in the booking files so the calendar can place them.</p>` : ""}
     <div class="ac-grid">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((x) => `<div class="ac-wd">${x}</div>`).join("")}${days.map(cell).join("")}</div>
-    <div class="ac-key"><span><i class="ac-b g">1</i> Performance</span><span><i class="ac-b g tent">1</i> Not confirmed</span><span><i class="ac-b o">1</i> International transport</span><span><i class="ac-b b">1</i> National transport</span><span><i class="ac-b v">1</i> Personal / work trip</span><span class="muted">Click a day for the details.</span></div>
+    <div class="ac-key"><span><i class="ac-b g">1</i> Performance</span><span><i class="ac-b g tent">1</i> Not confirmed</span><span><i class="ac-b o">1</i> International transport</span><span><i class="ac-b b">1</i> National transport</span><span><i class="ac-b v">1</i> Personal / work trip</span><span><i class="ac-b r">!</i> Country change with no trajet</span><span class="muted">Click a day for the details.</span></div>
     <div class="ac-legend muted">Each day shows where the artist is, in order: country of residence by default, then the places reached with the tickets, the confirmed performances and the trips. Pink = outside the country of residence.</div>
     <h4 style="margin:1.2rem 0 .5rem">Personal and work trips</h4>
     <div class="ac-trips">${(trips || []).map((t) => `<div class="ac-trip-row">${t.kind === "work" ? "💼" : "🏝"} <b>${F.flag(t.country)} ${esc(cn(t.country))}${t.city ? `, ${esc(t.city)}` : ""}</b>
@@ -577,7 +524,7 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
       const k = x.dep.slice(0, 10) === day ? x.dep.slice(11, 16) || "00:00" : "00:00";
       ev.push([k, `<div class="ac-x ac-fly"><div class="ac-tm">${esc(x.dep.slice(0, 10) === day ? x.rdep?.slice(11, 16) || "" : "")}</div><div><b>${x.from !== x.to ? "✈️ International" : "🚆 National"} ${esc(x.dir === "back" ? "return" : "outbound")} — ${pl(x.from, x.from_city, x.from_airport)} → ${pl(x.to, x.to_city, x.to_airport)}</b>
         <div>Departure: ${esc(fmt(x.rdep))} · Arrival: ${esc(fmt(x.rarr))}</div>${n.length ? `<div>🌙 Night in ${n.map((c) => esc(cn(c))).join(", ")}</div>` : ""}
-        <div><a href="#" data-acdoc="${esc(x.path)}">📄 ${esc(x.title)}</a></div></div></div>`]); });
+        <div>${x.own_means ? "🚗 Own means of transport" : x.path ? `<a href="#" data-acdoc="${esc(x.path)}">📄 ${esc(x.title || "Ticket")}</a>` : `<span class="lg-alert">⚠️ Missing ticket</span>`}</div></div></div>`]); });
     live.filter((b) => (b.event_days || []).some((x) => String(x).slice(0, 10) === day)).forEach((b) => { const rm = rmOf(b.id), ps = perfList(b, day), tent = ["new", "negotiating"].includes(b.status);
       ev.push([t24(ps[0]) || "20:00", `<div class="ac-x ac-ev ${tent ? "tent" : ""}"><div class="ac-tm">${esc(t24(ps[0]))}</div><div><b>🎧 ${esc(b.event || "Event")}</b>${tent ? ` <small>(not confirmed)</small>` : ""}
         <div>${esc([b.venue, b.city, b.country].filter(Boolean).join(", "))}</div>${ps.map((x, k, all) => `<div>🎚️ Performance${all.length > 1 ? ` ${k + 1}` : ""}: ${esc(x)}</div>`).join("")}
@@ -588,7 +535,8 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
     const o = document.createElement("div"); o.className = "confirm-overlay";
     o.innerHTML = `<div class="card confirm-box ac-day" role="dialog" aria-modal="true">
       <h3>${esc(d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}</h3>
-      <p class="ac-where">${seq.map((x) => x.c ? `${F.flag(x.c)} <b>${esc(x.city || cn(x.c))}</b>${x.city ? ` <span class="muted">${esc(cn(x.c))}</span>` : ""}` : "✈️ <b>Travelling</b>").join(" → ")}</p>
+      ${jumps(seq).map((x) => `<p class="lg-gap" style="margin:.3rem 0">⚠️ No trajet shows how the artist gets to ${esc(x.city || cn(x.c))}, ${esc(cn(x.c))} — add the trajet in the booking's roadmap.</p>`).join("")}
+      <p class="ac-where">${seq.map((x) => x.c ? `${x.nojump ? "⚠️ " : ""}${F.flag(x.c)} <b>${esc(x.city || cn(x.c))}</b>${x.city ? ` <span class="muted">${esc(cn(x.c))}</span>` : ""}` : "✈️ <b>Travelling</b>").join(" → ")}</p>
       ${ev.map((x) => x[1]).join("") || `<p class="muted">Nothing planned this day.</p>`}
       <div class="toolbar" style="justify-content:flex-end;margin-top:1rem"><button class="btn" data-x>Close</button></div></div>`;
     const close = () => { o.remove(); document.removeEventListener("keydown", key); }, key = (e) => { if (e.key === "Escape") close(); };
@@ -606,6 +554,117 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
     if (v.end_date < v.start_date) return toast("The end date is before the start date.", "err");
     const { error } = await sb.from("floriqa_artist_trips").insert({ artist_id: a.id, kind: v.kind, country: v.country, city: v.city.trim() || null, start_date: v.start_date, end_date: v.end_date, note: v.note.trim() || null });
     if (error) return toast("Error: " + error.message, "err"); toast("Trip added."); again(true); };
+};
+// ---------- trajets d'un booking : de A à B, moyen de transport, horaires, preuve (billet / voucher) ou « mon propre moyen » ----------
+window.Floriqa.MODES = { plane: ["✈️", "Plane", "Airport"], train: ["🚆", "Train", "Station"], bus: ["🚌", "Bus", "Bus station"], boat: ["⛴️", "Boat", "Port"], car: ["🚗", "Car", "Address"] };
+window.Floriqa.legLabel = (x) => { const F = window.Floriqa, d = x.dep ? new Date(x.dep).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) + " · " : "";
+  return `${d}${(F.MODES[x.mode] || ["", ""])[0]} ${x.from_city || F.countryEN(x.from_country || "")} → ${x.to_city || F.countryEN(x.to_country || "")}`; };
+window.Floriqa.legOk = (x) => !!(x.own_means || x.doc_id);
+// fenêtre d'un trajet ; null = annulé ; { del: true } = supprimer
+window.Floriqa.legDialog = ({ leg = null, ctx = {} } = {}) => new Promise((resolve) => {
+  const F = window.Floriqa, esc = F.esc, C = window.FloriqaCountries || [], x = { mode: "plane", own_means: false, ...(leg || {}) };
+  const opt = (v) => `<option value="">— Country —</option>${C.map((c) => `<option value="${c.c}" ${c.c === v ? "selected" : ""}>${esc(c.en)}</option>`).join("")}`;
+  const dt = (v) => v ? String(v).slice(0, 16) : "";
+  const w = document.createElement("div"); w.className = "confirm-overlay";
+  w.innerHTML = `<div class="card confirm-box dd-box" role="dialog" aria-modal="true"><h3>${leg ? "Trajet" : "Add a trajet"}</h3>
+    <div class="lg-modes">${Object.entries(F.MODES).map(([k, [ic, l]]) => `<label class="lg-mode"><input type="radio" name="mode" value="${k}" ${x.mode === k ? "checked" : ""}><span>${ic} ${l}</span></label>`).join("")}</div>
+    <div class="lg-side"><div class="lg-k">From</div>
+      <div class="lg-g"><label class="field"><span>Date and time</span><input type="datetime-local" name="dep" value="${esc(dt(x.dep))}"></label>
+        <label class="field"><span>Country</span><select name="from_country" data-auto="${x.from_country ? 0 : 1}">${opt(x.from_country)}</select></label>
+        <label class="field"><span>City</span><input type="text" name="from_city" value="${esc(x.from_city || "")}"></label>
+        <label class="field"><span class="lg-pl" data-pl="from"></span><input type="text" name="from_place" value="${esc(x.from_place || "")}"></label></div>
+      <div class="dd-hint muted" data-h="from"></div></div>
+    <div class="lg-side"><div class="lg-k">To</div>
+      <div class="lg-g"><label class="field"><span>Date and time</span><input type="datetime-local" name="arr" value="${esc(dt(x.arr))}"></label>
+        <label class="field"><span>Country</span><select name="to_country" data-auto="${x.to_country ? 0 : 1}">${opt(x.to_country)}</select></label>
+        <label class="field"><span>City</span><input type="text" name="to_city" value="${esc(x.to_city || "")}"></label>
+        <label class="field"><span class="lg-pl" data-pl="to"></span><input type="text" name="to_place" value="${esc(x.to_place || "")}"></label></div>
+      <div class="dd-hint muted" data-h="to"></div></div>
+    <label class="lg-own"><input type="checkbox" name="own_means" ${x.own_means ? "checked" : ""}> <b>My own means of transport</b> <span class="muted">— no ticket from a transport company</span></label>
+    <div class="lg-proof"><label class="field"><span>Ticket / voucher (photo or PDF) — optional now, the trajet shows “missing ticket” until it is added</span><input type="file" name="f" accept="image/*,application/pdf"></label>
+      ${x.doc_id ? `<p class="muted" style="margin:.2rem 0 0;font-size:.85rem">A proof is already attached; a new file replaces it.</p>` : ""}</div>
+    <div class="toolbar" style="margin-top:1rem">${leg ? `<button class="btn danger" data-del>Delete the trajet</button>` : ""}<span class="grow"></span><button class="btn" data-no>Cancel</button><button class="btn primary" data-yes>Save</button></div></div>`;
+  document.body.appendChild(w);
+  const q = (s) => w.querySelector(s), val = (n) => (q(`[name=${n}]`)?.value || "").trim();
+  const sync = () => { const m = w.querySelector("[name=mode]:checked")?.value || "plane", pl = F.MODES[m][2];
+    q("[data-pl=from]").textContent = m === "car" ? "Departure address" : pl; q("[data-pl=to]").textContent = m === "car" ? "Arrival address" : pl;
+    q(".lg-proof").hidden = q("[name=own_means]").checked; };
+  w.querySelectorAll("[name=mode], [name=own_means]").forEach((r) => r.onchange = sync); sync();
+  w.querySelectorAll("select[name$=_country]").forEach((s) => s.addEventListener("change", () => { s.dataset.auto = "0"; }));
+  // la date d'abord : départ = là où le calendrier place l'artiste ; arrivée = l'événement, ou après lui le prochain événement / chez lui — modifiables
+  if (ctx.artistId && F._places) delete F._places[ctx.artistId];
+  const places = ctx.artistId ? F.artistPlaces(ctx.artistId).catch(() => null) : Promise.resolve(null);
+  q("[name=dep]").addEventListener("change", async () => {
+    const day = val("dep").slice(0, 10), P = await places; if (!day || !P) return;
+    const fr = q("[name=from_country]"), to = q("[name=to_country]"), at = P.where(day);
+    if (fr.dataset.auto === "1") { fr.value = at.c || ""; if (!val("from_city")) q("[name=from_city]").value = at.city || ""; }
+    q("[data-h=from]").textContent = at.c ? `📍 According to the calendar, the artist is in ${F.countryEN(at.c)}${at.city ? ` (${at.city})` : ""} that day — you can change it.` : "";
+    let tgt = null, why = "";
+    if (ctx.eventFirst && day <= ctx.eventFirst && ctx.arrival) { tgt = { c: ctx.arrival, city: ctx.eventCity || "" }; why = `🎧 The event is in ${F.countryEN(ctx.arrival)}${ctx.eventCity ? ` (${ctx.eventCity})` : ""}`; }
+    else { const n = P.next(day, ctx.bookingId); if (n?.c && n.c !== at.c) { tgt = { c: n.c, city: n.city }; why = `🎧 Next performance: ${n.event} in ${F.countryEN(n.c)}${n.city ? ` (${n.city})` : ""} on ${n.day}`; }
+      else { tgt = { c: P.home, city: "" }; why = `🏠 Back home (${F.countryEN(P.home)})`; } }
+    if (tgt && to.dataset.auto === "1") { to.value = tgt.c; if (!val("to_city")) q("[name=to_city]").value = tgt.city || ""; }
+    q("[data-h=to]").textContent = why ? `${why} — you can change it.` : "";
+  });
+  const done = (v) => { w.remove(); resolve(v); };
+  q("[data-no]").onclick = () => done(null);
+  w.onclick = (e) => { if (e.target === w) done(null); };
+  if (q("[data-del]")) q("[data-del]").onclick = async () => { if (await F.confirmBox({ title: "Delete this trajet?", text: "Its proof stays in the booking files.", ok: "Delete" })) done({ del: true }); };
+  q("[data-yes]").onclick = () => {
+    const r = { mode: w.querySelector("[name=mode]:checked").value, own_means: q("[name=own_means]").checked,
+      from_country: val("from_country"), from_city: val("from_city") || null, from_place: val("from_place") || null, dep: val("dep") || null,
+      to_country: val("to_country"), to_city: val("to_city") || null, to_place: val("to_place") || null, arr: val("arr") || null };
+    if (!r.from_country || !r.to_country) return F.toast("Choose the departure and arrival country.", "err");
+    if (r.dep && r.arr && r.arr < r.dep) return F.toast("The arrival is before the departure.", "err");
+    const fi = q("[name=f]"); done({ ...r, file: !r.own_means && fi.files.length ? fi.files[0] : null });
+  };
+});
+// enregistre un trajet (et sa preuve : copiée dans les fichiers du booking, dossier « Travel tickets »)
+window.Floriqa.saveLeg = async ({ bookingId, artistId, leg = null, r }) => {
+  const F = window.Floriqa, sb = F.sb;
+  if (r.del) { const { error } = await sb.from("floriqa_travel_legs").delete().eq("id", leg.id); if (error) return F.toast("Error: " + error.message, "err"), false; F.toast("Trajet deleted."); }
+  else {
+    const { file, ...data } = r;
+    if (file) {
+      const path = `docs/${bookingId}/${Date.now()}-${file.name.replace(/[^A-Za-z0-9._-]+/g, "_")}`;
+      const { error: e1 } = await sb.storage.from("floriqa-contracts").upload(path, file, { contentType: file.type || "application/octet-stream" });
+      if (e1) return F.toast("Upload failed: " + e1.message, "err"), false;
+      const { data: d, error: e2 } = await sb.from("floriqa_booking_docs").insert({ booking_id: bookingId, title: `Ticket — ${F.legLabel(data)}`, category: "travel", path, name: file.name, size: file.size, type: file.type || null }).select().single();
+      if (e2) return F.toast("Error: " + e2.message, "err"), false;
+      data.doc_id = d.id;
+    }
+    const q = leg ? sb.from("floriqa_travel_legs").update(data).eq("id", leg.id) : sb.from("floriqa_travel_legs").insert({ booking_id: bookingId, artist_id: artistId, ...data });
+    const { error } = await q; if (error) return F.toast("Error: " + error.message, "err"), false;
+    F.toast(leg ? "Trajet updated." : "Trajet added.");
+  }
+  window.dispatchEvent(new CustomEvent("floriqa-docs", { detail: bookingId }));
+  return true;
+};
+// cartes des trajets, dans l'ordre des dates, avec le temps jusqu'au trajet suivant et les escales ; état aller / retour
+window.Floriqa.legCards = (T, { stop, doc, canEdit = () => true, canAdd = true }) => {
+  const F = window.Floriqa, esc = F.esc, cn = F.countryEN;
+  const t = (s) => s ? new Date(s).toLocaleString("en-GB", { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "time ?";
+  const side = (c, city, pl, when) => `<div class="lg-pt"><b>${F.flag(c)} ${esc(city || cn(c))}</b>${city ? ` <span class="muted">${esc(cn(c))}</span>` : ""}${pl ? `<div class="muted">${esc(pl)}</div>` : ""}<div class="lg-when">${esc(t(when))}</div></div>`;
+  const rows = [];
+  T.legs.forEach((x, k) => {
+    const m = F.MODES[x.mode] || F.MODES.plane, ok = F.legOk(x);
+    rows.push(`<div class="lg-card ${ok ? "" : "miss"} ${canEdit(x) ? "edit" : ""}" data-leg="${esc(x.id)}">
+      <div class="lg-ic" title="${esc(m[1])}">${m[0]}</div>${side(x.from_country, x.from_city, x.from_place, x.dep)}<div class="lg-arrow">→</div>${side(x.to_country, x.to_city, x.to_place, x.arr)}
+      <div class="lg-pf">${x.own_means ? `<span class="badge accepted">Own means</span>` : x.doc_id ? doc(x) : `<span class="lg-alert">⚠️ Missing ticket</span>`}</div></div>`);
+    const nx = T.legs[k + 1];
+    if (nx) { const st = T.stopAt[x.id], w = F.dur(x.arr, nx.dep);
+      rows.push(st ? stop({ ...st, wait: w }) : `<div class="rt-wait muted">⏱ ${esc(w || "time unknown")}${x.to_country ? ` in ${esc(x.to_city || cn(x.to_country))}` : ""}</div>`); }
+  });
+  const gaps = [...(T.out.ok ? [] : [[T.out.cur, T.out.to, "outbound"]]), ...(T.back.ok ? [] : [[T.back.cur, T.back.to, "return"]])];
+  return `<div class="lg-list">${rows.join("") || `<p class="muted">No trajet yet.</p>`}</div>
+    ${gaps.map(([a, b, n]) => `<div class="lg-gap">⚠️ Missing a trajet (${n}): ${F.flag(a)} ${esc(cn(a))} → ${F.flag(b)} ${esc(cn(b))}</div>`).join("")}
+    ${canAdd ? `<button class="btn small primary" type="button" data-leg-add style="margin-top:.6rem">+ Add a trajet</button>` : ""}`;
+};
+window.Floriqa.legsWire = (el, { booking, legs, ctx, canEdit = () => true, onDone }) => {
+  const F = window.Floriqa;
+  const go = async (leg) => { const r = await F.legDialog({ leg, ctx }); if (!r) return; if (await F.saveLeg({ bookingId: booking.id, artistId: booking.artist_id, leg, r })) onDone && onDone(); };
+  el.querySelectorAll("[data-leg]").forEach((c) => c.onclick = (e) => { if (e.target.closest("a, button")) return; const x = legs.find((l) => l.id === c.dataset.leg); if (x && canEdit(x)) go(x); });
+  const add = el.querySelector("[data-leg-add]"); if (add) add.onclick = () => go(null);
 };
 // clics sur les lignes du voyage : billet manquant -> choisir le fichier + horaires (et escales) ; billet -> modifier ses mouvements
 window.Floriqa.travelWire = (el, { bookingId, docs, canEdit, onDone, lock = false }) => {
@@ -647,36 +706,40 @@ window.Floriqa.travelLines = (ch, sts, { stop, doc }) => {
 };
 // ---------- transport international d'un booking : état calculé depuis le contrat, la feuille de route et les billets ----------
 // owner : qui fournit les billets (promoteur / artiste) ; step : payment -> tickets -> stops -> validate -> done
-window.Floriqa.travelPlan = ({ data = {}, roadmap = {}, booking = {}, docs = [] }) => {
+window.Floriqa.travelPlan = ({ data = {}, roadmap = {}, booking = {}, docs = [], legs = [] }) => {
   const tr = data.travel || {}, home = data.depart_code || "TN";
   const dest = booking.country_code || data.country_code || (window.FloriqaCountries.find((x) => x.en.toLowerCase() === String(data.country || "").toLowerCase()) || {}).c || null;
   const intl = !!(data.international || (home && dest && home !== dest));
   if (!intl) return { intl: false };
   const mode = tr.by !== "promoter" ? "own" : tr.mode === "budget" ? "budget" : "tickets", owner = mode === "tickets" ? "promoter" : "artist";
   const ret = roadmap.return_to || home, stops = roadmap.stops || {};
-  // tous les mouvements de tous les billets ; un même billet peut prouver plusieurs mouvements (aller-retour)
-  const segs = docs.filter((x) => x.category === "travel").flatMap((d) => window.Floriqa.travelSegs(d.travel).map((g, n) => ({ ...g, doc: d, n })));
-  const chain = (dir, from, to) => {
-    const left = segs.filter((x) => x.dir === dir).sort((p, q) => String(p.dep || "9").localeCompare(String(q.dep || "9"))), path = [from], moves = []; let cur = from;
+  const days = (booking.event_days || []).map((x) => String(x).slice(0, 10)).sort(), last = days.at(-1) || "";
+  // trajets dans l'ordre des dates ; aller : du pays de départ jusqu'à l'événement ; retour : de l'événement jusqu'à la destination du retour
+  const all = [...legs].sort((p, q) => String(p.dep || "9").localeCompare(String(q.dep || "9")));
+  const chain = (dir, from, to, pool) => {
+    const left = [...pool], path = [from], moves = []; let cur = from;
     for (let k = 0; k < 30 && cur !== to; k++) { const prev = moves.at(-1);
-      let i = left.findIndex((x) => x.from === cur && (!prev?.arr || !x.dep || x.dep >= prev.arr)); if (i < 0) i = left.findIndex((x) => x.from === cur); if (i < 0) break;
-      const x = left.splice(i, 1)[0]; moves.push(x); path.push(x.to); cur = x.to; }
-    return { ok: cur === to, dir, path, cur, to, moves, used: [...new Set(moves.map((x) => x.doc))], other: left };
+      let i = left.findIndex((x) => x.from_country === cur && (!prev?.arr || !x.dep || x.dep >= prev.arr)); if (i < 0) i = left.findIndex((x) => x.from_country === cur); if (i < 0) break;
+      const x = left.splice(i, 1)[0]; moves.push(x); path.push(x.to_country); cur = x.to_country; }
+    return { ok: cur === to, dir, path, cur, to, moves, other: left };
   };
-  const out = chain("out", home, dest), back = chain("back", dest, ret);
+  const out = chain("out", home, dest, all.filter((x) => !x.dep || !last || String(x.dep).slice(0, 10) <= last));
+  const back = chain("back", dest, ret, all.filter((x) => !out.moves.includes(x)));
   const stopDone = (s) => !!(s && s.layover && s.transport && s.visa && s.visa !== "check" && (s.layover !== "night" || s.stay));
-  const key = (dir, i, x) => `${dir}-${i}-${x}`;
-  const stopList = (dir, ch) => ch.ok ? ch.path.slice(1, -1).map((x, k) => ({ dir, i: k + 1, x, key: key(dir, k + 1, x), s: stops[key(dir, k + 1, x)] || {}, wait: window.Floriqa.dur(ch.moves[k]?.arr, ch.moves[k + 1]?.dep) })).map((st) => ({ ...st, done: stopDone(st.s) })) : [];
+  const key = (dir, i, x) => `${dir}-${i}-${x}`, stopAt = {};
+  const stopList = (dir, ch) => ch.moves.slice(0, -1).map((m, k) => { const st = { dir, i: k + 1, x: m.to_country, key: key(dir, k + 1, m.to_country), s: stops[key(dir, k + 1, m.to_country)] || {} };
+    st.done = stopDone(st.s); stopAt[m.id] = st; return st; }).filter((st, k) => ch.moves[k + 1]);
   const sOut = stopList("out", out), sBack = stopList("back", back);
   const tp = roadmap.travel_paid, paidDoc = tp && docs.find((x) => x.id === tp.doc);
   const paid = mode !== "budget" || !!paidDoc;
-  const routeOk = out.ok && back.ok, stopsOk = [...sOut, ...sBack].every((x) => x.done);
-  const sig = [...out.moves, ...back.moves].map((x) => `${x.doc.id}:${x.n}:${x.dep || ""}:${x.arr || ""}`).sort().join(",") + "|" + ret;
+  const proofsOk = [...out.moves, ...back.moves].every((x) => window.Floriqa.legOk(x));
+  const routeOk = out.ok && back.ok && proofsOk, stopsOk = [...sOut, ...sBack].every((x) => x.done);
+  const sig = [...out.moves, ...back.moves].map((x) => `${x.id}:${x.doc_id || (x.own_means ? "own" : "")}:${x.dep || ""}:${x.arr || ""}`).sort().join(",") + "|" + ret;
   const validated = !!(roadmap.travel_ok && roadmap.travel_ok.sig === sig && routeOk && stopsOk);
   const who = owner === "promoter" ? "the promoter" : "the artist";
   const step = !paid ? "payment" : !routeOk ? "tickets" : !stopsOk ? "stops" : !validated ? "validate" : "done";
-  const label = { payment: "Waiting for the payment proof (transport budget)", tickets: `Waiting for ${who}'s tickets`, stops: "Stopovers to settle", validate: "Tickets complete — to validate by Floriqa", done: "Validated ✓" }[step];
-  return { intl, mode, owner, home, dest, ret, out, back, sOut, sBack, paid, paidDoc, routeOk, stopsOk, sig, validated, step, label, means: tr.means || [], travelers: +tr.travelers || 1 };
+  const label = { payment: "Waiting for the payment proof (transport budget)", tickets: out.ok && back.ok ? "Tickets missing" : `Waiting for ${who}'s trajets`, stops: "Stopovers to settle", validate: "Trajets complete — to validate by Floriqa", done: "Validated ✓" }[step];
+  return { intl, mode, owner, home, dest, ret, out, back, sOut, sBack, stopAt, legs: all, paid, paidDoc, routeOk, stopsOk, sig, validated, step, label, means: tr.means || [], travelers: +tr.travelers || 1 };
 };
 window.Floriqa.countryEN = (c) => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(c) || c; } catch { return c; } };
 // devine le dossier d'après le nom du fichier
@@ -708,7 +771,7 @@ window.Floriqa.mountDocs = async (box, bookingId, { edit = false, onChange } = {
     ${(docs || []).length ? window.Floriqa.DOC_CATS.filter(([k]) => by[k]).map(([k, l]) => `<div class="doc-cat"><div class="doc-cat-h">${l}</div>
       ${by[k].map((d) => `<div class="doc-row" data-id="${d.id}">
         <a href="#" class="doc-open" data-path="${esc(d.path)}">📄 <b>${esc(d.title)}</b></a>
-        <span class="muted doc-meta">${window.Floriqa.travelSegs(d.travel).length ? `✈️ ${window.Floriqa.travelSegs(d.travel).map((x) => `${esc(window.Floriqa.countryEN(x.from))} → ${esc(window.Floriqa.countryEN(x.to))}`).join(" · ")} · ` : ""}${esc(d.name || "")}${d.size ? ` · ${fmtSize(d.size)}` : ""} · ${day(d.created_at)}</span>
+        <span class="muted doc-meta">${esc(d.name || "")}${d.size ? ` · ${fmtSize(d.size)}` : ""} · ${day(d.created_at)}</span>
         ${edit ? `<span class="doc-act"><button class="btn small" data-ren title="Rename / move">✎</button><button class="btn small danger" data-del title="Remove from the files">×</button></span>` : ""}</div>`).join("")}</div>`).join("")
       : `<p class="muted" style="margin:.2rem 0">${edit ? "No document yet. Save the attachments received in the conversation (signed contract, payment proofs, tickets, hotel voucher…) or add one here." : "No document yet."}</p>`}
   </div>`;
@@ -717,7 +780,7 @@ window.Floriqa.mountDocs = async (box, bookingId, { edit = false, onChange } = {
   if (!edit) return;
   box.querySelectorAll("[data-ren]").forEach((b) => b.onclick = async () => {
     const d = docs.find((x) => x.id === b.closest(".doc-row").dataset.id);
-    const r = await window.Floriqa.docDialog({ title: d.title, category: d.category, heading: "Rename or move", travel: d.travel }); if (!r) return;
+    const r = await window.Floriqa.docDialog({ title: d.title, category: d.category, heading: "Rename or move" }); if (!r) return; delete r._leg;
     const { error } = await sb.from("floriqa_booking_docs").update(r).eq("id", d.id);
     if (error) return toast("Error: " + error.message, "err"); reload();
   });
@@ -736,22 +799,27 @@ window.Floriqa.mountDocs = async (box, bookingId, { edit = false, onChange } = {
 window.Floriqa.uploadDocs = async (bookingId, files, { category, lock = false, travel = null } = {}) => {
   const { sb, toast } = window.Floriqa; let n = 0;
   for (const f of files) {
-    const r = await window.Floriqa.docDialog({ title: f.name.replace(/\.[^.]+$/, ""), category: category || window.Floriqa.docGuess(f.name), lock, travel, heading: lock || travel ? "Add a ticket" : undefined }); if (!r) continue;
+    const ctx = window.Floriqa.travelCtx || {};
+    const r = await window.Floriqa.docDialog({ title: f.name.replace(/\.[^.]+$/, ""), category: category || window.Floriqa.docGuess(f.name), lock, legs: ctx.bookingId === bookingId ? ctx.legs : null }); if (!r) continue;
+    const { _leg, ...row } = r;
     const path = `docs/${bookingId}/${Date.now()}-${f.name.replace(/[^A-Za-z0-9._-]+/g, "_")}`;
     const { error: e1 } = await sb.storage.from("floriqa-contracts").upload(path, f, { contentType: f.type || "application/octet-stream" });
     if (e1) { toast("Upload failed: " + e1.message, "err"); continue; }
-    const { error: e2 } = await sb.from("floriqa_booking_docs").insert({ booking_id: bookingId, ...r, path, name: f.name, size: f.size, type: f.type || null });
-    if (e2) toast("Error: " + e2.message, "err"); else n++;
+    const { data: d, error: e2 } = await sb.from("floriqa_booking_docs").insert({ booking_id: bookingId, ...row, path, name: f.name, size: f.size, type: f.type || null }).select().single();
+    if (e2) toast("Error: " + e2.message, "err"); else { n++; if (_leg) await sb.from("floriqa_travel_legs").update({ doc_id: d.id, own_means: false }).eq("id", _leg); }
   }
   if (n) { toast("Saved in the booking files."); window.dispatchEvent(new CustomEvent("floriqa-docs", { detail: bookingId })); }
   return n;
 };
 // pièce jointe d'un message -> dossier du booking (même fichier, pas de copie)
 window.Floriqa.saveAttachment = async (bookingId, att, messageId) => {
-  const r = await window.Floriqa.docDialog({ title: String(att.name || "").replace(/\.[^.]+$/, ""), category: window.Floriqa.docGuess(att.name) });
+  const ctx = window.Floriqa.travelCtx || {}, legs = ctx.bookingId === bookingId ? ctx.legs : null;
+  const r = await window.Floriqa.docDialog({ title: String(att.name || "").replace(/\.[^.]+$/, ""), category: window.Floriqa.docGuess(att.name), legs });
   if (!r) return false;
-  const { error } = await window.Floriqa.sb.from("floriqa_booking_docs").insert({ booking_id: bookingId, ...r, path: att.path, name: att.name, size: att.size || null, type: att.type || null, message_id: messageId || null });
+  const { _leg, ...row } = r;
+  const { data: d, error } = await window.Floriqa.sb.from("floriqa_booking_docs").insert({ booking_id: bookingId, ...row, path: att.path, name: att.name, size: att.size || null, type: att.type || null, message_id: messageId || null }).select().single();
   if (error) { window.Floriqa.toast("Error: " + error.message, "err"); return false; }
+  if (_leg) await window.Floriqa.sb.from("floriqa_travel_legs").update({ doc_id: d.id, own_means: false }).eq("id", _leg);
   window.Floriqa.toast("Saved in the booking files."); window.dispatchEvent(new CustomEvent("floriqa-docs", { detail: bookingId })); return true;
 };
 

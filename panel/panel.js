@@ -122,34 +122,25 @@ async function showRoadmap(b) {
 // transport international vu par l'artiste : ce qui manque, et ses billets à ajouter quand c'est lui qui voyage par ses moyens / avec le budget du promoteur
 async function showTravel(b, r) {
   const el = $("#rmTravelView"); if (!el) return;
-  const { data: docs } = await sb.from("floriqa_booking_docs").select("*").eq("booking_id", b.id).order("created_at");
-  const T = Floriqa.travelPlan({ data: r.data || {}, roadmap: r.roadmap || {}, booking: b, docs: docs || [] });
+  const [{ data: docs }, { data: legs }] = await Promise.all([sb.from("floriqa_booking_docs").select("*").eq("booking_id", b.id).order("created_at"),
+    sb.from("floriqa_travel_legs").select("*").eq("booking_id", b.id)]);
+  const T = Floriqa.travelPlan({ data: r.data || {}, roadmap: r.roadmap || {}, booking: b, docs: docs || [], legs: legs || [] });
   if (!T.intl) { el.innerHTML = ""; return; }
   const cn = (x) => Floriqa.countryEN(x), mine = T.owner === "artist";
-  window.Floriqa.travelCtx = { depart: T.home, arrival: T.dest, ret: T.ret, artistId: b.artist_id, bookingId: b.id };
+  const evDays = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort();
+  const ctx = window.Floriqa.travelCtx = { depart: T.home, arrival: T.dest, ret: T.ret, artistId: b.artist_id, bookingId: b.id, eventFirst: evDays[0] || "", eventCity: b.city || "", legs: legs || [] };
   const STOP = { short: "short connection", long: "long layover", night: "overnight" };
-  const part = (name, ch, sts) => `<div class="rt-leg ${ch.ok ? "ok" : ""}"><div class="rt-lbl">${name} · ${ch.path.map((x) => esc(cn(x))).join(" → ")}${ch.ok ? " ✓" : ""}</div>
-    ${Floriqa.travelLines(ch, sts, { stop: (st) => `<div class="rt-wait">📍 Stopover in <b>${esc(cn(st.x))}</b>${st.wait ? ` · ⏱ ${esc(st.wait)}` : ""}${st.s.layover ? ` — ${STOP[st.s.layover] || ""}` : ""}${st.s.note ? ` · ${esc(st.s.note)}` : ""}</div>`,
-      doc: (x) => `<a href="#" class="rt-doc" data-path="${esc(x.path)}">📄 ${esc(x.title)}</a>${x.uploaded_by === user.id ? ` <button class="pg-x inline" type="button" data-tdel="${x.id}">Remove</button>` : ""}` })}</div>`;
+  const doc = (x) => { const d = (docs || []).find((y) => y.id === x.doc_id); return d ? `<a href="#" class="rt-doc" data-path="${esc(d.path)}">📄 ${esc(d.title)}</a>` : "📄 Ticket"; };
   el.innerHTML = `<div class="rt ${T.step === "done" ? "ready" : ""}" style="margin-top:1rem">
-    <div class="rt-head"><h4>✈️ International transport</h4><span class="badge ${T.step === "done" ? "accepted" : "in_progress"}">${esc(T.step === "tickets" && mine ? "Waiting for your tickets" : T.label)}</span></div>
+    <div class="rt-head"><h4>✈️ International transport</h4><span class="badge ${T.step === "done" ? "accepted" : "in_progress"}">${esc(T.step === "tickets" && mine ? "Waiting for your trajets" : T.label)}</span></div>
     <div class="muted rt-sub">${esc(cn(T.home))} → ${esc(cn(T.dest))} · back to ${esc(cn(T.ret))}</div>
-    <p class="rt-note">${T.owner === "promoter" ? "The promoter books your tickets; they will appear here." : T.mode === "budget" ? "The promoter pays you a transport budget: you buy your tickets and add them here." : "You travel by your own means: add your tickets here."}
-      ${mine ? " For each ticket, add one line per movement (from A to B, departure and arrival time); a round-trip ticket covers its outbound and return lines. Floriqa checks that the whole trip is covered, there and back." : ""}</p>
-    ${T.mode === "budget" && !T.paid ? `<p class="muted">Floriqa is waiting for the promoter's payment of the transport budget; you can add your tickets as soon as you have them.</p>` : ""}
-    ${part("Outbound", T.out, T.sOut)}${part("Return", T.back, T.sBack)}
-    ${mine ? `<label class="btn small primary" style="margin-top:.5rem">+ Add my ticket<input type="file" hidden data-tk multiple></label>` : ""}
+    <p class="rt-note">${T.owner === "promoter" ? "The promoter books your transport; the trajets will appear here." : T.mode === "budget" ? "The promoter pays you a transport budget: add each trajet you book, with its ticket." : "You travel by your own means: add each trajet, with its ticket or as “my own means of transport”."}</p>
+    ${T.mode === "budget" && !T.paid ? `<p class="muted">Floriqa is waiting for the promoter's payment of the transport budget.</p>` : ""}
+    ${Floriqa.legCards(T, { doc, canEdit: (x) => x.created_by === user.id, canAdd: mine,
+      stop: (st) => `<div class="rt-wait">📍 Stopover in <b>${esc(cn(st.x))}</b>${st.wait ? ` · ⏱ ${esc(st.wait)}` : ""}${st.s.layover ? ` — ${STOP[st.s.layover] || ""}` : ""}${st.s.note ? ` · ${esc(st.s.note)}` : ""}</div>` })}
   </div>`;
   el.querySelectorAll(".rt-doc").forEach((a) => a.onclick = (e) => { e.preventDefault(); Floriqa.docOpen(a.dataset.path); });
-  el.querySelectorAll("[data-tdel]").forEach((x) => x.onclick = async () => {
-    if (!(await Floriqa.confirmBox({ title: "Remove this ticket?", text: "It will be removed from the booking.", ok: "Remove" }))) return;
-    const { error } = await sb.from("floriqa_booking_docs").delete().eq("id", x.dataset.tdel);
-    if (error) return toast("Error: " + error.message, "err"); showTravel(b, r);
-  });
-  Floriqa.travelWire(el, { bookingId: b.id, docs: docs || [], canEdit: (d) => d.uploaded_by === user.id, lock: true, onDone: () => showTravel(b, r) });
-  if (!mine) el.querySelectorAll("[data-mv-add]").forEach((x) => { x.onclick = null; x.removeAttribute("data-mv-add"); x.querySelector(".rt-mv-d")?.remove(); x.querySelector(".rt-miss").textContent = "waiting for the promoter's ticket"; });
-  const tk = el.querySelector("[data-tk]");
-  if (tk) tk.onchange = async () => { if (await Floriqa.uploadDocs(b.id, [...tk.files], { category: "travel", lock: true })) showTravel(b, r); };
+  Floriqa.legsWire(el, { booking: b, legs: legs || [], ctx, canEdit: (x) => x.created_by === user.id, onDone: () => showTravel(b, r) });
 }
 
 async function openBooking(id) {
