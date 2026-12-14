@@ -960,3 +960,9 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .lg-rem { margin-top: .6rem; padding: .55rem .75rem; border-radius: 10px; background: rgba(226,182,72,.15); border-left: 3px solid #e2b648; font-size: .88rem; line-height: 1.45; }
 .lg-mode.off span { opacity: .55; }
 .lg-modewarn { color: #c0392b; font-size: .85rem; margin: .2rem 0 .2rem; }
+.act-slot { border: 1px solid rgba(127,127,127,.2); border-left: 4px solid #e8914a; border-radius: 10px; padding: .6rem .75rem; margin-top: .5rem; background: rgba(255,255,255,.6); }
+.act-slot.ok { border-left-color: #4fb878; }
+.act-h { display: flex; justify-content: space-between; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.act-row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-top: .45rem; }
+.act-row select { flex: 1 1 220px; width: auto; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }

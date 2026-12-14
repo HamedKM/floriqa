@@ -827,9 +827,8 @@ function mountSentContract(box, b, c, a, reload) {
     toast("Update marked as signed."); reload();
   });
   if ($("#scOn", box)) $("#scOn", box).onclick = async () => {
-    const ok = await Floriqa.confirmBox({ title: "✅ Activate the contract", text: `Confirm you received the contract <b>signed by the promoter</b> AND the <b>proof of payment</b>${+c.data?.deposit_pct >= 100 ? " of the full fee" : " of the deposit"}. The booking moves to “Awaiting press kit & legal docs”, then becomes Confirmed once both links are sent.`, ok: "Activate the contract" });
-    if (!ok) return;
-    await sb.from("floriqa_contracts").update({ status: "signed", updated_at: new Date().toISOString(), commission_due: c.commission_due || commissionDue(c, b) }).eq("id", c.id);
+    const proofs = await activateDialog(b, c); if (!proofs) return;
+    await sb.from("floriqa_contracts").update({ status: "signed", updated_at: new Date().toISOString(), commission_due: c.commission_due || commissionDue(c, b), data: { ...(c.data || {}), activation: { ...proofs, at: new Date().toISOString(), by: me.display_name || user.email } } }).eq("id", c.id);
     await sb.from("floriqa_bookings").update({ status: b.docs_sent?.presskit && b.docs_sent?.legal ? "confirmed" : "awaiting_docs", hold_until: null, artist_approval: null }).eq("id", b.id);
     toast("Contract active — now send the press-kit and legal documents links."); reload();
   };
@@ -901,6 +900,48 @@ async function prefill(b, a, bill) {
   };
 }
 
+// activer le contrat : seulement avec le contrat signé, la preuve du paiement à l'artiste et (s'il y a une part d'agence) la preuve du paiement à l'agence
+async function activateDialog(b, c) {
+  const t = FloriqaContract.totals({ ...(c.data || {}), commission_pct: c.data?.commission_pct ?? c.commission_pct }, "en"), m = (n) => FloriqaContract.money(n, t.cur);
+  const needAg = !!(t.is15 && t.ag > 0);
+  const { data: docs } = await sb.from("floriqa_booking_docs").select("*").eq("booking_id", b.id).order("created_at", { ascending: false });
+  const slots = [["contract", "contract", "📝 Contract signed by the promoter", "Signed contract", ""],
+    ["artist", "payment", "💶 Proof of payment to the artist", "Payment proof — artist", `${+c.data?.deposit_pct >= 100 ? "Full fee" : "Deposit"} and amounts due to the artist at signature: ${m(t.atSignArtist)}`],
+    ...(needAg ? [["agency", "payment", "🏢 Proof of payment to the agency", "Payment proof — agency", `Agency share (15 %): ${m(t.ag)}`]] : [])];
+  const pick = {};
+  return new Promise((resolve) => {
+    const w = document.createElement("div"); w.className = "confirm-overlay";
+    const draw = () => {
+      w.innerHTML = `<div class="card confirm-box dd-box" role="dialog" aria-modal="true"><h3>✅ Activate the contract</h3>
+        <p style="margin:.6rem 0">Add the ${slots.length === 3 ? "three" : "two"} documents below. The contract can be activated only when all of them are here.${needAg ? "" : ` <span class="muted">(No agency share in this contract: no payment to the agency.)</span>`}</p>
+        ${slots.map(([k, cat, label, , hint]) => { const ex = (docs || []).filter((d) => d.category === cat), cur = pick[k];
+          return `<div class="act-slot ${cur ? "ok" : ""}"><div class="act-h"><b>${label}</b>${cur ? `<span class="rt-ok">✓ ${esc(cur.title || cur.file?.name || "")}</span>` : `<span class="lg-alert">Missing</span>`}</div>
+            ${hint ? `<div class="muted" style="font-size:.85rem">${esc(hint)}</div>` : ""}
+            <div class="act-row">${ex.length ? `<select data-ex="${k}"><option value="">— Choose from the booking files —</option>${ex.map((d) => `<option value="${d.id}" ${cur?.id === d.id ? "selected" : ""}>${esc(d.title)}</option>`).join("")}</select><span class="muted">or</span>` : ""}
+              <label class="btn small">Upload a file<input type="file" hidden data-up="${k}" accept="image/*,application/pdf"></label></div></div>`; }).join("")}
+        <div class="toolbar" style="justify-content:flex-end;margin-top:1rem"><button class="btn" data-no>Cancel</button><button class="btn primary" data-yes ${slots.every(([k]) => pick[k]) ? "" : "disabled"}>Activate the contract</button></div></div>`;
+      w.querySelector("[data-no]").onclick = () => { w.remove(); resolve(null); };
+      w.querySelectorAll("[data-ex]").forEach((x) => x.onchange = () => { const d = (docs || []).find((y) => y.id === x.value); if (d) pick[x.dataset.ex] = d; else delete pick[x.dataset.ex]; draw(); });
+      w.querySelectorAll("[data-up]").forEach((x) => x.onchange = () => { if (x.files[0]) pick[x.dataset.up] = { file: x.files[0] }; draw(); });
+      w.querySelector("[data-yes]").onclick = async () => {
+        const bt = w.querySelector("[data-yes]"); bt.disabled = true; bt.textContent = "Saving…";
+        const out = {};
+        for (const [k, cat, , title] of slots) {
+          const p = pick[k];
+          if (p.id) { out[k] = p.id; continue; }
+          const f = p.file, path = `docs/${b.id}/${Date.now()}-${f.name.replace(/[^A-Za-z0-9._-]+/g, "_")}`;
+          const { error: e1 } = await sb.storage.from("floriqa-contracts").upload(path, f, { contentType: f.type || "application/octet-stream" });
+          if (e1) { toast("Upload failed: " + e1.message, "err"); bt.disabled = false; bt.textContent = "Activate the contract"; return; }
+          const { data: d, error: e2 } = await sb.from("floriqa_booking_docs").insert({ booking_id: b.id, title, category: cat, path, name: f.name, size: f.size, type: f.type || null }).select().single();
+          if (e2) { toast("Error: " + e2.message, "err"); bt.disabled = false; bt.textContent = "Activate the contract"; return; }
+          out[k] = d.id;
+        }
+        w.remove(); resolve(out);
+      };
+    };
+    draw(); document.body.appendChild(w);
+  });
+}
 // ---------- carte « Contract » ----------
 async function mountContract(box, b, a) {
   if (!box) return;
@@ -998,8 +1039,8 @@ async function mountContract(box, b, a) {
     await sb.from("floriqa_contracts").update({ status: "sent", emailed_at: null, promoter_sign: null, deposit_due: null, updated_at: new Date().toISOString() }).eq("id", c.id); reload();
   };
   if ($("#ctSigned", box)) $("#ctSigned", box).onclick = async () => {
-    if (!confirm("Confirm you have the signed contract AND the deposit? The booking then waits for the press-kit and legal documents links.")) return;
-    await sb.from("floriqa_contracts").update({ status: "signed", updated_at: new Date().toISOString(), commission_due: c.commission_due || commissionDue(c, b) }).eq("id", c.id);
+    const proofs = await activateDialog(b, c); if (!proofs) return;
+    await sb.from("floriqa_contracts").update({ status: "signed", updated_at: new Date().toISOString(), commission_due: c.commission_due || commissionDue(c, b), data: { ...(c.data || {}), activation: { ...proofs, at: new Date().toISOString(), by: me.display_name || user.email } } }).eq("id", c.id);
     await sb.from("floriqa_bookings").update({ status: b.docs_sent?.presskit && b.docs_sent?.legal ? "confirmed" : "awaiting_docs", hold_until: null }).eq("id", b.id);
     toast("Payment received — now send the press-kit and legal documents links."); if (typeof loadBookings === "function") { await loadBookings(); showBooking(b.id); } else reload();
   };
