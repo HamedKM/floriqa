@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Contract – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797262187" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797263427" />
   <style>
     .ct-wrap { max-width: 860px; margin: 0 auto; }
     .ct-box { padding: 1.3rem 1.4rem; margin-bottom: 1.2rem; }
@@ -33,9 +33,9 @@
 <body>
   <main class="page"><div class="ct-wrap" id="content"><div class="glass soon">Loading…</div></div></main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797262187"></script>
-  <script src="assets/common.js?v=1797262187"></script>
-  <script src="assets/contract.js?v=1797262187"></script>
+  <script src="assets/config.js?v=1797263427"></script>
+  <script src="assets/common.js?v=1797263427"></script>
+  <script src="assets/contract.js?v=1797263427"></script>
   <script>
     const { esc, buildChrome, cfg, toast } = Floriqa;
     buildChrome({});
@@ -46,7 +46,7 @@
     let C = null;
 
     const fail = () => { el.innerHTML = `<div class="glass soon">This contract link is invalid or no longer active. Please contact the Floriqa team at ${MAIL}.</div>`; };
-    const full = () => ({ ...C, artist: C.artist });
+    const full = () => ({ ...C, artist: C.artist, agency_sign: null, agency_images: {}, promoter_sign: null }); // exemplaire à imprimer : aucune signature
     const deposit = () => { const t = FloriqaContract.totals({ ...C.data, commission_pct: C.data.commission_pct ?? C.commission_pct }, "en"), M = (n) => FloriqaContract.money(n, t.cur);
       return `${M(t.atSignArtist)} to the artist${t.is15 ? ` + ${M(t.ag)} agency share to Société MineBeat (total ${M(t.atSign)})` : ""}`; };
 
@@ -65,10 +65,12 @@
 
     function nextSteps() {
       return `<ol class="steps">
+        <li><b>Download the contract</b> and <b>print it in full</b>.</li>
+        <li><b>Initial every page</b> (box at the bottom of each page) and <b>sign the last page</b>. Do not change anything: hand-written changes have no effect.</li>
         <li><b>Pay what is due at signature</b>: ${deposit()}, to the accounts shown in the contract.</li>
-        <li><b>Sign the contract online and attach the proof(s) of payment</b> below — both together. A signature without proof, or a payment without signature, does not activate the contract.</li>
+        <li><b>Send us the complete signed contract, scanned</b> (all pages), <b>with the proof(s) of payment</b> — below, or in reply to our e-mail.</li>
       </ol>
-      <p>The contract enters into force once we receive it signed with the proof of payment attached. Until then, the date is not reserved.</p>`;
+      <p>We then add our signature and stamp to your copy and send it back to you: we each keep the same contract, signed by both parties. Until then, the date is not reserved.</p>`;
     }
 
     function renderDone(justDone) {
@@ -80,15 +82,16 @@
           ${done ? `<p>✓ This contract is signed and the booking is confirmed. Thank you!</p>` : `<p>Your details are saved. Next steps:</p>${nextSteps()}`}
           <div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="btn-w" id="dl">Download the contract (PDF)</button></div>
         </div>
-        ${signed ? `<div class="glass ct-box"><h2>Signature and payment</h2><p>✓ Signed electronically by <b>${esc(C.promoter_sign.name)}</b> on ${new Date(C.promoter_sign.at).toLocaleString("en-GB")}, with the proof of payment: ${(C.proof || []).map((x) => esc(x.name)).join(", ")}.</p>${done ? "" : "<p>We are checking the payment; you will receive the confirmation by e-mail.</p>"}</div>`
-        : `<form class="glass ct-box ct-form" id="sg"><h2>Sign and send the proof of payment</h2>
-          <p style="margin-bottom:.8rem">Due at signature: <b>${deposit()}</b>. Attach your transfer receipt(s) (PDF or picture, max 15 MB each), then type your full name to sign. Both are sent together.</p>
-          <p class="lbl">Proof(s) of payment</p>
+        ${signed ? `<div class="glass ct-box"><h2>Signed contract and payment</h2><p>✓ Received on ${new Date(C.promoter_sign.at).toLocaleString("en-GB")}: ${(C.proof || []).map((x) => `${x.kind === "scan" ? "📝" : "💶"} ${esc(x.name)}`).join(", ")}.</p>
+          <p>${done ? "Thank you — the signed contract has been sent back to you, signed by both parties." : "We are checking your copy. You will then receive it back, signed and stamped by our agency."}</p></div>`
+        : `<form class="glass ct-box ct-form" id="sg"><h2>Send the signed contract and the proof of payment</h2>
+          <p class="lbl">1 · The complete signed contract, scanned (one PDF, or one picture per page — all pages)</p>
+          <input type="file" id="sc" accept="application/pdf,image/*" multiple>
+          <p class="lbl">2 · Proof(s) of payment — due at signature: ${deposit()}</p>
           <input type="file" id="pf" accept="application/pdf,image/*" multiple>
-          <p class="lbl">Your full name</p>
-          <input name="name" placeholder="Your full name" value="${esc((C.promoter || {}).rep_name || (C.promoter || {}).full_name || "")}">
-          <label class="check"><input type="checkbox" id="sgOk"> <span>I have read and approve this contract (« Lu et approuvé »), I am authorised to sign it, and I attach the proof of the payment due at signature.</span></label>
-          <button class="btn-w" type="submit" id="sgGo" disabled>Sign and send</button></form>`}
+          <p class="muted" style="font-size:.85rem">PDF or pictures, max 15 MB each.</p>
+          <label class="check"><input type="checkbox" id="sgOk"> <span>I have initialled every page and signed the last page of this contract without any change (« Lu et approuvé »), I am authorised to sign it, and I attach the proof of the payment due at signature.</span></label>
+          <button class="btn-w" type="submit" id="sgGo" disabled>Send</button></form>`}
         <form class="glass ct-box ct-form" id="rm"><h2>Day-of information (roadmap)</h2>
           <p style="margin-bottom:.8rem">Optional but very helpful: this is shared with the artist and their team. You can update it anytime.</p>
           ${RM.map(([k, l]) => `<p class="lbl">${l}</p><input name="${k}" value="${esc(rm[k] || "")}">`).join("")}
@@ -101,24 +104,24 @@
         ok.onchange = () => go.disabled = !ok.checked;
         sg.onsubmit = async (e) => {
           e.preventDefault();
-          const name = sg.name.value.trim(), files = [...document.getElementById("pf").files];
+          const scans = [...document.getElementById("sc").files], files = [...document.getElementById("pf").files];
+          if (!scans.length) return toast("Attach the signed contract (scan) first.", "err");
           if (!files.length) return toast("Attach the proof of payment first.", "err");
-          if (files.some((f) => f.size > 15 * 1024 * 1024)) return toast("A file is too big (max 15 MB).", "err");
-          if (name.length < 3) return toast("Please type your full name.", "err");
+          if ([...scans, ...files].some((f) => f.size > 15 * 1024 * 1024)) return toast("A file is too big (max 15 MB).", "err");
           go.disabled = true; go.textContent = "Sending…";
-          for (const file of files) {
+          for (const [file, kind] of [...scans.map((f) => [f, "scan"]), ...files.map((f) => [f, "payment"])]) {
             const safe = file.name.replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80);
             const path = `${C.id}/${Date.now()}-${safe}`;
             const up = await sbKey.storage.from("floriqa-contracts").upload(path, file, { contentType: file.type || "application/octet-stream" });
-            if (up.error) { go.disabled = false; go.textContent = "Sign and send"; return toast("Upload failed: " + up.error.message, "err"); }
-            const r = await sb.rpc("floriqa_contract_add_proof", { p_token: key, p_path: path, p_name: file.name, p_size: file.size });
-            if (r.error || !r.data) { go.disabled = false; go.textContent = "Sign and send"; return toast("Could not save the proof.", "err"); }
+            if (up.error) { go.disabled = false; go.textContent = "Send"; return toast("Upload failed: " + up.error.message, "err"); }
+            const r = await sb.rpc("floriqa_contract_add_file", { p_token: key, p_path: path, p_name: file.name, p_size: file.size, p_kind: kind });
+            if (r.error || !r.data) { go.disabled = false; go.textContent = "Send"; return toast("Could not save the file.", "err"); }
             C = r.data;
           }
-          const { data, error } = await sb.rpc("floriqa_contract_sign", { p_token: key, p_name: name });
-          if (error || !data) { go.disabled = false; go.textContent = "Sign and send"; return toast(error?.message || "Could not sign. Please try again.", "err"); }
+          const { data, error } = await sb.rpc("floriqa_contract_submit", { p_token: key });
+          if (error || !data) { go.disabled = false; go.textContent = "Send"; return toast(error?.message || "Could not send. Please try again.", "err"); }
           C = data; Floriqa.mail({ type: "contract_signed", token: key });
-          toast("Contract signed and proof sent. Thank you!"); renderDone(false);
+          toast("Signed contract and proof sent. Thank you!"); renderDone(false);
         };
       }
       document.getElementById("rm").onsubmit = async (e) => {
@@ -140,7 +143,7 @@
         ${nextSteps()}
         <p class="muted" style="font-size:.85rem">We have also sent you this link by e-mail, so you can come back to it anytime.</p>
         <div class="toolbar" style="justify-content:flex-end;margin-top:1rem;gap:.5rem;display:flex">
-          <button class="btn-o" data-dl>Download the contract</button><button class="btn-w" data-close>Sign it now</button></div></div>`;
+          <button class="btn-o" data-dl>Download the contract</button><button class="btn-w" data-close>Send it signed</button></div></div>`;
       document.body.appendChild(w);
       w.querySelector("[data-dl]").onclick = () => FloriqaContract.pdf(full());
       w.querySelector("[data-close]").onclick = () => { w.remove(); document.getElementById("sg")?.scrollIntoView({ behavior: "smooth" }); };
@@ -152,7 +155,7 @@
       el.innerHTML = `
         <div class="glass ct-box">
           <h2>Contract n° ${esc(C.number)} · ${esc(C.artist)}</h2>
-          <p>Hello ${esc(bk.promoter || "")}! The contract below is already filled in with your booking request. Please complete your details: then pay what is due at signature and sign it online with the proof of payment attached — the contract enters into force only with both together.</p>
+          <p>Hello ${esc(bk.promoter || "")}! The contract below is already filled in with your booking request. Please complete your details: then download it, print it, initial every page, sign the last page and send it back scanned with the proof of payment — the contract enters into force only with both together.</p>
         </div>
         <form class="glass ct-box ct-form" id="pf">
           <h2>Your details</h2>
