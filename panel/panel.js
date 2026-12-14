@@ -128,17 +128,14 @@ async function showTravel(b, r) {
   const cn = (x) => Floriqa.countryEN(x), mine = T.owner === "artist";
   window.Floriqa.travelCtx = { depart: T.home, arrival: T.dest, ret: T.ret };
   const STOP = { short: "short connection", long: "long layover", night: "overnight" };
-  const part = (name, ch, sts) => `<div class="rt-leg ${ch.ok ? "ok" : ""}"><div class="rt-lbl">${name}</div>
-    <div class="rt-path">${ch.path.map((x) => esc(cn(x))).join(" → ")}${ch.ok ? " ✓" : ` → <span class="rt-miss">missing: ${esc(cn(ch.cur))} → ${esc(cn(ch.to))}</span>`}</div>
-    ${ch.used.map((x) => `<div class="rt-t"><a href="#" class="rt-doc" data-path="${esc(x.path)}">📄 ${esc(x.title)}</a> <span class="muted">${x.travel.route.map((y) => esc(cn(y))).join(" → ")}</span>
-      ${x.uploaded_by === user.id ? `<button class="pg-x inline" type="button" data-tdel="${x.id}">Remove</button>` : ""}</div>`).join("")}
-    ${ch.other.map((x) => `<div class="rt-t muted">📄 ${esc(x.title)} (${x.travel.route.map((y) => esc(cn(y))).join(" → ")}) — not connected to the route${x.uploaded_by === user.id ? ` <button class="pg-x inline" type="button" data-tdel="${x.id}">Remove</button>` : ""}</div>`).join("")}
-    ${sts.map((st) => `<div class="rt-t">📍 Stopover in <b>${esc(cn(st.x))}</b>${st.s.layover ? ` — ${STOP[st.s.layover] || ""}` : ""}${st.s.note ? ` · ${esc(st.s.note)}` : ""}</div>`).join("")}</div>`;
+  const part = (name, ch, sts) => `<div class="rt-leg ${ch.ok ? "ok" : ""}"><div class="rt-lbl">${name} · ${ch.path.map((x) => esc(cn(x))).join(" → ")}${ch.ok ? " ✓" : ""}</div>
+    ${Floriqa.travelLines(ch, sts, { stop: (st) => `<div class="rt-wait">📍 Stopover in <b>${esc(cn(st.x))}</b>${st.wait ? ` · ⏱ ${esc(st.wait)}` : ""}${st.s.layover ? ` — ${STOP[st.s.layover] || ""}` : ""}${st.s.note ? ` · ${esc(st.s.note)}` : ""}</div>`,
+      doc: (x) => `<a href="#" class="rt-doc" data-path="${esc(x.path)}">📄 ${esc(x.title)}</a>${x.uploaded_by === user.id ? ` <button class="pg-x inline" type="button" data-tdel="${x.id}">Remove</button>` : ""}` })}</div>`;
   el.innerHTML = `<div class="rt ${T.step === "done" ? "ready" : ""}" style="margin-top:1rem">
     <div class="rt-head"><h4>✈️ International transport</h4><span class="badge ${T.step === "done" ? "accepted" : "in_progress"}">${esc(T.step === "tickets" && mine ? "Waiting for your tickets" : T.label)}</span></div>
     <div class="muted rt-sub">${esc(cn(T.home))} → ${esc(cn(T.dest))} · back to ${esc(cn(T.ret))}</div>
     <p class="rt-note">${T.owner === "promoter" ? "The promoter books your tickets; they will appear here." : T.mode === "budget" ? "The promoter pays you a transport budget: you buy your tickets and add them here." : "You travel by your own means: add your tickets here."}
-      ${mine ? " For each ticket, give the route: departure country, stopovers, arrival country. Floriqa checks that the whole trip is covered, there and back." : ""}</p>
+      ${mine ? " For each ticket, add one line per movement (from A to B, departure and arrival time); a round-trip ticket covers its outbound and return lines. Floriqa checks that the whole trip is covered, there and back." : ""}</p>
     ${T.mode === "budget" && !T.paid ? `<p class="muted">Floriqa is waiting for the promoter's payment of the transport budget; you can add your tickets as soon as you have them.</p>` : ""}
     ${part("Outbound", T.out, T.sOut)}${part("Return", T.back, T.sBack)}
     ${mine ? `<label class="btn small primary" style="margin-top:.5rem">+ Add my ticket<input type="file" hidden data-tk multiple></label>` : ""}

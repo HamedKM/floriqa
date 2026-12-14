@@ -1148,14 +1148,12 @@ async function mountTravel(el, b, c) {
     visa: ["Transit visa", [["", "— Choose —"], ["no", "Not needed"], ["yes", "Needed — obtained"], ["check", "To check"]]] };
   const stopCard = (st) => { const s = st.s;
     const sel = (f) => `<label class="field"><span>${SQ[f][0]}</span><select data-sf="${f}">${SQ[f][1].map(([v, l]) => `<option value="${v}" ${s[f] === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
-    return `<div class="rt-stop ${st.done ? "ok" : ""}" data-sk="${esc(st.key)}"><div class="rt-stop-h">📍 Stopover ${st.i} — <b>${esc(cn(st.x))}</b> ${st.done ? "<span class='rt-ok'>✓</span>" : "<span class='rt-miss'>to settle</span>"}</div>
+    return `<div class="rt-stop ${st.done ? "ok" : ""}" data-sk="${esc(st.key)}"><div class="rt-stop-h">📍 Stopover in <b>${esc(cn(st.x))}</b>${st.wait ? ` · ⏱ ${esc(st.wait)} until the next movement` : ""} ${st.done ? "<span class='rt-ok'>✓</span>" : "<span class='rt-miss'>to settle</span>"}</div>
       <div class="rt-stop-f">${sel("layover")}${s.layover === "night" ? sel("stay") : ""}${sel("transport")}${sel("visa")}
         <label class="field rt-wide"><span>Details (times, hotel, transfer, who meets the artist…)</span><input type="text" data-sf="note" value="${esc(s.note || "")}"></label></div></div>`; };
-  const part = (name, ch, sts) => `<div class="rt-leg ${ch.ok && sts.every((x) => x.done) ? "ok" : ""}"><div class="rt-lbl">${name}</div>
-    <div class="rt-path">${ch.path.map((x) => esc(cn(x))).join(" → ")}${ch.ok ? " ✓" : ` → <span class="rt-miss">missing: ${esc(cn(ch.cur))} → ${esc(cn(ch.to))}</span>`}</div>
-    ${ch.used.map((x) => `<div class="rt-t">${open(x)} <span class="muted">${x.travel.route.map((y) => esc(cn(y))).join(" → ")}${x.uploaded_by && x.uploaded_by !== user.id ? " · added by the artist's side" : ""}</span></div>`).join("")}
-    ${ch.other.length ? `<div class="muted rt-t">Not connected to the route: ${ch.other.map((x) => `${open(x)} (${x.travel.route.map((y) => esc(cn(y))).join(" → ")})`).join(", ")}</div>` : ""}
-    ${sts.length ? `<div class="rt-stops">${sts.map(stopCard).join("")}</div>` : ch.ok ? `<div class="muted rt-t">Direct — no stopover.</div>` : ""}</div>`;
+  const part = (name, ch, sts) => `<div class="rt-leg ${ch.ok && sts.every((x) => x.done) ? "ok" : ""}"><div class="rt-lbl">${name} · ${ch.path.map((x) => esc(cn(x))).join(" → ")}${ch.ok ? " ✓" : ""}</div>
+    ${Floriqa.travelLines(ch, sts, { stop: (st) => stopCard(st), doc: (x) => `${open(x)}${x.uploaded_by && x.uploaded_by !== user.id ? ` <small class="muted">(artist's side)</small>` : ""}` })}
+    ${ch.ok && !sts.length ? `<div class="muted rt-t">Direct — no stopover.</div>` : ""}</div>`;
   el.innerHTML = `<div class="rt ${T.step === "done" ? "ready" : ""}">
     <div class="rt-head"><h4>✈️ International transport</h4><span class="badge ${T.step === "done" ? "accepted" : "in_progress"}">${esc(T.label)}</span></div>
     <div class="muted rt-sub">${esc(cn(T.home))} → ${esc(cn(T.dest))} · back to ${esc(cn(T.ret))}</div>
@@ -1166,7 +1164,7 @@ async function mountTravel(el, b, c) {
       <label class="btn small">+ Add a ticket<input type="file" hidden data-tk multiple></label>
       <span class="grow"></span>
       ${T.step === "validate" ? `<button class="btn primary" type="button" data-tv-ok>✓ Validate the transport</button>` : T.step === "done" ? `<span class="rt-ok">Validated ${fmtDate(r.travel_ok.at)}</span> <button class="pg-x inline" type="button" data-tv-undo>Undo</button>` : ""}</div>
-    <p class="muted" style="font-size:.82rem;margin:.4rem 0 0">${T.owner === "promoter" ? "Tickets received in the conversation: “Save to files” → folder “Travel tickets”, then enter the route (departure, stopovers, arrival)." : "The artist adds their tickets in their panel (Roadmap). You can also add them here, or from the conversation with “Save to files” → “Travel tickets”."}</p>` : ""}
+    <p class="muted" style="font-size:.82rem;margin:.4rem 0 0">${T.owner === "promoter" ? "Tickets received in the conversation: “Save to files” → folder “Travel tickets”, then add one line per movement (from A to B, departure and arrival times)." : "The artist adds their tickets in their panel (Roadmap). You can also add them here, or from the conversation with “Save to files” → “Travel tickets”."}</p>` : ""}
   </div>`;
   el.querySelectorAll(".rt-doc").forEach((a) => a.onclick = (e) => { e.preventDefault(); Floriqa.docOpen(a.dataset.path); });
   const q = (s) => el.querySelector(s);
