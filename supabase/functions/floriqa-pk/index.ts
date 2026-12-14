@@ -3,6 +3,7 @@
 // Documents juridiques : le promoteur n'obtient que ses copies filigranées, téléchargements limités et enregistrés.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import "./scrub-core.js";
+import { unzipSync } from "https://esm.sh/fflate@0.8.2";
 const SCRUB = (globalThis as any).FloriqaScrub;
 
 const ENDPOINT = "s3.gra.io.cloud.ovh.net", REGION = "gra", BUCKET = "floriqa-presskits";
@@ -162,6 +163,32 @@ Deno.serve(async (req) => {
       if (tok && Date.now() - t0 > 60000) { res.next = tok; break; }
     } while (tok);
     return json(res);
+  }
+  if (act === "unzip") { // un .zip du press kit -> ses fichiers, rangés dans le même dossier (le .zip est gardé)
+    const { data: z } = await admin.from("floriqa_presskit_files").select("*").eq("id", String(body.file_id || "")).maybeSingle();
+    if (!z || !/\.zip$/i.test(z.name)) return json({ error: "not a zip file" }, 400);
+    const p = parse(z.storage_path); if (!p) return json({ error: "bad path" }, 400);
+    if (!((await can(p.artist)) === "manage" || (await staffOk()))) return json({ error: "not allowed" }, 403);
+    const r = await fetch(await presign("GET", p.key, 600)); if (!r.ok) return json({ error: `download failed (${r.status})` }, 502);
+    let files: Record<string, Uint8Array>;
+    try { files = unzipSync(new Uint8Array(await r.arrayBuffer()), { filter: (f) => !/(^|\/)(__MACOSX|\.)/.test(f.name) && !f.name.endsWith("/") && f.originalSize > 0 }); }
+    catch (e) { return json({ error: "this zip could not be opened: " + String(e) }, 400); }
+    const { data: mx } = await admin.from("floriqa_presskit_files").select("sort").eq("artist_id", z.artist_id).order("sort", { ascending: false }).limit(1);
+    let sort = mx?.[0]?.sort || 0; const added: string[] = [], skipped: string[] = [];
+    const cat = (n: string) => /\.(jpe?g|png|webp|heic|gif)$/i.test(n) ? "photo" : /\.(mp4|mov|m4v|webm)$/i.test(n) ? "video" : /\.(mp3|wav|aiff?|flac|m4a)$/i.test(n) ? "audio" : /\.(pdf|docx?|pptx?|key|pages)$/i.test(n) ? "presentation" : "other";
+    const mime = (n: string) => ({ jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", heic: "image/heic", pdf: "application/pdf", mp4: "video/mp4", mov: "video/quicktime", mp3: "audio/mpeg", wav: "audio/wav" } as Record<string, string>)[(n.split(".").pop() || "").toLowerCase()] || "application/octet-stream";
+    for (const [full, raw] of Object.entries(files).sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))) {
+      const name = full.split("/").pop()!.normalize("NFC");
+      if (/\.zip$/i.test(name)) { skipped.push(name); continue; }
+      const data = SCRUB.bytes(raw, name, mime(name)) || raw;
+      const safe = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-120);
+      const path = `ovh/${p.artist}/${crypto.randomUUID()}-${safe}`;
+      const put = await fetch(await presign("PUT", path.slice(4), 600), { method: "PUT", body: data, headers: { "Content-Type": mime(name) } });
+      if (!put.ok) { skipped.push(name); continue; }
+      const { error } = await admin.from("floriqa_presskit_files").insert({ artist_id: z.artist_id, folder_id: z.folder_id, category: cat(name), name: name.slice(0, 200), storage_path: path, size_bytes: data.length, sort: ++sort });
+      if (error) skipped.push(name); else added.push(name);
+    }
+    return json({ added, skipped });
   }
   if (act === "usage") { // admin : espace utilisé dans le conteneur OVH
     const { data: isAdmin } = await asCaller.rpc("floriqa_is_admin"); if (!isAdmin) return json({ error: "not allowed" }, 403);
