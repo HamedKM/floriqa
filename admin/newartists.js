@@ -35,15 +35,19 @@
     ["soundcloud", "SoundCloud (optional)", "", "", () => false],
   ];
   const applies = (x, f) => !x[4] || x[4](f);
+  // demandés plus tard (après le contrat) : pas comptés comme manquants pour l'instant
+  const LATER = ["id_number", "id_date", "ministry_no", "bank_holder", "bank_name", "rib", "iban", "bic"];
   // suivi : lien ouvert → intéressé → formulaire envoyé → formulaire rempli (la suite viendra)
-  const steps = (j, inv) => [
+  const back = (j, msgs) => j.contract?.sent_at ? (msgs || []).filter((m) => m.author_kind === "artist" && (m.attachments || []).length && m.created_at > j.contract.sent_at) : [];
+  const steps = (j, inv, msgs) => [
     { t: "Opened the invitation", done: !!(inv?.opens), d: inv ? (inv.opens ? `${inv.opens}× · last ${when(inv.last_open)}` : "not yet") : "no invitation link" },
     { t: "Interested", done: true, d: when(j.created_at) },
-    { t: "Form sent", done: !!j.form_sent_at, d: j.form_sent_at ? when(j.form_sent_at) : j.email ? "not yet" : "no e-mail yet" },
     { t: "Form opened", done: !!j.form_opened_at, d: j.form_opened_at ? when(j.form_opened_at) : "" },
     { t: "Form filled in", done: !!j.form_submitted_at, d: j.form_submitted_at ? when(j.form_submitted_at) : "" },
+    { t: "Contract sent", done: !!j.contract?.sent_at, d: j.contract?.sent_at ? `${when(j.contract.sent_at)} · signed by Floriqa` : "" },
+    { t: "Signed contract back", done: !!back(j, msgs).length || !!j.artist_id, d: back(j, msgs).length ? `file received ${when(back(j, msgs).at(-1).created_at)} — check it` : j.artist_id ? "done" : "" },
   ];
-  const missing = (j) => { const f = j.form || {}; return FIELDS.filter((x) => applies(x, f) && !String(f[x[0]] ?? "").trim()); };
+  const missing = (j) => { const f = j.form || {}; return FIELDS.filter((x) => !LATER.includes(x[0]) && applies(x, f) && !String(f[x[0]] ?? "").trim()); };
 
   // ---------- liste ----------
   async function load(openId) {
@@ -81,8 +85,8 @@
         <div class="muted" style="font-size:.8rem">Interested on ${when(j.created_at)} · page in ${j.lang === "en" ? "English" : "French"}</div></div>
         <div class="na-acts"><select data-st>${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${j.status === k ? "selected" : ""}>${v[1]}</option>`).join("")}</select>
           ${phone ? `<a class="btn small" target="_blank" rel="noopener" href="https://wa.me/${esc(phone.replace(/^\+/, ""))}">WhatsApp ↗</a>` : ""}</div></div>
-      <div class="na-steps">${steps(j, inv).map((x) => `<div class="na-st ${x.done ? "done" : ""}"><span class="na-dotx">${x.done ? "✓" : ""}</span><div><b>${esc(x.t)}</b><div class="muted">${esc(x.d || "")}</div></div></div>`).join("")}</div>
-      <div class="toolbar" style="margin:-.2rem 0 .9rem"><button class="btn small" data-sendform ${j.email ? "" : "disabled title=\"Add their e-mail in the form first\""}>📨 ${j.form_sent_at ? "Send the form again" : "Send the form"}</button>
+      <div class="na-steps">${steps(j, inv, msgs).map((x) => `<div class="na-st ${x.done ? "done" : ""}"><span class="na-dotx">${x.done ? "✓" : ""}</span><div><b>${esc(x.t)}</b><div class="muted">${esc(x.d || "")}</div></div></div>`).join("")}</div>
+      <div class="toolbar" style="margin:-.2rem 0 .9rem"><button class="btn small" data-sendform ${j.email ? "" : "disabled title=\"Add their e-mail in the form first\""}>📨 Send the form link by e-mail</button>
         <a class="btn small" target="_blank" rel="noopener" href="${location.origin}/artist-form.html?k=${esc(j.reply_token)}" title="The page the artist fills in">View the form page ↗</a></div>
       ${j.artist_id ? `<div class="na-done">✅ Signed — now in <b>Artists</b>. <button class="btn small" data-goart>Open the artist</button></div>` : ""}
       <div class="na-grid">
@@ -115,19 +119,22 @@
             <button class="btn primary" type="submit">Save the form</button>
           </form>
           <h3 style="margin-top:1.2rem">✍️ Contract Artist ↔ Agency</h3>
-          <div class="bl-card"><p class="muted" style="margin:0">${f.payee_kind === "company" ? "Contract between Floriqa and the artist's company." : f.payee_kind === "individual" ? "Contract between Floriqa and the artist, in their own name." : "Choose first how the artist is paid (own name or company)."}
-            The contract text is being finalised: sending it from here will open as soon as it is added to the site. Same process as with the promoters: the artist signs first, and receives the copy signed by Floriqa once we receive theirs.</p>
-            <div class="toolbar" style="margin-top:.6rem"><button class="btn small" disabled>Send the contract</button><span class="grow"></span>
-            ${j.artist_id ? "" : `<button class="btn primary" data-convert title="Creates the artist in Artists (profile, billing, contact) with the information of the form">✓ Signed — move to Artists</button>`}</div></div>
+          <div class="bl-card"><p class="muted" style="margin:0">${f.payee_kind === "company" ? "🏢 Contract with the artist's company (artist paid through their company)." : f.payee_kind === "individual" ? "👤 Contract with the artist in their own name." : "Choose first how the artist is paid (own name or company): it decides which contract is used."}</p>
+            ${j.contract?.sent_at ? `<p style="margin:.5rem 0 0">✓ Sent ${when(j.contract.sent_at)} — n° ${esc(j.contract.number || "")}, ${j.contract.lang === "fr" ? "French" : "English"}, already signed by Floriqa. <a href="#" class="na-att" data-path="${esc(j.contract.path || "")}">📎 Open the PDF sent</a></p>
+              <p class="muted" style="margin:.3rem 0 0">The artist sends it back signed by replying to the e-mail: the file appears in the conversation.</p>` : ""}
+            <div class="toolbar" style="margin-top:.6rem"><button class="btn small ${j.contract?.sent_at ? "" : "primary"}" data-ctprev ${f.payee_kind ? "" : "disabled"}>👁 Preview${j.contract?.sent_at ? " / send a new version" : " and send the contract"}</button><span class="grow"></span>
+            ${j.artist_id ? "" : `<button class="btn ${j.contract?.sent_at ? "primary" : ""}" data-convert title="Creates the artist in Artists (profile, billing, contact) with the information of the form">✓ Signed — move to Artists</button>`}</div></div>
         </section>
       </div>`;
     function inp(k, val, ph) { const x = FIELDS.find((y) => y[0] === k); const v = val !== undefined && val !== null ? val : f[k] ?? ""; const req = x && applies(x, f) && !String(v).trim();
-      return `<label class="field ${req ? "na-miss" : ""}"><span>${esc(x ? x[1] : k)}</span><input type="text" name="${k}" value="${esc(v)}" ${ph ? `placeholder="${esc(ph)}"` : ""}></label>`; }
+      return `<label class="field ${req && !LATER.includes(k) ? "na-miss" : ""}"><span>${esc(x ? x[1] : k)}${LATER.includes(k) ? ' <i class="muted" style="font-style:normal">· later</i>' : ""}</span><input type="text" name="${k}" value="${esc(v)}" ${ph ? `placeholder="${esc(ph)}"` : ""}></label>`; }
     function area(k) { const x = FIELDS.find((y) => y[0] === k); return `<label class="field ${!String(f[k] || "").trim() ? "na-miss" : ""}"><span>${esc(x[1])}</span><textarea name="${k}" style="min-height:90px">${esc(f[k] || "")}</textarea></label>`; }
     const box2 = $("[data-msgs]", box) || $(".na-msgs", box); box2.scrollTop = box2.scrollHeight;
     $("[data-sendform]", box).onclick = async (e) => { const bt = e.currentTarget; bt.disabled = true;
       const { data: r, error } = await sb.functions.invoke("floriqa-mail", { body: { type: "join_form_send", id: j.id } }); bt.disabled = false;
       if (error || !r?.ok) return toast("Not sent: " + (r?.error || error?.message || "error"), "err"); toast(`Form sent to ${j.email}.`); load(); };
+    // contrat Artiste ↔ Agence : aperçu puis envoi déjà signé par Floriqa
+    if ($("[data-ctprev]", box)) $("[data-ctprev]", box).onclick = () => contractDialog(j);
     // statut
     $("[data-st]", box).onchange = async (e) => { const { error } = await sb.from("floriqa_join_requests").update({ status: e.target.value, updated_at: new Date().toISOString() }).eq("id", j.id); if (error) return toast("Error: " + error.message, "err"); toast("Status updated."); load(); };
     if ($("[data-goart]", box)) $("[data-goart]", box).onclick = async () => { $('.tab[data-tab="artists"]').click(); if (typeof loadArtists === "function") await loadArtists(); if (typeof showArtist === "function") showArtist(j.artist_id); };
@@ -194,6 +201,66 @@
   }
 
   // ---------- onglet ----------
+  // ---------- contrat Artiste ↔ Agence : aperçu, puis envoi par e-mail en PDF déjà signé par Floriqa ----------
+  function contractDialog(j) {
+    const f = { ...(j.form || {}) }; if (!f.stage_name) f.stage_name = j.name;
+    const v = (j.contract?.version || 0) + 1;
+    const number = `ART-${new Date().getFullYear()}-${j.id.slice(0, 4).toUpperCase()}${v > 1 ? `-v${v}` : ""}`;
+    const meX = (typeof me !== "undefined" && me) || {};
+    const signer = meX.display_name || "Hamed Khalil Maaref";
+    let lang = j.contract?.lang || (j.lang === "fr" ? "fr" : "en"), imgs = null;
+    const opts = () => ({ lang, number, date: new Date().toISOString(), signedBy: signer, images: imgs || {} });
+    const w = document.createElement("div");
+    w.className = "confirm-overlay"; w.style.alignItems = "flex-start"; w.style.overflow = "auto"; w.style.zIndex = "500";
+    w.innerHTML = `<div style="width:min(860px,100%);margin:2rem auto">
+      <div class="toolbar" style="justify-content:flex-end;margin-bottom:.6rem;gap:.5rem;display:flex;flex-wrap:wrap;align-items:center">
+        <span class="grow" style="color:#fff"><b>${f.payee_kind === "company" ? "🏢 Artist through their company" : "👤 Artist in their own name"}</b> · n° ${esc(number)}</span>
+        <select data-lg><option value="en">English</option><option value="fr">Français</option></select>
+        <button class="btn" data-close>Close</button><button class="btn" data-pdf>Download PDF</button>
+        <button class="btn primary" data-send ${j.email ? "" : "disabled title=\"No e-mail address for this artist\""}>✍️ Send it signed by Floriqa</button></div>
+      <div class="ct-paper" data-paper></div></div>`;
+    document.body.appendChild(w);
+    FloriqaContract.preload();
+    const paint = () => { w.querySelector("[data-paper]").innerHTML = FloriqaContract.html({}, FloriqaArtistContract.blocks(f, opts())); };
+    w.querySelector("[data-lg]").value = lang;
+    w.querySelector("[data-lg]").onchange = (e) => { lang = e.target.value; paint(); };
+    paint();
+    // notre signature et notre cachet (les mêmes que sur les contrats de booking)
+    (async () => { try { if (typeof agencyImages === "function" && typeof sealFor === "function") { imgs = sealFor(await agencyImages(), number) || {}; paint(); } } catch {} })();
+    const close = () => w.remove();
+    w.querySelector("[data-close]").onclick = close;
+    w.addEventListener("click", (e) => { if (e.target === w) close(); });
+    const make = () => FloriqaContract.pdf({ lang, number, artist: f.stage_name, data: {} }, { blob: true, blocks: FloriqaArtistContract.blocks(f, opts()),
+      name: `${lang === "fr" ? "Contrat" : "Agreement"}-Floriqa-${String(f.stage_name || "Artist").replace(/[^A-Za-z0-9]+/g, "_")}-${number}.pdf` });
+    w.querySelector("[data-pdf]").onclick = async (e) => { const bt = e.currentTarget; bt.disabled = true;
+      try { const { blob, name } = await make(); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); } catch (err) { toast("PDF failed: " + (err?.message || err), "err"); }
+      bt.disabled = false; };
+    w.querySelector("[data-send]").onclick = async (e) => {
+      const bt = e.currentTarget;
+      if (!confirm(`Send this contract to ${j.email}, already signed by Floriqa?`)) return;
+      bt.disabled = true; bt.textContent = "Sending…";
+      try {
+        const { blob, name } = await make();
+        const path = `join/${j.id}/${number}-${Date.now()}.pdf`;
+        const up = await sb.storage.from("floriqa-contracts").upload(path, blob, { contentType: "application/pdf" });
+        if (up.error) throw up.error;
+        const fr = lang === "fr", who = f.legal_name ? f.legal_name.split(" ")[0] : j.name;
+        const body = fr
+          ? `Bonjour ${who},\n\nVoici ton contrat de représentation avec Floriqa (n° ${number}), déjà signé de notre côté.\n\nPour le valider :\n1. Lis-le attentivement ;\n2. Signe-le à la fin, avec la mention « Lu et approuvé » et la date ;\n3. Renvoie-le-nous en répondant à cet e-mail (PDF signé, scan ou photo bien lisible de chaque page).\n\nSi tu as une question sur un point du contrat, réponds simplement à cet e-mail.\n\nÀ très vite,`
+          : `Hello ${who},\n\nHere is your representation agreement with Floriqa (no. ${number}), already signed on our side.\n\nTo validate it:\n1. Read it carefully;\n2. Sign it at the end, with "Read and approved" and the date;\n3. Send it back by replying to this e-mail (signed PDF, scan or clear photo of every page).\n\nIf you have a question about any point of the agreement, just reply to this e-mail.\n\nTalk soon,`;
+        const { data: { user: u } } = await sb.auth.getUser();
+        const { data: m, error } = await sb.from("floriqa_join_messages").insert({ join_id: j.id, author_kind: "agency", author: u.id, author_name: meX.display_name || "Floriqa", body, email_status: "pending", attachments: [{ path, name }] }).select().single();
+        if (error) throw error;
+        const r = await sb.functions.invoke("floriqa-mail", { body: { type: "join_message", id: m.id } });
+        if (!r.data?.ok) throw new Error(r.data?.error || r.error?.message || "e-mail not sent");
+        const now = new Date().toISOString();
+        await sb.from("floriqa_join_requests").update({ status: "contract_sent", updated_at: now,
+          contract: { number, version: v, lang, kind: f.payee_kind, path, name, sent_at: now, sent_by: signer, previous: j.contract ? [...(j.contract.previous || []), { number: j.contract.number, path: j.contract.path, sent_at: j.contract.sent_at }] : [] } }).eq("id", j.id);
+        toast(`Contract sent to ${j.email}.`); close(); load(j.id);
+      } catch (err) { toast("Not sent: " + (err?.message || err), "err"); bt.disabled = false; bt.textContent = "✍️ Send it signed by Floriqa"; }
+    };
+  }
+
   window.mountNewArtists = (openId) => {
     const pane = document.querySelector('[data-pane="newartists"]'); if (!pane) return;
     if (!pane.dataset.ready) {

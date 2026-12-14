@@ -262,7 +262,8 @@ async function joinReply(d: any, token: string) {
   const { data: m } = await db.from("floriqa_join_messages").insert({ join_id: j.id, author_kind: "artist", author_name: String(d.from || j.name).slice(0, 200), body: text, email_status: "none", email_error: fetchErr, attachments: files }).select().single();
   await db.from("floriqa_join_requests").update({ updated_at: new Date().toISOString(), status: j.status === "new" ? "talking" : j.status }).eq("id", j.id);
   const list = await superInboxes();
-  await alertAll(list, `[New artist reply] ${j.name}`, `${j.name} replied (${d.from}):\n\n${text}${files.length ? `\n\n📎 ${files.length} attachment(s): ${files.map((x) => x.name).join(", ")}` : ""}\n\nAnswer from the admin (not from this e-mail): ${SITE}/admin/?n=${j.id}`);
+  const back = j.contract?.sent_at && files.length;
+  await alertAll(list, `[${back ? "Signed contract?" : "New artist reply"}] ${j.name}`, `${back ? "The artist sent file(s) after receiving the contract: it may be the signed contract. Check it in New Artists.\n\n" : ""}${j.name} replied (${d.from}):\n\n${text}${files.length ? `\n\n📎 ${files.length} attachment(s): ${files.map((x) => x.name).join(", ")}` : ""}\n\nAnswer from the admin (not from this e-mail): ${SITE}/admin/?n=${j.id}`);
   return json({ ok: true, id: m?.id });
 }
 
@@ -369,7 +370,7 @@ Deno.serve(async (req) => {
     if (!j?.form_submitted_at || Date.now() - new Date(j.form_submitted_at).getTime() > 10 * 60 * 1000) return json({ ok: true, skipped: true });
     if (j.form_notified_at && new Date(j.form_notified_at) >= new Date(j.form_submitted_at)) return json({ ok: true, skipped: true });
     await db.from("floriqa_join_requests").update({ form_notified_at: new Date().toISOString() }).eq("id", j.id);
-    const r = await alertAll(await superInboxes(), `[Artist form] ${j.name} filled in the form`, `${j.name} sent their artist form.\nCheck it in New Artists: ${SITE}/admin/?n=${j.id}`);
+    const r = await alertAll(await superInboxes(), `[Artist form] ${j.name} filled in the form`, `${j.name} sent their artist form: you can now preview and send their contract.\nNew Artists: ${SITE}/admin/?n=${j.id}`);
     return json({ ok: r.ok });
   }
   // envoyer (ou renvoyer) le formulaire depuis New Artists
@@ -538,9 +539,9 @@ Deno.serve(async (req) => {
     if (!j || j.notified_at || Date.now() - new Date(j.created_at).getTime() > 15 * 60 * 1000) return json({ ok: true, skipped: true });
     await db.from("floriqa_join_requests").update({ notified_at: new Date().toISOString() }).eq("id", j.id);
     const list = await superInboxes();
-    const f = j.email ? await sendJoinForm(j) : { ok: false, error: "no e-mail" };
+    // le formulaire s'ouvre directement après le clic (plus d'e-mail séparé)
     const r = await alertAll(list, `[Join Floriqa] ${j.name} is interested`,
-      `${j.name} wants to join Floriqa.\n\nContact: ${j.contact}\nLinks: ${j.links || "—"}\nLanguage: ${j.lang || "—"}\n${f.ok ? "The artist form was sent to them by e-mail." : "No e-mail address: send them the artist form from New Artists."}\n\nOpen in New Artists: ${SITE}/admin/?n=${j.id}`);
+      `${j.name} wants to join Floriqa.\n\nContact: ${j.contact}\nLinks: ${j.links || "—"}\nLanguage: ${j.lang || "—"}\nThe artist form opened for them right away; you'll get another e-mail when it is filled in.\n\nOpen in New Artists: ${SITE}/admin/?n=${j.id}`);
     return json({ ok: r.ok });
   }
 

@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Your artist form – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797283721" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797284546" />
   <style>
     .af { max-width: 720px; margin: 0 auto; }
     .af-lang { display: flex; justify-content: flex-end; gap: .3rem; margin-bottom: .8rem; }
@@ -43,33 +43,33 @@
     </div>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797283721"></script>
-  <script src="assets/common.js?v=1797283721"></script>
+  <script src="assets/config.js?v=1797284546"></script>
+  <script src="assets/common.js?v=1797284546"></script>
   <script>
     Floriqa.buildChrome({});
     const { esc, cfg } = Floriqa;
     const key = new URLSearchParams(location.search).get("k") || "";
     const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: false } });
     const T = {
-      en: { title: "Your artist form", hi: (n) => `Hello ${n},`, intro: "To prepare our collaboration and your future contracts, we need a few details. It takes about 5 minutes. Your information stays private: only the Floriqa team sees it.",
+      en: { title: "Your artist form", hi: (n) => `Hello ${n},`, intro: "Give us a few details so we can propose you a contract. It takes about 2 minutes. Your information stays private: only the Floriqa team sees it.",
         paid: "How do you want to be paid?", own: "In my own name", ownD: "Fees are paid to you directly.", co: "Through my company", coD: "Fees are paid to your company, against its invoice.",
-        sCo: "Your company", sArt: "You, the artist", sRes: "Residence & identity", sBank: "Bank account", sBankCo: "Bank account (the company's)",
+        sCo: "Your company", sArt: "You, the artist", sRes: "Residence", sBank: "Bank account", sBankCo: "Bank account (the company's)",
         f: { company_name: "Company name", company_tax_id: "Tax ID", company_address: "Company address", stage_name: "Artist name", legal_name: "Full name (as on your ID)", profession: "Profession (e.g. DJ / Producer)",
-          perf_types: "Types of performance (DJ set, live, B2B…)", phone: "Phone / WhatsApp", instagram: "Instagram link", soundcloud: "SoundCloud or other listening link", residence_code: "Country of residence", residence_city: "City of residence",
+          perf_types: "Types of performance (DJ set, live, B2B…)", phone: "Phone / WhatsApp", email: "E-mail (we'll send your contract there)", instagram: "Instagram link", soundcloud: "SoundCloud or other listening link", residence_code: "Country of residence", residence_city: "City of residence",
           nationalities: "Nationality / nationalities", id_number: "ID card or passport number", id_date: "Issued on (dd-mm-yyyy)", ministry_no: "Professional artist card n° (Ministry of Culture)", ministry_date: "Card date (dd-mm-yyyy)",
           bank_holder: "Account holder", bank_name: "Bank", rib: "RIB (20 digits, for payments in TND)", iban: "IBAN", bic: "BIC / SWIFT" },
         perf: "Your type(s) of performance — choose one or more", opt: "optional", ibanTn: "for payments in euros", send: "Send my form", update: "Update my form", fill: "Please fill in the highlighted fields.", date: "Dates must be written dd-mm-yyyy (e.g. 23-10-2024).", date_invalid: "This date does not exist — check the day and the month (dd-mm-yyyy).", date_future: "This date is in the future — please check it.", date_old: "Please check the year of this date.",
-        done: "Thank you! Your form has been sent to Floriqa. We'll get back to you very soon.", again: "You can still correct it below and send it again.", closed: "This form is no longer available. Please contact Floriqa.",
+        done: "Thank you! Floriqa will prepare your contract and send it to you by e-mail very soon.", again: "You can still correct it below and send it again.", closed: "This form is no longer available. Please contact Floriqa.",
         err: "Something went wrong. Please try again." },
-      fr: { title: "Ton formulaire artiste", hi: (n) => `Bonjour ${n},`, intro: "Pour préparer notre collaboration et tes futurs contrats, il nous faut quelques informations. Ça prend environ 5 minutes. Tes informations restent privées : seule l'équipe Floriqa les voit.",
+      fr: { title: "Ton formulaire artiste", hi: (n) => `Bonjour ${n},`, intro: "Donne-nous quelques informations pour qu'on puisse te proposer un contrat. Ça prend environ 2 minutes. Tes informations restent privées : seule l'équipe Floriqa les voit.",
         paid: "Comment veux-tu être payé(e) ?", own: "En mon nom", ownD: "Les cachets te sont versés directement.", co: "Via ma société", coD: "Les cachets sont versés à ta société, contre sa facture.",
-        sCo: "Ta société", sArt: "Toi, l'artiste", sRes: "Résidence et identité", sBank: "Compte bancaire", sBankCo: "Compte bancaire (de la société)",
+        sCo: "Ta société", sArt: "Toi, l'artiste", sRes: "Résidence", sBank: "Compte bancaire", sBankCo: "Compte bancaire (de la société)",
         f: { company_name: "Nom de la société", company_tax_id: "Matricule fiscal", company_address: "Adresse de la société", stage_name: "Nom d'artiste", legal_name: "Nom complet (comme sur ta pièce d'identité)", profession: "Profession (ex. DJ / Producteur)",
-          perf_types: "Types de prestation (DJ set, live, B2B…)", phone: "Téléphone / WhatsApp", instagram: "Lien Instagram", soundcloud: "Lien SoundCloud ou autre plateforme d'écoute", residence_code: "Pays de résidence", residence_city: "Ville de résidence",
+          perf_types: "Types de prestation (DJ set, live, B2B…)", phone: "Téléphone / WhatsApp", email: "E-mail (on t'y enverra ton contrat)", instagram: "Lien Instagram", soundcloud: "Lien SoundCloud ou autre plateforme d'écoute", residence_code: "Pays de résidence", residence_city: "Ville de résidence",
           nationalities: "Nationalité(s)", id_number: "N° de carte d'identité ou de passeport", id_date: "Délivré le (jj-mm-aaaa)", ministry_no: "N° de carte d'artiste professionnel (ministère de la Culture)", ministry_date: "Date de la carte (jj-mm-aaaa)",
           bank_holder: "Titulaire du compte", bank_name: "Banque", rib: "RIB (20 chiffres, pour les paiements en TND)", iban: "IBAN", bic: "BIC / SWIFT" },
         perf: "Ton (tes) type(s) de prestation — un ou plusieurs choix", opt: "facultatif", ibanTn: "pour les paiements en euros", send: "Envoyer mon formulaire", update: "Mettre à jour mon formulaire", fill: "Merci de remplir les cases en surbrillance.", date: "Les dates s'écrivent jj-mm-aaaa (ex. 23-10-2024).", date_invalid: "Cette date n'existe pas — vérifie le jour et le mois (jj-mm-aaaa).", date_future: "Cette date est dans le futur — vérifie-la.", date_old: "Vérifie l'année de cette date.",
-        done: "Merci ! Ton formulaire a été envoyé à Floriqa. On revient vers toi très vite.", again: "Tu peux encore le corriger ci-dessous et le renvoyer.", closed: "Ce formulaire n'est plus disponible. Merci de contacter Floriqa.",
+        done: "Merci ! Floriqa va préparer ton contrat et te l'envoyer par e-mail très vite.", again: "Tu peux encore le corriger ci-dessous et le renvoyer.", closed: "Ce formulaire n'est plus disponible. Merci de contacter Floriqa.",
         err: "Un problème est survenu. Réessaie." },
     };
     // pays (noms dans la langue de la page)
@@ -96,9 +96,9 @@
     const tn = () => (form.residence_code || "") === "TN";
     // cases obligatoires selon la situation (société ou non, résidence en Tunisie ou non)
     const required = () => {
-      const r = ["stage_name", "legal_name", "perf_types", "phone", "instagram", "residence_code", "residence_city", "nationalities", "id_number", "id_date", "bank_holder", "bank_name"];
+      const r = ["stage_name", "legal_name", "perf_types", "phone", "instagram", "residence_code", "residence_city", "nationalities"];
+      if (!J.email) r.push("email");
       if (form.payee_kind === "company") r.push("company_name", "company_tax_id", "company_address");
-      if (tn()) r.push("rib"); else r.push("iban", "bic");
       return r;
     };
     function keep() {
@@ -125,18 +125,15 @@
           ${form.payee_kind === "company" ? `<div class="af-sec"><h2>${esc(L.sCo)}</h2><div class="af-grid">${fld("company_name")}${fld("company_tax_id")}</div>${fld("company_address")}</div>` : ""}
           <div class="af-sec"><h2>${esc(L.sArt)}</h2><div class="af-grid">${fld("stage_name")}${fld("legal_name")}</div>
             <div class="f" data-k="perf_types" style="margin-bottom:.8rem"><span style="display:block;font-size:.82rem;opacity:.85;margin-bottom:.35rem">${esc(L.perf)}</span><div class="kind">${PERF.map((t) => { const on = (form.perf_types || "").split(",").includes(t); return `<label class="${on ? "on" : ""}"><input type="checkbox" name="perf_types" value="${esc(t)}" ${on ? "checked" : ""}><span><b>${esc(t)}</b></span></label>`; }).join("")}</div></div>
-            <div class="af-grid">${fld("phone")}${fld("instagram")}${fld("soundcloud")}</div></div>
+            <div class="af-grid">${fld("phone")}${J.email ? "" : fld("email", 'inputmode="email" autocomplete="email"')}${fld("instagram")}${fld("soundcloud")}</div></div>
           <div class="af-sec"><h2>${esc(L.sRes)}</h2><div class="af-grid">
             <label class="f" data-k="residence_code"><span>${esc(L.f.residence_code)}</span><select name="residence_code"><option value="">—</option>${countries.map((x) => `<option value="${x.c}" ${form.residence_code === x.c ? "selected" : ""}>${esc(x.n)}</option>`).join("")}</select></label>
-            ${fld("residence_city")}${fld("nationalities", 'list="natList"')}<datalist id="natList">${countries.map((x) => `<option value="${esc(x.n)}">`).join("")}</datalist>${fld("id_number")}${fld("id_date", 'inputmode="numeric" placeholder="' + (lang === "fr" ? "jj-mm-aaaa" : "dd-mm-yyyy") + '"')}
-            ${tn() ? fld("ministry_no") + fld("ministry_date", 'inputmode="numeric"') : ""}</div></div>
-          <div class="af-sec"><h2>${esc(form.payee_kind === "company" ? L.sBankCo : L.sBank)}</h2><div class="af-grid">${fld("bank_holder")}${fld("bank_name")}${tn() ? fld("rib", 'inputmode="numeric"') : ""}${fld("iban")}${fld("bic")}</div></div>
+            ${fld("residence_city")}${fld("nationalities", 'list="natList"')}<datalist id="natList">${countries.map((x) => `<option value="${esc(x.n)}">`).join("")}</datalist></div></div>
           <button class="af-btn" type="submit">${esc(sent ? L.update : L.send)}</button>
           <p class="af-note">🔒 ${esc(L.intro.split(". ").slice(-1)[0])}</p>
         </form>`;
       const f = box.querySelector("form");
       f.querySelectorAll("[name=payee_kind], [name=residence_code], [name=perf_types]").forEach((x) => x.onchange = () => { keep(); render(); });
-      ["id_date", "ministry_date"].forEach((k) => { const i = f[k]; if (!i) return; i.maxLength = 10; i.oninput = () => Floriqa.dateType(i); });
       f.onsubmit = async (e) => {
         e.preventDefault(); keep();
         f.querySelectorAll(".bad").forEach((x) => x.classList.remove("bad"));
@@ -144,6 +141,7 @@
         if (!form.payee_kind) miss.unshift("payee_kind");
         miss.forEach((k) => f.querySelector(`[data-k="${k}"]`)?.classList.add("bad"));
         if (miss.length) { f.querySelector(".bad, .kind")?.scrollIntoView({ behavior: "smooth", block: "center" }); return Floriqa.toast(L.fill, "err"); }
+        if (!J.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email || "")) { f.querySelector('[data-k="email"]')?.classList.add("bad"); return Floriqa.toast(lang === "fr" ? "Vérifie ton adresse e-mail." : "Please check your e-mail address.", "err"); }
         for (const k of ["id_date", "ministry_date"]) { const er = form[k] ? Floriqa.dateErr(form[k]) : ""; if (er) { const el = f.querySelector(`[data-k="${k}"]`); el?.classList.add("bad"); el?.scrollIntoView({ behavior: "smooth", block: "center" }); return Floriqa.toast(L["date_" + er] || L.date, "err"); } }
         const nm = countries.find((x) => x.c === form.residence_code); form.residence_country = nm ? nm.n : "";
         // nationalités : noms de pays -> codes (TN, FR…), comme dans la fiche artiste
@@ -155,6 +153,7 @@
         const { error } = await sb.rpc("floriqa_join_form_save", { p_token: key, p_form: form, p_phone: phone });
         btn.disabled = false;
         if (error) return Floriqa.toast(L.err, "err");
+        if (!J.email && form.email) J.email = form.email;
         sb.functions.invoke("floriqa-mail", { body: { type: "join_form", token: key } }).catch(() => {});
         sent = true; render(); window.scrollTo({ top: 0, behavior: "smooth" });
       };
