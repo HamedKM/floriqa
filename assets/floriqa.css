@@ -1106,3 +1106,6 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .na-kind { display: flex; gap: 1.2rem; flex-wrap: wrap; margin: .3rem 0 .6rem; }
 .na-form .bl-card { margin-bottom: .7rem; }
 .na-miss span::after { content: " · missing"; color: #b5651d; font-weight: 600; }
+.iv-langs { display: flex; gap: 1.2rem; flex-wrap: wrap; margin-bottom: .7rem; font-weight: 600; }
+.iv-prev { background: rgba(0,0,0,.04); padding: .8rem; border-radius: 8px; max-height: 55vh; overflow: auto; }
+.iv-prev div { white-space: pre-wrap; margin-top: .5rem; line-height: 1.45; }

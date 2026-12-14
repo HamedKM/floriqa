@@ -69,10 +69,27 @@ Talk soon,`;
     list.querySelectorAll("[data-iv]").forEach((row) => { const r = data.find((x) => x.id === row.dataset.iv);
       row.querySelector("[data-iv-copy]").onclick = () => Floriqa.copyText(url(r));
       if (row.querySelector("[data-iv-mail]")) row.querySelector("[data-iv-mail]").onclick = async (e) => {
-        const bt = e.currentTarget; // gardé avant la fenêtre de confirmation (après, le navigateur ne le donne plus)
-        const { subject, text } = inviteText(r), sig = typeof mailSign === "function" ? mailSign() : "Floriqa Agency";
-        const shown = `${text}\n\n${sig}`;
-        if (!await Floriqa.confirmBox({ title: `✉️ Send the invitation to ${esc(r.name)}`, text: `To <b>${esc(r.email)}</b>, from Floriqa (answers go to management@floriqa.xyz):<span style="display:block;font-weight:600;margin-top:.6rem">${esc(subject)}</span><span style="display:block;white-space:pre-wrap;background:rgba(0,0,0,.04);padding:.7rem;border-radius:8px;margin-top:.4rem;max-height:50vh;overflow:auto">${esc(shown)}</span>`, ok: "Send" })) return;
+        const bt = e.currentTarget; // gardé avant la fenêtre (après, le navigateur ne le donne plus)
+        const sig = typeof mailSign === "function" ? mailSign() : "Floriqa Agency";
+        // langue de l'e-mail : au choix au moment d'envoyer (français, anglais ou les deux)
+        const pick = await new Promise((resolve) => {
+          let lang = r.lang === "fr" || r.lang === "en" ? r.lang : "both";
+          const w = document.createElement("div"); w.className = "confirm-overlay"; w.style.alignItems = "flex-start"; w.style.overflow = "auto";
+          w.innerHTML = `<div class="card confirm-box" style="width:min(680px,100%);margin:2rem auto"><h3>✉️ Send the invitation to ${esc(r.name)}</h3>
+            <p class="muted" style="margin:.4rem 0 .7rem">To <b>${esc(r.email)}</b>, from Floriqa (answers go to management@floriqa.xyz).</p>
+            <div class="iv-langs">${[["fr", "🇫🇷 French"], ["en", "🇬🇧 English"], ["both", "🇫🇷 + 🇬🇧 Both"]].map(([v, t]) => `<label><input type="radio" name="ivl" value="${v}" ${lang === v ? "checked" : ""}> ${t}</label>`).join("")}</div>
+            <div data-prev class="iv-prev"></div>
+            <div class="toolbar" style="justify-content:flex-end;margin-top:1rem"><button class="btn" data-no>Cancel</button><button class="btn primary" data-yes>Send</button></div></div>`;
+          const paintPrev = () => { const t = inviteText({ ...r, lang }); w.querySelector("[data-prev]").innerHTML = `<b>${esc(t.subject)}</b><div>${esc(`${t.text}\n\n${sig}`)}</div>`; };
+          w.querySelectorAll("[name=ivl]").forEach((x) => x.onchange = () => { lang = x.value; paintPrev(); });
+          const done = (v) => { w.remove(); resolve(v); };
+          w.querySelector("[data-no]").onclick = () => done(null);
+          w.querySelector("[data-yes]").onclick = () => done(inviteText({ ...r, lang }));
+          w.onclick = (ev) => { if (ev.target === w) done(null); };
+          document.body.appendChild(w); paintPrev();
+        });
+        if (!pick) return;
+        const { subject, text } = pick;
         bt.disabled = true;
         const { data: res, error } = await sb.functions.invoke("floriqa-mail", { body: { type: "invite", id: r.id, subject, text } });
         bt.disabled = false;
