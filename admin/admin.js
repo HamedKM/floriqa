@@ -43,11 +43,12 @@ function mountInviteLink(box) {
     list.querySelectorAll("[data-iv]").forEach((row) => { const r = data.find((x) => x.id === row.dataset.iv);
       row.querySelector("[data-iv-copy]").onclick = () => Floriqa.copyText(url(r));
       if (row.querySelector("[data-iv-mail]")) row.querySelector("[data-iv-mail]").onclick = async (e) => {
+        const bt = e.currentTarget; // gardé avant la fenêtre de confirmation (après, le navigateur ne le donne plus)
         const fr = r.lang !== "en", sig = typeof mailSign === "function" ? mailSign() : "Floriqa Agency";
         const text = fr ? `Bonjour ${r.name},\n\nOn aime ce que tu fais. On a préparé une petite page pour te présenter Floriqa :\n${url(r)}\n\nÀ très vite,\n\n${sig}`
           : `Hello ${r.name},\n\nWe love what you do. We made a short page to introduce Floriqa to you:\n${url(r)}\n\nTalk soon,\n\n${sig}`;
         if (!await Floriqa.confirmBox({ title: `✉️ Send the invitation to ${esc(r.name)}`, text: `To <b>${esc(r.email)}</b>, from Floriqa (answers go to management@floriqa.xyz):<pre style="white-space:pre-wrap;font:inherit;background:rgba(0,0,0,.04);padding:.7rem;border-radius:8px;margin-top:.6rem">${esc(text)}</pre>`, ok: "Send" })) return;
-        const bt = e.currentTarget; bt.disabled = true;
+        bt.disabled = true;
         const { data: res, error } = await sb.functions.invoke("floriqa-mail", { body: { type: "invite", id: r.id } });
         bt.disabled = false;
         if (error || !res?.ok) return toast("Not sent: " + (res?.error || error?.message || "error"), "err");
