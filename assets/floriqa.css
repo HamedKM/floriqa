@@ -1035,3 +1035,12 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .cl-unit { display: flex; gap: .5rem; align-items: flex-start; padding: .45rem .6rem; border-radius: 10px; border: 1px solid rgba(127,127,127,.18); cursor: pointer; font-size: .86rem; }
 .cl-unit input { width: auto; margin-top: .2rem; }
 .cl-unit.on { border-color: #e8913a; background: rgba(232,145,58,.08); }
+.cl-head { display: flex; align-items: center; gap: .6rem; margin-bottom: .6rem; }
+.cl-item.add { border-left: 4px solid #4fb878; }
+.cl-item.rm-def { border-left: 4px solid #c8392e; background: rgba(200, 57, 46, .06); }
+.cl-item.rm-own { border-left: 4px solid #8a5cf6; background: rgba(138, 92, 246, .07); }
+.cl-key { display: flex; gap: .4rem; align-items: center; font-size: .8rem; color: #777; margin-bottom: .5rem; flex-wrap: wrap; }
+.cl-dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-left: .4rem; }
+.cl-dot.def { background: #c8392e; } .cl-dot.own { background: #8a5cf6; }
+.cl-unit.own { border-color: rgba(138, 92, 246, .4); }
+.cl-unit.rm span { text-decoration: line-through; text-decoration-color: rgba(200,57,46,.5); }
