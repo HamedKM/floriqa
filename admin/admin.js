@@ -437,8 +437,7 @@ function artistForm(a) {
       </div>
       <div class="field"><span>Types of performance the artist offers</span>
         <div class="pt-chk">${PERF_TYPES.map((t) => `<label class="pt-opt"><input type="checkbox" name="perf_types" value="${esc(t)}" ${(a.perf_types?.length ? a.perf_types : ["DJ Set"]).includes(t) ? "checked" : ""}> ${esc(t)}</label>`).join("")}</div>
-        <small class="muted">With several types, the promoter chooses one for each performance in the booking form.</small></div>
-      ${isNew ? "" : `<p class="muted" style="margin:.2rem 0 .8rem">Biography, links, page photo, tracks, videos and gallery are edited in the <a href="#" id="arToPage"><b>Pages</b></a> tab. Private files and the promoters' link are in the <a href="#" id="arToPk"><b>Presskit</b></a> tab.</p>`}
+</div>
       <div class="toolbar"><button class="btn primary" type="submit">${isNew ? "Create artist" : "Save"}</button>
         <span class="grow"></span>${isNew || !me.is_super ? "" : `<button class="btn danger" type="button" id="arDel">Delete artist</button>`}</div>
     </form>
@@ -494,8 +493,7 @@ function artistForm(a) {
     arSel = data.id; loadArtists();
   });
   if (isNew) return;
-  $("#arToPage").onclick = (e) => { e.preventDefault(); $('[data-tab="requests"]').click(); openPage(a.id); };
-  $("#arToPk").onclick = (e) => { e.preventDefault(); $('[data-tab="presskit"]').click(); openPresskit(a.id); };
+
   $("#arBookCopy").onclick = () => Floriqa.copyText(Floriqa.bookingUrl(a.name, a.slug));
 
   if ($("#mgSave")) $("#mgSave").onclick = async () => {
