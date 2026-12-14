@@ -419,7 +419,7 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
   if (!a) { box.innerHTML = `<p class="muted">No artist.</p>`; return; }
   box.innerHTML = `<p class="muted">Loading…</p>`;
   const [{ data: art }, { data: bks }, { data: trips }] = await Promise.all([
-    sb.from("floriqa_artists").select("id, name, residence_code").eq("id", a.id).single(),
+    sb.from("floriqa_artists").select("id, name, residence_code, photo_url").eq("id", a.id).single(),
     sb.from("floriqa_bookings").select("id, event, venue, city, country, country_code, event_days, perf_time, status").eq("artist_id", a.id),
     sb.from("floriqa_artist_trips").select("*").eq("artist_id", a.id).order("start_date")]);
   const home = art?.residence_code || "TN";
@@ -466,13 +466,13 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
       items.push(`<div class="ac-i ac-ev ${tent ? "tent" : ""}" title="${esc(b.status)}">🎧 <b>${esc(b.event || "Event")}</b><br><small>${esc(b.city || "")}${b.country ? `, ${esc(b.country)}` : ""}${t ? ` · ${esc(t)}` : ""}${tent ? " · not confirmed" : ""}</small>${extra}</div>`);
     });
     (trips || []).filter((t) => t.start_date === day).forEach((t) => items.push(`<div class="ac-i ac-trip">${t.kind === "work" ? "💼" : "🏝"} ${esc(t.kind === "work" ? "Work trip" : "Personal trip")} → ${F.flag(t.country)}${t.city ? ` ${esc(t.city)}` : ""}</div>`));
-    return `<div class="ac-d ${inM ? "" : "out"} ${abroad ? "abroad" : ""} ${day === today ? "today" : ""}">
+    return `<div class="ac-d ${inM ? "" : "out"} ${abroad ? "abroad" : ""} ${day === today ? "today" : ""}" data-day="${day}" title="Open the day">
       <div class="ac-h"><span class="ac-n">${d.getDate()}</span><span class="ac-loc" title="${esc(w.why)}">${w.c ? `${F.flag(w.c)} ${esc(w.city || cn(w.c))}` : "✈️ travelling"}</span></div>${items.join("")}</div>`;
   };
   const mName = m0.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
   const undated = tickets.filter((x) => !x.travel.arr && !x.travel.dep);
   box.innerHTML = `<div class="ac">
-    <div class="toolbar ac-bar">${artists.length > 1 ? `<select data-ac-artist>${artists.map((x) => `<option value="${x.id}" ${x.id === a.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>` : `<h3 style="margin:0">${esc(a.name)}</h3>`}
+    <div class="toolbar ac-bar">${art?.photo_url ? `<img class="ac-ph" src="${esc(art.photo_url)}" alt="">` : `<span class="ac-ph ac-ph0">${esc((a.name || "?")[0])}</span>`}${artists.length > 1 ? `<select data-ac-artist>${artists.map((x) => `<option value="${x.id}" ${x.id === a.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>` : `<h3 style="margin:0">${esc(a.name)}</h3>`}
       <span class="muted">Lives in ${F.flag(home)} ${esc(cn(home))}</span><span class="grow"></span>
       <button class="btn small" data-ac-m="-1">‹</button><b class="ac-month">${esc(mName)}</b><button class="btn small" data-ac-m="1">›</button><button class="btn small" data-ac-m="0">Today</button></div>
     ${undated.length ? `<p class="muted" style="font-size:.85rem">⚠️ ${undated.length} ticket${undated.length > 1 ? "s have" : " has"} no date yet (${undated.map((x) => esc(x.title)).join(", ")}): add the departure and arrival dates in the booking files so the calendar can place them.</p>` : ""}
@@ -487,6 +487,32 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
       <input name="note" placeholder="Note (optional)"><button class="btn small primary">Add the trip</button></form>` : ""}
   </div>`;
   const again = () => F.mountArtistCalendar(box, { artists, canEdit });
+  // détails d'un jour
+  const dayBox = (day) => {
+    const w = where(day), d = new Date(day + "T12:00"), parts = [];
+    const fmt = (s) => s ? new Date(s).toLocaleString("en-GB", { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
+    dated.filter((x) => x.dep.slice(0, 10) <= day && x.arr.slice(0, 10) >= day).forEach((x) => { const n = nightIn(x);
+      parts.push(`<div class="ac-x ac-fly"><b>✈️ ${esc(x.travel.dir === "back" ? "Return" : "Outbound")} — ${x.travel.route.map((c) => `${F.flag(c)} ${esc(cn(c))}`).join(" → ")}</b>
+        <div>Departure: ${esc(fmt(x.travel.dep))} · Arrival: ${esc(fmt(x.travel.arr))}</div>${n.length ? `<div>🌙 Night in ${n.map((c) => esc(cn(c))).join(", ")}</div>` : ""}
+        <div><a href="#" data-acdoc="${esc(x.path)}">📄 ${esc(x.title)}</a></div></div>`); });
+    live.filter((b) => (b.event_days || []).some((x) => String(x).slice(0, 10) === day)).forEach((b) => { const rm = rmOf(b.id), t = perfOn(b, day);
+      parts.push(`<div class="ac-x ac-ev ${["new", "negotiating"].includes(b.status) ? "tent" : ""}"><b>🎧 ${esc(b.event || "Event")}</b>${["new", "negotiating"].includes(b.status) ? ` <small>(not confirmed)</small>` : ""}
+        <div>${esc([b.venue, b.city, b.country].filter(Boolean).join(", "))}</div>${t ? `<div>Performance: ${esc(t)}</div>` : ""}
+        ${RMK.concat([["guests", "Guest list"], ["notes", "Notes"]]).filter(([k]) => rm[k]).map(([k, l]) => `<div>${l}: ${esc(rm[k])}</div>`).join("")}</div>`); });
+    (trips || []).filter((t) => t.start_date <= day && t.end_date >= day).forEach((t) => parts.push(`<div class="ac-x ac-trip"><b>${t.kind === "work" ? "💼 Work trip" : "🏝 Personal trip"} — ${F.flag(t.country)} ${esc(cn(t.country))}${t.city ? `, ${esc(t.city)}` : ""}</b>
+      <div>${esc(t.start_date)} → ${esc(t.end_date)}</div>${t.note ? `<div>${esc(t.note)}</div>` : ""}</div>`));
+    const o = document.createElement("div"); o.className = "confirm-overlay";
+    o.innerHTML = `<div class="card confirm-box ac-day" role="dialog" aria-modal="true">
+      <h3>${esc(d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}</h3>
+      <p class="ac-where">${w.c ? `${F.flag(w.c)} <b>${esc(w.city || cn(w.c))}${w.city ? `, ${esc(cn(w.c))}` : ""}</b>` : "✈️ <b>Travelling</b>"} <span class="muted">— ${esc(w.why)}</span></p>
+      ${parts.join("") || `<p class="muted">Nothing planned this day.</p>`}
+      <div class="toolbar" style="justify-content:flex-end;margin-top:1rem"><button class="btn" data-x>Close</button></div></div>`;
+    const close = () => { o.remove(); document.removeEventListener("keydown", key); }, key = (e) => { if (e.key === "Escape") close(); };
+    o.onclick = (e) => { if (e.target === o) close(); }; o.querySelector("[data-x]").onclick = close; document.addEventListener("keydown", key);
+    o.querySelectorAll("[data-acdoc]").forEach((x) => x.onclick = (e) => { e.preventDefault(); F.docOpen(x.dataset.acdoc); });
+    document.body.appendChild(o);
+  };
+  box.querySelectorAll(".ac-d[data-day]").forEach((x) => x.onclick = () => dayBox(x.dataset.day));
   box.querySelectorAll("[data-ac-m]").forEach((b) => b.onclick = () => { const k = +b.dataset.acM; st.m = k ? new Date(st.m.getFullYear(), st.m.getMonth() + k, 1) : (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })(); again(); });
   const sel = box.querySelector("[data-ac-artist]"); if (sel) sel.onchange = () => { st.id = sel.value; again(); };
   box.querySelectorAll("[data-ac-del]").forEach((b) => b.onclick = async () => { if (!(await F.confirmBox({ title: "Remove this trip?", text: "It will no longer appear on the calendar.", ok: "Remove" }))) return;
