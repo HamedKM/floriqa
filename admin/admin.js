@@ -72,7 +72,9 @@ async function loadBookings() {
   const { data, error } = await sb.from("floriqa_bookings").select("*, floriqa_messages(count)").order("created_at", { ascending: false });
   if (error) return toast("Could not load bookings.", "err");
   bookings = data;
-  const c = (s) => data.filter((b) => b.status === s).length;
+  const live = data.filter((b) => !b.deleted_at), nDel = data.length - live.length;
+  { const o = $("#bkFilter option[value=deleted]"); if (o) o.textContent = `🗑 Bin${nDel ? ` (${nDel})` : ""}`; }
+  const c = (s) => live.filter((b) => b.status === s).length;
   $("#nNew").textContent = c("new") || "";
   $("#bkStats").innerHTML = [["new", "New"], ["negotiating", "In negotiation"], ["awaiting_payment", "Awaiting payment"], ["awaiting_docs", "Awaiting press kit & legal docs"], ["confirmed", "Confirmed"], ["completed", "Completed"], ["unsuccessful", "Unsuccessful"]]
     .map(([k, l]) => `<button type="button" class="stat bk-stat st-${k} ${$("#bkFilter").value === k ? "on" : ""}" data-f="${k}" title="Show only: ${l}"><b>${c(k)}</b><span>${l}</span></button>`).join("");
@@ -81,8 +83,8 @@ async function loadBookings() {
 }
 function renderBookings() {
   const f = $("#bkFilter").value, q = $("#bkSearch").value.trim().toLowerCase();
-  const list = bookings.filter((b) =>
-    (f === "all" || (f === "open" ? ["new", "negotiating"].includes(b.status) : b.status === f)) &&
+  const list = bookings.filter((b) => (f === "deleted" ? !!b.deleted_at : !b.deleted_at) &&
+    (f === "all" || f === "deleted" || (f === "open" ? ["new", "negotiating"].includes(b.status) : b.status === f)) &&
     (!q || [b.artist_name, b.event, b.organization, b.promoter, b.city, b.country].join(" ").toLowerCase().includes(q)));
   $("#bkList").innerHTML = list.length ? list.map((b) => `
     <div class="list-item ${b.id === bkSel ? "sel" : ""}" data-id="${b.id}">
@@ -141,6 +143,8 @@ async function showBooking(id) {
   $("#bkDetail").innerHTML = `
     <div class="toolbar"><h3 class="grow">${esc(b.artist_name)} · ${esc(b.event)}</h3><span class="badge ${SCLASS[b.status]}">${STATUS[b.status]}</span></div>
     ${b.status === "cancelled" && b.cancel_reason ? `<p class="muted" style="margin:-.3rem 0 .8rem">Cancelled — ${esc(b.cancel_reason)}</p>` : ""}
+    ${b.deleted_at ? `<div class="vf-warn" style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.8rem">🗑 <b>In the bin</b> — moved on ${fmtDate(b.deleted_at)}${b.deleted_by ? ` by ${esc(b.deleted_by)}` : ""}. It is hidden everywhere (lists, artist's calendar and panel, promoter links).
+      <span class="grow"></span><button class="btn small primary" type="button" id="bkRestore">↩ Reactivate</button>${me.is_super ? `<button class="btn small danger" type="button" id="bkPurge">Delete permanently</button>` : ""}</div>` : ""}
     <div id="alBox"></div>
     ${details}
     <hr class="sep">
@@ -171,7 +175,7 @@ async function showBooking(id) {
       ${b.artist_id ? `<div class="field"><span>Artist</span><b style="padding:.55rem 0">${esc(artist?.name || b.artist_name)}</b></div>`
         : `<label class="field"><span>Link this request to an artist (not linked yet)</span>
         <select id="bkArtist"><option value="">—</option>${artists.filter((a) => myArtist(a.id)).map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join("")}</select></label>`}
-    ${me.is_super ? `<div class="field"><span>&nbsp;</span><button class="btn danger" id="bkDel">Delete</button></div>` : ""}
+    ${me.is_super && !b.deleted_at ? `<div class="field"><span>&nbsp;</span><button class="btn danger" id="bkDel">🗑 Move to the bin</button></div>` : ""}
     </div>
 `;
 
@@ -262,11 +266,33 @@ async function showBooking(id) {
   };
   $("#bkStatus").onchange = autosave;
   if ($("#bkArtist")) $("#bkArtist").onchange = autosave;
-  if (me.is_super) $("#bkDel").onclick = async () => {
-    if (!confirm("Permanently delete this request and its whole conversation?")) return;
+  // corbeille : rien n'est effacé, le booking est mis de côté et peut être réactivé
+  if (me.is_super && $("#bkDel")) $("#bkDel").onclick = async () => {
+    const b0 = bookings.find((x) => x.id === id) || {};
+    const { data: ct } = await sb.from("floriqa_contracts").select("number, status").eq("booking_id", id).maybeSingle();
+    const ok = await Floriqa.confirmBox({ title: "🗑 Move this booking to the bin?", ok: "Move to the bin", text: `<b>${esc(b0.event || "")}</b> — ${esc(b0.artist_name || "")}${b0.dates ? ` · ${esc(b0.dates)}` : ""}<br><br>Everything linked to it is put aside at once:
+      <ul style="margin:.4rem 0 0 1.1rem;line-height:1.6">
+        <li>the booking leaves the lists and the <b>artist's calendar</b> (the dates become free again), with its trajets;</li>
+        ${ct ? `<li>contract n° <b>${esc(ct.number)}</b>${ct.status === "signed" ? " (<b>active</b>)" : ""}: the promoter's contract page stops working;</li>` : ""}
+        <li>the press-kit and legal-documents links stop working;</li>
+        <li>the artist no longer sees it in their panel (roadmap, commission request).</li></ul>
+      <p style="margin:.6rem 0 0">Nothing is erased: conversation, files and contract are kept. You can <b>reactivate it</b> from the “🗑 Bin” filter. No e-mail is sent to the promoter or the artist.</p>` });
+    if (!ok) return;
+    const { error } = await sb.from("floriqa_bookings").update({ deleted_at: new Date().toISOString(), deleted_by: me.display_name || user.email }).eq("id", id);
+    if (error) return toast("Could not move to the bin: " + error.message, "err");
+    toast("Moved to the bin — you can reactivate it from the “🗑 Bin” filter."); bkSel = null; $("#bkDetail").innerHTML = `<p class="muted">Moved to the bin.</p>`; loadBookings();
+  };
+  if ($("#bkRestore")) $("#bkRestore").onclick = async () => {
+    const { error } = await sb.from("floriqa_bookings").update({ deleted_at: null, deleted_by: null }).eq("id", id);
+    if (error) return toast("Error: " + error.message, "err");
+    toast("Booking reactivated."); await loadBookings(); showBooking(id);
+  };
+  if (me.is_super && $("#bkPurge")) $("#bkPurge").onclick = async () => {
+    const ok = await Floriqa.confirmBox({ title: "⚠️ Delete permanently?", ok: "Delete permanently", text: "This booking, its <b>whole conversation, files, contract and trajets</b> will be erased for good. <b>This cannot be undone.</b>" });
+    if (!ok) return;
     const { error } = await sb.from("floriqa_bookings").delete().eq("id", id);
-    if (error) return toast("Could not delete.", "err");
-    bkSel = null; $("#bkDetail").innerHTML = `<p class="muted">Deleted.</p>`; loadBookings();
+    if (error) return toast("Could not delete: " + error.message, "err");
+    bkSel = null; $("#bkDetail").innerHTML = `<p class="muted">Deleted permanently.</p>`; loadBookings();
   };
 }
 

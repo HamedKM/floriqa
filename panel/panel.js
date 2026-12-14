@@ -81,7 +81,7 @@ let bookings = [], bkGroup = "negotiating", bkSel = null;
 async function loadBookings() {
   const { data } = await sb.from("floriqa_bookings")
     .select("id,created_at,status,artist_approval,event_days,artist_name,promoter,organization,event,venue,dates,city,country,fee,duration,perf_time,b2b,perf_type,description,lineup,transport,transport_details,accommodation,accommodation_details,hospitality,hospitality_details, floriqa_messages(count)")
-    .eq("artist_id", artist.id).order("created_at", { ascending: false });
+    .eq("artist_id", artist.id).is("deleted_at", null).order("created_at", { ascending: false });
   bookings = data || [];
   const url = Floriqa.bookingUrl(artist.name, artist.slug);
   $("#bkLinkBar").innerHTML = `<span class="grow">Booking form for <b>${esc(artist.name)}</b> — share it with promoters</span>

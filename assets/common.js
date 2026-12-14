@@ -357,10 +357,11 @@ window.Floriqa.artistPlaces = async (artistId) => {
   const hit = F._places[artistId]; if (hit && Date.now() - hit.t < 60000) return hit.v;
   const [{ data: art }, { data: bks }, { data: trips }] = await Promise.all([
     sb.from("floriqa_artists").select("residence_code, residence_city").eq("id", artistId).single(),
-    sb.from("floriqa_bookings").select("id, event, city, country, country_code, event_days, status").eq("artist_id", artistId),
+    sb.from("floriqa_bookings").select("id, event, city, country, country_code, event_days, status").eq("artist_id", artistId).is("deleted_at", null),
     sb.from("floriqa_artist_trips").select("*").eq("artist_id", artistId)]);
   const live = (bks || []).filter((b) => !["cancelled", "unsuccessful"].includes(b.status));
-  const { data: legs } = await sb.from("floriqa_travel_legs").select("*").eq("artist_id", artistId);
+  const { data: legs0 } = await sb.from("floriqa_travel_legs").select("*").eq("artist_id", artistId);
+  const legs = (legs0 || []).filter((x) => (bks || []).some((b) => b.id === x.booking_id)); // pas les trajets des bookings mis à la corbeille
   const home = art?.residence_code || "TN", code = (n) => (window.FloriqaCountries.find((x) => x.en.toLowerCase() === String(n || "").toLowerCase()) || {}).c || null;
   const moves = (legs || []).filter((x) => x.arr || x.dep).map((x) => ({ to: x.to_country, to_city: x.to_city, to_airport: x.to_place, a: String(x.arr || x.dep).slice(0, 10) })).sort((p, q) => p.a.localeCompare(q.a));
   const v = { home, homeCity: art?.residence_city || "",
@@ -425,7 +426,7 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
     try {
       const [{ data: art }, { data: bks }, { data: trips }] = await Promise.all([
         sb.from("floriqa_artists").select("id, name, residence_code, residence_city, photo_url").eq("id", a.id).single(),
-        sb.from("floriqa_bookings").select("id, event, venue, city, country, country_code, event_days, perf_time, status").eq("artist_id", a.id),
+        sb.from("floriqa_bookings").select("id, event, venue, city, country, country_code, event_days, perf_time, status").eq("artist_id", a.id).is("deleted_at", null),
         sb.from("floriqa_artist_trips").select("*").eq("artist_id", a.id).order("start_date")]);
       const liveIds = (bks || []).filter((b) => !["cancelled", "unsuccessful"].includes(b.status)).map((b) => b.id);
       const [{ data: docs }, { data: cs }] = await Promise.all([
@@ -436,7 +437,7 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
       (docs || []).forEach((x) => { const p = (pf || []).find((y) => y.id === x.doc_id); x._proof = p || null; });
       const rms = {}, cds = {}; (cs || []).forEach((x) => { rms[x.booking_id] = x.roadmap || {}; cds[x.booking_id] = x.data || {}; });
       if (!Object.keys(rms).length) { const { data: mr } = await sb.rpc("floriqa_my_roadmaps", { p_artist: a.id }); (mr || []).forEach((x) => { rms[x.booking_id] = x.roadmap || {}; cds[x.booking_id] = x.data || {}; }); }
-      st.cache[a.id] = { art, bks, trips, docs, rms, cds };
+      st.cache[a.id] = { art, bks, trips, docs: (docs || []).filter((x) => (bks || []).some((b) => b.id === x.booking_id)), rms, cds };
     } catch (e) { box.innerHTML = `<p class="muted">Could not load the calendar.</p>`; return; }
   }
   const { art, bks, trips, docs, rms, cds = {} } = st.cache[a.id];
