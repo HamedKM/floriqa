@@ -113,11 +113,9 @@
               <div class="field ${!(f.perf_types || "").trim() ? "na-miss" : ""}" style="grid-column:1/-1"><span>Types of performance</span><div class="na-kind">${["DJ Set", "Live Act", "Hybrid (DJ + Live)"].map((t) => `<label><input type="checkbox" name="perf_types" value="${esc(t)}" ${(f.perf_types || "").split(",").includes(t) ? "checked" : ""}> ${esc(t)}</label>`).join("")}</div></div>
               <label class="field"><span>E-mail (for the conversation)</span><input type="email" name="_email" value="${esc(j.email || "")}"></label><label class="field"><span>Phone / WhatsApp</span><input type="text" name="_phone" value="${esc(j.phone || "")}"></label>
               ${inp("instagram")}${inp("soundcloud")}</div></div>
-            <div class="bl-card"><div class="bl-subh">🏠 Residence & identity</div><div class="row2">
+            <div class="bl-card"><div class="bl-subh">🏠 Residence</div><div class="row2">
               <label class="field"><span>Country of residence</span><select name="residence_code"><option value="">—</option>${CTRY().map((x) => `<option value="${x.c}" ${f.residence_code === x.c ? "selected" : ""}>${esc(x.en)}</option>`).join("")}</select></label>
-              ${inp("residence_city")}${inp("nationalities", (f.nationalities || "").split(",").filter(Boolean).map((c) => cName(c)).join(", "), "Tunisia, France")}${inp("id_number")}${inp("id_date", null, "jj-mm-aaaa")}${inp("ministry_no")}
-              <label class="field"><span>Ministry registration date</span><input type="text" name="ministry_date" value="${esc(f.ministry_date || "")}" placeholder="jj-mm-aaaa"></label></div></div>
-            <div class="bl-card" data-bank><div class="bl-subh">🏦 Bank account${f.payee_kind === "company" ? " (the company's)" : ""}</div><div class="row2">${inp("bank_holder")}${inp("bank_name")}${inp("rib")}${inp("iban")}${inp("bic")}</div></div>
+              ${inp("residence_city")}${inp("nationalities", (f.nationalities || "").split(",").filter(Boolean).map((c) => cName(c)).join(", "), "Tunisia, France")}</div></div>
             <button class="btn primary" type="submit">Save the form</button>
           </form>
           <h3 style="margin-top:1.2rem">✍️ Contract Artist ↔ Agency</h3>
@@ -157,7 +155,6 @@
     // formulaire
     const form = $("[data-form]", box);
     $$("[name=payee_kind]", form).forEach((r) => r.onchange = () => { const co = r.value === "company"; $("[data-co]", form).hidden = !co; });
-    ["id_date", "ministry_date"].forEach((k) => { const i = form[k]; i.inputMode = "numeric"; i.maxLength = 10; i.oninput = () => Floriqa.dateType(i); });
     form.onsubmit = async (e) => {
       e.preventDefault();
       const fd = new FormData(form), nf = { ...f };
@@ -166,9 +163,7 @@
       nf.payee_kind = fd.get("payee_kind") || f.payee_kind || "";
       nf.residence_code = fd.get("residence_code") || "";
       nf.nationalities = String(fd.get("nationalities") || "").split(",").map((s) => s.trim()).filter(Boolean).map((s) => (typeof codeOf === "function" ? codeOf(s) : null) || s.toUpperCase().slice(0, 2)).join(",");
-      nf.ministry_date = String(fd.get("ministry_date") || "").trim();
       nf.residence_country = cName(nf.residence_code, "fr");
-      for (const k of ["id_date", "ministry_date"]) { const er = nf[k] ? Floriqa.dateErr(nf[k]) : ""; if (er) { form[k].classList.add("bad"); form[k].focus(); return toast({ format: "Dates must be written jj-mm-aaaa (e.g. 23-10-2024).", invalid: "This date does not exist — check the day and the month (jj-mm-aaaa).", future: "This date is in the future — please check it.", old: "Please check the year of this date." }[er], "err"); } }
       const email = String(fd.get("_email") || "").trim().toLowerCase(), phoneV = String(fd.get("_phone") || "").trim();
       if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("This e-mail address doesn't look right.", "err");
       const { error } = await sb.from("floriqa_join_requests").update({ form: nf, email: email || null, phone: phoneV || null, updated_at: new Date().toISOString() }).eq("id", j.id);
