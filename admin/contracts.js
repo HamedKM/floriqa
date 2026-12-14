@@ -715,12 +715,12 @@ async function mountDeal(box, b, reload) {
     const who = (b.promoter || "").trim(), sign = replySign();
     const pb = +contract.paid_before?.amount || 0, left = Math.max(0, Math.round((tot.atSign - pb) * 1000) / 1000);
     const text = pb ? (en
-      ? `Hello ${who},\n\nPlease find attached the new contract for ${b.artist_name} (${b.event}, ${b.dates}), already signed by our agency. It replaces contract no. ${contract.paid_before.contract}; the sums already paid (${M(pb)}) are carried over.\n\nThe contract becomes active once we receive, in reply to this e-mail, the contract signed by you${left ? ` together with the proof of payment of the remaining ${M(left)}` : ""}.\n\n${sign}`
-      : `Bonjour ${who},\n\nVeuillez trouver ci-joint le nouveau contrat pour ${b.artist_name} (${b.event}, ${b.dates}), déjà signé par notre agence. Il remplace le contrat n° ${contract.paid_before.contract} ; les sommes déjà versées (${M(pb)}) sont conservées.\n\nLe contrat devient actif dès que nous recevons, en réponse à cet e-mail, le contrat signé de votre part${left ? `, accompagné de la preuve de paiement des ${M(left)} restants` : ""}.\n\n${sign}`)
+      ? `Hello ${who},\n\nPlease find attached the new contract for ${b.artist_name} (${b.event}, ${b.dates}). It replaces contract no. ${contract.paid_before.contract}; the sums already paid (${M(pb)}) are carried over.\n\nThe contract becomes active once we receive, in reply to this e-mail, the contract signed by you${left ? ` together with the proof of payment of the remaining ${M(left)}` : ""}.\n\n${sign}`
+      : `Bonjour ${who},\n\nVeuillez trouver ci-joint le nouveau contrat pour ${b.artist_name} (${b.event}, ${b.dates}). Il remplace le contrat n° ${contract.paid_before.contract} ; les sommes déjà versées (${M(pb)}) sont conservées.\n\nLe contrat devient actif dès que nous recevons, en réponse à cet e-mail, le contrat signé de votre part${left ? `, accompagné de la preuve de paiement des ${M(left)} restants` : ""}.\n\n${sign}`)
       : en
-      ? `Hello ${who},\n\nPlease find attached the contract for ${b.artist_name} (${b.event}, ${b.dates}), already signed by our agency.\n\nThe contract becomes active once we receive, in reply to this e-mail, the contract signed by you together with the proof of payment of ${pay}. Until then, the date is not reserved.\n\n${sign}`
-      : `Bonjour ${who},\n\nVeuillez trouver ci-joint le contrat pour ${b.artist_name} (${b.event}, ${b.dates}), déjà signé par notre agence.\n\nLe contrat devient actif dès que nous recevons, en réponse à cet e-mail, le contrat signé de votre part accompagné de la preuve de paiement de ${pay}. D'ici là, la date n'est pas réservée.\n\n${sign}`;
-    const ok = await Floriqa.confirmBox({ title: "📄 Send the contract", text: `The contract${version > 1 ? ` (version ${version})` : ""}, signed by the agency with its stamp, will be e-mailed as a PDF to <b>${esc(b.promoter || "")}</b> (${esc(b.email)}). The deal terms are then locked.`, ok: "Send the contract" }, text);
+      ? `Hello ${who},\n\nPlease find attached the contract for ${b.artist_name} (${b.event}, ${b.dates}).\n\nThe contract becomes active once we receive, in reply to this e-mail, the contract signed by you together with the proof of payment of ${pay}. Until then, the date is not reserved. We will then send you the final contract, signed and stamped by our agency.\n\n${sign}`
+      : `Bonjour ${who},\n\nVeuillez trouver ci-joint le contrat pour ${b.artist_name} (${b.event}, ${b.dates}).\n\nLe contrat devient actif dès que nous recevons, en réponse à cet e-mail, le contrat signé de votre part accompagné de la preuve de paiement de ${pay}. D'ici là, la date n'est pas réservée. Nous vous enverrons ensuite le contrat final, signé et tamponné par notre agence.\n\n${sign}`;
+    const ok = await Floriqa.confirmBox({ title: "📄 Send the contract", text: `The contract${version > 1 ? ` (version ${version})` : ""} (without our signature and stamp — they come with the final contract once paid) will be e-mailed as a PDF to <b>${esc(b.promoter || "")}</b> (${esc(b.email)}). The deal terms are then locked.`, ok: "Send the contract" }, text);
     if (!ok) return;
     const btn = $("#dlSend", box); btn.disabled = true; btn.textContent = "Sending…";
     const fail = (m) => { toast(m, "err"); btn.textContent = "Send the contract"; checkSend(); };
@@ -744,7 +744,7 @@ async function mountDeal(box, b, reload) {
       const up = await sb.storage.from("floriqa-contracts").upload(sp, bl, { contentType: "image/png", upsert: true });
       if (!up.error) { const d2 = { ...c.data, seal_path: sp }; await sb.from("floriqa_contracts").update({ data: d2 }).eq("id", c.id); c = { ...c, data: d2 }; } } catch (e) { /* le PDF garde le tampon généré */ }
     let file;
-    try { file = await FloriqaContract.pdf({ ...c, booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: a?.name || b.artist_name, agency_images: { seal: seal.seal } }, { blob: true }); }
+    try { file = await FloriqaContract.pdf({ ...c, booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: a?.name || b.artist_name, agency_sign: null, agency_images: {} }, { blob: true }); } // 1re version : sans notre signature ni cachet (ils viennent avec le contrat actif)
     catch (err) { return fail("PDF failed: " + (err?.message || err)); }
     const name = file.name.replace(/\.pdf$/, version > 1 ? `-v${version}.pdf` : ".pdf"), path = `${c.id}/sent-v${version}-${Date.now()}.pdf`;
     { const { error } = await sb.storage.from("floriqa-contracts").upload(path, file.blob, { contentType: "application/pdf", upsert: true }); if (error) return fail("Upload failed: " + error.message); }
@@ -752,7 +752,7 @@ async function mountDeal(box, b, reload) {
       attachments: [{ name, path, size: file.blob.size, type: "application/pdf" }] }).select().single();
     if (e2) return fail("Error: " + e2.message);
     // le contrat envoyé est rangé automatiquement dans le dossier du booking
-    await sb.from("floriqa_booking_docs").insert({ booking_id: b.id, title: `Contract n° ${c.number}${version > 1 ? ` v${version}` : ""} — sent, signed by Floriqa`, category: "contract", path, name, size: file.blob.size, type: "application/pdf", message_id: m.id });
+    await sb.from("floriqa_booking_docs").insert({ booking_id: b.id, title: `Contract n° ${c.number}${version > 1 ? ` v${version}` : ""} — sent to the promoter (to sign)`, category: "contract", path, name, size: file.blob.size, type: "application/pdf", message_id: m.id });
     const r = await mail({ type: "message", id: m.id });
     if (b.status === "new") await sb.from("floriqa_bookings").update({ status: "negotiating" }).eq("id", b.id);
     toast(r?.ok ? "Contract sent to the promoter." : "Contract saved, but the e-mail failed: " + (r?.error || ""), r?.ok ? "ok" : "err");
@@ -830,7 +830,10 @@ function mountSentContract(box, b, c, a, reload) {
     const proofs = await activateDialog(b, c); if (!proofs) return;
     await sb.from("floriqa_contracts").update({ status: "signed", updated_at: new Date().toISOString(), commission_due: c.commission_due || commissionDue(c, b), data: { ...(c.data || {}), activation: { ...proofs, at: new Date().toISOString(), by: me.display_name || user.email } } }).eq("id", c.id);
     await sb.from("floriqa_bookings").update({ status: b.docs_sent?.presskit && b.docs_sent?.legal ? "confirmed" : "awaiting_docs", hold_until: null, artist_approval: null }).eq("id", b.id);
-    toast("Contract active — now send the press-kit and legal documents links."); reload();
+    toast("Contract active — preparing the final contract for the promoter…");
+    try { const ok = await sendActiveContract(b, { ...c, data: { ...(c.data || {}), activation: proofs } }, proofs, a); toast(ok ? "Final contract (signed + stamped, with the payment proofs) sent to the promoter." : "Final contract saved, but the e-mail failed.", ok ? "ok" : "err"); }
+    catch (err) { toast("The final contract could not be sent: " + (err?.message || err), "err"); }
+    reload();
   };
   // deux liens indépendants : press kit (graphistes, community manager) et documents juridiques (hôtel, billets, visa)
   $$("#scPk, #scLegal", box).forEach((bt) => bt.onclick = async () => {
@@ -954,6 +957,61 @@ async function activateDialog(b, c) {
     draw(); document.body.appendChild(w);
   });
 }
+// ---------- contrat actif : notre signature + cachet, et en annexe le contrat signé par le promoteur et les preuves de paiement ; envoyé au promoteur ----------
+let _pdfLib = null;
+const loadPdfLib = () => _pdfLib ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"; s.onload = () => res(window.PDFLib); s.onerror = () => { _pdfLib = null; rej(new Error("PDF tool could not load")); }; document.head.appendChild(s); });
+async function sendActiveContract(b, c, proofs, a) {
+  const en = c.lang === "en", PL = await loadPdfLib();
+  const { data: docs } = await sb.from("floriqa_booking_docs").select("*").in("id", Object.values(proofs).filter((x) => typeof x === "string" && /^[0-9a-f-]{36}$/.test(x)));
+  const get = (id) => (docs || []).find((d) => d.id === id);
+  const annex = [[proofs.contract, en ? "Contract signed by the promoter" : "Contrat signé par le promoteur"], [proofs.artist, en ? "Proof of payment to the artist" : "Preuve de paiement à l'artiste"],
+    [proofs.agency, en ? "Proof of payment to the agency" : "Preuve de paiement à l'agence"]].filter(([id]) => id && get(id));
+  // 1. le contrat, signé et tamponné par l'agence
+  const now = new Date().toISOString(), seal = await ppSeal(c);
+  const full = { ...c, agency_sign: { name: me.display_name || user.email, at: now }, agency_images: seal ? { seal } : {},
+    booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: a?.name || b.artist_name };
+  const B = FloriqaContract.build(full);
+  B.splice(1, 0, { p: en ? `**Active contract** — signed by both parties; payment received. The contract signed by the promoter and the proofs of payment are attached at the end of this document (${annex.length} appendix${annex.length > 1 ? "es" : ""}).`
+    : `**Contrat actif** — signé par les deux parties ; paiement reçu. Le contrat signé par le promoteur et les preuves de paiement sont joints à la fin de ce document (${annex.length} annexe${annex.length > 1 ? "s" : ""}).` });
+  const base = await FloriqaContract.pdf(full, { blob: true, blocks: B, name: `${en ? "Active-contract" : "Contrat-actif"}-${c.number}.pdf` });
+  const out = await PL.PDFDocument.load(await base.blob.arrayBuffer()), font = await out.embedFont(PL.StandardFonts.HelveticaBold);
+  // 2. les annexes, à la suite (PDF : leurs pages ; image : une page A4)
+  for (const [id, title] of annex) {
+    const d = get(id), { data: bl } = await sb.storage.from("floriqa-contracts").download(d.path); if (!bl) continue;
+    const head = (pg) => pg.drawText(`${en ? "Appendix" : "Annexe"} — ${title}`, { x: 40, y: 805, size: 12, font, color: PL.rgb(0.13, 0.23, 0.36) });
+    try {
+      if (/pdf/i.test(d.type || "") || /\.pdf$/i.test(d.name || d.path)) {
+        const src = await PL.PDFDocument.load(await bl.arrayBuffer(), { ignoreEncryption: true });
+        const pages = await out.copyPages(src, src.getPageIndices()); pages.forEach((p) => out.addPage(p));
+        const first = out.getPage(out.getPageCount() - pages.length); first.drawText(`${en ? "Appendix" : "Annexe"} — ${title}`, { x: 20, y: first.getHeight() - 16, size: 9, font, color: PL.rgb(0.13, 0.23, 0.36) });
+      } else {
+        // image (y compris les formats que le PDF ne lit pas : passés en PNG par le navigateur)
+        let bytes = await bl.arrayBuffer(), img;
+        if (/jpe?g/i.test(d.type || d.name || "")) img = await out.embedJpg(bytes);
+        else if (/png/i.test(d.type || d.name || "")) img = await out.embedPng(bytes);
+        else { const bmp = await createImageBitmap(bl), cv = document.createElement("canvas"); cv.width = bmp.width; cv.height = bmp.height; cv.getContext("2d").drawImage(bmp, 0, 0);
+          img = await out.embedPng(await (await new Promise((r) => cv.toBlob(r, "image/png"))).arrayBuffer()); }
+        const pg = out.addPage([595.28, 841.89]); head(pg);
+        const k = Math.min(515 / img.width, 740 / img.height, 1), w = img.width * k, h = img.height * k;
+        pg.drawImage(img, { x: (595.28 - w) / 2, y: 790 - h, width: w, height: h });
+      }
+    } catch (e) { const pg = out.addPage([595.28, 841.89]); head(pg); pg.drawText(en ? `(file “${d.name || ""}” could not be inserted — it is kept in the booking files)` : `(fichier « ${d.name || ""} » non inséré — conservé dans les fichiers du booking)`, { x: 40, y: 780, size: 10, font }); }
+  }
+  const blob = new Blob([await out.save()], { type: "application/pdf" }), name = base.name, path = `${c.id}/active-${Date.now()}.pdf`;
+  { const { error } = await sb.storage.from("floriqa-contracts").upload(path, blob, { contentType: "application/pdf", upsert: true }); if (error) throw new Error("Upload failed: " + error.message); }
+  // 3. e-mail au promoteur + rangé dans les fichiers du booking
+  const who = (b.promoter || "").trim(), sign = replySign();
+  const text = en ? `Hello ${who},\n\nThank you: the contract for ${b.artist_name} (${b.event}) is now active and the date is confirmed.\nPlease find attached the final contract, signed by both parties and stamped by our agency, with your signed copy and the proofs of payment at the end.\n\n${sign}`
+    : `Bonjour ${who},\n\nMerci : le contrat pour ${b.artist_name} (${b.event}) est désormais actif et la date est confirmée.\nVeuillez trouver ci-joint le contrat final, signé par les deux parties et tamponné par notre agence, avec à la fin votre exemplaire signé et les preuves de paiement.\n\n${sign}`;
+  const { data: m, error: e2 } = await sb.from("floriqa_messages").insert({ booking_id: b.id, author_kind: "manager", visibility: "external", author: user.id, author_name: me.display_name, body: text,
+    attachments: [{ name, path, size: blob.size, type: "application/pdf" }] }).select().single();
+  if (e2) throw new Error(e2.message);
+  await sb.from("floriqa_booking_docs").insert({ booking_id: b.id, title: `Contract n° ${c.number} — active, signed by both parties (with payment proofs)`, category: "contract", path, name, size: blob.size, type: "application/pdf", message_id: m.id });
+  await sb.from("floriqa_contracts").update({ agency_sign: full.agency_sign, data: { ...(c.data || {}), activation: { ...(c.data?.activation || {}), ...proofs, active_pdf: path, at: now, by: me.display_name || user.email } } }).eq("id", c.id);
+  const r = await mail({ type: "message", id: m.id });
+  return r?.ok !== false;
+}
+
 // ---------- carte « Contract » ----------
 async function mountContract(box, b, a) {
   if (!box) return;
@@ -1037,8 +1095,8 @@ async function mountContract(box, b, a) {
   if ($("#ctInsert", box)) $("#ctInsert", box).onclick = () => {
     const ta = $("#msgForm textarea[name=body]"); if (!ta) return;
     replyInsert(c.lang === "en"
-      ? `Here is the contract for ${b.artist_name}, already signed by our agency: ${link}\nPlease complete your details, sign it online and upload the proof of the deposit payment on the same page.`
-      : `Voici le contrat pour ${b.artist_name}, déjà signé par notre agence : ${link}\nMerci de compléter vos informations, de le signer en ligne et de déposer la preuve du paiement de l'avance sur la même page.`);
+      ? `Here is the contract for ${b.artist_name}: ${link}\nPlease complete your details, sign it online and upload the proof of the deposit payment on the same page.`
+      : `Voici le contrat pour ${b.artist_name} : ${link}\nMerci de compléter vos informations, de le signer en ligne et de déposer la preuve du paiement de l'avance sur la même page.`);
     ta.focus(); ta.scrollIntoView({ block: "center" });
   };
   if ($("#ctRemind", box)) $("#ctRemind", box).onclick = async () => {
@@ -1054,7 +1112,9 @@ async function mountContract(box, b, a) {
     const proofs = await activateDialog(b, c); if (!proofs) return;
     await sb.from("floriqa_contracts").update({ status: "signed", updated_at: new Date().toISOString(), commission_due: c.commission_due || commissionDue(c, b), data: { ...(c.data || {}), activation: { ...proofs, at: new Date().toISOString(), by: me.display_name || user.email } } }).eq("id", c.id);
     await sb.from("floriqa_bookings").update({ status: b.docs_sent?.presskit && b.docs_sent?.legal ? "confirmed" : "awaiting_docs", hold_until: null }).eq("id", b.id);
-    toast("Payment received — now send the press-kit and legal documents links."); if (typeof loadBookings === "function") { await loadBookings(); showBooking(b.id); } else reload();
+    try { const ok = await sendActiveContract(b, c, proofs, a); toast(ok ? "Final contract (signed + stamped, with the payment proofs) sent to the promoter." : "Final contract saved, but the e-mail failed.", ok ? "ok" : "err"); }
+    catch (err) { toast("The final contract could not be sent: " + (err?.message || err), "err"); }
+    if (typeof loadBookings === "function") { await loadBookings(); showBooking(b.id); } else reload();
   };
   if ($("#ctUnsign", box)) $("#ctUnsign", box).onclick = async () => { await sb.from("floriqa_contracts").update({ status: "completed" }).eq("id", c.id); reload(); };
   if (["completed", "signed"].includes(c.status)) mountRoadmap($("#rmBox", box), c, reload);
