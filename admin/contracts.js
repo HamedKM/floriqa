@@ -149,7 +149,7 @@ async function mountBilling(box, a) {
           ${F("ministry_no", L.ministry_no)}${F("ministry_date", L.ministry_date)}${F("billing_line", L.billing_line)}
           <label class="field"><span>Nationality / nationalities (comma separated)</span><input type="text" name="nats" list="ctyList" value="${esc(nats)}" placeholder="Tunisia, France"></label></div></section>
       <section class="bl-card"><h4>🏠 Residence</h4>
-        <div class="bl-res"><span>${F_flag(rc)} <b>${esc(a.residence_city ? `${a.residence_city}, ` : "")}${esc(countryName(rc))}</b></span><span class="muted">Set in the artist profile above · fee paid in <b>${cur === "€" ? "EUR" : "TND"}</b></span></div></section>
+        <div class="bl-res"><span>${F_flag(rc)} <b>${esc(a.residence_city ? `${a.residence_city}, ` : "")}${esc(countryName(rc))}</b></span></div></section>
       <section class="bl-card"><h4>💳 Payment of the fee</h4>
         <div class="lg-modes" style="margin:.1rem 0 .6rem"><label class="lg-mode"><input type="radio" name="payee_kind" value="individual" ${b.payee_kind !== "company" ? "checked" : ""}><span>👤 The artist (individual)</span></label>
           <label class="lg-mode"><input type="radio" name="payee_kind" value="company" ${b.payee_kind === "company" ? "checked" : ""}><span>🏢 The artist's company</span></label></div>
