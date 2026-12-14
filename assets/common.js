@@ -492,9 +492,9 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
     const tr = (trips || []).filter((t) => t.start_date === day).length;
     const bub = (n, cls, tip) => n ? `<span class="ac-b ${cls}" title="${esc(tip)}">${n}</span>` : "";
     const nj = jumps(seq).length;
-    const items = [nj ? `<span class="ac-b r" title="Country change with no trajet">!</span>` : "", bub(conf, "g", "Performance(s)"), bub(tent, "g tent", "Not confirmed yet"), bub(intl, "o", "International transport"), bub(nat, "b", "National transport"), bub(tr, "v", "Personal / work trip")].join("");
+    const items = [bub(conf, "g", "Performance(s)"), bub(tent, "g tent", "Not confirmed yet"), bub(intl, "o", "International transport"), bub(nat, "b", "National transport"), bub(tr, "v", "Personal / work trip")].join("");
     return `<div class="ac-d ${inM ? "" : "out"} ${abroad ? "abroad" : ""} ${day === today ? "today" : ""}" data-day="${day}" title="Open the day">
-      <div class="ac-h"><span class="ac-n">${d.getDate()}</span></div><div class="ac-loc">${seq.map(place).join(" → ")}</div><div class="ac-bs">${items}</div></div>`;
+      <div class="ac-h"><span class="ac-n">${d.getDate()}${nj ? `<span class="ac-nj" title="Connection not established: no trajet explains how the artist changes country">!</span>` : ""}</span></div><div class="ac-loc">${seq.map(place).join(" → ")}</div><div class="ac-bs">${items}</div></div>`;
   };
   const mName = m0.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
   const undated = [...new Set(tickets.filter((x) => !x.arr && !x.dep).map((x) => x.doc))];
@@ -504,7 +504,7 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
       <button class="btn small" data-ac-m="-1">‹</button><b class="ac-month">${esc(mName)}</b><button class="btn small" data-ac-m="1">›</button><button class="btn small" data-ac-m="0">Today</button></div>
     ${undated.length ? `<p class="muted" style="font-size:.85rem">⚠️ ${undated.length} ticket${undated.length > 1 ? "s have" : " has"} no date yet (${undated.map((x) => esc(x.title)).join(", ")}): add the departure and arrival dates in the booking files so the calendar can place them.</p>` : ""}
     <div class="ac-grid">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((x) => `<div class="ac-wd">${x}</div>`).join("")}${days.map(cell).join("")}</div>
-    <div class="ac-key"><span><i class="ac-b g">1</i> Performance</span><span><i class="ac-b g tent">1</i> Not confirmed</span><span><i class="ac-b o">1</i> International transport</span><span><i class="ac-b b">1</i> National transport</span><span><i class="ac-b v">1</i> Personal / work trip</span><span><i class="ac-b r">!</i> Country change with no trajet</span><span class="muted">Click a day for the details.</span></div>
+    <div class="ac-key"><span><i class="ac-b g">1</i> Performance</span><span><i class="ac-b g tent">1</i> Not confirmed</span><span><i class="ac-b o">1</i> International transport</span><span><i class="ac-b b">1</i> National transport</span><span><i class="ac-b v">1</i> Personal / work trip</span><span><i class="ac-b r">!</i> Connection not established (country change with no trajet)</span><span class="muted">Click a day for the details.</span></div>
     <div class="ac-legend muted">Each day shows where the artist is, in order: country of residence by default, then the places reached with the tickets, the confirmed performances and the trips. Pink = outside the country of residence.</div>
     <h4 style="margin:1.2rem 0 .5rem">Personal and work trips</h4>
     <div class="ac-trips">${(trips || []).map((t) => `<div class="ac-trip-row">${t.kind === "work" ? "💼" : "🏝"} <b>${F.flag(t.country)} ${esc(cn(t.country))}${t.city ? `, ${esc(t.city)}` : ""}</b>
