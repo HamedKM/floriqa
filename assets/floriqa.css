@@ -1082,3 +1082,4 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .mc-new { background: #e3f6e8; box-shadow: -4px 0 0 #2e9e57; }
 .mc-new-k { background: #e3f6e8; padding: 0 .3rem; border-radius: 4px; color: #1d6b3a; font-weight: 700; }
 @media (max-width: 800px) { .mc-body { grid-template-columns: 1fr; } }
+.iv-link { padding: .6rem .8rem; border-radius: 8px; background: rgba(0,0,0,.04); word-break: break-all; font-size: .85rem; }

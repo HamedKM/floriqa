@@ -22,6 +22,26 @@ const managersOf = (artistId) => links.filter((l) => l.artist_id === artistId).m
 
 $$("[data-logout]").forEach((b) => b.addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); }));
 
+// ---------- page d'invitation d'un artiste (prospection) : lien avec son nom ----------
+function mountInviteLink(box) {
+  const card = document.createElement("div"); card.className = "card"; box.prepend(card);
+  card.innerHTML = `<h3 style="margin-bottom:.3rem">🌸 Artist invitation page</h3>
+    <p class="muted" style="margin-bottom:.8rem">The page that presents Floriqa to an artist you want to sign (“Hello …, on aime ce que tu fais”). Type the artist's name to get their personal link.</p>
+    <div class="row2"><label class="field"><span>Artist name</span><input type="text" data-iv-name maxlength="60" placeholder="e.g. Nova"></label>
+      <label class="field"><span>Language</span><select data-iv-lang><option value="">Automatic (from their phone / computer)</option><option value="fr">French</option><option value="en">English</option></select></label></div>
+    <div class="iv-link"><code data-iv-out class="muted">Type a name first.</code></div>
+    <div class="toolbar" style="margin-top:.6rem"><button class="btn small primary" data-iv-copy disabled>Copy the link</button><a class="btn small" data-iv-open target="_blank" rel="noopener" aria-disabled="true">Open ↗</a></div>`;
+  const nm = card.querySelector("[data-iv-name]"), lg = card.querySelector("[data-iv-lang]"), out = card.querySelector("[data-iv-out]"), cp = card.querySelector("[data-iv-copy]"), op = card.querySelector("[data-iv-open]");
+  const upd = () => {
+    const n = nm.value.trim(), q = new URLSearchParams(); if (n) q.set("name", n); if (lg.value) q.set("lang", lg.value);
+    const url = `${SITE}welcome-y1ipazi2m3de.html${q.toString() ? "?" + q : ""}`;
+    out.textContent = n ? url : "Type a name first."; out.classList.toggle("muted", !n); cp.disabled = !n; op.href = n ? url : "#"; op.toggleAttribute("aria-disabled", !n);
+  };
+  nm.oninput = lg.onchange = upd;
+  cp.onclick = () => Floriqa.copyText(out.textContent);
+  op.onclick = (e) => { if (!nm.value.trim()) e.preventDefault(); };
+}
+
 async function boot() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session || session.user.is_anonymous) { show("auth"); return authFlow($("#auth"), { title: "Floriqa · Admin", onDone: boot }); }
@@ -55,6 +75,7 @@ async function boot() {
   mountProspectsTab(); loadProspects();
   accountSettings($("#account"), { name: m.name, email: user.email, redirect: location.origin + location.pathname, fixedEmail: m.is_manager });
   Floriqa.mfaCard($("#account"), { required: true });
+  mountInviteLink($("#account"));
   if (m.is_super) mountAgencySign();
   loadStorage();
   const qs = new URLSearchParams(location.search);
