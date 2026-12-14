@@ -242,6 +242,18 @@ async function prospectReply(d: any, token: string) {
 }
 
 // ---------- nouveaux artistes (onglet New Artists) ----------
+// formulaire artiste : lien secret vers artist-form.html, réponses sur join+<jeton>
+async function sendJoinForm(j: any, sig = { text: AGENCY, from: AGENCY }) {
+  if (!j.email) return { ok: false, error: "no e-mail address" };
+  const link = `${SITE}/artist-form.html?k=${j.reply_token}`, fr = j.lang === "fr";
+  const subject = fr ? `Floriqa — ton formulaire artiste` : `Floriqa — your artist form`;
+  const text = fr
+    ? `Bonjour ${j.name},\n\nMerci pour ton intérêt pour Floriqa !\nPour préparer notre collaboration et tes futurs contrats, merci de remplir ce court formulaire (environ 5 minutes) :\n${link}\n\nTes informations restent privées : seule l'équipe Floriqa les voit.\nTu peux répondre directement à cet e-mail pour toute question.\n\nÀ très vite,\n\n${sig.text}`
+    : `Hello ${j.name},\n\nThank you for your interest in Floriqa!\nTo prepare our collaboration and your future contracts, please fill in this short form (about 5 minutes):\n${link}\n\nYour information stays private: only the Floriqa team sees it.\nYou can reply directly to this e-mail with any question.\n\nTalk soon,\n\n${sig.text}`;
+  const r = await send(j.email, subject, text, `join+${j.reply_token}@${DOMAIN}`, sig.from);
+  if (r.ok) await db.from("floriqa_join_requests").update({ form_sent_at: new Date().toISOString() }).eq("id", j.id);
+  return r;
+}
 const joinSubject = (j: any) => (j.lang === "en" ? `Floriqa — welcome, ${j.name}` : `Floriqa — bienvenue, ${j.name}`);
 async function joinReply(d: any, token: string) {
   const { data: j } = await db.from("floriqa_join_requests").select("*").eq("reply_token", token).maybeSingle();
@@ -349,6 +361,28 @@ Deno.serve(async (req) => {
   }
 
   // ---------- invitation d'un artiste (Settings → Artist invitation page), envoyée par la plateforme ----------
+  // l'artiste a envoyé son formulaire : alerte à la direction
+  if (body.type === "join_form") {
+    const token = String(body.token || "");
+    if (!/^[a-f0-9]{32}$/.test(token)) return json({ error: "bad token" }, 400);
+    const { data: j } = await db.from("floriqa_join_requests").select("*").eq("reply_token", token).maybeSingle();
+    if (!j?.form_submitted_at || Date.now() - new Date(j.form_submitted_at).getTime() > 10 * 60 * 1000) return json({ ok: true, skipped: true });
+    if (j.form_notified_at && new Date(j.form_notified_at) >= new Date(j.form_submitted_at)) return json({ ok: true, skipped: true });
+    await db.from("floriqa_join_requests").update({ form_notified_at: new Date().toISOString() }).eq("id", j.id);
+    const r = await alertAll(await superInboxes(), `[Artist form] ${j.name} filled in the form`, `${j.name} sent their artist form.\nCheck it in New Artists: ${SITE}/admin/?n=${j.id}`);
+    return json({ ok: r.ok });
+  }
+  // envoyer (ou renvoyer) le formulaire depuis New Artists
+  if (body.type === "join_form_send") {
+    const jwt = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+    const { data: u } = await db.auth.getUser(jwt);
+    if (!u?.user) return json({ error: "auth" }, 401);
+    if (!(await staffOf(u.user.id))) return json({ error: "not allowed" }, 403);
+    const { data: j } = await db.from("floriqa_join_requests").select("*").eq("id", String(body.id || "")).maybeSingle();
+    if (!j) return json({ error: "not found" }, 404);
+    return json(await sendJoinForm(j, await signOf(u.user.id)));
+  }
+
   if (body.type === "invite") {
     const jwt = (req.headers.get("Authorization") || "").replace("Bearer ", "");
     const { data: u } = await db.auth.getUser(jwt);
@@ -504,8 +538,9 @@ Deno.serve(async (req) => {
     if (!j || j.notified_at || Date.now() - new Date(j.created_at).getTime() > 15 * 60 * 1000) return json({ ok: true, skipped: true });
     await db.from("floriqa_join_requests").update({ notified_at: new Date().toISOString() }).eq("id", j.id);
     const list = await superInboxes();
+    const f = j.email ? await sendJoinForm(j) : { ok: false, error: "no e-mail" };
     const r = await alertAll(list, `[Join Floriqa] ${j.name} is interested`,
-      `${j.name} wants to join Floriqa.\n\nContact: ${j.contact}\nLinks: ${j.links || "—"}\nLanguage: ${j.lang || "—"}\n\nOpen in New Artists: ${SITE}/admin/?n=${j.id}`);
+      `${j.name} wants to join Floriqa.\n\nContact: ${j.contact}\nLinks: ${j.links || "—"}\nLanguage: ${j.lang || "—"}\n${f.ok ? "The artist form was sent to them by e-mail." : "No e-mail address: send them the artist form from New Artists."}\n\nOpen in New Artists: ${SITE}/admin/?n=${j.id}`);
     return json({ ok: r.ok });
   }
 

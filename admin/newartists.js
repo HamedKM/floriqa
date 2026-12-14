@@ -24,20 +24,26 @@
     ["nationalities", "Nationality / nationalities", "Ta (tes) nationalité(s) ? (utile pour les visas)", "Your nationality (or nationalities)? (needed for visas)"],
     ["id_number", "CIN / passport n°", "Le numéro de ta carte d'identité ou de ton passeport ?", "Your ID card or passport number?"],
     ["id_date", "Issued on", "La date de délivrance de cette pièce (jj-mm-aaaa) ?", "The date it was issued (dd-mm-yyyy)?"],
-    ["ministry_no", "Ministry of Culture n° (if any)", "As-tu une carte d'artiste professionnel (ministère de la Culture) ? Si oui, son numéro et sa date ?", "Do you have a professional artist card (Ministry of Culture)? If so, its number and date?", (f) => tn(f)],
+    ["ministry_no", "Ministry of Culture n° (if any)", "As-tu une carte d'artiste professionnel (ministère de la Culture) ? Si oui, son numéro et sa date ?", "Do you have a professional artist card (Ministry of Culture)? If so, its number and date?", () => false],
     ["profession", "Profession", "Ta profession, telle qu'elle doit figurer au contrat (ex. DJ / Producteur) ?", "Your profession, as it should appear in contracts (e.g. DJ / Producer)?"],
     ["perf_types", "Types of performance", "Quels types de prestation proposes-tu (DJ set, live, B2B…) ?", "What kind of performances do you offer (DJ set, live, B2B…)?"],
     ["bank_holder", "Account holder", "Le titulaire du compte bancaire où tu veux être payé(e) ?", "The holder of the bank account you want to be paid on?"],
     ["bank_name", "Bank", "Le nom de ta banque ?", "Your bank's name?"],
-    ["rib", "RIB (payments in TND)", "Ton RIB (20 chiffres) ?", "Your RIB (20 digits)?", (f) => tn(f) && f.payee_kind !== "company"],
-    ["iban", "IBAN (international payments)", "Ton IBAN (pour les paiements en euros) ?", "Your IBAN (for payments in euros)?", (f) => f.payee_kind !== "company"],
-    ["bic", "BIC / SWIFT", "Le code BIC / SWIFT de ta banque ?", "Your bank's BIC / SWIFT code?", (f) => f.payee_kind !== "company"],
-    ["min_fee", "Minimum fee", "Ton cachet minimum (en dessous, on ne propose pas sans ton accord) ?", "Your minimum fee (we never go below without your agreement)?"],
+    ["rib", "RIB (payments in TND)", "Ton RIB (20 chiffres) ?", "Your RIB (20 digits)?", (f) => tn(f)],
+    ["iban", "IBAN (international payments)", "Ton IBAN (pour les paiements en euros) ?", "Your IBAN (for payments in euros)?", (f) => !tn(f)],
+    ["bic", "BIC / SWIFT", "Le code BIC / SWIFT de ta banque ?", "Your bank's BIC / SWIFT code?", (f) => !tn(f)],
     ["instagram", "Instagram", "Ton lien Instagram ?", "Your Instagram link?"],
-    ["soundcloud", "SoundCloud", "Ton lien SoundCloud (ou autre plateforme d'écoute) ?", "Your SoundCloud link (or another listening platform)?"],
-    ["rider", "Technical rider", "Ta fiche technique (matériel dont tu as besoin pour jouer) ?", "Your technical rider (the equipment you need to play)?"],
+    ["soundcloud", "SoundCloud (optional)", "", "", () => false],
   ];
   const applies = (x, f) => !x[4] || x[4](f);
+  // suivi : lien ouvert → intéressé → formulaire envoyé → formulaire rempli (la suite viendra)
+  const steps = (j, inv) => [
+    { t: "Opened the invitation", done: !!(inv?.opens), d: inv ? (inv.opens ? `${inv.opens}× · last ${when(inv.last_open)}` : "not yet") : "no invitation link" },
+    { t: "Interested", done: true, d: when(j.created_at) },
+    { t: "Form sent", done: !!j.form_sent_at, d: j.form_sent_at ? when(j.form_sent_at) : j.email ? "not yet" : "no e-mail yet" },
+    { t: "Form opened", done: !!j.form_opened_at, d: j.form_opened_at ? when(j.form_opened_at) : "" },
+    { t: "Form filled in", done: !!j.form_submitted_at, d: j.form_submitted_at ? when(j.form_submitted_at) : "" },
+  ];
   const missing = (j) => { const f = j.form || {}; return FIELDS.filter((x) => applies(x, f) && !String(f[x[0]] ?? "").trim()); };
 
   // ---------- liste ----------
@@ -67,6 +73,7 @@
     const box = $("#naDetail"), j = cur, f = j.form || {}, st = ST[j.status] || ST.new;
     let fr = tplLang === "fr"; // modèles (premier message, questions) en anglais par défaut
     const { data: msgs } = await sb.from("floriqa_join_messages").select("*").eq("join_id", j.id).order("created_at");
+    let inv = null; if (j.invite_id) { const { data: iv } = await sb.rpc("floriqa_join_invite_info", { p_ids: [j.invite_id] }); inv = iv?.[0] || null; }
     const miss = missing(j);
     const phone = String(j.phone || "").replace(/[^0-9+]/g, "");
     box.innerHTML = `
@@ -75,6 +82,9 @@
         <div class="muted" style="font-size:.8rem">Interested on ${when(j.created_at)} · page in ${j.lang === "en" ? "English" : "French"}</div></div>
         <div class="na-acts"><select data-st>${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${j.status === k ? "selected" : ""}>${v[1]}</option>`).join("")}</select>
           ${phone ? `<a class="btn small" target="_blank" rel="noopener" href="https://wa.me/${esc(phone.replace(/^\+/, ""))}">WhatsApp ↗</a>` : ""}</div></div>
+      <div class="na-steps">${steps(j, inv).map((x) => `<div class="na-st ${x.done ? "done" : ""}"><span class="na-dotx">${x.done ? "✓" : ""}</span><div><b>${esc(x.t)}</b><div class="muted">${esc(x.d || "")}</div></div></div>`).join("")}</div>
+      <div class="toolbar" style="margin:-.2rem 0 .9rem"><button class="btn small" data-sendform ${j.email ? "" : "disabled title=\"Add their e-mail in the form first\""}>📨 ${j.form_sent_at ? "Send the form again" : "Send the form"}</button>
+        <a class="btn small" target="_blank" rel="noopener" href="${location.origin}/artist-form.html?k=${esc(j.reply_token)}" title="The page the artist fills in">View the form page ↗</a></div>
       ${j.artist_id ? `<div class="na-done">✅ Signed — now in <b>Artists</b>. <button class="btn small" data-goart>Open the artist</button></div>` : ""}
       <div class="na-grid">
         <section class="na-col">
@@ -101,8 +111,7 @@
               <label class="field"><span>Country of residence</span><select name="residence_code"><option value="">—</option>${CTRY().map((x) => `<option value="${x.c}" ${f.residence_code === x.c ? "selected" : ""}>${esc(x.en)}</option>`).join("")}</select></label>
               ${inp("residence_city")}${inp("nationalities", (f.nationalities || "").split(",").filter(Boolean).map((c) => cName(c)).join(", "), "Tunisia, France")}${inp("id_number")}${inp("id_date", null, "jj-mm-aaaa")}${inp("ministry_no")}
               <label class="field"><span>Ministry registration date</span><input type="text" name="ministry_date" value="${esc(f.ministry_date || "")}" placeholder="jj-mm-aaaa"></label></div></div>
-            <div class="bl-card" data-bank ${f.payee_kind === "company" ? "hidden" : ""}><div class="bl-subh">🏦 Bank account</div><div class="row2">${inp("bank_holder")}${inp("bank_name")}${inp("rib")}${inp("iban")}${inp("bic")}</div></div>
-            <div class="bl-card"><div class="bl-subh">🎛 Booking</div><div class="row2">${inp("min_fee", null, "e.g. 800")}</div>${area("rider")}</div>
+            <div class="bl-card" data-bank><div class="bl-subh">🏦 Bank account${f.payee_kind === "company" ? " (the company's)" : ""}</div><div class="row2">${inp("bank_holder")}${inp("bank_name")}${inp("rib")}${inp("iban")}${inp("bic")}</div></div>
             <button class="btn primary" type="submit">Save the form</button>
           </form>
           <h3 style="margin-top:1.2rem">✍️ Contract Artist ↔ Agency</h3>
@@ -116,6 +125,9 @@
       return `<label class="field ${req ? "na-miss" : ""}"><span>${esc(x ? x[1] : k)}</span><input type="text" name="${k}" value="${esc(v)}" ${ph ? `placeholder="${esc(ph)}"` : ""}></label>`; }
     function area(k) { const x = FIELDS.find((y) => y[0] === k); return `<label class="field ${!String(f[k] || "").trim() ? "na-miss" : ""}"><span>${esc(x[1])}</span><textarea name="${k}" style="min-height:90px">${esc(f[k] || "")}</textarea></label>`; }
     const box2 = $("[data-msgs]", box) || $(".na-msgs", box); box2.scrollTop = box2.scrollHeight;
+    $("[data-sendform]", box).onclick = async (e) => { const bt = e.currentTarget; bt.disabled = true;
+      const { data: r, error } = await sb.functions.invoke("floriqa-mail", { body: { type: "join_form_send", id: j.id } }); bt.disabled = false;
+      if (error || !r?.ok) return toast("Not sent: " + (r?.error || error?.message || "error"), "err"); toast(`Form sent to ${j.email}.`); load(); };
     // statut
     $("[data-st]", box).onchange = async (e) => { const { error } = await sb.from("floriqa_join_requests").update({ status: e.target.value, updated_at: new Date().toISOString() }).eq("id", j.id); if (error) return toast("Error: " + error.message, "err"); toast("Status updated."); load(); };
     if ($("[data-goart]", box)) $("[data-goart]", box).onclick = async () => { $('.tab[data-tab="artists"]').click(); if (typeof loadArtists === "function") await loadArtists(); if (typeof showArtist === "function") showArtist(j.artist_id); };
@@ -123,7 +135,7 @@
     $$(".na-att", box).forEach((a) => a.onclick = async (e) => { e.preventDefault(); const { data } = await sb.storage.from("floriqa-contracts").createSignedUrl(a.dataset.path, 600); if (data?.signedUrl) window.open(data.signedUrl, "_blank"); else toast("This file can't be opened.", "err"); });
     // formulaire
     const form = $("[data-form]", box);
-    $$("[name=payee_kind]", form).forEach((r) => r.onchange = () => { const co = r.value === "company"; $("[data-co]", form).hidden = !co; $("[data-bank]", form).hidden = co; });
+    $$("[name=payee_kind]", form).forEach((r) => r.onchange = () => { const co = r.value === "company"; $("[data-co]", form).hidden = !co; });
     ["id_date", "ministry_date"].forEach((k) => { const i = form[k]; i.inputMode = "numeric"; i.maxLength = 10; i.oninput = () => { const d = i.value.replace(/\D/g, "").slice(0, 8); i.value = [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join("-"); }; });
     form.onsubmit = async (e) => {
       e.preventDefault();
@@ -135,7 +147,6 @@
       nf.ministry_date = String(fd.get("ministry_date") || "").trim();
       nf.residence_country = cName(nf.residence_code, "fr");
       for (const k of ["id_date", "ministry_date"]) if (nf[k] && !/^\d{2}-\d{2}-\d{4}$/.test(nf[k])) return toast("Dates must be written jj-mm-aaaa (e.g. 23-10-2024).", "err");
-      if (nf.min_fee && isNaN(+nf.min_fee.replace(",", "."))) return toast("Minimum fee: numbers only (the currency follows the country).", "err");
       const email = String(fd.get("_email") || "").trim().toLowerCase(), phoneV = String(fd.get("_phone") || "").trim();
       if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("This e-mail address doesn't look right.", "err");
       const { error } = await sb.from("floriqa_join_requests").update({ form: nf, email: email || null, phone: phoneV || null, updated_at: new Date().toISOString() }).eq("id", j.id);
