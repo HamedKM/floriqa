@@ -155,7 +155,7 @@ async function showBooking(id) {
       attSave: true, savedPaths: new Set((docRows || []).map((d) => d.path)),
       extra: (m) => m.email_status === "failed" ? `<div class="muted" style="color:#ffb3ba">${esc(m.email_error || "")}</div>` : "",
       leftForm: `<div class="cv-form cv-reply-promoter">
-        ${nego ? `<textarea name="body" placeholder="Message to ${esc(b.promoter || "the promoter")} — sent by e-mail…" data-greet="${esc(replyGreet(b))}" data-sign="${esc(replySign())}">${esc(replyTemplate(b))}</textarea>
+        ${nego ? `<textarea name="body" placeholder="Message to ${esc(b.promoter || "the promoter")} — sent by e-mail…" data-greet="${esc(replyGreet(b))}" data-sign="">${esc(replyTemplate(b))}</textarea><div class="muted mail-sign" title="Added automatically to every e-mail — it cannot be removed">${esc(mailSign()).replace(/\n/g, "<br>")}</div>
           <div class="rp-cards" id="rpCards" hidden></div>
           <div class="toolbar"><button class="btn primary" type="button" data-send="promoter">Send to the promoter</button>
             ${sentCt ? "" : `<button class="btn" type="button" id="askAll" title="Adds every question of the Deal terms not asked yet (follow-up questions wait for the first answer)">Add all open questions</button>
@@ -1111,8 +1111,10 @@ async function drawPreviewsBox(box) {
 
 // ---------- réponse au promoteur : « Hello <promoteur>, » … « <agent> / Floriqa » (modifiable) ----------
 function replyGreet(b) { return `Hello ${(b.promoter || "").trim() || "there"},`; }
-function replySign() { return `${me?.display_name || ""}\nFloriqa`.trim(); }
-function replyTemplate(b) { return `${replyGreet(b)}\n\n\n\n${replySign()}`; }
+// la signature n'est plus dans le texte : elle est ajoutée à l'envoi, impossible à retirer (agence : « Floriqa Agency » ; agent : son nom puis « Floriqa Agency »)
+function replySign() { return ""; }
+function mailSign() { return me?.is_super || !me?.display_name ? "Floriqa Agency" : `${me.display_name}\nFloriqa Agency`; }
+function replyTemplate(b) { return `${replyGreet(b)}\n\n\n`; }
 // la réponse est vue comme : « Hello … », des paragraphes séparés par une ligne vide, la signature
 const REPLY_SPLIT = /^(- |Les conditions proposées pour |The conditions offered for |Concernant le cachet|Regarding the fee|Concernant la performance proposée|Regarding the performance proposed|Concernant le B2B|Regarding the B2B|Concernant l'horaire de la performance|Regarding the set time|Concernant la durée de la performance|Regarding the duration)/;
 function replyParse(ta) {

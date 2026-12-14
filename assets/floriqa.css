@@ -1044,3 +1044,4 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .cl-dot.def { background: #c8392e; } .cl-dot.own { background: #8a5cf6; }
 .cl-unit.own { border-color: rgba(138, 92, 246, .4); }
 .cl-unit.rm span { text-decoration: line-through; text-decoration-color: rgba(200,57,46,.5); }
+.mail-sign { font-size: .85rem; white-space: pre-line; padding: .35rem .2rem 0; border-top: 1px dashed rgba(127,127,127,.3); margin-top: .3rem; }
