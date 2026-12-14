@@ -516,6 +516,7 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
     const last = dated.filter((x) => x.arr.slice(0, 10) <= day).at(-1);
     return last ? { c: last.to, why: "From the tickets" } : { c: home, why: "Country of residence" };
   };
+  const perfList = (b, day) => String(b.perf_time || "").split(";").map((x) => x.trim()).filter((x) => { const d = new Date(x.split(": ")[0]); return !isNaN(d) && ymd(d) === day; }).map((x) => x.split(": ").slice(1).join(": "));
   const perfOn = (b, day) => String(b.perf_time || "").split(";").map((x) => x.trim()).filter((x) => { const d = new Date(x.split(": ")[0]); return !isNaN(d) && ymd(d) === day; })
     .map((x) => x.split(": ").slice(1).join(": ")).join(", ");
   const m0 = st.m, first = new Date(m0), start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
@@ -525,11 +526,13 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
     const day = ymd(d), w = where(day), inM = d.getMonth() === m0.getMonth(), abroad = w.c && w.c !== home;
     // bulles : vert = performances, orange = transports internationaux, bleu = transports dans un même pays, violet = voyage perso / travail
     const perf = live.filter((b) => (b.event_days || []).some((x) => String(x).slice(0, 10) === day));
-    const tent = perf.filter((b) => ["new", "negotiating"].includes(b.status)).length;
+    // une bulle compte les performances (plusieurs sets dans un même événement = plusieurs performances)
+    const nP = (b) => Math.max(1, perfList(b, day).length);
+    const tent = perf.filter((b) => ["new", "negotiating"].includes(b.status)).reduce((n, b) => n + nP(b), 0), conf = perf.filter((b) => !["new", "negotiating"].includes(b.status)).reduce((n, b) => n + nP(b), 0);
     const mv = dated.filter((x) => x.dep.slice(0, 10) === day), intl = mv.filter((x) => x.from !== x.to).length, nat = mv.length - intl;
     const tr = (trips || []).filter((t) => t.start_date === day).length;
     const bub = (n, cls, tip) => n ? `<span class="ac-b ${cls}" title="${esc(tip)}">${n}</span>` : "";
-    const items = [bub(perf.length - tent, "g", "Performance(s)"), bub(tent, "g tent", "Not confirmed yet"), bub(intl, "o", "International transport"), bub(nat, "b", "National transport"), bub(tr, "v", "Personal / work trip")].join("");
+    const items = [bub(conf, "g", "Performance(s)"), bub(tent, "g tent", "Not confirmed yet"), bub(intl, "o", "International transport"), bub(nat, "b", "National transport"), bub(tr, "v", "Personal / work trip")].join("");
     return `<div class="ac-d ${inM ? "" : "out"} ${abroad ? "abroad" : ""} ${day === today ? "today" : ""}" data-day="${day}" title="Open the day">
       <div class="ac-h"><span class="ac-n">${d.getDate()}</span><span class="ac-loc" title="${esc(w.why)}">${w.c ? `${F.flag(w.c)} ${esc(w.city || cn(w.c))}` : "✈️ travelling"}</span></div><div class="ac-bs">${items}</div></div>`;
   };
@@ -562,7 +565,7 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
         <div><a href="#" data-acdoc="${esc(x.path)}">📄 ${esc(x.title)}</a></div></div>`); });
     live.filter((b) => (b.event_days || []).some((x) => String(x).slice(0, 10) === day)).forEach((b) => { const rm = rmOf(b.id), t = perfOn(b, day);
       parts.push(`<div class="ac-x ac-ev ${["new", "negotiating"].includes(b.status) ? "tent" : ""}"><b>🎧 ${esc(b.event || "Event")}</b>${["new", "negotiating"].includes(b.status) ? ` <small>(not confirmed)</small>` : ""}
-        <div>${esc([b.venue, b.city, b.country].filter(Boolean).join(", "))}</div>${t ? `<div>Performance: ${esc(t)}</div>` : ""}
+        <div>${esc([b.venue, b.city, b.country].filter(Boolean).join(", "))}</div>${perfList(b, day).map((x, k, all) => `<div>🎚️ Performance${all.length > 1 ? ` ${k + 1}` : ""}: ${esc(x)}</div>`).join("")}
         ${RMK.concat([["guests", "Guest list"], ["notes", "Notes"]]).filter(([k]) => rm[k]).map(([k, l]) => `<div>${l}: ${esc(rm[k])}</div>`).join("")}</div>`); });
     (trips || []).filter((t) => t.start_date <= day && t.end_date >= day).forEach((t) => parts.push(`<div class="ac-x ac-trip"><b>${t.kind === "work" ? "💼 Work trip" : "🏝 Personal trip"} — ${F.flag(t.country)} ${esc(cn(t.country))}${t.city ? `, ${esc(t.city)}` : ""}</b>
       <div>${esc(t.start_date)} → ${esc(t.end_date)}</div>${t.note ? `<div>${esc(t.note)}</div>` : ""}</div>`));
