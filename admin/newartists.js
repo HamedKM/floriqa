@@ -25,8 +25,7 @@
     ["id_number", "CIN / passport n°", "Le numéro de ta carte d'identité ou de ton passeport ?", "Your ID card or passport number?"],
     ["id_date", "Issued on", "La date de délivrance de cette pièce (jj-mm-aaaa) ?", "The date it was issued (dd-mm-yyyy)?"],
     ["ministry_no", "Ministry of Culture n° (if any)", "As-tu une carte d'artiste professionnel (ministère de la Culture) ? Si oui, son numéro et sa date ?", "Do you have a professional artist card (Ministry of Culture)? If so, its number and date?", () => false],
-    ["profession", "Profession", "Ta profession, telle qu'elle doit figurer au contrat (ex. DJ / Producteur) ?", "Your profession, as it should appear in contracts (e.g. DJ / Producer)?"],
-    ["perf_types", "Types of performance", "Quels types de prestation proposes-tu (DJ set, live, B2B…) ?", "What kind of performances do you offer (DJ set, live, B2B…)?"],
+    ["perf_types", "Types of performance", "Quel(s) type(s) de prestation proposes-tu : DJ Set, Live Act et/ou Hybrid (DJ + Live) ?", "Which type(s) of performance do you offer: DJ Set, Live Act and/or Hybrid (DJ + Live)?"],
     ["bank_holder", "Account holder", "Le titulaire du compte bancaire où tu veux être payé(e) ?", "The holder of the bank account you want to be paid on?"],
     ["bank_name", "Bank", "Le nom de ta banque ?", "Your bank's name?"],
     ["rib", "RIB (payments in TND)", "Ton RIB (20 chiffres) ?", "Your RIB (20 digits)?", (f) => tn(f)],
@@ -104,7 +103,8 @@
             <div class="bl-card"><div class="bl-subh">💳 Paid as</div>
               <div class="na-kind"><label><input type="radio" name="payee_kind" value="individual" ${f.payee_kind === "individual" ? "checked" : ""}> 👤 In their own name</label><label><input type="radio" name="payee_kind" value="company" ${f.payee_kind === "company" ? "checked" : ""}> 🏢 Through their company</label></div>
               <div data-co ${f.payee_kind === "company" ? "" : "hidden"} class="row2">${inp("company_name")}${inp("company_tax_id")}${inp("company_address")}</div></div>
-            <div class="bl-card"><div class="bl-subh">🎧 Artist</div><div class="row2">${inp("stage_name", f.stage_name ?? j.name)}${inp("legal_name")}${inp("profession")}${inp("perf_types", null, "DJ Set, Live…")}
+            <div class="bl-card"><div class="bl-subh">🎧 Artist</div><div class="row2">${inp("stage_name", f.stage_name ?? j.name)}${inp("legal_name")}
+              <div class="field ${!(f.perf_types || "").trim() ? "na-miss" : ""}" style="grid-column:1/-1"><span>Types of performance</span><div class="na-kind">${["DJ Set", "Live Act", "Hybrid (DJ + Live)"].map((t) => `<label><input type="checkbox" name="perf_types" value="${esc(t)}" ${(f.perf_types || "").split(",").includes(t) ? "checked" : ""}> ${esc(t)}</label>`).join("")}</div></div>
               <label class="field"><span>E-mail (for the conversation)</span><input type="email" name="_email" value="${esc(j.email || "")}"></label><label class="field"><span>Phone / WhatsApp</span><input type="text" name="_phone" value="${esc(j.phone || "")}"></label>
               ${inp("instagram")}${inp("soundcloud")}</div></div>
             <div class="bl-card"><div class="bl-subh">🏠 Residence & identity</div><div class="row2">
@@ -141,6 +141,7 @@
       e.preventDefault();
       const fd = new FormData(form), nf = { ...f };
       FIELDS.forEach(([k]) => { if (fd.has(k)) nf[k] = String(fd.get(k) || "").trim(); });
+      nf.perf_types = fd.getAll("perf_types").join(",");
       nf.payee_kind = fd.get("payee_kind") || f.payee_kind || "";
       nf.residence_code = fd.get("residence_code") || "";
       nf.nationalities = String(fd.get("nationalities") || "").split(",").map((s) => s.trim()).filter(Boolean).map((s) => (typeof codeOf === "function" ? codeOf(s) : null) || s.toUpperCase().slice(0, 2)).join(",");

@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Your artist form – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797279658" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797283426" />
   <style>
     .af { max-width: 720px; margin: 0 auto; }
     .af-lang { display: flex; justify-content: flex-end; gap: .3rem; margin-bottom: .8rem; }
@@ -29,6 +29,7 @@
     .af .kind label.on { background: rgba(255,255,255,.22); outline: 2px solid #fff; }
     .af .kind small { display: block; opacity: .8; font-size: .82rem; }
     .af .bad input, .af .bad select { outline: 3px solid #ffb37a; }
+    .af .bad .kind label { outline: 2px solid #ffb37a; }
     .af-btn { background: #fff; color: var(--navy); border: 0; border-radius: 6px; padding: .8rem 1.6rem; font-weight: 700; font-size: 1rem; cursor: pointer; margin-top: 1.4rem; }
     .af-note { font-size: .82rem; opacity: .8; margin-top: .9rem; line-height: 1.45; }
     .af-done { font-size: 1.1rem; line-height: 1.55; }
@@ -42,8 +43,8 @@
     </div>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797279658"></script>
-  <script src="assets/common.js?v=1797279658"></script>
+  <script src="assets/config.js?v=1797283426"></script>
+  <script src="assets/common.js?v=1797283426"></script>
   <script>
     Floriqa.buildChrome({});
     const { esc, cfg } = Floriqa;
@@ -57,7 +58,7 @@
           perf_types: "Types of performance (DJ set, live, B2B…)", phone: "Phone / WhatsApp", instagram: "Instagram link", soundcloud: "SoundCloud or other listening link", residence_code: "Country of residence", residence_city: "City of residence",
           nationalities: "Nationality / nationalities", id_number: "ID card or passport number", id_date: "Issued on (dd-mm-yyyy)", ministry_no: "Professional artist card n° (Ministry of Culture)", ministry_date: "Card date (dd-mm-yyyy)",
           bank_holder: "Account holder", bank_name: "Bank", rib: "RIB (20 digits, for payments in TND)", iban: "IBAN", bic: "BIC / SWIFT" },
-        opt: "optional", ibanTn: "for payments in euros", send: "Send my form", update: "Update my form", fill: "Please fill in the highlighted fields.", date: "Dates must be written dd-mm-yyyy (e.g. 23-10-2024).",
+        perf: "Your type(s) of performance — choose one or more", opt: "optional", ibanTn: "for payments in euros", send: "Send my form", update: "Update my form", fill: "Please fill in the highlighted fields.", date: "Dates must be written dd-mm-yyyy (e.g. 23-10-2024).",
         done: "Thank you! Your form has been sent to Floriqa. We'll get back to you very soon.", again: "You can still correct it below and send it again.", closed: "This form is no longer available. Please contact Floriqa.",
         err: "Something went wrong. Please try again." },
       fr: { title: "Ton formulaire artiste", hi: (n) => `Bonjour ${n},`, intro: "Pour préparer notre collaboration et tes futurs contrats, il nous faut quelques informations. Ça prend environ 5 minutes. Tes informations restent privées : seule l'équipe Floriqa les voit.",
@@ -67,7 +68,7 @@
           perf_types: "Types de prestation (DJ set, live, B2B…)", phone: "Téléphone / WhatsApp", instagram: "Lien Instagram", soundcloud: "Lien SoundCloud ou autre plateforme d'écoute", residence_code: "Pays de résidence", residence_city: "Ville de résidence",
           nationalities: "Nationalité(s)", id_number: "N° de carte d'identité ou de passeport", id_date: "Délivré le (jj-mm-aaaa)", ministry_no: "N° de carte d'artiste professionnel (ministère de la Culture)", ministry_date: "Date de la carte (jj-mm-aaaa)",
           bank_holder: "Titulaire du compte", bank_name: "Banque", rib: "RIB (20 chiffres, pour les paiements en TND)", iban: "IBAN", bic: "BIC / SWIFT" },
-        opt: "facultatif", ibanTn: "pour les paiements en euros", send: "Envoyer mon formulaire", update: "Mettre à jour mon formulaire", fill: "Merci de remplir les cases en surbrillance.", date: "Les dates s'écrivent jj-mm-aaaa (ex. 23-10-2024).",
+        perf: "Ton (tes) type(s) de prestation — un ou plusieurs choix", opt: "facultatif", ibanTn: "pour les paiements en euros", send: "Envoyer mon formulaire", update: "Mettre à jour mon formulaire", fill: "Merci de remplir les cases en surbrillance.", date: "Les dates s'écrivent jj-mm-aaaa (ex. 23-10-2024).",
         done: "Merci ! Ton formulaire a été envoyé à Floriqa. On revient vers toi très vite.", again: "Tu peux encore le corriger ci-dessous et le renvoyer.", closed: "Ce formulaire n'est plus disponible. Merci de contacter Floriqa.",
         err: "Un problème est survenu. Réessaie." },
     };
@@ -76,6 +77,7 @@
     const cList = (l) => { let dn; try { dn = new Intl.DisplayNames([l], { type: "region" }); } catch { return []; }
       return CODES.map((c) => { let n; try { n = dn.of(c); } catch { n = null; } return n && n !== c && !/^[A-Z]{2}$/.test(n) && !/Unknown|inconnue/i.test(n) ? { c, n } : null; })
         .filter(Boolean).filter((x) => !["EU", "UN", "EZ", "QO", "XA", "XB", "ZZ", "AA", "QM", "QN", "QP", "QQ", "QR", "QS", "QT", "QU", "QV", "QW", "QX", "QY", "QZ", "XK"].includes(x.c) || x.c === "XK").sort((a, b) => a.n.localeCompare(b.n, l)); };
+    const PERF = ["DJ Set", "Live Act", "Hybrid (DJ + Live)"];
     let J = null, lang = "en", form = {}, phone = "", sent = false;
     const box = document.getElementById("box");
 
@@ -94,14 +96,16 @@
     const tn = () => (form.residence_code || "") === "TN";
     // cases obligatoires selon la situation (société ou non, résidence en Tunisie ou non)
     const required = () => {
-      const r = ["stage_name", "legal_name", "profession", "perf_types", "phone", "instagram", "residence_code", "residence_city", "nationalities", "id_number", "id_date", "bank_holder", "bank_name"];
+      const r = ["stage_name", "legal_name", "perf_types", "phone", "instagram", "residence_code", "residence_city", "nationalities", "id_number", "id_date", "bank_holder", "bank_name"];
       if (form.payee_kind === "company") r.push("company_name", "company_tax_id", "company_address");
       if (tn()) r.push("rib"); else r.push("iban", "bic");
       return r;
     };
     function keep() {
       const f = box.querySelector("form"); if (!f) return;
-      new FormData(f).forEach((v, k) => { if (k === "phone") phone = String(v).trim(); else form[k] = String(v).trim(); });
+      const fd = new FormData(f);
+      fd.forEach((v, k) => { if (k === "perf_types") return; if (k === "phone") phone = String(v).trim(); else form[k] = String(v).trim(); });
+      form.perf_types = fd.getAll("perf_types").join(",");
     }
     function render() {
       document.querySelectorAll("[data-l]").forEach((b) => b.classList.toggle("on", b.dataset.l === lang));
@@ -119,7 +123,9 @@
             <label class="${form.payee_kind === "individual" ? "on" : ""}"><input type="radio" name="payee_kind" value="individual" ${form.payee_kind === "individual" ? "checked" : ""}><span><b>👤 ${esc(L.own)}</b><small>${esc(L.ownD)}</small></span></label>
             <label class="${form.payee_kind === "company" ? "on" : ""}"><input type="radio" name="payee_kind" value="company" ${form.payee_kind === "company" ? "checked" : ""}><span><b>🏢 ${esc(L.co)}</b><small>${esc(L.coD)}</small></span></label></div></div>
           ${form.payee_kind === "company" ? `<div class="af-sec"><h2>${esc(L.sCo)}</h2><div class="af-grid">${fld("company_name")}${fld("company_tax_id")}</div>${fld("company_address")}</div>` : ""}
-          <div class="af-sec"><h2>${esc(L.sArt)}</h2><div class="af-grid">${fld("stage_name")}${fld("legal_name")}${fld("profession")}${fld("perf_types")}${fld("phone")}${fld("instagram")}${fld("soundcloud")}</div></div>
+          <div class="af-sec"><h2>${esc(L.sArt)}</h2><div class="af-grid">${fld("stage_name")}${fld("legal_name")}</div>
+            <div class="f" data-k="perf_types" style="margin-bottom:.8rem"><span style="display:block;font-size:.82rem;opacity:.85;margin-bottom:.35rem">${esc(L.perf)}</span><div class="kind">${PERF.map((t) => { const on = (form.perf_types || "").split(",").includes(t); return `<label class="${on ? "on" : ""}"><input type="checkbox" name="perf_types" value="${esc(t)}" ${on ? "checked" : ""}><span><b>${esc(t)}</b></span></label>`; }).join("")}</div></div>
+            <div class="af-grid">${fld("phone")}${fld("instagram")}${fld("soundcloud")}</div></div>
           <div class="af-sec"><h2>${esc(L.sRes)}</h2><div class="af-grid">
             <label class="f" data-k="residence_code"><span>${esc(L.f.residence_code)}</span><select name="residence_code"><option value="">—</option>${countries.map((x) => `<option value="${x.c}" ${form.residence_code === x.c ? "selected" : ""}>${esc(x.n)}</option>`).join("")}</select></label>
             ${fld("residence_city")}${fld("nationalities", 'list="natList"')}<datalist id="natList">${countries.map((x) => `<option value="${esc(x.n)}">`).join("")}</datalist>${fld("id_number")}${fld("id_date", 'inputmode="numeric" placeholder="' + (lang === "fr" ? "jj-mm-aaaa" : "dd-mm-yyyy") + '"')}
@@ -129,7 +135,7 @@
           <p class="af-note">🔒 ${esc(L.intro.split(". ").slice(-1)[0])}</p>
         </form>`;
       const f = box.querySelector("form");
-      f.querySelectorAll("[name=payee_kind], [name=residence_code]").forEach((x) => x.onchange = () => { keep(); render(); });
+      f.querySelectorAll("[name=payee_kind], [name=residence_code], [name=perf_types]").forEach((x) => x.onchange = () => { keep(); render(); });
       ["id_date", "ministry_date"].forEach((k) => { const i = f[k]; if (!i) return; i.oninput = () => { const d = i.value.replace(/\D/g, "").slice(0, 8); i.value = [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join("-"); }; });
       f.onsubmit = async (e) => {
         e.preventDefault(); keep();
