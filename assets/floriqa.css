@@ -908,3 +908,6 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .ac-key { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; margin-top: .7rem; font-size: .85rem; }
 .ac-key span { display: inline-flex; gap: .35rem; align-items: center; }
 .ac-d { min-height: 84px; }
+.rt-mv[data-mv-doc], .rt-mv[data-mv-add] { cursor: pointer; border-radius: 8px; }
+.rt-mv[data-mv-doc]:hover, .rt-mv[data-mv-add]:hover { background: rgba(34,58,92,.05); }
+.rt-mv-miss .rt-mv-r { color: #c0392b; }

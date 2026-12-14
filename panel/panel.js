@@ -146,6 +146,8 @@ async function showTravel(b, r) {
     const { error } = await sb.from("floriqa_booking_docs").delete().eq("id", x.dataset.tdel);
     if (error) return toast("Error: " + error.message, "err"); showTravel(b, r);
   });
+  Floriqa.travelWire(el, { bookingId: b.id, docs: docs || [], canEdit: (d) => d.uploaded_by === user.id, lock: true, onDone: () => showTravel(b, r) });
+  if (!mine) el.querySelectorAll("[data-mv-add]").forEach((x) => { x.onclick = null; x.removeAttribute("data-mv-add"); x.querySelector(".rt-mv-d")?.remove(); x.querySelector(".rt-miss").textContent = "waiting for the promoter's ticket"; });
   const tk = el.querySelector("[data-tk]");
   if (tk) tk.onchange = async () => { if (await Floriqa.uploadDocs(b.id, [...tk.files], { category: "travel", lock: true })) showTravel(b, r); };
 }

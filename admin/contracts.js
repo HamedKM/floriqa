@@ -1160,11 +1160,9 @@ async function mountTravel(el, b, c) {
     <p class="rt-note">${who}${T.means.length && T.owner === "promoter" ? ` (${T.means.map((x) => L[x] || x).join(", ")})` : ""}${T.travelers > 1 ? ` — ${T.travelers} travellers` : ""}.</p>
     ${stepHtml}${budget}
     ${T.paid ? `${part("Outbound", T.out, T.sOut)}${part("Return", T.back, T.sBack)}
-    <div class="rt-tools"><label class="field rt-ret"><span>Return to</span><select data-ret>${COUNTRIES.map((x) => `<option value="${x.c}" ${x.c === T.ret ? "selected" : ""}>${esc(x.en)}</option>`).join("")}</select></label>
-      <label class="btn small">+ Add a ticket<input type="file" hidden data-tk multiple></label>
-      <span class="grow"></span>
+    <div class="rt-tools"><span class="grow"></span>
       ${T.step === "validate" ? `<button class="btn primary" type="button" data-tv-ok>✓ Validate the transport</button>` : T.step === "done" ? `<span class="rt-ok">Validated ${fmtDate(r.travel_ok.at)}</span> <button class="pg-x inline" type="button" data-tv-undo>Undo</button>` : ""}</div>
-    <p class="muted" style="font-size:.82rem;margin:.4rem 0 0">${T.owner === "promoter" ? "Tickets received in the conversation: “Save to files” → folder “Travel tickets”, then add one line per movement (from A to B, departure and arrival times)." : "The artist adds their tickets in their panel (Roadmap). You can also add them here, or from the conversation with “Save to files” → “Travel tickets”."}</p>` : ""}
+    <p class="muted" style="font-size:.82rem;margin:.4rem 0 0">Click a missing line to add its ticket (times, stopovers), or a ticket line to edit it.</p>` : ""}
   </div>`;
   el.querySelectorAll(".rt-doc").forEach((a) => a.onclick = (e) => { e.preventDefault(); Floriqa.docOpen(a.dataset.path); });
   const q = (s) => el.querySelector(s);
@@ -1178,7 +1176,7 @@ async function mountTravel(el, b, c) {
     if (cur.layover !== "night") delete cur.stay;
     st[k] = cur; saveR({ stops: st });
   });
-  if (q("[data-tk]")) q("[data-tk]").onchange = async (e) => { if (await Floriqa.uploadDocs(b.id, [...e.target.files], { category: "travel" })) Floriqa.mountDocs($("#docBox"), b.id, { edit: true }); };
+  Floriqa.travelWire(el, { bookingId: b.id, docs: docs || [], canEdit: () => true, onDone: () => Floriqa.mountDocs($("#docBox"), b.id, { edit: true }) });
   // un billet enregistré depuis la conversation ou les fichiers : la section se met à jour
   if (window._rtDocs) window.removeEventListener("floriqa-docs", window._rtDocs);
   window._rtDocs = (ev) => { if (ev.detail === b.id && document.body.contains(el)) mountTravel(el, b, c); };

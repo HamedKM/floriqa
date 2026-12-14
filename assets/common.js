@@ -385,11 +385,16 @@ window.Floriqa.docDialog = ({ title = "", category = "other", heading: headingIn
   const draw = () => {
     w.querySelector(".dd-segs").innerHTML = segs.map((x, i) => `${i ? `<div class="dd-gap muted" data-i="${i - 1}"></div>` : ""}<div class="dd-seg">
       <div class="dd-seg-h"><b>${i + 1}</b><select data-k="dir"><option value="out" ${x.dir !== "back" ? "selected" : ""}>Outbound (to the event)</option><option value="back" ${x.dir === "back" ? "selected" : ""}>Return (after the event)</option></select>
+        <button type="button" class="btn small" data-split="${i}" title="The ticket stops in another country before ${esc(x.to ? F.countryEN(x.to) : "the arrival")}">+ Stopover</button>
         ${segs.length > 1 ? `<button type="button" class="btn small" data-rm="${i}" title="Remove this movement">×</button>` : ""}</div>
       <div class="dd-seg-g"><label class="field"><span>From</span><select data-k="from">${opt(x.from)}</select></label><label class="field"><span>To</span><select data-k="to">${opt(x.to)}</select></label>
         <label class="field"><span>Departure (local time)</span><input type="datetime-local" data-k="dep" value="${esc(x.dep || "")}"></label>
         <label class="field"><span>Arrival (local time)</span><input type="datetime-local" data-k="arr" value="${esc(x.arr || "")}"></label></div></div>`).join("");
     w.querySelectorAll("[data-rm]").forEach((x) => x.onclick = () => { segs = read(); segs.splice(+x.dataset.rm, 1); draw(); });
+    w.querySelectorAll("[data-split]").forEach((x) => x.onclick = () => { segs = read(); const i = +x.dataset.split, g = segs[i];
+      segs.splice(i, 1, { ...g, to: "", arr: "" }, { dir: g.dir, from: "", to: g.to, dep: "", arr: g.arr }); draw(); });
+    // l'escale choisie comme arrivée d'un mouvement devient le départ du suivant
+    w.querySelectorAll(".dd-seg [data-k=to]").forEach((x, i) => x.addEventListener("change", () => { const nx = w.querySelectorAll(".dd-seg [data-k=from]")[i + 1]; if (nx && !nx.value) nx.value = x.value; }));
     w.querySelectorAll(".dd-seg input, .dd-seg select").forEach((x) => x.addEventListener("change", gaps));
     gaps();
   };
@@ -538,17 +543,35 @@ window.Floriqa.mountArtistCalendar = async (box, { artists, canEdit = true }) =>
     const { error } = await sb.from("floriqa_artist_trips").insert({ artist_id: a.id, kind: v.kind, country: v.country, city: v.city.trim() || null, start_date: v.start_date, end_date: v.end_date, note: v.note.trim() || null });
     if (error) return toast("Error: " + error.message, "err"); toast("Trip added."); again(true); };
 };
+// clics sur les lignes du voyage : billet manquant -> choisir le fichier + horaires (et escales) ; billet -> modifier ses mouvements
+window.Floriqa.travelWire = (el, { bookingId, docs, canEdit, onDone, lock = false }) => {
+  const F = window.Floriqa;
+  el.querySelectorAll("[data-mv-add]").forEach((row) => row.onclick = () => {
+    const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*,application/pdf";
+    inp.onchange = async () => { if (!inp.files.length) return;
+      if (await F.uploadDocs(bookingId, [...inp.files], { category: "travel", lock, travel: { segs: [{ dir: row.dataset.mvAdd, from: row.dataset.from, to: row.dataset.to }] } })) onDone && onDone(); };
+    inp.click();
+  });
+  el.querySelectorAll("[data-mv-doc]").forEach((row) => row.onclick = async (e) => {
+    if (e.target.closest("a, button")) return;
+    const d = docs.find((x) => x.id === row.dataset.mvDoc); if (!d || !canEdit(d)) return;
+    const r = await F.docDialog({ title: d.title, category: "travel", lock: true, travel: d.travel, heading: "Ticket — movements and times" }); if (!r) return;
+    const { error } = await F.sb.from("floriqa_booking_docs").update({ title: r.title, travel: r.travel }).eq("id", d.id);
+    if (error) return F.toast("Error: " + error.message, "err");
+    F.toast("Ticket updated."); window.dispatchEvent(new CustomEvent("floriqa-docs", { detail: bookingId })); onDone && onDone();
+  });
+};
 // lignes d'un sens du voyage : chaque mouvement (A -> B, départ -> arrivée, preuve), le temps jusqu'au suivant, l'escale
 window.Floriqa.travelLines = (ch, sts, { stop, doc }) => {
   const F = window.Floriqa, esc = F.esc, cn = F.countryEN;
   const t = (s) => s ? new Date(s).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "time ?";
   const rows = [];
   ch.moves.forEach((m, k) => {
-    rows.push(`<div class="rt-mv"><span class="rt-mv-r">${F.flag(m.from)} ${esc(cn(m.from))} → ${F.flag(m.to)} ${esc(cn(m.to))}</span><span class="rt-mv-t">${esc(t(m.dep))} → ${esc(t(m.arr))}</span><span class="rt-mv-d">${doc(m.doc)}</span></div>`);
+    rows.push(`<div class="rt-mv" data-mv-doc="${esc(m.doc.id)}" title="Open to edit the times or the ticket"><span class="rt-mv-r">${F.flag(m.from)} ${esc(cn(m.from))} → ${F.flag(m.to)} ${esc(cn(m.to))}</span><span class="rt-mv-t">${esc(t(m.dep))} → ${esc(t(m.arr))}</span><span class="rt-mv-d">${doc(m.doc)}</span></div>`);
     if (k < ch.moves.length - 1) { const st = sts[k];
       rows.push(st ? stop(st) : `<div class="rt-wait muted">⏱ ${esc(F.dur(m.arr, ch.moves[k + 1].dep) || "time unknown")} in ${esc(cn(m.to))}</div>`); }
   });
-  if (!ch.ok) rows.push(`<div class="rt-mv rt-mv-miss"><span class="rt-mv-r">${F.flag(ch.cur)} ${esc(cn(ch.cur))} → ${F.flag(ch.to)} ${esc(cn(ch.to))}</span><span class="rt-miss">missing — no ticket yet</span></div>`);
+  if (!ch.ok) rows.push(`<div class="rt-mv rt-mv-miss" data-mv-add="${esc(ch.dir)}" data-from="${esc(ch.cur)}" data-to="${esc(ch.to)}" title="Add the ticket for this movement"><span class="rt-mv-r">${F.flag(ch.cur)} ${esc(cn(ch.cur))} → ${F.flag(ch.to)} ${esc(cn(ch.to))}</span><span class="rt-miss">missing — click to add the ticket</span><span class="rt-mv-d"><span class="btn small">+ Ticket</span></span></div>`);
   if (ch.other.length) rows.push(`<div class="muted rt-t">Not connected to the route: ${ch.other.map((x) => `${esc(cn(x.from))} → ${esc(cn(x.to))} (${doc(x.doc)})`).join(", ")}</div>`);
   return rows.join("");
 };
@@ -568,7 +591,7 @@ window.Floriqa.travelPlan = ({ data = {}, roadmap = {}, booking = {}, docs = [] 
     for (let k = 0; k < 30 && cur !== to; k++) { const prev = moves.at(-1);
       let i = left.findIndex((x) => x.from === cur && (!prev?.arr || !x.dep || x.dep >= prev.arr)); if (i < 0) i = left.findIndex((x) => x.from === cur); if (i < 0) break;
       const x = left.splice(i, 1)[0]; moves.push(x); path.push(x.to); cur = x.to; }
-    return { ok: cur === to, path, cur, to, moves, used: [...new Set(moves.map((x) => x.doc))], other: left };
+    return { ok: cur === to, dir, path, cur, to, moves, used: [...new Set(moves.map((x) => x.doc))], other: left };
   };
   const out = chain("out", home, dest), back = chain("back", dest, ret);
   const stopDone = (s) => !!(s && s.layover && s.transport && s.visa && s.visa !== "check" && (s.layover !== "night" || s.stay));
@@ -640,10 +663,10 @@ window.Floriqa.mountDocs = async (box, bookingId, { edit = false, onChange } = {
   if (up) up.onchange = async () => { await window.Floriqa.uploadDocs(bookingId, [...up.files]); reload(); };
 };
 // fichiers de l'ordinateur -> dossier du booking (titre, dossier, trajet pour un billet)
-window.Floriqa.uploadDocs = async (bookingId, files, { category, lock = false } = {}) => {
+window.Floriqa.uploadDocs = async (bookingId, files, { category, lock = false, travel = null } = {}) => {
   const { sb, toast } = window.Floriqa; let n = 0;
   for (const f of files) {
-    const r = await window.Floriqa.docDialog({ title: f.name.replace(/\.[^.]+$/, ""), category: category || window.Floriqa.docGuess(f.name), lock, heading: lock ? "Add a ticket" : undefined }); if (!r) continue;
+    const r = await window.Floriqa.docDialog({ title: f.name.replace(/\.[^.]+$/, ""), category: category || window.Floriqa.docGuess(f.name), lock, travel, heading: lock || travel ? "Add a ticket" : undefined }); if (!r) continue;
     const path = `docs/${bookingId}/${Date.now()}-${f.name.replace(/[^A-Za-z0-9._-]+/g, "_")}`;
     const { error: e1 } = await sb.storage.from("floriqa-contracts").upload(path, f, { contentType: f.type || "application/octet-stream" });
     if (e1) { toast("Upload failed: " + e1.message, "err"); continue; }
