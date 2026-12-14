@@ -153,7 +153,7 @@ async function mountBilling(box, a) {
   box.innerHTML = `
     <h3>Billing &amp; contract</h3>
     <p class="muted" style="margin:.3rem 0 .8rem">🔒 Private — only this artist's Floriqa Agents and full-access admins see it.</p>
-    ${missing ? `<p style="color:#b5651d;margin-bottom:.6rem">⚠️ Fill in at least the real name and the RIB or IBAN before preparing a contract.</p>` : ""}
+    ${missing ? `<p style="color:#b5651d;margin-bottom:.6rem">⚠️ Fill in at least the real name, and the RIB (payments in TND) or the IBAN + BIC (international payments), before preparing a contract.</p>` : ""}
     <datalist id="ctyList">${COUNTRIES.map((x) => `<option value="${esc(x.en)}">`).join("")}</datalist>
     <form id="blForm">
       <section class="bl-card"><h4>🎧 Artist</h4>
@@ -169,7 +169,7 @@ async function mountBilling(box, a) {
           <label class="field"><span>Company name</span><input type="text" name="company_name" value="${esc(b.company_name || "")}"></label>
           <label class="field"><span>Company tax ID (matricule fiscal)</span><input type="text" name="company_tax_id" value="${esc(b.company_tax_id || "")}"></label>
           <label class="field" style="grid-column:1/-1"><span>Company address</span><input type="text" name="company_address" value="${esc(b.company_address || "")}"></label></div></div>
-        <div class="bl-sub"><div class="bl-subh">🏦 Bank account</div><div class="row2">${F("bank_holder", "Account holder")}${F("bank_name", L.bank_name)}${F("rib", L.rib)}${F("iban", L.iban)}${F("bic", L.bic)}</div></div></section>
+        <div class="bl-sub"><div class="bl-subh">🏦 Bank account</div><div class="row2">${F("bank_holder", "Account holder")}${F("bank_name", L.bank_name)}${F("rib", "RIB — for payments in TND")}${F("iban", "IBAN — for international payments (EUR)")}${F("bic", "BIC / SWIFT — international payments")}</div></div></section>
       <button class="btn primary" type="submit">Save billing &amp; contract settings</button>
     </form>`;
   $$("#blForm [name=payee_kind]", box).forEach((r) => r.onchange = () => { const co = $("#blForm [name=payee_kind]:checked", box).value === "company";
@@ -788,7 +788,11 @@ async function mountDeal(box, b, reload) {
     });
     [["guests", "guest list"], ["passes", "team passes"], ["drink_tickets", "drink tickets"]].forEach(([k, l]) => { if (form[k] && String(form[k].value).trim() === "") add(l, form[k]); });
     [...(window.dealOpenQuestions?.() || []), ...(window.dealPromoterQuestions?.() || [])].forEach((x) => { if (!["travel_mode", "acc_mode", "meal_mode", "dressing_mode", "rec_mode", "sp_allowed"].includes(x.k)) add(NAMES[x.k] || x.k, form.querySelector(`[name="${x.k}"]`)); });
-    if (!bill?.legal_name || !(bill?.rib || bill?.iban)) add("artist's billing (real name, RIB) in Artists");
+    { const cur = form.fee_currency?.value || "TND", co = bill?.payee_kind === "company";
+      if (!bill?.legal_name) add("artist's real name in Artists → Billing");
+      // paiement en dinars : RIB ; paiement international : IBAN + BIC (pas besoin si la société de l'artiste est payée par l'Agence)
+      if (!co && cur === "TND" && !bill?.rib) add("artist's RIB (payment in TND) in Artists → Billing");
+      if (!co && cur !== "TND" && !(bill?.iban && bill?.bic)) add("artist's IBAN and BIC / SWIFT (international payment) in Artists → Billing"); }
     if (imgs && (!imgs.signature || !imgs.stamp)) add("agency signature and stamp in Settings");
     if (b.artist_approval && b.artist_approval.state !== "accepted") add(`${b.artist_name}'s approval of the new proposal (in their panel)`);
     return out;
@@ -1314,7 +1318,7 @@ async function mountContract(box, b, a) {
     if ($("#ctNew", box)) $("#ctNew", box).onclick = async () => {
       const bill = await getBilling(b.artist_id);
       if ((!bill || !bill.legal_name || !(bill.rib || bill.iban)) &&
-        !confirm("The artist's billing details (real name, RIB) are missing — the contract will show blanks. Fill them in Artists → Billing & contract. Continue anyway?")) return;
+        !confirm("The artist's billing details (real name, RIB for TND or IBAN for international) are missing — the contract will show blanks. Fill them in Artists → Billing & contract. Continue anyway?")) return;
       if (!b.deal?.contract && !confirm("The deal terms have never been saved: the contract will use the values pre-filled from the request. Continue?")) return;
       const { d } = await dealData(b), { contract, ...neg } = { ...(b.deal || {}), contract: d };
       { const dec = (contract.declined || []).map((k) => ({ travel_mode: "transport", acc_mode: "accommodation", meal_mode: "meals" })[k]);

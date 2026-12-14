@@ -5,8 +5,7 @@
     brand: "FLORIQA",
     brandSub: "Booking agency · floriqa.xyz",
     name: "Société MineBeat",
-    lines: ["Rue des Martyrs, Imm Ben Hassine, 5ème étage", "Sousse, Sousse, 4000", "MF : 1673584/L/A/M/000",
-      "Banque : STB · Titulaire : STE MINEBEAT", "RIB : 10508051106374678865", "IBAN : TN5910508051106374678865 · BIC : STBKTNTT"],
+    lines: ["Rue des Martyrs, Imm Ben Hassine, 5ème étage", "Sousse, Sousse, 4000", "MF : 1673584/L/A/M/000"],
     address: "Rue des Martyrs, Imm Ben Hassine, 5ème étage, Sousse 4000, Tunisie",
     taxId: "1673584/L/A/M/000",
     rep: "Hamed Khalil Maaref",
@@ -263,7 +262,10 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     }
     par(T(`**Entrée en vigueur.** Le Promoteur reçoit le présent contrat pour signature ; l'Agence le signe à son tour sur l'exemplaire signé par le Promoteur. Le contrat n'entre en vigueur que lorsque le Promoteur le renvoie **signé, accompagné en pièce jointe des preuves de paiement** de tout ce qui est dû à la signature${CO ? " (un seul virement à l'Agence)" : is15 ? " (paiement à l'Artiste et part de l'Agence)" : ""}, **les deux ensemble, le même jour**. Le contrat signé sans preuve de paiement, ou un paiement sans contrat signé, n'active pas le contrat : la date n'est pas réservée et l'Agence peut la proposer à d'autres.`,
       `**Entry into force.** The Promoter receives this contract for signature; the Agency then signs the copy signed by the Promoter. The contract enters into force only when the Promoter returns it **signed, with the proofs of payment attached** for everything due at signature${CO ? " (one single transfer to the Agency)" : is15 ? " (payment to the Artist and Agency share)" : ""}, **both together, on the same day**. A signed contract without proof of payment, or a payment without a signed contract, does not activate the contract: the date is not reserved and the Agency may offer it to others.`));
-    const AGK = [[T("Titulaire", "Account holder"), "STE MINEBEAT"], [T("Banque", "Bank"), "STB"], ["RIB", "10508051106374678865"], ["IBAN", "TN5910508051106374678865"], ["BIC / SWIFT", "STBKTNTT"]];
+    // coordonnées bancaires selon le paiement : en dinars (Tunisie) le RIB seul ; à l'international (euros) l'IBAN et le BIC
+    const bankKv = (cur, holder, bank, rib, iban, bic) => [[T("Titulaire", "Account holder"), holder], [T("Banque", "Bank"), bank],
+      ...(cur === "TND" ? [["RIB", rib]] : [["IBAN", iban], ["BIC / SWIFT", bic]])].filter((x, i) => x[1] || i === 0 || ["RIB", "IBAN"].includes(x[0]));
+    const AGK = bankKv(CO ? f.cur : agCur, "STE MINEBEAT", "STB", "10508051106374678865", "TN5910508051106374678865", "STBKTNTT");
     if (CO) {
       par(T(`**Paiement unique à l'Agence.** Toutes les sommes dues${is15 ? ", cachet et part de l'Agence compris," : ""} sont versées à l'Agence (Société MineBeat), en un seul virement à chaque échéance. L'Agence reverse ensuite à la société de l'Artiste, **${b.company_name}**, la part qui lui revient, sur facture de celle-ci.`,
         `**Single payment to the Agency.** All sums due${is15 ? ", fee and Agency share included," : ""} are paid to the Agency (Société MineBeat), in one single transfer at each due date. The Agency then pays the Artist's company, **${b.company_name}**, its share, against that company's invoice.`));
@@ -271,7 +273,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       B.push({ kv: AGK });
     } else {
     par(T("Virement sur le compte de l'Artiste :", "Bank transfer to the Artist's account:"));
-    B.push({ kv: [[T("Titulaire", "Account holder"), b.bank_holder || b.legal_name], [T("Banque", "Bank"), b.bank_name], ["RIB", b.rib], ["IBAN", b.iban], ["BIC / SWIFT", b.bic]].filter((x, i) => x[1] || i === 0 || x[0] === "RIB") });
+    B.push({ kv: bankKv(f.cur, b.bank_holder || b.legal_name, b.bank_name, b.rib, b.iban, b.bic) });
     if (is15) {
       par(T(`**Part de l'Agence.** La part de l'Agence (15 % du cachet, soit **${money(agAmt, agCur)}**) s'ajoute au cachet ; elle est payée en totalité à la signature, directement à la Société MineBeat, qui émet sa propre facture. Elle n'est pas remboursable, sauf dans les cas prévus à l'article suivant.`,
         `**Agency share.** The Agency share (15% of the fee, i.e. **${money(agAmt, agCur)}**) comes on top of the fee; it is paid in full at signature, directly to Société MineBeat, which issues its own invoice. It is not refundable, except in the cases set out in the next article.`));
