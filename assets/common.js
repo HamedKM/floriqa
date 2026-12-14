@@ -568,7 +568,7 @@ window.Floriqa.legDialog = ({ leg = null, ctx = {}, preset = null } = {}) => new
   const w = document.createElement("div"); w.className = "confirm-overlay";
   // rappel de ce que le contrat prévoit pour le transport
   const tr = ctx.travel || {}, means = tr.by === "promoter" && tr.mode !== "budget" ? (tr.means || []) : [];
-  const who = !tr.by ? "" : tr.by !== "promoter" ? "The artist travels by their own means (not paid by the promoter)." : tr.mode === "budget" ? "The promoter pays a transport budget; the artist books the trajets." : "The promoter books and pays the tickets.";
+  const who = !tr.by ? "" : tr.by !== "promoter" ? "The artist travels by their own means (not paid by the promoter)." : tr.mode === "budget" ? `The promoter gives a transport budget${tr.budget ? ` of ${tr.budget}${tr.cur ? " " + tr.cur : ""}` : ""}: the artist books and pays the trajets himself.` : "The promoter provides the tickets: he books and pays every trajet and sends the tickets.";
   const rem = who ? `<div class="lg-rem"><b>📜 Contract</b> — ${esc(who)}${means.length ? ` Accepted: ${means.map((m) => (F.MODES[m] || ["", m])[0] + " " + (F.MODES[m] || ["", m])[1]).join(", ")}.` : ""}${tr.class && means.some((m) => ["plane", "train"].includes(m)) ? ` Class: ${esc(tr.class)}.` : ""}${tr.baggage && means.includes("plane") ? ` Baggage: ${esc(tr.baggage)}.` : ""}${+tr.travelers > 1 ? ` For ${+tr.travelers} travellers.` : ""}</div>` : "";
   w.innerHTML = `<div class="card confirm-box dd-box" role="dialog" aria-modal="true"><h3>${leg ? "Trajet" : "Add a trajet"}</h3>${rem}
     <div class="field" style="margin:.7rem 0 0"><span>Means of transport for this trajet</span></div>
