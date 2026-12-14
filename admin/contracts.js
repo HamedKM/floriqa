@@ -1373,6 +1373,21 @@ function commissionInfo(c, b) {
 }
 function mountCommission(box, c, b, reload) {
   if (!box) return;
+  // artiste via sa société : l'agence a tout encaissé ; elle garde sa commission et reverse le reste à la société, sur facture de celle-ci
+  if (c.billing?.payee_kind === "company" && c.billing?.company_name) {
+    const t = FloriqaContract.totals({ ...(c.data || {}), commission_pct: c.data?.commission_pct ?? c.commission_pct }, "en"), k = commissionInfo(c, b), M = (n) => FloriqaContract.money(n, t.cur);
+    const owed = Math.round((t.artistTotal - k.amount) * 1000) / 1000, po = c.data?.payout || {};
+    box.innerHTML = `<div style="font-size:.88rem;line-height:1.7;padding:.7rem .85rem;border-radius:10px;background:rgba(127,127,127,.08)">
+      <b>Payment to the artist's company</b> — ${esc(c.billing.company_name)}<br>
+      Artist's part received by the agency: <b>${M(t.artistTotal)}</b> − agency commission ${k.pct} % (${esc(k.label)}) = <b>${M(owed)}</b> to pay, against the company's invoice.<br>
+      ${c.status !== "signed" ? `<span class="muted">Not due yet: the contract is not active.</span>` : po.paid_at ? `✓ Paid on ${fmtDay(po.paid_at)}${po.invoice ? ` · company invoice n° <b>${esc(po.invoice)}</b>` : ""}` : `<b>To pay</b> once the company's invoice is received.`}
+      <div class="toolbar" style="margin-top:.4rem">${c.status === "signed" && !po.paid_at ? `<button class="btn small" id="poPaid">Mark as paid</button>` : po.paid_at ? `<button class="btn small" id="poUndo">Undo</button>` : ""}</div></div>`;
+    const upd = async (payout) => { const { error } = await sb.from("floriqa_contracts").update({ data: { ...(c.data || {}), payout } }).eq("id", c.id); if (error) return toast("Error: " + error.message, "err"); reload(); };
+    if ($("#poPaid", box)) $("#poPaid", box).onclick = async () => { const inv = await Floriqa.promptBox({ title: "✅ Paid to the artist's company", text: `${M(owed)} paid to ${esc(c.billing.company_name)}.`, label: "Company invoice number", placeholder: "e.g. F-2026-031", ok: "Mark as paid" });
+      if (inv === null) return; upd({ paid_at: new Date().toISOString(), invoice: inv.trim() || null, amount: owed }); };
+    if ($("#poUndo", box)) $("#poUndo", box).onclick = () => upd({});
+    return;
+  }
   const k = commissionInfo(c, b), st = c.commission_status || "pending";
   const when = "due as soon as the artist has received the promoter's payment — required to activate the contract";
   let line;
