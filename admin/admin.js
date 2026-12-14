@@ -56,6 +56,7 @@ let roomsUI = null;
 $$(".tab").forEach((t) => t.addEventListener("click", () => {
   $$(".tab").forEach((x) => x.classList.toggle("active", x === t));
   $$("[data-pane]").forEach((p) => p.classList.toggle("hidden", p.dataset.pane !== t.dataset.tab));
+  if (t.dataset.tab === "calendar") Floriqa.mountArtistCalendar($("#acBox"), { artists: artists.map((a) => ({ id: a.id, name: a.name })), canEdit: true });
   if (t.dataset.tab === "rooms") {
     roomsUI ||= Floriqa.mountRooms({
       user, myEmail: () => (user.email || "").toLowerCase(),

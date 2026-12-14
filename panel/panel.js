@@ -49,7 +49,7 @@ function selectArtist() {
   const isMember = artist?.kind === "member";
   $("#who").textContent = artist ? `${artist.person} · ${artist.kind === "member" ? "Artist" : "Team"}` : (me.admin_name || me.email) + " · Admin";
   // tabs: team = bookings + page ; artists = all ; admin without artist = rooms
-  const tabs = { bookings: true, page: true, presskit: true, rooms: isMember, settings: true };
+  const tabs = { bookings: true, page: true, presskit: true, calendar: !!artist, rooms: isMember, settings: true };
   $$("#mainTabs .tab").forEach((t) => t.classList.toggle("hidden", !tabs[t.dataset.tab]));
   const first = Object.keys(tabs).find((k) => tabs[k]);
   openTab($("#mainTabs .tab.active:not(.hidden)")?.dataset.tab || first);
@@ -61,6 +61,7 @@ function openTab(name) {
   if (name === "bookings") loadBookings();
   if (name === "page") loadPage();
   if (name === "presskit") loadPresskit();
+  if (name === "calendar" && artist) { const box = $("#acBox"); if (box._cal && box._cal.id !== artist.id) box._cal = null; Floriqa.mountArtistCalendar(box, { artists: [{ id: artist.id, name: artist.name }], canEdit: true }); }
   if (name === "rooms") loadRooms();
   if (name === "settings") loadSettings();
 }
