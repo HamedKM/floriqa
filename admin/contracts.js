@@ -904,7 +904,11 @@ async function prefill(b, a, bill) {
 async function activateDialog(b, c) {
   const t = FloriqaContract.totals({ ...(c.data || {}), commission_pct: c.data?.commission_pct ?? c.commission_pct }, "en"), m = (n) => FloriqaContract.money(n, t.cur);
   const needAg = !!(t.is15 && t.ag > 0);
-  const { data: docs } = await sb.from("floriqa_booking_docs").select("*").eq("booking_id", b.id).order("created_at", { ascending: false });
+  const [{ data: docs }, { data: msgs }] = await Promise.all([sb.from("floriqa_booking_docs").select("*").eq("booking_id", b.id).order("created_at", { ascending: false }),
+    sb.from("floriqa_messages").select("id, attachments, created_at").eq("booking_id", b.id).order("created_at", { ascending: false })]);
+  // pièces jointes reçues dans la conversation et pas encore dans les fichiers
+  const inFiles = new Set((docs || []).map((d) => d.path));
+  const atts = (msgs || []).flatMap((mm) => (mm.attachments || []).map((a, i) => ({ ...a, key: `${mm.id}:${i}`, mid: mm.id, at: mm.created_at }))).filter((a) => a.path && !inFiles.has(a.path));
   const slots = [["contract", "contract", "📝 Contract signed by the promoter", "Signed contract", ""],
     ["artist", "payment", "💶 Proof of payment to the artist", "Payment proof — artist", `${+c.data?.deposit_pct >= 100 ? "Full fee" : "Deposit"} and amounts due to the artist at signature: ${m(t.atSignArtist)}`],
     ...(needAg ? [["agency", "payment", "🏢 Proof of payment to the agency", "Payment proof — agency", `Agency share (15 %): ${m(t.ag)}`]] : [])];
@@ -914,14 +918,18 @@ async function activateDialog(b, c) {
     const draw = () => {
       w.innerHTML = `<div class="card confirm-box dd-box" role="dialog" aria-modal="true"><h3>✅ Activate the contract</h3>
         <p style="margin:.6rem 0">Add the ${slots.length === 3 ? "three" : "two"} documents below. The contract can be activated only when all of them are here.${needAg ? "" : ` <span class="muted">(No agency share in this contract: no payment to the agency.)</span>`}</p>
-        ${slots.map(([k, cat, label, , hint]) => { const ex = (docs || []).filter((d) => d.category === cat), cur = pick[k];
+        ${slots.map(([k, cat, label, , hint]) => { const ex = [...(docs || [])].sort((p, q) => (q.category === cat) - (p.category === cat)), cur = pick[k];
           return `<div class="act-slot ${cur ? "ok" : ""}"><div class="act-h"><b>${label}</b>${cur ? `<span class="rt-ok">✓ ${esc(cur.title || cur.file?.name || "")}</span>` : `<span class="lg-alert">Missing</span>`}</div>
             ${hint ? `<div class="muted" style="font-size:.85rem">${esc(hint)}</div>` : ""}
-            <div class="act-row">${ex.length ? `<select data-ex="${k}"><option value="">— Choose from the booking files —</option>${ex.map((d) => `<option value="${d.id}" ${cur?.id === d.id ? "selected" : ""}>${esc(d.title)}</option>`).join("")}</select><span class="muted">or</span>` : ""}
+            <div class="act-row">${ex.length || atts.length ? `<select data-ex="${k}"><option value="">— Choose a file already received —</option>
+              ${atts.length ? `<optgroup label="Received in the conversation">${atts.map((a) => `<option value="att:${esc(a.key)}" ${cur?.att?.key === a.key ? "selected" : ""}>📎 ${esc(a.name || "file")} · ${esc(fmtDate(a.at))}</option>`).join("")}</optgroup>` : ""}
+              ${ex.length ? `<optgroup label="Booking files">${ex.map((d) => `<option value="${d.id}" ${cur?.id === d.id ? "selected" : ""}>📄 ${esc(d.title)}</option>`).join("")}</optgroup>` : ""}</select><span class="muted">or</span>` : ""}
               <label class="btn small">Upload a file<input type="file" hidden data-up="${k}" accept="image/*,application/pdf"></label></div></div>`; }).join("")}
         <div class="toolbar" style="justify-content:flex-end;margin-top:1rem"><button class="btn" data-no>Cancel</button><button class="btn primary" data-yes ${slots.every(([k]) => pick[k]) ? "" : "disabled"}>Activate the contract</button></div></div>`;
       w.querySelector("[data-no]").onclick = () => { w.remove(); resolve(null); };
-      w.querySelectorAll("[data-ex]").forEach((x) => x.onchange = () => { const d = (docs || []).find((y) => y.id === x.value); if (d) pick[x.dataset.ex] = d; else delete pick[x.dataset.ex]; draw(); });
+      w.querySelectorAll("[data-ex]").forEach((x) => x.onchange = () => { const k = x.dataset.ex, v = x.value;
+        const a = v.startsWith("att:") && atts.find((y) => y.key === v.slice(4)), d = !a && (docs || []).find((y) => y.id === v);
+        if (a) pick[k] = { att: a, title: a.name }; else if (d) pick[k] = d; else delete pick[k]; draw(); });
       w.querySelectorAll("[data-up]").forEach((x) => x.onchange = () => { if (x.files[0]) pick[x.dataset.up] = { file: x.files[0] }; draw(); });
       w.querySelector("[data-yes]").onclick = async () => {
         const bt = w.querySelector("[data-yes]"); bt.disabled = true; bt.textContent = "Saving…";
@@ -929,6 +937,10 @@ async function activateDialog(b, c) {
         for (const [k, cat, , title] of slots) {
           const p = pick[k];
           if (p.id) { out[k] = p.id; continue; }
+          if (p.att) { // pièce jointe de la conversation -> fichiers du booking (même fichier, pas de copie)
+            const a = p.att, { data: d, error } = await sb.from("floriqa_booking_docs").insert({ booking_id: b.id, title, category: cat, path: a.path, name: a.name, size: a.size || null, type: a.type || null, message_id: a.mid }).select().single();
+            if (error) { toast("Error: " + error.message, "err"); bt.disabled = false; bt.textContent = "Activate the contract"; return; }
+            out[k] = d.id; continue; }
           const f = p.file, path = `docs/${b.id}/${Date.now()}-${f.name.replace(/[^A-Za-z0-9._-]+/g, "_")}`;
           const { error: e1 } = await sb.storage.from("floriqa-contracts").upload(path, f, { contentType: f.type || "application/octet-stream" });
           if (e1) { toast("Upload failed: " + e1.message, "err"); bt.disabled = false; bt.textContent = "Activate the contract"; return; }
