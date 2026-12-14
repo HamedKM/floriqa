@@ -84,7 +84,9 @@
         <div class="muted">${j.email ? `✉️ ${esc(j.email)}` : `<span style="color:#b5651d">No e-mail yet</span>`}${j.phone ? ` · 📱 ${esc(j.phone)}` : ""}${j.links ? ` · 🔗 ${esc(j.links)}` : ""}</div>
         <div class="muted" style="font-size:.8rem">Interested on ${when(j.created_at)} · page in ${j.lang === "en" ? "English" : "French"}</div></div>
         <div class="na-acts"><select data-st>${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${j.status === k ? "selected" : ""}>${v[1]}</option>`).join("")}</select>
-          ${phone ? `<a class="btn small" target="_blank" rel="noopener" href="https://wa.me/${esc(phone.replace(/^\+/, ""))}">WhatsApp ↗</a>` : ""}</div></div>
+          ${phone ? `<a class="btn small" target="_blank" rel="noopener" href="https://wa.me/${esc(phone.replace(/^\+/, ""))}">WhatsApp ↗</a>` : ""}
+          ${j.status === "declined" ? `<button class="btn small" data-resume title="Opens the form again and puts the artist back in progress">▶ Resume</button>` : `<button class="btn small" data-stop title="Closes their form and moves them to “Not going ahead”">⏹ Stop</button>`}
+          <button class="btn small" data-del style="color:#b3261e" title="Deletes this artist, the conversation and the files">🗑 Delete</button></div></div>
       <div class="na-steps">${steps(j, inv, msgs).map((x) => `<div class="na-st ${x.done ? "done" : ""}"><span class="na-dotx">${x.done ? "✓" : ""}</span><div><b>${esc(x.t)}</b><div class="muted">${esc(x.d || "")}</div></div></div>`).join("")}</div>
       <div class="toolbar" style="margin:-.2rem 0 .9rem"><button class="btn small" data-sendform ${j.email ? "" : "disabled title=\"Add their e-mail in the form first\""}>📨 Send the form link by e-mail</button>
         <a class="btn small" target="_blank" rel="noopener" href="${location.origin}/artist-form.html?k=${esc(j.reply_token)}" title="The page the artist fills in">View the form page ↗</a></div>
@@ -135,6 +137,18 @@
       if (error || !r?.ok) return toast("Not sent: " + (r?.error || error?.message || "error"), "err"); toast(`Form sent to ${j.email}.`); load(); };
     // contrat Artiste ↔ Agence : aperçu puis envoi déjà signé par Floriqa
     if ($("[data-ctprev]", box)) $("[data-ctprev]", box).onclick = () => contractDialog(j);
+    // arrêter / reprendre / supprimer la prise de contact
+    const setSt = async (v, msg) => { const { error } = await sb.from("floriqa_join_requests").update({ status: v, updated_at: new Date().toISOString() }).eq("id", j.id); if (error) return toast("Error: " + error.message, "err"); toast(msg); load(j.id); };
+    if ($("[data-stop]", box)) $("[data-stop]", box).onclick = () => { if (confirm(`Stop the contact with ${j.name}? Their form closes and they move to “Not going ahead”. You can resume later.`)) setSt("declined", "Contact stopped."); };
+    if ($("[data-resume]", box)) $("[data-resume]", box).onclick = () => setSt("talking", "Contact resumed.");
+    $("[data-del]", box).onclick = async () => {
+      if (!confirm(`Delete ${j.name} for good?\n\nThe conversation, the form, the contract sent and the files received are erased. This cannot be undone.${j.artist_id ? "\n\n(The artist already created in Artists is kept.)" : ""}`)) return;
+      const { data: fl } = await sb.storage.from("floriqa-contracts").list(`join/${j.id}`, { limit: 1000 });
+      if (fl?.length) { const r = await sb.storage.from("floriqa-contracts").remove(fl.map((x) => `join/${j.id}/${x.name}`)); if (r.error) return toast("Files not deleted: " + r.error.message, "err"); }
+      const { error, count } = await sb.from("floriqa_join_requests").delete({ count: "exact" }).eq("id", j.id);
+      if (error || !count) return toast("Not deleted: " + (error?.message || "only an administrator can delete"), "err");
+      toast(`${j.name} deleted.`); cur = null; $("#naDetail").innerHTML = ""; load();
+    };
     // statut
     $("[data-st]", box).onchange = async (e) => { const { error } = await sb.from("floriqa_join_requests").update({ status: e.target.value, updated_at: new Date().toISOString() }).eq("id", j.id); if (error) return toast("Error: " + error.message, "err"); toast("Status updated."); load(); };
     if ($("[data-goart]", box)) $("[data-goart]", box).onclick = async () => { $('.tab[data-tab="artists"]').click(); if (typeof loadArtists === "function") await loadArtists(); if (typeof showArtist === "function") showArtist(j.artist_id); };
