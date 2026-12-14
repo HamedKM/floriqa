@@ -60,33 +60,36 @@ async function getBilling(artistId) {
 }
 
 // ---------- fiche artiste : facturation ----------
+const F_flag = (c) => /^[A-Z]{2}$/.test(c || "") ? String.fromCodePoint(...[...c].map((x) => 127397 + x.charCodeAt(0))) : "";
 async function mountBilling(box, a) {
   const b = (await getBilling(a.id)) || { profession: "DJ / Producteur", residence_country: "Tunisie", residence_code: "TN", currency: "TND", nationalities: ["TN"] };
   const missing = !b.legal_name || !(b.rib || b.iban);
   const nats = (b.nationalities || []).map((c) => countryName(c)).join(", ");
+  const F = (k, l) => `<label class="field"><span>${l}</span><input type="text" name="${k}" value="${esc(b[k] ?? (k === "billing_line" ? `${a.name}${a.tagline ? ` (${a.tagline})` : ""}` : ""))}"></label>`;
+  const L = Object.fromEntries(BILL_FIELDS);
+  const rc = a.residence_code || "TN", cur = rc === "TN" ? "TND" : "€";
   box.innerHTML = `
     <h3>Billing &amp; contract</h3>
-    <p class="muted" style="margin:.3rem 0 .8rem">Private: only this artist's Floriqa Agents and full-access admins see it. Used in the contracts (the fee is paid to this account), for the fee invoice in the artist's real name, and for the visa check.</p>
+    <p class="muted" style="margin:.3rem 0 .8rem">🔒 Private — only this artist's Floriqa Agents and full-access admins see it.</p>
     ${missing ? `<p style="color:#b5651d;margin-bottom:.6rem">⚠️ Fill in at least the real name and the RIB or IBAN before preparing a contract.</p>` : ""}
     <datalist id="ctyList">${COUNTRIES.map((x) => `<option value="${esc(x.en)}">`).join("")}</datalist>
     <form id="blForm">
-      <div class="field"><span>The fee is received by</span>
-        <div class="lg-modes" style="margin:.3rem 0 .2rem"><label class="lg-mode"><input type="radio" name="payee_kind" value="individual" ${b.payee_kind !== "company" ? "checked" : ""}><span>👤 The artist (individual)</span></label>
-          <label class="lg-mode"><input type="radio" name="payee_kind" value="company" ${b.payee_kind === "company" ? "checked" : ""}><span>🏢 The artist's company</span></label></div></div>
-      <div class="row2" data-co ${b.payee_kind === "company" ? "" : "hidden"}>
-        <label class="field"><span>Company name</span><input type="text" name="company_name" value="${esc(b.company_name || "")}"></label>
-        <label class="field"><span>Company tax ID (matricule fiscal)</span><input type="text" name="company_tax_id" value="${esc(b.company_tax_id || "")}"></label>
-        <label class="field" style="grid-column:1/-1"><span>Company address</span><input type="text" name="company_address" value="${esc(b.company_address || "")}"></label>
-      </div>
-      <div class="row2">${BILL_FIELDS.map(([k, l]) => `<label class="field"><span>${l}</span><input type="text" name="${k}" value="${esc(b[k] ?? (k === "billing_line" ? `${a.name}${a.tagline ? ` (${a.tagline})` : ""}` : ""))}"></label>`).join("")}</div>
-      <div class="row2">
-        <label class="field"><span>Nationality / nationalities (comma separated)</span><input type="text" name="nats" list="ctyList" value="${esc(nats)}" placeholder="Tunisia, France"></label>
-        <div class="field"><span>Country of residence</span><p style="margin:.4rem 0 0"><b>${esc(countryName(a.residence_code || "TN"))}</b> <span class="muted">— set in the artist profile above</span></p></div>
-      </div>
-      <div class="row2">
-        <label class="field"><span>Currency the artist is paid in</span><select name="currency">${["TND", "€"].map((c) => `<option ${((b.currency || "TND") === c) ? "selected" : ""}>${c}</option>`).join("")}</select></label>
-      </div>
-      <label class="field"><span>Technical rider (appendix 1)</span><textarea name="rider" style="min-height:150px" placeholder="${esc(FloriqaContract.DEFAULT_RIDER)}">${esc(b.rider || "")}</textarea></label>
+      <section class="bl-card"><h4>🎧 Artist</h4>
+        <div class="row2">${F("legal_name", L.legal_name)}${F("profession", L.profession)}${F("id_number", L.id_number)}${F("id_date", L.id_date)}
+          ${F("ministry_no", L.ministry_no)}${F("ministry_date", L.ministry_date)}${F("billing_line", L.billing_line)}
+          <label class="field"><span>Nationality / nationalities (comma separated)</span><input type="text" name="nats" list="ctyList" value="${esc(nats)}" placeholder="Tunisia, France"></label></div></section>
+      <section class="bl-card"><h4>🏠 Residence</h4>
+        <div class="bl-res"><span>${F_flag(rc)} <b>${esc(a.residence_city ? `${a.residence_city}, ` : "")}${esc(countryName(rc))}</b></span><span class="muted">Set in the artist profile above · fee paid in <b>${cur === "€" ? "EUR" : "TND"}</b></span></div></section>
+      <section class="bl-card"><h4>💳 Payment of the fee</h4>
+        <div class="lg-modes" style="margin:.1rem 0 .6rem"><label class="lg-mode"><input type="radio" name="payee_kind" value="individual" ${b.payee_kind !== "company" ? "checked" : ""}><span>👤 The artist (individual)</span></label>
+          <label class="lg-mode"><input type="radio" name="payee_kind" value="company" ${b.payee_kind === "company" ? "checked" : ""}><span>🏢 The artist's company</span></label></div>
+        <div class="bl-sub" data-co ${b.payee_kind === "company" ? "" : "hidden"}><div class="bl-subh">🏢 Company</div><div class="row2">
+          <label class="field"><span>Company name</span><input type="text" name="company_name" value="${esc(b.company_name || "")}"></label>
+          <label class="field"><span>Company tax ID (matricule fiscal)</span><input type="text" name="company_tax_id" value="${esc(b.company_tax_id || "")}"></label>
+          <label class="field" style="grid-column:1/-1"><span>Company address</span><input type="text" name="company_address" value="${esc(b.company_address || "")}"></label></div></div>
+        <div class="bl-sub"><div class="bl-subh">🏦 Bank account</div><div class="row2">${F("bank_holder", "Account holder")}${F("bank_name", L.bank_name)}${F("bank_branch", L.bank_branch)}${F("rib", L.rib)}${F("iban", L.iban)}${F("bic", L.bic)}</div></div></section>
+      <section class="bl-card"><h4>🎛️ Technical rider (appendix 1)</h4>
+        <textarea name="rider" style="min-height:150px;width:100%" placeholder="${esc(FloriqaContract.DEFAULT_RIDER)}">${esc(b.rider || "")}</textarea></section>
       <button class="btn primary" type="submit">Save billing &amp; contract settings</button>
     </form>`;
   $$("#blForm [name=payee_kind]", box).forEach((r) => r.onchange = () => { $("#blForm [data-co]", box).hidden = $("#blForm [name=payee_kind]:checked", box).value !== "company"; });
@@ -97,7 +100,7 @@ async function mountBilling(box, a) {
     ["company_name", "company_tax_id", "company_address"].forEach((k) => row[k] = row.payee_kind === "company" ? String(fd.get(k) || "").trim() || null : null);
     if (row.payee_kind === "company" && (!row.company_name || !row.company_tax_id || !row.company_address)) return toast("Fill in the company name, tax ID and address.", "err");
     [...BILL_FIELDS.map((x) => x[0]), "rider"].forEach((k) => row[k] = String(fd.get(k) || "").trim() || null);
-    row.currency = fd.get("currency") || "TND";
+    row.currency = (a.residence_code || "TN") === "TN" ? "TND" : "€"; // Tunisie : TND, sinon EUR
     const natList = String(fd.get("nats") || "").split(/[,;]+/).map((x) => x.trim()).filter(Boolean);
     const codes = natList.map(codeOf);
     if (codes.some((x) => !x)) return toast(`Unknown country: ${natList[codes.indexOf(null)]}`, "err");
