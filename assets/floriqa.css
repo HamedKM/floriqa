@@ -1013,3 +1013,4 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .ar-photo-img span { font-size: 2.4rem; font-weight: 700; opacity: .4; }
 .ar-photo-txt { display: flex; flex-direction: column; gap: .55rem; }
 .ar-photo-btns { display: flex; gap: .45rem; flex-wrap: wrap; }
+.row2[hidden] { display: none; }
