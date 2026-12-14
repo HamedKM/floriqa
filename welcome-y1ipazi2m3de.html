@@ -122,7 +122,7 @@
             form: true },
         ],
         f: { name: "Your artist name", contact: "E-mail or WhatsApp number", links: "Instagram / SoundCloud (optional)", msg: "A word for us (optional)", send: "I'm interested", sending: "Sending…",
-             fill: "Please fill in your name and a way to reach you.", err: "Something went wrong. Please try again, or write to us.",
+             fill: "Please fill in your name and a way to reach you.", fillContact: "Please add a way to reach you (e-mail or WhatsApp).", fillName: "Please add your artist name.", err: "Something went wrong. Please try again, or write to us.",
              done: "Thank you! We'll get back to you very soon.", or: "or write to us at", artists: "See our artists" },
       },
       fr: {
@@ -157,7 +157,7 @@
             form: true },
         ],
         f: { name: "Ton nom d'artiste", contact: "E-mail ou numéro WhatsApp", links: "Instagram / SoundCloud (facultatif)", msg: "Un mot pour nous (facultatif)", send: "Je suis intéressé(e)", sending: "Envoi…",
-             fill: "Indique ton nom et un moyen de te joindre.", err: "Un problème est survenu. Réessaie, ou écris-nous.",
+             fill: "Indique ton nom et un moyen de te joindre.", fillContact: "Indique un moyen de te joindre (e-mail ou WhatsApp).", fillName: "Indique ton nom d'artiste.", err: "Un problème est survenu. Réessaie, ou écris-nous.",
              done: "Merci ! On revient vers toi très vite.", or: "ou écris-nous à", artists: "Voir nos artistes" },
       },
     };
@@ -189,7 +189,7 @@
           <textarea name="msg" placeholder="${esc(L.f.msg)}" maxlength="2000"></textarea>
           <div class="jn-cta" style="margin-top:.4rem"><button class="jn-btn" type="submit">${esc(L.f.send)}</button>
             <a class="jn-btn jn-ghost" href="artists.html" target="_blank">${esc(L.f.artists)}</a></div>
-          <p class="jn-small">${esc(L.f.or)} <a href="mailto:${MAIL}">${MAIL}</a></p></form>`) : ""}
+</form>`) : ""}
       </div>`;
       $("#back").textContent = "← " + L.back;
       $("#back").hidden = i === 0;
@@ -209,7 +209,9 @@
       if (e.target.id !== "jf") return;
       e.preventDefault();
       const f = e.target, L = T[lang], g = (k) => f[k].value.trim();
-      if (!g("name") || g("contact").length < 3) return Floriqa.toast(L.f.fill, "err");
+      // message selon ce qui manque vraiment (le nom est souvent déjà rempli par le lien)
+      const noName = !g("name"), noContact = g("contact").length < 3;
+      if (noName || noContact) { (noContact ? f.contact : f.name).focus(); return Floriqa.toast(noName && noContact ? L.f.fill : noName ? L.f.fillName : L.f.fillContact, "err"); }
       const btn = f.querySelector("button"); btn.disabled = true; btn.textContent = L.f.sending;
       const id = crypto.randomUUID();
       const { error } = await Floriqa.sb.from("floriqa_join_requests").insert({ id, name: g("name"), contact: g("contact"), links: g("links") || null, message: g("msg") || null, lang });
