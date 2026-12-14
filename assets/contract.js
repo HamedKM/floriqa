@@ -84,11 +84,15 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     B = B.map((x) => ({ ...x, ...(x.ol ? { ol: [...x.ol] } : {}), ...(x.ul ? { ul: [...x.ul] } : {}) }));
     list.forEach((k) => {
       const sec = S.find((x) => x.art === k.art); if (!sec) return;
-      const u = k.contra ? sec.units.find((y) => match(y.text, k.target)) : null;
+      // une ou plusieurs clauses par défaut visées : remplacées (la 1re prend le nouveau texte, les autres disparaissent) ou retirées
+      const tg = k.contra ? (k.targets?.length ? k.targets : [k.target]).filter(Boolean) : [];
+      const us = tg.map((t) => sec.units.find((y) => match(y.text, t))).filter(Boolean);
       const txt = T(k.text, k.text_en);
-      if (u) {
-        if (k.action === "remove") { drop.add(`${u.b}:${u.i}`); return; }
-        if (u.i < 0) B[u.b] = { p: txt }; else (B[u.b].ol || B[u.b].ul)[u.i] = txt;
+      if (us.length) {
+        us.forEach((u, j) => {
+          if (k.action === "remove" || j > 0) return drop.add(`${u.b}:${u.i}`);
+          if (u.i < 0) B[u.b] = { p: txt }; else (B[u.b].ol || B[u.b].ul)[u.i] = txt;
+        });
         return;
       }
       if (k.action === "remove") return;

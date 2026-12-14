@@ -81,11 +81,11 @@ async function mountPressDocs(box, a) {
     <div class="bl-card">
       <p class="muted" style="margin:0 0 .6rem">Clauses specific to ${esc(a.name)}, added to the default contract. A <b>contradiction</b> changes or removes a default clause. Active clauses are proposed in each new contract (you tick them in the deal terms).</p>
       <div class="cl-list">${clauses.map((k, i) => `<div class="cl-item ${k.active === false ? "off" : ""}">
-        <div class="cl-h"><span class="cl-tag ${k.contra ? (k.action === "remove" ? "rm" : "md") : "add"}">${k.contra ? (k.action === "remove" ? "✖ Removes a default clause" : "⚠️ Contradiction — changes a default clause") : "＋ Addition"}</span>
+        <div class="cl-h"><span class="cl-tag ${k.contra ? (k.action === "remove" ? "rm" : "md") : "add"}">${k.contra ? (k.action === "remove" ? `✖ Removes ${(k.targets?.length ? k.targets : [k.target]).filter(Boolean).length > 1 ? `${(k.targets?.length ? k.targets : [k.target]).filter(Boolean).length} default clauses` : "a default clause"}` : `⚠️ Contradiction — replaces ${(k.targets?.length ? k.targets : [k.target]).filter(Boolean).length > 1 ? `${(k.targets?.length ? k.targets : [k.target]).filter(Boolean).length} default clauses` : "a default clause"}`) : "＋ Addition"}</span>
           <span class="muted">${esc(title(k.art))}</span><span class="grow"></span>
           <label class="lg-chk" style="padding:0"><input type="checkbox" data-cl-on="${i}" ${k.active === false ? "" : "checked"}> Active</label>
           <button class="btn small" data-cl-edit="${i}">Edit</button><button class="btn small danger" data-cl-del="${i}">Delete</button></div>
-        ${k.contra ? `<div class="cl-was">Default clause: <s>${esc(short(k.target))}</s></div>` : ""}
+        ${k.contra ? (k.targets?.length ? k.targets : [k.target]).filter(Boolean).map((t) => `<div class="cl-was">Default clause: <s>${esc(short(t))}</s></div>`).join("") : ""}
         ${k.action === "remove" ? "" : `<div class="cl-txt">${esc(k.text)}</div>${k.text_en ? `<div class="cl-txt muted">🇬🇧 ${esc(k.text_en)}</div>` : ""}`}</div>`).join("") || `<p class="muted">No special clause yet.</p>`}</div>
       <button class="btn small primary" id="pdAdd" style="margin-top:.6rem">＋ Add a special clause</button></div>`;
   $("#pdRiderSave", box).onclick = () => save({ rider: $("#pdRider", box).value.trim() || null }, "Technical rider saved.");
@@ -98,37 +98,38 @@ async function mountPressDocs(box, a) {
 }
 function clauseDialog(S, k0) {
   const k = { contra: false, action: "modify", active: true, ...(k0 || {}) };
+  k.targets = (k.targets?.length ? k.targets : [k.target]).filter(Boolean);
+  const type = () => !k.contra ? "add" : k.action === "remove" ? "remove" : "replace";
   return new Promise((resolve) => {
     const w = document.createElement("div"); w.className = "confirm-overlay";
     const draw = () => {
-      const sec = S.find((x) => x.art === k.art);
+      const sec = S.find((x) => x.art === k.art), on = (u) => k.targets.some((t) => u.text.startsWith(t.slice(0, 45)));
       w.innerHTML = `<div class="card confirm-box dd-box" role="dialog" aria-modal="true"><h3>${k0 ? "Special clause" : "Add a special clause"}</h3>
         <label class="field" style="margin-top:.7rem"><span>Article of the contract</span><select data-k="art"><option value="">— Choose the article —</option>${S.map((x) => `<option value="${esc(x.art)}" ${x.art === k.art ? "selected" : ""}>${esc(x.title)}</option>`).join("")}</select></label>
-        <div class="lg-modes" style="margin:.6rem 0"><label class="lg-mode"><input type="radio" name="ck" value="add" ${k.contra ? "" : "checked"}><span>＋ Addition</span></label>
-          <label class="lg-mode"><input type="radio" name="ck" value="contra" ${k.contra ? "checked" : ""}><span>⚠️ Contradiction</span></label></div>
-        ${k.contra ? `<div class="bl-sub"><div class="bl-subh">Default clause contradicted</div>
-          ${sec ? `<div class="cl-pick">${sec.units.map((u, j) => `<label class="cl-unit ${k.target && u.text.startsWith(k.target.slice(0, 45)) ? "on" : ""}"><input type="radio" name="tg" value="${j}" ${k.target && u.text.startsWith(k.target.slice(0, 45)) ? "checked" : ""}> <span>${esc(u.text.length > 260 ? u.text.slice(0, 260) + "…" : u.text)}</span></label>`).join("") || `<p class="muted">No clause in this article.</p>`}</div>` : `<p class="muted">Choose the article first.</p>`}
-          <div class="lg-modes" style="margin-top:.6rem"><label class="lg-mode"><input type="radio" name="ac" value="modify" ${k.action !== "remove" ? "checked" : ""}><span>✏️ Replace it by the clause below</span></label>
-            <label class="lg-mode"><input type="radio" name="ac" value="remove" ${k.action === "remove" ? "checked" : ""}><span>✖ Remove it</span></label></div></div>` : ""}
-        ${k.contra && k.action === "remove" ? "" : `<label class="field" style="margin-top:.6rem"><span>Clause (French)</span><textarea data-k="text" style="min-height:90px">${esc(k.text || "")}</textarea></label>
-          <label class="field"><span>Clause in English (for contracts in English — optional)</span><textarea data-k="text_en" style="min-height:70px">${esc(k.text_en || "")}</textarea></label>`}
+        <div class="lg-modes" style="margin:.6rem 0"><label class="lg-mode"><input type="radio" name="ck" value="add" ${type() === "add" ? "checked" : ""}><span>＋ Add a clause</span></label>
+          <label class="lg-mode"><input type="radio" name="ck" value="replace" ${type() === "replace" ? "checked" : ""}><span>⚠️ Contradiction — replace</span></label>
+          <label class="lg-mode"><input type="radio" name="ck" value="remove" ${type() === "remove" ? "checked" : ""}><span>✖ Remove for this artist</span></label></div>
+        ${k.contra ? `<div class="bl-sub"><div class="bl-subh">${k.action === "remove" ? "Default clause(s) removed for this artist" : "Default clause(s) replaced by the new clause"} — tick one or several</div>
+          ${sec ? `<div class="cl-pick">${sec.units.map((u, j) => `<label class="cl-unit ${on(u) ? "on" : ""}"><input type="checkbox" name="tg" value="${j}" ${on(u) ? "checked" : ""}> <span>${esc(u.text.length > 260 ? u.text.slice(0, 260) + "…" : u.text)}</span></label>`).join("") || `<p class="muted">No clause in this article.</p>`}</div>` : `<p class="muted">Choose the article first.</p>`}</div>` : ""}
+        ${k.action === "remove" && k.contra ? "" : `<label class="field" style="margin-top:.6rem"><span>${k.contra ? "New clause (French) — replaces the ticked clause(s)" : "Clause (French)"}</span><textarea data-k="text" style="min-height:90px">${esc(k.text || "")}</textarea></label>
+          <label class="field"><span>In English (for contracts in English — optional)</span><textarea data-k="text_en" style="min-height:70px">${esc(k.text_en || "")}</textarea></label>`}
         <div class="toolbar" style="justify-content:flex-end;margin-top:1rem"><button class="btn" data-no>Cancel</button><button class="btn primary" data-yes>Save</button></div></div>`;
       const keep = () => w.querySelectorAll("[data-k]").forEach((x) => { k[x.dataset.k] = x.value; });
-      w.querySelectorAll("[data-k=art]").forEach((x) => x.onchange = () => { keep(); k.target = ""; draw(); });
-      w.querySelectorAll("[name=ck]").forEach((x) => x.onchange = () => { keep(); k.contra = x.value === "contra"; draw(); });
-      w.querySelectorAll("[name=ac]").forEach((x) => x.onchange = () => { keep(); k.action = x.value; draw(); });
-      w.querySelectorAll("[name=tg]").forEach((x) => x.onchange = () => { keep(); k.target = sec.units[+x.value].text.slice(0, 120); draw(); });
+      w.querySelectorAll("[data-k=art]").forEach((x) => x.onchange = () => { keep(); k.targets = []; draw(); });
+      w.querySelectorAll("[name=ck]").forEach((x) => x.onchange = () => { keep(); k.contra = x.value !== "add"; k.action = x.value === "remove" ? "remove" : x.value === "replace" ? "modify" : "add"; draw(); });
+      w.querySelectorAll("[name=tg]").forEach((x) => x.onchange = () => { keep(); const t = sec.units[+x.value].text.slice(0, 120);
+        k.targets = x.checked ? [...k.targets, t] : k.targets.filter((y) => y !== t); draw(); });
       w.querySelector("[data-no]").onclick = () => { w.remove(); resolve(null); };
       w.querySelector("[data-yes]").onclick = () => { keep();
         if (!k.art) return toast("Choose the article.", "err");
-        if (k.contra && !k.target) return toast("Choose the default clause it contradicts.", "err");
+        if (k.contra && !k.targets.length) return toast("Tick the default clause(s).", "err");
         if (!(k.contra && k.action === "remove") && !String(k.text || "").trim()) return toast("Write the clause.", "err");
-        w.remove(); resolve({ id: k.id || crypto.randomUUID(), art: k.art, contra: !!k.contra, action: k.contra ? k.action : "add", target: k.contra ? k.target : "", text: String(k.text || "").trim(), text_en: String(k.text_en || "").trim(), active: k.active !== false }); };
+        w.remove(); resolve({ id: k.id || crypto.randomUUID(), art: k.art, contra: !!k.contra, action: k.contra ? k.action : "add", targets: k.contra ? k.targets : [], target: k.contra ? k.targets[0] : "",
+          text: k.contra && k.action === "remove" ? "" : String(k.text || "").trim(), text_en: k.contra && k.action === "remove" ? "" : String(k.text_en || "").trim(), active: k.active !== false }); };
     };
     draw(); document.body.appendChild(w);
   });
 }
-
 // ---------- fiche artiste : facturation ----------
 const F_flag = (c) => /^[A-Z]{2}$/.test(c || "") ? String.fromCodePoint(...[...c].map((x) => 127397 + x.charCodeAt(0))) : "";
 async function mountBilling(box, a) {
@@ -417,7 +418,7 @@ async function mountDeal(box, b, reload) {
       <div id="dlCancel">${inp("cancel_days", "Cancellation notice with 100 % deposit (days, min. 10)", Math.max(10, +d.cancel_days || 0), "number", 'min="10"')}</div>
       <p class="muted dl-hint" id="dlCancelHint">Cancellation by the promoter: before the balance due date (Balance paid … days before the event) the artist keeps the deposit; from that date the full fee is owed.</p>
       <label class="field"><span>Technical rider (appendix 1) 🔒 — from Press &amp; Docs</span><textarea readonly class="dl-fixed dl-rider" tabindex="-1" placeholder="No technical rider yet (Press & Docs tab).">${v(bill.rider)}</textarea></label>
-      ${(bill.clauses || []).filter((k) => k.active !== false).length ? `<div class="field"><span>Special clauses of the artist (Press &amp; Docs)</span><div class="cl-pick">${(bill.clauses || []).filter((k) => k.active !== false).map((k) => `<label class="cl-unit"><input type="checkbox" name="cl" value="${esc(k.id)}" ${!d.clauses || d.clauses.some((y) => y.id === k.id) ? "checked" : ""}> <span><b>${k.contra ? (k.action === "remove" ? "✖ Removes" : "⚠️ Changes") : "＋ Adds"}</b> — ${esc(k.action === "remove" ? k.target.slice(0, 90) : k.text.slice(0, 160))}</span></label>`).join("")}</div></div>` : ""}
+      ${(bill.clauses || []).filter((k) => k.active !== false).length ? `<div class="field"><span>Special clauses of the artist (Press &amp; Docs)</span><div class="cl-pick">${(bill.clauses || []).filter((k) => k.active !== false).map((k) => `<label class="cl-unit"><input type="checkbox" name="cl" value="${esc(k.id)}" ${!d.clauses || d.clauses.some((y) => y.id === k.id) ? "checked" : ""}> <span><b>${k.contra ? (k.action === "remove" ? "✖ Removes" : "⚠️ Changes") : "＋ Adds"}</b> — ${esc(k.action === "remove" ? (k.targets?.length ? k.targets : [k.target]).filter(Boolean).map((t) => t.slice(0, 70)).join(" / ") : k.text.slice(0, 160))}</span></label>`).join("")}</div></div>` : ""}
       <label class="field"><span>Special conditions / additions to the rider (optional)</span><textarea name="extra" placeholder="e.g. 1 extra monitor on stage, a table for the controller…">${v(d.extra)}</textarea></label>
       <div class="toolbar"><button class="btn primary" type="submit">Save deal terms</button><button class="btn" type="button" id="dlPreview">Preview the contract</button>
         <button class="btn primary dl-send" type="button" id="dlSend" disabled>Send the contract</button></div>
