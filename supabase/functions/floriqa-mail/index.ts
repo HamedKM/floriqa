@@ -4,6 +4,7 @@
 //  - type "contract" : contrat complété par le promoteur -> e-mail avec le lien + alerte aux managers
 //  - types "contract_signed" / "contract_proof" : alertes ; "deposit_reminder" (admin) / "reminders" (tâche planifiée) : relances d'avance
 //  - type "join" : un artiste prospecté se dit intéressé (page privée welcome) -> alerte à la direction
+//  - type "invite" : e-mail d'invitation à un artiste (lien de la page welcome), envoyé par la plateforme
 //  - type "join_message" : message de l'agence à un nouvel artiste (onglet New Artists) ; ses réponses arrivent sur join+<jeton>
 //  - type "prospect" : e-mail de prospection envoyé depuis l'onglet Database (suivi d'ouverture + réponses prospect+…)
 //  - GET ?o=<jeton> : pixel d'ouverture des e-mails de prospection
@@ -345,6 +346,23 @@ Deno.serve(async (req) => {
     await db.from("floriqa_join_messages").update({ email_status: r.ok ? "sent" : r.error === "no_key" ? "pending" : "failed", email_error: r.ok ? null : r.error }).eq("id", m.id);
     if (r.ok && j.status === "new") await db.from("floriqa_join_requests").update({ status: "talking", updated_at: new Date().toISOString() }).eq("id", j.id);
     return json({ ok: r.ok, error: r.error });
+  }
+
+  // ---------- invitation d'un artiste (Settings → Artist invitation page), envoyée par la plateforme ----------
+  if (body.type === "invite") {
+    const jwt = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+    const { data: u } = await db.auth.getUser(jwt);
+    if (!u?.user) return json({ error: "auth" }, 401);
+    if (!(await staffOf(u.user.id))) return json({ error: "not allowed" }, 403);
+    const { data: r } = await db.from("floriqa_invite_links").select("*").eq("id", String(body.id || "")).maybeSingle();
+    if (!r?.email) return json({ error: "no e-mail address" }, 400);
+    const fr = r.lang !== "en", link = `${SITE}/welcome-y1ipazi2m3de.html?i=${r.id}`, sig = await signOf(u.user.id);
+    const subject = fr ? `${r.name}, Floriqa aimerait travailler avec toi` : `${r.name}, Floriqa would love to work with you`;
+    const text = fr ? `Bonjour ${r.name},\n\nOn aime ce que tu fais. On a préparé une petite page pour te présenter Floriqa :\n${link}\n\nÀ très vite,\n\n${sig.text}`
+      : `Hello ${r.name},\n\nWe love what you do. We made a short page to introduce Floriqa to you:\n${link}\n\nTalk soon,\n\n${sig.text}`;
+    const res = await send(r.email, subject, text, `management@${DOMAIN}`, sig.from);
+    if (res.ok) await db.from("floriqa_invite_links").update({ sent_at: new Date().toISOString(), sent_count: (r.sent_count || 0) + 1 }).eq("id", r.id);
+    return json(res);
   }
 
   // ---------- contrat complété par le promoteur : e-mail avec le lien + alerte aux managers ----------
