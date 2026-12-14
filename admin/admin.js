@@ -422,6 +422,9 @@ function artistForm(a) {
       ${isNew ? "" : `<a class="btn small" target="_blank" href="../artist.html?a=${esc(a.slug)}">View public page ↗</a>
         <a class="btn small" target="_blank" rel="noopener" href="${esc(Floriqa.bookingUrl(a.name, a.slug))}">Booking form ↗</a>
         <button class="btn small" type="button" id="arBookCopy">Copy booking link</button>`}</div>
+    ${isNew ? "" : `<div class="ar-photo">
+      <div class="ar-photo-img">${a.card_url ? `<img src="${esc(media(a.card_url))}" alt="">` : `<span>${esc((a.name || "?")[0])}</span>`}</div>
+      <div class="ar-photo-txt"><b>Photo on the artists page</b><div class="ar-photo-btns"><label class="btn small">${a.card_url ? "Replace the photo" : "Upload a photo"}<input type="file" accept="image/*" data-up="card_url" hidden></label><button class="btn small" type="button" data-pkpick="card_url">From press kit…</button></div></div></div>`}
     <form id="arForm">
       <div class="row2">
         <label class="field"><span>Name (solo, duo, trio, band…)</span><input type="text" name="name" required value="${esc(a.name)}"></label>
@@ -442,10 +445,6 @@ function artistForm(a) {
         <span class="grow"></span>${isNew || !me.is_super ? "" : `<button class="btn danger" type="button" id="arDel">Delete artist</button>`}</div>
     </form>
     ${isNew ? "" : `
-    <hr class="sep">
-    <h3>Photo on the artists page</h3>
-    <div class="field">${a.card_url ? `<img class="thumb" style="width:110px;height:110px;margin-bottom:.5rem" src="${esc(media(a.card_url))}">` : `<p class="muted">No photo yet.</p>`}
-      <div class="toolbar" style="margin:0"><label class="btn small">${a.card_url ? "Replace the photo" : "Upload a photo"}<input type="file" accept="image/*" data-up="card_url" hidden></label><button class="btn small" type="button" data-pkpick="card_url">From press kit…</button></div></div>
     <hr class="sep">
     <h3>Floriqa Agents</h3>
     <p class="muted" style="margin:.3rem 0 .8rem">They see this artist's bookings, answer the promoter, edit this page, approve page requests and get the e-mail alerts.</p>

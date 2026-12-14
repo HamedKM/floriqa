@@ -1006,3 +1006,10 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .st-page { width: 100%; display: block; border: 1px solid rgba(127,127,127,.3); border-radius: 6px; }
 .st-seal { position: absolute; cursor: move; user-select: none; outline: 1px dashed rgba(34, 58, 92, .6); }
 @media (max-width: 760px) { .vf-two { grid-template-columns: 1fr; } }
+/* fiche artiste : photo en tête du formulaire */
+.ar-photo { display: flex; gap: 1.1rem; align-items: center; margin: .4rem 0 1.2rem; padding: .9rem; border-radius: 16px; background: rgba(127,127,127,.07); border: 1px solid rgba(127,127,127,.15); }
+.ar-photo-img { width: 112px; height: 112px; flex: none; border-radius: 18px; overflow: hidden; background: rgba(127,127,127,.15); display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,.15); }
+.ar-photo-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ar-photo-img span { font-size: 2.4rem; font-weight: 700; opacity: .4; }
+.ar-photo-txt { display: flex; flex-direction: column; gap: .55rem; }
+.ar-photo-btns { display: flex; gap: .45rem; flex-wrap: wrap; }
