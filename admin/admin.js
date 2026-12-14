@@ -26,19 +26,26 @@ $$("[data-logout]").forEach((b) => b.addEventListener("click", async () => { awa
 function mountInviteLink(box) {
   const card = document.createElement("div"); card.className = "card"; box.prepend(card);
   card.innerHTML = `<h3 style="margin-bottom:.3rem">🌸 Artist invitation page</h3>
-    <p class="muted" style="margin-bottom:.8rem">The page that presents Floriqa to an artist you want to sign (“Hello …, on aime ce que tu fais”). Create a personal link with the artist's name. A deleted link stops showing the name.</p>
+    <p class="muted" style="margin-bottom:.8rem">The page that presents Floriqa to an artist you want to sign (“Hello …, on aime ce que tu fais”). Create a personal link with the artist's name. With their e-mail, it is already filled in when they say they are interested, and you can send them the link by e-mail. A deleted link stops showing the name.</p>
     <form class="toolbar" data-iv-form style="align-items:flex-end;flex-wrap:wrap"><label class="field" style="margin:0;flex:1;min-width:180px"><span>Artist name</span><input type="text" name="n" maxlength="60" required placeholder="e.g. Nova"></label>
+      <label class="field" style="margin:0;flex:1;min-width:200px"><span>E-mail (optional)</span><input type="email" name="e" maxlength="200" placeholder="artist@example.com"></label>
       <label class="field" style="margin:0"><span>Language</span><select name="l"><option value="">Automatic</option><option value="fr">French</option><option value="en">English</option></select></label>
       <button class="btn primary" type="submit">Create the link</button></form>
     <div data-iv-list style="margin-top:.8rem"></div>`;
   const list = card.querySelector("[data-iv-list]"), url = (r) => `${SITE}welcome-y1ipazi2m3de.html?i=${r.id}`;
+  // e-mail d'invitation prêt dans votre messagerie (à vous de l'envoyer)
+  const mailto = (r) => { const fr = r.lang !== "en";
+    const sub = fr ? `${r.name}, Floriqa aimerait travailler avec toi` : `${r.name}, Floriqa would love to work with you`;
+    const body = fr ? `Bonjour ${r.name},\n\nOn aime ce que tu fais. On a préparé une petite page pour te présenter Floriqa :\n${url(r)}\n\nÀ très vite,\nFloriqa Agency`
+      : `Hello ${r.name},\n\nWe love what you do. We made a short page to introduce Floriqa to you:\n${url(r)}\n\nTalk soon,\nFloriqa Agency`;
+    return `mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`; };
   const paint = async () => {
     const { data, error } = await sb.from("floriqa_invite_links").select("*").order("created_at", { ascending: false });
     if (error) { list.innerHTML = `<p class="muted">Error: ${esc(error.message)}</p>`; return; }
     list.innerHTML = (data || []).map((r) => `<div class="file-row" data-iv="${esc(r.id)}" style="align-items:center">
-      <div class="grow"><b>${esc(r.name)}</b> <span class="muted">· ${r.lang ? r.lang.toUpperCase() : "auto"} · created ${new Date(r.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · ${r.opens ? `opened ${r.opens} time${r.opens > 1 ? "s" : ""}, last ${new Date(r.last_open).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}` : "not opened yet"}</span>
+      <div class="grow"><b>${esc(r.name)}</b>${r.email ? ` <span class="muted">· ${esc(r.email)}</span>` : ""} <span class="muted">· ${r.lang ? r.lang.toUpperCase() : "auto"} · created ${new Date(r.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · ${r.opens ? `opened ${r.opens} time${r.opens > 1 ? "s" : ""}, last ${new Date(r.last_open).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}` : "not opened yet"}</span>
         <div class="iv-link" style="margin-top:.3rem">${esc(url(r))}</div></div>
-      <div class="actions"><button class="btn small primary" data-iv-copy>Copy</button><a class="btn small" target="_blank" rel="noopener" href="${esc(url(r))}">Open ↗</a><button class="btn small danger" data-iv-del>Delete</button></div></div>`).join("") || `<p class="muted">No link yet.</p>`;
+      <div class="actions"><button class="btn small primary" data-iv-copy>Copy</button>${r.email ? `<a class="btn small" data-iv-mail href="${esc(mailto(r))}">✉️ E-mail</a>` : ""}<a class="btn small" target="_blank" rel="noopener" href="${esc(url(r))}">Open ↗</a><button class="btn small danger" data-iv-del>Delete</button></div></div>`).join("") || `<p class="muted">No link yet.</p>`;
     list.querySelectorAll("[data-iv]").forEach((row) => { const r = data.find((x) => x.id === row.dataset.iv);
       row.querySelector("[data-iv-copy]").onclick = () => Floriqa.copyText(url(r));
       row.querySelector("[data-iv-del]").onclick = async () => {
@@ -47,7 +54,8 @@ function mountInviteLink(box) {
   };
   card.querySelector("[data-iv-form]").onsubmit = async (e) => {
     e.preventDefault(); const f = e.target, n = f.n.value.trim(); if (!n) return;
-    const { data, error } = await sb.from("floriqa_invite_links").insert({ name: n, lang: f.l.value || null }).select().single();
+    const em = f.e.value.trim().toLowerCase(); if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return toast("This e-mail address doesn't look right.", "err");
+    const { data, error } = await sb.from("floriqa_invite_links").insert({ name: n, lang: f.l.value || null, email: em || null }).select().single();
     if (error) return toast("Error: " + error.message, "err");
     f.reset(); Floriqa.copyText(url(data)); toast(`Link for ${n} created and copied.`); paint();
   };

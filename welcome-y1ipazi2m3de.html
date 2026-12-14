@@ -12,7 +12,7 @@
   <meta property="og:type" content="website" />
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797275754" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797276422" />
   <style>
     .jn { max-width: 640px; margin: 0 auto; }
     .jn-lang { display: flex; justify-content: flex-end; gap: .3rem; margin-bottom: .8rem; }
@@ -84,8 +84,8 @@
     </div>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797275754"></script>
-  <script src="assets/common.js?v=1797275754"></script>
+  <script src="assets/config.js?v=1797276422"></script>
+  <script src="assets/common.js?v=1797276422"></script>
   <script>
     Floriqa.buildChrome({});
     const MAIL = "management@floriqa.xyz";
@@ -164,7 +164,7 @@
     const q = new URLSearchParams(location.search);
     let lang = q.get("lang") === "fr" ? "fr" : q.get("lang") === "en" ? "en" : (navigator.language || "").startsWith("fr") ? "fr" : "en";
     let i = 0, sent = false;
-    let who = (q.get("name") || "").trim().slice(0, 60);
+    let who = (q.get("name") || "").trim().slice(0, 60), invEmail = "";
     const $ = (s) => document.querySelector(s);
     const esc = Floriqa.esc;
 
@@ -184,7 +184,7 @@
           <div class="jn-cta"><a class="jn-btn jn-ghost" href="artists.html">${esc(L.f.artists)}</a></div>`
           : `<form class="jn-form" id="jf">
           <input name="name" placeholder="${esc(L.f.name)}" value="${esc(who)}" maxlength="120">
-          <input name="contact" placeholder="${esc(L.f.contact)}" maxlength="200">
+          <input name="contact" placeholder="${esc(L.f.contact)}" maxlength="200" value="${esc(invEmail)}">
           <input name="links" placeholder="${esc(L.f.links)}" maxlength="500">
           <div class="jn-cta" style="margin-top:.4rem"><button class="jn-btn" type="submit">${esc(L.f.send)}</button>
             <a class="jn-btn jn-ghost" href="artists.html" target="_blank">${esc(L.f.artists)}</a></div>
@@ -221,7 +221,7 @@
     render();
     // lien personnel créé dans l'admin (?i=…) : nom de l'artiste et langue ; un lien supprimé redevient la page générale
     if (q.get("i")) Floriqa.sb.rpc("floriqa_invite_open", { p_id: q.get("i").slice(0, 40) }).then(({ data }) => {
-      if (!data) return; who = String(data.name || "").slice(0, 60); if (data.lang === "fr" || data.lang === "en") lang = data.lang; render();
+      if (!data) return; who = String(data.name || "").slice(0, 60); invEmail = String(data.email || "").slice(0, 200); if (data.lang === "fr" || data.lang === "en") lang = data.lang; render();
     });
   </script>
 </body>
