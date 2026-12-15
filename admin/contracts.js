@@ -1101,7 +1101,7 @@ async function activateDialog(b, c) {
   : [["contract", "contract", "📝 Contract signed by the promoter (complete scan)", "Signed contract (scan)", "All the pages, initialled, with the signature on the last page."],
     ["artist", "payment", "💶 Promoter's payment to the artist", "Payment proof — artist", `${+c.data?.deposit_pct >= 100 ? "Full fee" : "Deposit"} and amounts due to the artist at signature: ${m(t.atSignArtist)}`],
     ...(needAg ? [["agency", "payment", "🏢 Promoter's payment to the agency", "Payment proof — agency", `Agency share (15 %): ${m(t.ag)}`]] : []),
-    ["commission", "commission", "🎧 Artist's payment to the agency", "Commission proof — artist", `Commission ${ci.pct} % of the net fee: ${ci.label}. Without it, the gig does not go ahead.`]];
+    ...(ci.covered ? [] : [["commission", "commission", "🎧 Artist's payment to the agency", "Commission proof — artist", ci.adv ? `Commission ${ci.pct} % of the net fee: ${ci.label} − advance ${FloriqaContract.money(ci.adv, ci.cur)} = ${ci.payLabel} to pay. Without it, the gig does not go ahead.` : `Commission ${ci.pct} % of the net fee: ${ci.label}. Without it, the gig does not go ahead.`]])];
   // fichiers déposés par le promoteur sur sa page : le scan signé (une ou plusieurs pages) et les preuves de paiement
   const pf = (c.proof || []).map((p, i) => ({ ...p, key: `proof:${i}` })).filter((p) => p.path && !inFiles.has(p.path));
   const scans = pf.filter((p) => p.kind === "scan"), proofs = pf.filter((p) => p.kind !== "scan");
@@ -1453,10 +1453,12 @@ function commissionDue(c, b) {
 function commissionInfo(c, b) {
   const pct = +c.commission_pct === 10 ? 10 : 15, fee = +c.data?.fee_amount || 0, cur = c.data?.fee_currency || "€";
   const amount = Math.round(fee * pct) / 100, due = c.commission_due || (c.status === "signed" ? commissionDue(c, b) : null);
+  const advParts = Array.isArray(c.data?.commission_advance) ? c.data.commission_advance : [];
+  const adv = Math.round(advParts.reduce((t, x) => t + (+x.amount || 0), 0) * 1000) / 1000, toPay = Math.max(0, Math.round((amount - adv) * 1000) / 1000);
   const today = new Date().toISOString().slice(0, 10);
   const late = c.commission_status === "pending" && due && today > cmAddDays(due, 10);
   const open = c.commission_status === "pending" && due && today >= due;
-  return { pct, amount, cur, due, late, open, label: FloriqaContract.money(amount, cur) };
+  return { pct, amount, cur, due, late, open, adv, advParts, toPay, covered: adv > 0 && toPay <= 0, label: FloriqaContract.money(amount, cur), payLabel: FloriqaContract.money(toPay, cur) };
 }
 function mountCommission(box, c, b, reload) {
   if (!box) return;
@@ -1485,11 +1487,19 @@ function mountCommission(box, c, b, reload) {
   else if (k.late) line = `<b style="color:#c0392b">⚠️ Unpaid more than 10 days after ${fmtDay(k.due)} — freeze the artist's account and pending negotiations.</b>`;
   else if (k.open) line = `<b>To invoice and collect</b> — due since ${fmtDay(k.due)}`;
   else line = `Due on ${fmtDay(k.due)}`;
+  // avance déduite (commission 10 % d'une date annulée)
+  if (k.adv) line += `<br>Advance deducted: −${esc(FloriqaContract.money(k.adv, k.cur))} (${k.advParts.map((x) => `n° ${esc(x.from || "?")}`).join(", ")}) → <b>${k.covered ? "nothing left to pay" : `${esc(k.payLabel)} left to pay`}</b>.`;
+  const cancelled = c.data?.cancelled_credit;
+  if (cancelled) line += `<br>📌 Date cancelled — this ${esc(k.label)} commission is kept as an <b>advance on the artist's next booking</b>.`;
   box.innerHTML = `<div style="font-size:.88rem;line-height:1.7;padding:.7rem .85rem;border-radius:10px;background:rgba(127,127,127,.08)">
     <b>Artist commission</b> — ${k.pct} % of the net fee = <b>${esc(k.label)}</b> (${when}; invoiced by Société MineBeat to the artist)<br>${line}
     <div class="toolbar" style="margin-top:.4rem">
       ${st === "pending" ? `<button class="btn small" id="cmPaid">Mark as paid</button><button class="btn small" id="cmWaive">Not due</button>` : ""}
       ${st === "paid" && k.pct === 15 ? `<button class="btn small" id="cmRefund">Refunded (illness / amicable)</button>` : ""}
+      ${st === "paid" && k.pct === 10 && !cancelled ? `<button class="btn small" id="cmCredit" title="The date did not take place: the 10 % commission is not refunded, it becomes an advance on the artist's next booking">Date cancelled → advance on next booking</button>` : ""}
+      ${cancelled ? `<button class="btn small" id="cmCreditUndo">Cancel the advance</button>` : ""}
+      ${st === "pending" && k.adv ? `<button class="btn small" id="cmAdvUndo">Cancel the deduction</button>` : ""}
+      <span data-advslot></span>
       ${st !== "pending" ? `<button class="btn small" id="cmUndo">Undo</button>` : ""}
     </div></div>`;
   const up = async (patch) => { const { error } = await sb.from("floriqa_contracts").update(patch).eq("id", c.id); if (error) return toast("Error: " + error.message, "err"); reload(); };
@@ -1507,6 +1517,39 @@ function mountCommission(box, c, b, reload) {
     if (why === null) return; up({ commission_status: "refunded", commission_note: why.trim() || null });
   };
   if ($("#cmUndo", box)) $("#cmUndo", box).onclick = () => up({ commission_status: "pending", commission_paid_at: null, commission_note: null });
+  // avance : date annulée à 10 % → la commission payée devient une avance
+  if ($("#cmCredit", box)) $("#cmCredit", box).onclick = async () => {
+    const why = await Floriqa.promptBox({ title: "Date cancelled — advance", text: `The ${k.label} commission is not refunded: it becomes an advance, deducted from the commission of this artist's next booking(s). Any remainder is carried over.`, label: "Note (optional)", placeholder: "e.g. event cancelled by the promoter", ok: "Keep as advance" });
+    if (why === null) return;
+    const { data: cr, error } = await sb.from("floriqa_commission_credits").insert({ artist_id: c.artist_id, source_contract: c.id, source_number: c.number, amount: k.amount, remaining: k.amount, cur: k.cur, note: why.trim() || null }).select("id").single();
+    if (error) return toast("Error: " + error.message, "err");
+    up({ data: { ...(c.data || {}), cancelled_credit: cr.id } });
+  };
+  if ($("#cmCreditUndo", box)) $("#cmCreditUndo", box).onclick = async () => {
+    const { data: cr } = await sb.from("floriqa_commission_credits").select("id,uses").eq("id", c.data.cancelled_credit).maybeSingle();
+    if (cr && (cr.uses || []).length) return toast("This advance has already been deducted on another booking: cancel that deduction first.", "err");
+    if (!confirm("Cancel this advance? It will no longer be deducted from the next bookings.")) return;
+    if (cr) { const { error } = await sb.from("floriqa_commission_credits").delete().eq("id", cr.id); if (error) return toast("Error: " + error.message, "err"); }
+    const d = { ...(c.data || {}) }; delete d.cancelled_credit; up({ data: d });
+  };
+  if ($("#cmAdvUndo", box)) $("#cmAdvUndo", box).onclick = async () => {
+    if (!confirm("Cancel the deduction? The amount goes back to the artist's advance.")) return;
+    const { error } = await sb.rpc("floriqa_credit_undo", { p_contract: c.id }); if (error) return toast("Error: " + error.message, "err"); reload();
+  };
+  // avances disponibles pour cet artiste (même devise) : proposer de les déduire
+  if (st === "pending" && !k.adv && c.artist_id) (async () => {
+    const { data: crs } = await sb.from("floriqa_commission_credits").select("remaining,cur,source_number").eq("artist_id", c.artist_id).eq("cur", k.cur).gt("remaining", 0).neq("source_contract", c.id);
+    const tot = Math.round((crs || []).reduce((t, x) => t + (+x.remaining || 0), 0) * 1000) / 1000, slot = box.querySelector("[data-advslot]");
+    if (!tot || !slot) return;
+    const use = Math.min(tot, k.amount);
+    slot.innerHTML = `<button class="btn small primary" id="cmAdv">Deduct the advance (${esc(FloriqaContract.money(tot, k.cur))} available)</button>`;
+    $("#cmAdv", box).onclick = async () => {
+      if (!confirm(`Deduct ${FloriqaContract.money(use, k.cur)} of advance from this ${k.label} commission?${tot > use ? `\n${FloriqaContract.money(tot - use, k.cur)} stays available for a later booking.` : ""}`)) return;
+      const { error } = await sb.rpc("floriqa_credit_apply", { p_contract: c.id, p_amount: k.amount, p_cur: k.cur });
+      if (error) return toast("Error: " + error.message, "err");
+      toast(use >= k.amount ? "Commission fully covered by the advance." : `Advance deducted: ${FloriqaContract.money(k.amount - use, k.cur)} left to pay.`); reload();
+    };
+  })();
 }
 
 // ---------- vue d'ensemble des commissions ----------
@@ -1529,6 +1572,20 @@ async function renderCommissions(box, list) {
         <div class="muted">${esc(r.k.label)}${r.k.due ? ` · due ${fmtDay(r.k.due)}` : ""}${r.c.commission_invoice ? ` · invoice ${esc(r.c.commission_invoice)}` : ""}</div></div>${stTxt(r)}</div>`).join("")
     : `<p class="muted">No confirmed booking yet.</p>`}`;
   $$("[data-cm]", box).forEach((x) => x.onclick = () => showBooking(x.dataset.cm));
+  // avances (commissions 10 % de dates annulées) : ce qui reste et où elles ont été déduites
+  const { data: crs } = await sb.from("floriqa_commission_credits").select("id,artist_id,source_number,amount,remaining,cur,note,uses,created_at,floriqa_artists(name)").order("created_at", { ascending: false });
+  if (crs?.length) {
+    const left = {}; crs.forEach((x) => { if (+x.remaining > 0) left[x.cur] = (left[x.cur] || 0) + +x.remaining; });
+    const sec = document.createElement("div");
+    sec.innerHTML = `<h3 style="margin:1.2rem 0 .3rem">Advances on next bookings</h3>
+      <p class="muted" style="margin-bottom:.6rem">10 % commissions of dates that did not take place: not refunded, deducted from the artist's next commissions (the remainder is carried over).
+      ${Object.keys(left).length ? `Still available: <b>${Object.entries(left).map(([cur, n]) => esc(FloriqaContract.money(n, cur))).join(" + ")}</b>` : "All used."}</p>
+      ${crs.map((x) => `<div class="list-item" style="display:flex;justify-content:space-between;gap:.6rem;align-items:center">
+        <div><b>${esc(x.floriqa_artists?.name || "")}</b> <span class="muted">· from contract n° ${esc(x.source_number || "?")} · ${fmtDay(x.created_at)}${x.note ? ` · ${esc(x.note)}` : ""}</span>
+          <div class="muted">${esc(FloriqaContract.money(+x.amount, x.cur))} advance${(x.uses || []).length ? ` · deducted: ${x.uses.map((u) => `${esc(FloriqaContract.money(+u.amount, x.cur))} on n° ${esc(u.number || "?")}`).join(", ")}` : " · not used yet"}</div></div>
+        ${+x.remaining > 0 ? `<span class="badge new">${esc(FloriqaContract.money(+x.remaining, x.cur))} left</span>` : `<span class="badge accepted">used</span>`}</div>`).join("")}`;
+    box.appendChild(sec);
+  }
 }
 
 // ---------- feuille de route (logistique, hors contrat) ----------
