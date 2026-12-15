@@ -615,7 +615,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       pageSize: "A4", pageMargins: [40, 40, 40, 50], content,
       defaultStyle: { fontSize: 10, lineHeight: 1.25 },
       footer: (cur, total) => ({ columns: [{ text: `${c.lang === "en" ? "Contract" : "Contrat"} n° ${c.number || ""}${+c.data?.version > 1 ? ` · v${c.data.version}` : ""}${c.code ? ` · code ${c.code}` : ""} · ${c.lang === "en" ? "page" : "page"} ${cur}/${total} — ${c.artist || ""}`, fontSize: 7, color: "#555" },
-        ...(blocks ? [] : [{ width: 150, text: `${c.lang === "en" ? "Initials" : "Paraphe"} : ____________`, alignment: "right", fontSize: 8, color: "#333" }])], margin: [40, 12, 40, 0] }),
+        ...(blocks && !c.initials ? [] : [{ width: 150, text: `${c.lang === "en" ? "Initials" : "Paraphe"} : ____________`, alignment: "right", fontSize: 8, color: "#333" }])], margin: [40, 12, 40, 0] }),
       info: { title: `Contrat ${c.number || ""} ${c.artist || ""}` },
     };
     const name = fname || `${c.lang === "en" ? "Contract" : "Contrat"}-${c.number || "Floriqa"}-${String(c.artist || "").replace(/[^A-Za-z0-9]+/g, "_")}.pdf`;

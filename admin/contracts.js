@@ -216,6 +216,7 @@ async function mountBilling(box, a) {
     <h3>Billing &amp; contract</h3>
     <p class="muted" style="margin:.3rem 0 .8rem">🔒 Private — only this artist's Floriqa Agents and full-access admins see it.</p>
     ${missing ? `<p style="color:#b5651d;margin-bottom:.6rem">⚠️ Fill in at least the real name, and the RIB (payments in TND) or the IBAN + BIC (international payments), before preparing a contract.</p>` : ""}
+    <div data-agree></div>
     <datalist id="ctyList">${COUNTRIES.map((x) => `<option value="${esc(x.en)}">`).join("")}</datalist>
     <form id="blForm">
       <section class="bl-card"><h4>🎧 Artist</h4>
@@ -234,6 +235,7 @@ async function mountBilling(box, a) {
         <div class="bl-sub"><div class="bl-subh">🏦 Bank account</div><div class="row2">${F("bank_holder", "Account holder")}${F("bank_name", L.bank_name)}${F("rib", "RIB — for payments in TND")}${F("iban", "IBAN — for international payments (EUR)")}${F("bic", "BIC / SWIFT — international payments")}</div></div></section>
       <button class="btn primary" type="submit">Save billing &amp; contract settings</button>
     </form>`;
+  if (typeof mountAgreement === "function") mountAgreement($("[data-agree]", box), a, b);
   $$("#blForm [name=payee_kind]", box).forEach((r) => r.onchange = () => { const co = $("#blForm [name=payee_kind]:checked", box).value === "company";
     $("#blForm [data-co]", box).hidden = !co; $("#blForm [data-lnl]", box).textContent = co ? "Artist's real name (contract)" : L.legal_name; });
   // dates au format jj-mm-aaaa : tirets ajoutés en tapant, date vérifiée à l'enregistrement

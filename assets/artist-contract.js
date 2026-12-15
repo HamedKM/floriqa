@@ -103,6 +103,8 @@
     p(T("**9.1** L'Artiste reste un professionnel indépendant.", "**9.1** The Artist remains an independent professional."));
     p(T("**9.2** Si l'Agence met à jour ce contrat, elle le présente à l'Artiste ; s'il ne l'accepte pas, il peut quitter l'Agence selon l'article 2.", "**9.2** If the Agency updates this agreement, it presents the update to the Artist; if the Artist does not accept it, the Artist may leave the Agency under Article 2."));
     p(T("**9.3** Droit tunisien. À défaut d'accord amiable, les tribunaux de Sousse sont compétents.", "**9.3** Tunisian law applies. Failing an amicable settlement, the courts of Sousse have jurisdiction."));
+    if (o.code) p(T(`Contrat n° **${o.number || ""}**, code de contrôle **${o.code}** : ce numéro et ce code figurent en bas de chaque page. L'Artiste paraphe chaque page et signe la dernière.`,
+      `Agreement no. **${o.number || ""}**, control code **${o.code}**: this number and code appear at the bottom of every page. The Artist initials every page and signs the last one.`));
     p(T(`Fait le **${stamp(date, L)}**.`, `Done on **${stamp(date, L)}**.`));
 
     B.push({ sign: [
@@ -112,5 +114,11 @@
     ] });
     return B;
   }
-  window.FloriqaArtistContract = { blocks };
+  // code de contrôle : empreinte du texte du contrat (sans signature ni cachet), 8 caractères
+  async function code(f, o = {}) {
+    const txt = JSON.stringify(blocks(f, { ...o, code: "", images: {}, signedBy: o.signedBy }).map((x) => x.sign ? null : x));
+    const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt));
+    return [...new Uint8Array(h)].slice(0, 4).map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+  }
+  window.FloriqaArtistContract = { blocks, code };
 })();

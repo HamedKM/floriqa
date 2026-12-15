@@ -205,9 +205,16 @@
       const m = missing(cur);
       const ok = await Floriqa.confirmBox({ title: "✓ Move to Artists", text: `${esc(j.name)} becomes an artist of the agency: profile (not published), billing and contact are created from the form.${m.length ? `<br><br><b>${m.length} information(s) still missing</b> — you can complete them afterwards in Artists.` : ""}`, ok: "Move to Artists" });
       if (!ok) return;
+      // contrat signé : même vérification que pour les promoteurs, puis rangé dans la fiche de l'artiste
+      let res = null;
+      if (j.contract?.path) {
+        res = await agreementVerify(j.contract, back(j, msgs).flatMap((m) => (m.attachments || []).map((x) => ({ ...x, created_at: m.created_at }))), j.name);
+        if (!res) return;
+      } else if (!confirm("No contract was sent to this artist from New Artists, so there is no signed agreement to check and save. Move to Artists anyway?")) return;
       const { data: aid, error } = await sb.rpc("floriqa_join_convert", { p_id: j.id });
       if (error) return toast("Error: " + error.message, "err");
-      toast(`${j.name} is now in Artists.`);
+      if (res) { try { await agreementSave(aid, j.contract, res); } catch (e) { toast("Artist created, but the signed agreement was not saved: " + (e?.message || e) + " — add it from Artists → Billing & contract.", "err"); } }
+      toast(`${j.name} is now in Artists${res ? ", with the signed agreement" : ""}.`);
       if (typeof loadArtists === "function") await loadArtists();
       load();
     };
@@ -222,7 +229,10 @@
     const meX = (typeof me !== "undefined" && me) || {};
     const signer = meX.display_name || "Hamed Khalil Maaref";
     let lang = j.contract?.lang || (j.lang === "fr" ? "fr" : "en"), imgs = null;
-    const opts = () => ({ lang, number, date: new Date().toISOString(), signedBy: signer, images: imgs || {} });
+    const date0 = new Date().toISOString(); let code = "";
+    const opts = () => ({ lang, number, date: date0, signedBy: signer, images: imgs || {}, code });
+    // code de contrôle (empreinte du texte) : en bas de chaque page, vérifié au retour du contrat signé
+    const recode = async () => { code = await FloriqaArtistContract.code(f, { lang, number, date: date0, signedBy: signer }); };
     const w = document.createElement("div");
     w.className = "confirm-overlay"; w.style.alignItems = "flex-start"; w.style.overflow = "auto"; w.style.zIndex = "500";
     w.innerHTML = `<div style="width:min(860px,100%);margin:2rem auto">
@@ -235,16 +245,17 @@
     document.body.appendChild(w);
     FloriqaContract.preload();
     const paint = () => { w.querySelector("[data-paper]").innerHTML = FloriqaContract.html({}, FloriqaArtistContract.blocks(f, opts())); };
+    recode().then(paint);
     w.querySelector("[data-lg]").value = lang;
-    w.querySelector("[data-lg]").onchange = (e) => { lang = e.target.value; paint(); };
+    w.querySelector("[data-lg]").onchange = async (e) => { lang = e.target.value; await recode(); paint(); };
     paint();
     // notre signature et notre cachet (les mêmes que sur les contrats de booking)
     (async () => { try { if (typeof agencyImages === "function" && typeof sealFor === "function") { imgs = sealFor(await agencyImages(), number) || {}; paint(); } } catch {} })();
     const close = () => w.remove();
     w.querySelector("[data-close]").onclick = close;
     w.addEventListener("click", (e) => { if (e.target === w) close(); });
-    const make = () => FloriqaContract.pdf({ lang, number, artist: f.stage_name, data: {} }, { blob: true, blocks: FloriqaArtistContract.blocks(f, opts()),
-      name: `${lang === "fr" ? "Contrat" : "Agreement"}-Floriqa-${String(f.stage_name || "Artist").replace(/[^A-Za-z0-9]+/g, "_")}-${number}.pdf` });
+    const make = async () => { if (!code) await recode(); return FloriqaContract.pdf({ lang, number, code, initials: true, artist: f.stage_name, data: {} }, { blob: true, blocks: FloriqaArtistContract.blocks(f, opts()),
+      name: `${lang === "fr" ? "Contrat" : "Agreement"}-Floriqa-${String(f.stage_name || "Artist").replace(/[^A-Za-z0-9]+/g, "_")}-${number}.pdf` }); };
     w.querySelector("[data-pdf]").onclick = async (e) => { const bt = e.currentTarget; bt.disabled = true;
       try { const { blob, name } = await make(); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); } catch (err) { toast("PDF failed: " + (err?.message || err), "err"); }
       bt.disabled = false; };
@@ -260,8 +271,8 @@
         if (up.error) throw up.error;
         const fr = lang === "fr", who = f.legal_name ? f.legal_name.split(" ")[0] : j.name;
         const body = fr
-          ? `Bonjour ${who},\n\nVoici ton contrat de représentation avec Floriqa (n° ${number}), déjà signé de notre côté.\n\nPour le valider :\n1. Lis-le attentivement ;\n2. Signe-le à la fin, avec la mention « Lu et approuvé » et la date ;\n3. Renvoie-le-nous en répondant à cet e-mail (PDF signé, scan ou photo bien lisible de chaque page).\n\nSi tu as une question sur un point du contrat, réponds simplement à cet e-mail.\n\nÀ très vite,`
-          : `Hello ${who},\n\nHere is your representation agreement with Floriqa (no. ${number}), already signed on our side.\n\nTo validate it:\n1. Read it carefully;\n2. Sign it at the end, with "Read and approved" and the date;\n3. Send it back by replying to this e-mail (signed PDF, scan or clear photo of every page).\n\nIf you have a question about any point of the agreement, just reply to this e-mail.\n\nTalk soon,`;
+          ? `Bonjour ${who},\n\nVoici ton contrat de représentation avec Floriqa (n° ${number}), déjà signé de notre côté.\n\nPour le valider :\n1. Lis-le attentivement ;\n2. Paraphe chaque page (en bas, à côté de « Paraphe ») et signe la dernière, avec la mention « Lu et approuvé » et la date ;\n3. Renvoie-le-nous en répondant à cet e-mail (PDF signé, scan ou photo bien lisible de chaque page).\n\nSi tu as une question sur un point du contrat, réponds simplement à cet e-mail.\n\nÀ très vite,`
+          : `Hello ${who},\n\nHere is your representation agreement with Floriqa (no. ${number}), already signed on our side.\n\nTo validate it:\n1. Read it carefully;\n2. Initial every page (at the bottom, next to "Initials") and sign the last one, with "Read and approved" and the date;\n3. Send it back by replying to this e-mail (signed PDF, scan or clear photo of every page).\n\nIf you have a question about any point of the agreement, just reply to this e-mail.\n\nTalk soon,`;
         const { data: { user: u } } = await sb.auth.getUser();
         const { data: m, error } = await sb.from("floriqa_join_messages").insert({ join_id: j.id, author_kind: "agency", author: u.id, author_name: meX.display_name || "Floriqa", body, email_status: "pending", attachments: [{ path, name }] }).select().single();
         if (error) throw error;
@@ -269,7 +280,7 @@
         if (!r.data?.ok) throw new Error(r.data?.error || r.error?.message || "e-mail not sent");
         const now = new Date().toISOString();
         await sb.from("floriqa_join_requests").update({ status: "contract_sent", updated_at: now,
-          contract: { number, version: v, lang, kind: f.payee_kind, path, name, sent_at: now, sent_by: signer, previous: j.contract ? [...(j.contract.previous || []), { number: j.contract.number, path: j.contract.path, sent_at: j.contract.sent_at }] : [] } }).eq("id", j.id);
+          contract: { number, code, date: date0, version: v, lang, kind: f.payee_kind, path, name, sent_at: now, sent_by: signer, previous: j.contract ? [...(j.contract.previous || []), { number: j.contract.number, path: j.contract.path, sent_at: j.contract.sent_at }] : [] } }).eq("id", j.id);
         toast(`Contract sent to ${j.email}.`); close(); load(j.id);
       } catch (err) { toast("Not sent: " + (err?.message || err), "err"); bt.disabled = false; bt.textContent = "✍️ Send it signed by Floriqa"; }
     };
@@ -290,3 +301,113 @@
     const n = (data || []).filter((j) => j.status === "new" || unread(j)).length; const b = $("#nNa"); if (b) b.textContent = n ? String(n) : "";
   };
 })();
+
+// ---------- contrat Artiste ↔ Agence signé : vérification (comme pour les promoteurs) puis rangement dans la fiche artiste ----------
+// ct = { number, code, lang, path, name } (PDF envoyé) ; cands = fichiers reçus [{ path, name, created_at }]
+window.agreementVerify = (ct, cands, artistName) => new Promise((resolve) => {
+  const w = document.createElement("div"); w.className = "confirm-overlay"; w.style.zIndex = "500"; document.body.appendChild(w);
+  const close = (v) => { w.remove(); resolve(v); };
+  const ups = [];
+  // étape 1 : quel fichier est le contrat signé ?
+  const pick = () => {
+    w.innerHTML = `<div class="card confirm-box vf-box"><h3>✍️ Signed agreement — 1 · Which file is the signed contract?</h3>
+      ${cands.length ? `<p class="muted">Files ${esc(artistName)} sent after receiving the contract. Tick the one(s) that make up the signed contract (one PDF, or one photo per page, in order).</p>
+        ${cands.map((x, i) => `<label class="lg-chk"><input type="checkbox" data-c="${i}" ${cands.length === 1 ? "checked" : ""}> 📎 ${esc(x.name)} <span class="muted">· ${Floriqa.fmtDate ? Floriqa.fmtDate(x.created_at) : ""}</span></label>`).join("")}`
+        : `<p class="muted">No file received by e-mail after the contract was sent. Add the signed copy from your computer.</p>`}
+      <p style="margin-top:.7rem"><label class="btn small">⬆ Add a file from your computer<input type="file" accept="application/pdf,image/*" multiple hidden data-up></label> <span class="muted" data-upn>${ups.length ? `${ups.length} file(s) added` : ""}</span></p>
+      <div class="toolbar" style="justify-content:flex-end;margin-top:.8rem"><button class="btn" data-no>Cancel</button><button class="btn primary" data-go>Compare with the contract sent</button></div></div>`;
+    w.querySelector("[data-no]").onclick = () => close(null);
+    w.querySelector("[data-up]").onchange = (e) => { ups.push(...e.target.files); w.querySelector("[data-upn]").textContent = `${ups.length} file(s) added`; };
+    w.querySelector("[data-go]").onclick = () => {
+      const chosen = [...w.querySelectorAll("[data-c]:checked")].map((x) => cands[+x.dataset.c]);
+      if (!chosen.length && !ups.length) return toast("Choose the signed contract, or add it from your computer.", "err");
+      compare(chosen, [...ups]);
+    };
+  };
+  // étape 2 : comparaison page par page, alertes automatiques, liste à cocher
+  const compare = async (chosen, files) => {
+    w.innerHTML = `<div class="card confirm-box vf-box"><h3>✍️ Signed agreement — 2 · Check</h3><p class="muted">Reading the files…</p></div>`;
+    let ours, theirs; const got = [];
+    try {
+      const dl = async (path) => { const { data, error } = await sb.storage.from("floriqa-contracts").download(path); if (error || !data) throw new Error("could not open " + path); return data; };
+      ours = await flatten(await dl(ct.path), ct.name || "contract.pdf");
+      theirs = { pages: [], warn: { text: "", words: 0, annots: 0, fields: 0, files: 0, js: false } };
+      for (const x of chosen) got.push({ blob: await dl(x.path), name: x.name });
+      for (const f of files) got.push({ blob: f, name: f.name });
+      for (const g of got) { const r = await flatten(g.blob, g.name); theirs.pages.push(...r.pages);
+        for (const k of ["words", "annots", "fields", "files"]) theirs.warn[k] += r.warn[k]; theirs.warn.text += r.warn.text; theirs.warn.js ||= r.warn.js; }
+    } catch (e) { toast("Could not read the files: " + (e?.message || e), "err"); return pick(); }
+    const W = theirs.warn, bad = [W.words && `it contains ${W.words} words of digital text — a real scan or photo has none`, W.annots && `${W.annots} note(s) / annotation(s)`, W.fields && `${W.fields} form field(s)`, W.files && `${W.files} attached file(s)`, W.js && "code that runs when opened"].filter(Boolean);
+    const n1 = ours.pages.length, n2 = theirs.pages.length, fr = ct.lang === "fr";
+    const checks = [["pages", `Same number of pages (sent: ${n1}, received: ${n2})`],
+      ...(ct.code ? [["code", `Every page shows agreement n° ${ct.number} and the code ${ct.code}`]] : []),
+      ["initials", "Every page is initialled by the artist"], ["sign", `The last page is signed, dated, with “${fr ? "Lu et approuvé" : "Read and approved"}”`],
+      ["clean", "Nothing crossed out, added or covered, on any page (use “Reveal”)"]];
+    let i = 0, reveal = false; const ck = {};
+    const img = (cv) => cv ? `<img src="${cv.toDataURL("image/jpeg", .8)}" alt="">` : `<div class="vf-none">No page</div>`;
+    const draw = () => {
+      w.innerHTML = `<div class="card confirm-box vf-box" role="dialog" aria-modal="true"><h3>✍️ Signed agreement — 2 · Check the signed contract</h3>
+        ${bad.length ? `<div class="vf-warn">⚠️ <b>This file is not a plain scan:</b> ${esc(bad.join(", "))}. Hidden content can change what is signed: read it before going on.
+          ${W.text ? `<details><summary>Show the hidden / digital text</summary><pre>${esc(W.text.slice(0, 6000))}</pre></details>` : ""}</div>` : `<div class="vf-ok">✓ Plain scan: no hidden text, notes, fields, attachments or code.</div>`}
+        ${n1 !== n2 ? `<div class="vf-warn">⚠️ Page count differs: the contract sent has ${n1} pages, the file received has ${n2}.</div>` : ""}
+        <div class="vf-bar"><button class="btn small" data-p="-1" ${i ? "" : "disabled"}>‹</button><b>Page ${i + 1} / ${Math.max(n1, n2)}</b><button class="btn small" data-p="1" ${i < Math.max(n1, n2) - 1 ? "" : "disabled"}>›</button>
+          <span class="grow"></span><label class="lg-chk"><input type="checkbox" data-rev ${reveal ? "checked" : ""}> 🔦 Reveal (strong contrast: shows faint or hidden marks)</label></div>
+        <div class="vf-two"><div><div class="muted">Contract sent</div>${img(ours.pages[i])}</div><div><div class="muted">Received from the artist</div><div class="${reveal ? "vf-rev" : ""}">${img(theirs.pages[i])}</div></div></div>
+        <div class="vf-checks">${checks.map(([k, l]) => `<label class="lg-chk"><input type="checkbox" data-ck="${k}" ${ck[k] ? "checked" : ""}> ${esc(l)}</label>`).join("")}</div>
+        <div class="toolbar" style="justify-content:flex-end;margin-top:.8rem"><button class="btn" data-back>‹ Other file</button><button class="btn" data-no>Cancel</button><button class="btn primary" data-yes ${checks.every(([k]) => ck[k]) ? "" : "disabled"}>I checked every page — save the signed contract</button></div></div>`;
+      w.querySelectorAll("[data-p]").forEach((x) => x.onclick = () => { i += +x.dataset.p; draw(); });
+      w.querySelector("[data-rev]").onchange = (e) => { reveal = e.target.checked; draw(); };
+      w.querySelectorAll("[data-ck]").forEach((x) => x.onchange = () => { ck[x.dataset.ck] = x.checked; draw(); });
+      w.querySelector("[data-back]").onclick = () => pick();
+      w.querySelector("[data-no]").onclick = () => close(null);
+      w.querySelector("[data-yes]").onclick = () => close({ files: got, verify: { by: (typeof me !== "undefined" && me?.display_name) || "Floriqa", at: new Date().toISOString(), pages: [n1, n2], warnings: bad } });
+    };
+    draw();
+  };
+  pick();
+});
+// range le contrat envoyé + la copie signée vérifiée dans la fiche de l'artiste (dossier privé artist-agreements/<artiste>)
+window.agreementSave = async (aid, ct, res) => {
+  const dir = `artist-agreements/${aid}`, stamp = Date.now(), safe = (n) => String(n || "file").replace(/[^A-Za-z0-9._-]+/g, "_");
+  let sent = null;
+  if (ct.path) { const { data } = await sb.storage.from("floriqa-contracts").download(ct.path);
+    if (data) { const p = `${dir}/sent-${safe(ct.number)}-${stamp}.pdf`; const u = await sb.storage.from("floriqa-contracts").upload(p, data, { contentType: "application/pdf" }); if (!u.error) sent = { path: p, name: ct.name || `${ct.number}.pdf` }; } }
+  const signed = [];
+  for (const [k, g] of res.files.entries()) { const p = `${dir}/signed-${safe(ct.number)}-${stamp}-${k + 1}-${safe(g.name)}`;
+    const u = await sb.storage.from("floriqa-contracts").upload(p, g.blob, { contentType: g.blob.type || "application/octet-stream" }); if (u.error) throw u.error; signed.push({ path: p, name: g.name }); }
+  const rec = { number: ct.number || null, code: ct.code || null, lang: ct.lang || null, sent, signed, verify: res.verify, saved_at: new Date().toISOString() };
+  const { data: bl } = await sb.from("floriqa_artist_billing").select("artist_id").eq("artist_id", aid).maybeSingle();
+  const q = bl ? sb.from("floriqa_artist_billing").update({ agency_contract: rec }).eq("artist_id", aid) : sb.from("floriqa_artist_billing").insert({ artist_id: aid, agency_contract: rec });
+  const { error } = await q; if (error) throw error;
+  return rec;
+};
+// bloc « Contrat Floriqa » dans Artists → Billing & contract
+window.mountAgreement = (el, a, b) => {
+  if (!el) return;
+  const r = b?.agency_contract;
+  const open = async (path) => { const { data, error } = await sb.storage.from("floriqa-contracts").createSignedUrl(path, 300); if (error) return toast("Could not open the file.", "err"); window.open(data.signedUrl, "_blank", "noopener"); };
+  el.innerHTML = `<section class="bl-card"><h4>📄 Agreement with Floriqa</h4>
+    ${r ? `<p style="margin:.2rem 0">✓ Agreement n° <b>${esc(r.number || "—")}</b>${r.code ? ` · code ${esc(r.code)}` : ""} — signed copy checked by ${esc(r.verify?.by || "—")} on ${Floriqa.fmtDate ? Floriqa.fmtDate(r.verify?.at || r.saved_at) : ""}${r.verify?.warnings?.length ? ` <span style="color:#b5651d">(⚠️ ${esc(r.verify.warnings.join(", "))})</span>` : ""}</p>
+      <p class="muted" style="margin:.2rem 0">${(r.signed || []).map((x, i) => `<a href="#" data-op="${esc(x.path)}">📎 Signed copy${r.signed.length > 1 ? ` ${i + 1}` : ""}</a>`).join(" · ")}${r.sent ? ` · <a href="#" data-op="${esc(r.sent.path)}">📄 Contract sent</a>` : ""}</p>`
+      : `<p class="muted" style="margin:.2rem 0">No signed agreement saved yet.</p>`}
+    <p class="muted" style="font-size:.8rem;margin:.3rem 0 0">🔒 Private: never shared with promoters.</p>
+    <div class="toolbar" style="margin-top:.5rem"><button class="btn small" type="button" data-agadd>${r ? "Replace the signed copy" : "⬆ Add the signed agreement"}</button></div></section>`;
+  el.querySelectorAll("[data-op]").forEach((x) => x.onclick = (e) => { e.preventDefault(); open(x.dataset.op); });
+  el.querySelector("[data-agadd]").onclick = async () => {
+    // contrat envoyé depuis New Artists (s'il existe) : on compare avec lui ; sinon le fichier est rangé après une simple confirmation
+    const { data: jr } = await sb.from("floriqa_join_requests").select("contract").eq("artist_id", a.id).not("contract", "is", null).order("updated_at", { ascending: false }).limit(1);
+    const ct = jr?.[0]?.contract || (r?.sent ? { ...r, path: r.sent.path, name: r.sent.name } : null);
+    if (ct?.path) {
+      const res = await agreementVerify(ct, [], a.name); if (!res) return;
+      try { await agreementSave(a.id, ct, res); toast("Signed agreement saved."); } catch (e) { return toast("Not saved: " + (e?.message || e), "err"); }
+    } else {
+      const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/pdf,image/*"; inp.multiple = true;
+      const files = await new Promise((ok) => { inp.onchange = () => ok([...inp.files]); inp.click(); }); if (!files.length) return;
+      if (!confirm("No contract sent from the platform was found for this artist, so there is nothing to compare with. Save this file as the signed agreement?")) return;
+      try { await agreementSave(a.id, { number: null }, { files: files.map((f) => ({ blob: f, name: f.name })), verify: { by: (typeof me !== "undefined" && me?.display_name) || "Floriqa", at: new Date().toISOString(), pages: [null, null], warnings: ["no comparison: contract not sent from the platform"] } }); toast("Signed agreement saved."); }
+      catch (e) { return toast("Not saved: " + (e?.message || e), "err"); }
+    }
+    const { data: nb } = await sb.from("floriqa_artist_billing").select("*").eq("artist_id", a.id).maybeSingle();
+    mountAgreement(el, a, nb);
+  };
+};
