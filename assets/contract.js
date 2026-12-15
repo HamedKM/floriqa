@@ -306,7 +306,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     ]);
     par(T("**Maladie de l'Artiste**", "**Artist's illness**"));
     ol([
-      T(`L'Artiste prévient le Promoteur au plus vite. Toutes les sommes versées à la signature${is15 ? ", part de l'Agence comprise," : ""} sont remboursées intégralement ${rFr}, sans pénalité, sauf si une nouvelle date est convenue aux mêmes conditions (avec une « Mise à jour du contrat »), auquel cas elles sont conservées pour cette date.`, `The Artist informs the Promoter as soon as possible. All sums paid at signature${is15 ? ", Agency share included," : ""} are fully refunded ${rEn}, without penalty, unless a new date is agreed on the same terms (by a "Contract update"), in which case they are kept for that date.`),
+      T(`L'Artiste prévient le Promoteur au plus vite. Toutes les sommes déjà versées (à la signature et, s'il a été payé, le solde)${is15 ? ", part de l'Agence comprise," : ""} sont remboursées intégralement ${rFr}, sans pénalité, sauf si une nouvelle date est convenue aux mêmes conditions (avec une « Mise à jour du contrat »), auquel cas elles sont conservées pour cette date.`, `The Artist informs the Promoter as soon as possible. All sums already paid (at signature and, if already paid, the balance)${is15 ? ", Agency share included," : ""} are fully refunded ${rEn}, without penalty, unless a new date is agreed on the same terms (by a "Contract update"), in which case they are kept for that date.`),
     ]);
     // annulation par l'Artiste sans raison valable / visa refusé faute de documents fournis à temps par l'Artiste (texte fixe)
     par(T("**Annulation par l'Artiste**", "**Cancellation by the Artist**"));
@@ -415,6 +415,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     ]);
 
     // ===== Autorisations, visa, taxes =====
+    const resName = (() => { const rc = b.residence_code; if (rc) { try { return new Intl.DisplayNames([L === "en" ? "en" : "fr"], { type: "region" }).of(rc); } catch {} } return b.residence_country || ""; })();
     if (intl) {
       article("Visa, autorisations et taxes", "Visa, permits and taxes");
       ol([
@@ -423,7 +424,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
           `A visa is required for the Artist${d.visa_note ? ` (${d.visa_note})` : ""}. The Promoter sends the invitation letter and all required documents no later than ${d.visa_days ?? 45} days before the performance. If the Artist does not obtain the visa, **all sums paid to the Artist are refunded 100%** to the Promoter ${rEn}.`) : null,
         d.visa_needed ? T(`Les frais de visa${visaFee ? `, soit **${money(visaFee, f.cur)}**,` : ""} s'ajoutent au cachet et sont à la charge du Promoteur. Ils sont payés **à la signature, en même temps que ${full ? "le cachet" : "l'avance de l'Artiste"}${is15 ? " et la part de l'Agence" : ""}**.`,
           `Visa fees${visaFee ? `, i.e. **${money(visaFee, f.cur)}**,` : ""} come on top of the fee and are paid by the Promoter. They are paid **at signature, together with ${full ? "the fee" : "the Artist's deposit"}${is15 ? " and the Agency share" : ""}**.`) : null,
-        T(`L'impôt des non-résidents, les taxes locales sur les artistes, la TVA, les cotisations sociales et les assurances sont à la charge du Promoteur, l'Artiste résidant en ${blank(b.residence_country, "Tunisie")}.`, `Non-resident tax, local artist taxes, VAT, social contributions and insurance are borne by the Promoter, the Artist being resident in ${blank(b.residence_country, "Tunisia")}.`),
+        T(`L'impôt des non-résidents, les taxes locales sur les artistes, la TVA, les cotisations sociales et les assurances sont à la charge du Promoteur, l'Artiste ayant sa résidence hors du pays de l'événement (pays de résidence : ${blank(resName)}).`, `Non-resident tax, local artist taxes, VAT, social contributions and insurance are borne by the Promoter, the Artist being resident in ${blank(resName)}.`),
       ]);
     } else {
       article("Autorisations et taxes", "Permits and taxes");
@@ -466,7 +467,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       T("Les parties s'engagent à résoudre à l'amiable tout litige lié à l'interprétation ou à l'exécution du présent contrat. À défaut, les tribunaux de Sousse sont compétents, selon la législation tunisienne.", "The parties undertake to settle amicably any dispute about the interpretation or performance of this contract. Failing that, the courts of Sousse have jurisdiction, under Tunisian law."),
       T("Le présent contrat entre en vigueur lorsque le Promoteur le renvoie signé avec les preuves de paiement dues à la signature (voir l'article « Honoraires et paiement »). Le Promoteur imprime le contrat en entier, paraphe chaque page, signe la dernière page et renvoie l'exemplaire complet scanné. L'Agence y appose ensuite sa signature et son cachet et renvoie au Promoteur ce même exemplaire, signé par les deux parties.", "This contract enters into force when the Promoter returns it signed with the proofs of the payments due at signature (see the \"Fee and payment\" article). The Promoter prints the whole contract, initials every page, signs the last page and returns the complete scanned copy. The Agency then adds its signature and stamp and sends that same copy back to the Promoter, signed by both parties."),
       T(`Chaque page porte le numéro du contrat, sa version et un code de contrôle${c.code ? ` (${c.code})` : ""}. Seul le texte généré par l'Agence et portant ce code fait foi : toute modification, rature ou ajout sur un exemplaire imprimé, visible ou non, est sans effet.`, `Every page shows the contract number, its version and a control code${c.code ? ` (${c.code})` : ""}. Only the text generated by the Agency and bearing this code is binding: any change, deletion or addition made on a printed copy, visible or not, has no effect.`),
-      L === "en" ? "This contract is drawn up in English, which is the binding language." : null,
+      L === "en" ? "This contract is drawn up in English, which is the binding language." : "Le présent contrat est rédigé en français, langue qui fait foi.",
     ]);
 
     // ===== Récapitulatif financier : deux factures séparées =====

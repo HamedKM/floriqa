@@ -9,7 +9,7 @@ const CT_STATUS = {
 const BILL_FIELDS = [
   ["legal_name", "Artist's real name (fee invoice and contract)"], ["id_number", "CIN / passport n°"], ["id_date", "Issued on"],
   ["ministry_no", "Ministry of Culture registration n° (if applicable)"], ["ministry_date", "Registration date"], ["profession", "Profession (e.g. DJ / Producteur)"],
-  ["billing_line", "Billing on promo material (e.g. Vulum (Kolok - Steyoyoke))"],
+  ["billing_line", "Billing on promo material — set by the agency after discussing it with the artist (e.g. Vulum (Kolok - Steyoyoke))"],
   ["bank_holder", "Account holder (several members: the referent member or the project's company)"], ["bank_name", "Bank"], ["rib", "RIB"], ["iban", "IBAN"], ["bic", "BIC / SWIFT"],
 ];
 
@@ -139,7 +139,7 @@ async function mountPressDocs(box, a) {
   const removed = clauses.filter((k) => k.kind === "remove" || (k.kind === "add" && k.removed));
   box.innerHTML = `
     <h4 class="pks-block">3 · Technical rider</h4>
-    <div class="bl-card"><textarea id="pdRider" style="min-height:160px;width:100%" placeholder="${esc(FloriqaContract.DEFAULT_RIDER)}">${esc(b.rider || "")}</textarea>
+    <div class="bl-card"><textarea id="pdRider" style="min-height:160px;width:100%" placeholder="Write this artist's technical rider: it goes into every booking contract as appendix 1 (there is no default rider).">${esc(b.rider || "")}</textarea>
       <button class="btn small primary" id="pdRiderSave" style="margin-top:.5rem">Save the technical rider</button></div>
     <h4 class="pks-block" style="display:flex;align-items:center;gap:.8rem;flex-wrap:wrap">4 · Special clauses <button class="btn small" id="pdMulti" title="See every version of this artist's contract, depending on the booking">👁 View the multi-contract</button></h4>
     <div class="bl-card"><div class="cl-head"><b>＋ Added clauses</b><span class="grow"></span><button class="btn small primary" id="pdAdd">＋ Add a clause</button></div>
@@ -1100,8 +1100,8 @@ async function activateDialog(b, c) {
     ["artist", "payment", "💶 Promoter's payment to the agency (single transfer)", "Payment proof — agency", `Everything due at signature, paid to the agency in one transfer: ${m(t.atSign)}. The artist's company (${c.billing.company_name}) is paid by the agency afterwards, against its invoice.`]]
   : [["contract", "contract", "📝 Contract signed by the promoter (complete scan)", "Signed contract (scan)", "All the pages, initialled, with the signature on the last page."],
     ["artist", "payment", "💶 Promoter's payment to the artist", "Payment proof — artist", `${+c.data?.deposit_pct >= 100 ? "Full fee" : "Deposit"} and amounts due to the artist at signature: ${m(t.atSignArtist)}`],
-    ...(needAg ? [["agency", "payment", "🏢 Promoter's payment to the agency", "Payment proof — agency", `Agency share (15 %): ${m(t.ag)}`]] : []),
-    ["commission", "commission", "🎧 Artist's payment to the agency", "Commission proof — artist", `Commission ${ci.pct} % of the net fee: ${ci.label}. Without it, the gig does not go ahead.`]];
+    ...(needAg ? [["agency", "payment", "🏢 Promoter's payment to the agency", "Payment proof — agency", `Agency share (15 %): ${m(t.ag)}`]] : [])];
+  // la commission de l'artiste ne bloque pas l'activation : elle est suivie à part (bloc « Artist commission »)
   // fichiers déposés par le promoteur sur sa page : le scan signé (une ou plusieurs pages) et les preuves de paiement
   const pf = (c.proof || []).map((p, i) => ({ ...p, key: `proof:${i}` })).filter((p) => p.path && !inFiles.has(p.path));
   const scans = pf.filter((p) => p.kind === "scan"), proofs = pf.filter((p) => p.kind !== "scan");
@@ -1112,7 +1112,6 @@ async function activateDialog(b, c) {
     const ids = [].concat(prev[k] || []), d = ids.length && (docs || []).filter((y) => ids.includes(y.id));
     if (d && d.length) { pick[k] = d.length > 1 ? { docs: d, title: `${d.length} files` } : d[0]; continue; }
     const e = (docs || []).find((y) => y.title === title || y.title.startsWith(title)); if (e) pick[k] = e; }
-  if (!pick.commission) { const d = (docs || []).find((y) => y.category === "commission"); if (d) pick.commission = d; }
   if (!pick.contract) { const x = fromPromoter.find((y) => isPdf(y) && /contra|sign|scan/i.test(y.name || "")); if (x) pick.contract = { att: x, title: x.name }; }
   const pool = [...proofs.map((p) => ({ proof: p, title: p.name })), ...(docs || []).filter((d) => d.category === "payment" && !Object.values(pick).includes(d)),
     ...fromPromoter.filter((x) => !(pick.contract?.att === x) && !(isPdf(x) && /contra|sign|scan/i.test(x.name || ""))).map((x) => ({ att: x, title: x.name }))];
@@ -1304,8 +1303,9 @@ async function activateFlow(btn, b, c, a, after) {
     const now = new Date().toISOString(), activation = { ...proofs, verify: v.verify, at: now, by: me.display_name || user.email };
     const ok = await sendActiveContract(b, c, v.pages, pay, st.seal, activation, text);
     const CO = c.billing?.payee_kind === "company" && !!c.billing?.company_name;
-    await sb.from("floriqa_contracts").update({ status: "signed", updated_at: now, commission_due: c.commission_due || commissionDue(c, b), commission_status: "paid", commission_paid_at: now,
-      ...(CO ? { commission_note: `Kept by the agency: it received the full payment; the artist's company (${c.billing.company_name}) is paid against its invoice.` } : {}) }).eq("id", c.id);
+    await sb.from("floriqa_contracts").update({ status: "signed", updated_at: now, commission_due: commissionDue(c, b),
+      ...(CO ? { commission_status: "paid", commission_paid_at: now, commission_note: `Kept by the agency: it received the full payment; the artist's company (${c.billing.company_name}) is paid against its invoice.` }
+        : { commission_status: c.commission_status === "paid" ? "paid" : "pending" }) }).eq("id", c.id);
     await sb.from("floriqa_bookings").update({ status: b.docs_sent?.presskit && b.docs_sent?.legal ? "confirmed" : "awaiting_docs", hold_until: null }).eq("id", b.id);
     toast(ok ? "Contract active — sent to the promoter, signed by both parties." : "Contract active and saved, but the e-mail failed.", ok ? "ok" : "err");
   } catch (err) { toast("The contract could not be activated: " + (err?.message || err), "err"); return free(); }
@@ -1444,19 +1444,24 @@ async function mountContract(box, b, a) {
 }
 
 // ---------- commission de l'artiste (facturée par MineBeat à l'artiste) ----------
-// base = cachet net seul ; 15 % : due dès réception de l'avance du promoteur ; 10 % : due après l'événement, seulement s'il a eu lieu
+// base = cachet net seul (sans frais ni suppléments). Point de départ : le paiement du promoteur reçu (= activation du contrat).
+// 15 % : due tout de suite ; 10 % : sous 10 jours ; non payée → gel du compte dès le 11e jour.
+// 10 % payée pour une date qui n'a pas lieu : pas remboursée, elle devient une avance sur la commission du prochain booking.
 const cmAddDays = (d, n) => { const x = new Date(String(d).slice(0, 10) + "T12:00:00"); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
 const lastDay = (b) => (b?.event_days || []).slice().sort().pop() || null;
 function commissionDue(c, b) {
-  return new Date().toISOString().slice(0, 10); // 10 % comme 15 % : payée dès que l'artiste a reçu le paiement du promoteur, avant l'activation
+  return new Date().toISOString().slice(0, 10); // jour où le paiement du promoteur est confirmé (activation)
 }
 function commissionInfo(c, b) {
   const pct = +c.commission_pct === 10 ? 10 : 15, fee = +c.data?.fee_amount || 0, cur = c.data?.fee_currency || "€";
-  const amount = Math.round(fee * pct) / 100, due = c.commission_due || (c.status === "signed" ? commissionDue(c, b) : null);
+  const amount = Math.round(fee * pct) / 100, start = c.commission_due || (c.status === "signed" ? commissionDue(c, b) : null);
+  const adv = c.data?.commission_advance, advAmt = adv && adv.cur === cur ? Math.min(+adv.amount || 0, amount) : 0;
+  const toPay = Math.round((amount - advAmt) * 1000) / 1000;
+  const due = start ? (pct === 10 ? cmAddDays(start, 10) : start) : null, freeze = start ? cmAddDays(start, 11) : null;
   const today = new Date().toISOString().slice(0, 10);
-  const late = c.commission_status === "pending" && due && today > cmAddDays(due, 10);
-  const open = c.commission_status === "pending" && due && today >= due;
-  return { pct, amount, cur, due, late, open, label: FloriqaContract.money(amount, cur) };
+  const late = c.commission_status === "pending" && freeze && today >= freeze;
+  const open = c.commission_status === "pending" && start && today >= start;
+  return { pct, amount, toPay, adv: advAmt ? adv : null, cur, start, due, freeze, late, open, label: FloriqaContract.money(amount, cur), payLabel: FloriqaContract.money(toPay, cur) };
 }
 function mountCommission(box, c, b, reload) {
   if (!box) return;
@@ -1476,20 +1481,24 @@ function mountCommission(box, c, b, reload) {
     return;
   }
   const k = commissionInfo(c, b), st = c.commission_status || "pending";
-  const when = "due as soon as the artist has received the promoter's payment — required to activate the contract";
+  const when = k.pct === 15 ? "due as soon as the artist receives the promoter's payment" : "due within 10 days of the promoter's payment";
   let line;
   if (st === "paid") line = `✓ Paid${c.commission_paid_at ? ` on ${fmtDay(c.commission_paid_at)}` : ""}${c.commission_invoice ? ` · MineBeat invoice n° <b>${esc(c.commission_invoice)}</b>` : ""}`;
   else if (st === "waived") line = `Not due${c.commission_note ? ` — ${esc(c.commission_note)}` : ""}`;
   else if (st === "refunded") line = `Refunded to the artist${c.commission_note ? ` — ${esc(c.commission_note)}` : ""}`;
   else if (c.status !== "signed") line = `<span class="muted">Not due yet (${when}).</span>`;
-  else if (k.late) line = `<b style="color:#c0392b">⚠️ Unpaid more than 10 days after ${fmtDay(k.due)} — freeze the artist's account and pending negotiations.</b>`;
-  else if (k.open) line = `<b>To invoice and collect</b> — due since ${fmtDay(k.due)}`;
-  else line = `Due on ${fmtDay(k.due)}`;
+  else if (st === "credit") line = `Date cancelled — kept as an <b>advance on the next booking's commission</b>${c.commission_credit_used ? ` (used on contract n° ${esc(c.commission_credit_used.number || "")})` : " (not used yet)"}${c.commission_note ? ` — ${esc(c.commission_note)}` : ""}`;
+  else if (k.late) line = `<b style="color:#c0392b">⚠️ Unpaid since ${fmtDay(k.start)} — from ${fmtDay(k.freeze)} (11th day) you can stop working for this artist and hide their profile until payment.</b>`;
+  else if (k.pct === 15) line = `<b>To invoice and collect now</b> — promoter's payment received on ${fmtDay(k.start)} · if unpaid, from ${fmtDay(k.freeze)} you can stop working for this artist`;
+  else line = `<b>To invoice</b> — to be paid by ${fmtDay(k.due)} · if unpaid, from ${fmtDay(k.freeze)} you can stop working for this artist`;
+  if (k.adv && st === "pending") line += `<br>Advance from contract n° ${esc(k.adv.number || "")} deducted: −${esc(FloriqaContract.money(+k.adv.amount, k.cur))} → <b>${esc(k.payLabel)}</b> left to pay.`;
   box.innerHTML = `<div style="font-size:.88rem;line-height:1.7;padding:.7rem .85rem;border-radius:10px;background:rgba(127,127,127,.08)">
     <b>Artist commission</b> — ${k.pct} % of the net fee = <b>${esc(k.label)}</b> (${when}; invoiced by Société MineBeat to the artist)<br>${line}
     <div class="toolbar" style="margin-top:.4rem">
       ${st === "pending" ? `<button class="btn small" id="cmPaid">Mark as paid</button><button class="btn small" id="cmWaive">Not due</button>` : ""}
-      ${st === "paid" && k.pct === 15 ? `<button class="btn small" id="cmRefund">Refunded (illness / amicable)</button>` : ""}
+      ${st === "paid" ? `<button class="btn small" id="cmRefund">Refunded (illness / amicable)</button>` : ""}
+      ${st === "paid" && k.pct === 10 && !c.commission_credit_used ? `<button class="btn small" id="cmCredit" title="The date did not take place: the 10 % commission is not refunded, it counts as an advance on the next booking">Date cancelled → advance on next booking</button>` : ""}
+      <span data-advslot></span>
       ${st !== "pending" ? `<button class="btn small" id="cmUndo">Undo</button>` : ""}
     </div></div>`;
   const up = async (patch) => { const { error } = await sb.from("floriqa_contracts").update(patch).eq("id", c.id); if (error) return toast("Error: " + error.message, "err"); reload(); };
@@ -1506,23 +1515,44 @@ function mountCommission(box, c, b, reload) {
     const why = await Floriqa.promptBox({ title: "Commission refunded", label: "Reason for the refund", placeholder: "e.g. artist's illness: the artist repaid the agency share returned to the promoter", ok: "Confirm" });
     if (why === null) return; up({ commission_status: "refunded", commission_note: why.trim() || null });
   };
-  if ($("#cmUndo", box)) $("#cmUndo", box).onclick = () => up({ commission_status: "pending", commission_paid_at: null, commission_note: null });
+  if ($("#cmUndo", box)) $("#cmUndo", box).onclick = () => { if (st === "credit" && c.commission_credit_used) return toast("This advance was already used on another contract.", "err"); up({ commission_status: st === "credit" ? "paid" : "pending", ...(st === "credit" ? {} : { commission_paid_at: null }), commission_note: null }); };
+  if ($("#cmCredit", box)) $("#cmCredit", box).onclick = async () => {
+    const why = await Floriqa.promptBox({ title: "Date cancelled — advance", text: `The ${k.label} commission already paid is not refunded: it will be deducted from the commission of this artist's next booking.`, label: "Note (optional)", placeholder: "e.g. event cancelled by the promoter", ok: "Keep as advance" });
+    if (why === null) return; up({ commission_status: "credit", commission_note: why.trim() || null });
+  };
+  // avance disponible (commission 10 % d'une date annulée) : la déduire de cette commission
+  if (st === "pending" && !k.adv && c.artist_id) (async () => {
+    const { data: cr } = await sb.from("floriqa_contracts").select("id,number,commission_pct,data").eq("artist_id", c.artist_id).eq("commission_status", "credit").is("commission_credit_used", null).neq("id", c.id);
+    const ok = (cr || []).map((x) => ({ x, amt: Math.round((+x.data?.fee_amount || 0) * 10) / 100, cur: x.data?.fee_currency || "€" })).filter((y) => y.cur === k.cur);
+    const slot = box.querySelector("[data-advslot]"); if (!ok.length || !slot) return;
+    const y = ok[0];
+    slot.innerHTML = `<button class="btn small" id="cmAdv">Deduct the advance from n° ${esc(y.x.number)} (${esc(FloriqaContract.money(y.amt, y.cur))})</button>`;
+    $("#cmAdv", box).onclick = async () => {
+      if (!confirm(`Deduct the ${FloriqaContract.money(y.amt, y.cur)} advance (contract n° ${y.x.number}) from this commission?`)) return;
+      const left = Math.round((k.amount - Math.min(y.amt, k.amount)) * 1000) / 1000;
+      const { error } = await sb.from("floriqa_contracts").update({ data: { ...(c.data || {}), commission_advance: { from: y.x.id, number: y.x.number, amount: y.amt, cur: y.cur } },
+        ...(left <= 0 ? { commission_status: "paid", commission_paid_at: new Date().toISOString(), commission_note: `Covered by the advance from contract n° ${y.x.number}` } : {}) }).eq("id", c.id);
+      if (error) return toast("Error: " + error.message, "err");
+      await sb.from("floriqa_contracts").update({ commission_credit_used: { id: c.id, number: c.number, at: new Date().toISOString() } }).eq("id", y.x.id);
+      toast(left <= 0 ? "Commission covered by the advance." : `Advance deducted: ${FloriqaContract.money(left, k.cur)} left to pay.`); reload();
+    };
+  })();
 }
 
 // ---------- vue d'ensemble des commissions ----------
 async function renderCommissions(box, list) {
   box.innerHTML = `<h3>Artist commissions</h3><p class="muted">Loading…</p>`;
-  const { data, error } = await sb.from("floriqa_contracts").select("id,booking_id,number,status,commission_pct,data,commission_status,commission_due,commission_paid_at,commission_invoice,commission_note").eq("status", "signed");
+  const { data, error } = await sb.from("floriqa_contracts").select("id,booking_id,number,status,commission_pct,data,commission_status,commission_due,commission_paid_at,commission_invoice,commission_note,commission_credit_used,billing").eq("status", "signed");
   if (error) { box.innerHTML = `<h3>Artist commissions</h3><p class="muted">Error: ${esc(error.message)}</p>`; return; }
   const bk = Object.fromEntries((list || []).map((b) => [b.id, b]));
   const rows = (data || []).map((c) => ({ c, b: bk[c.booking_id] || {}, k: commissionInfo(c, bk[c.booking_id]) }));
   const order = (r) => r.c.commission_status !== "pending" ? 3 : r.k.late ? 0 : r.k.open ? 1 : 2;
   rows.sort((x, y) => order(x) - order(y) || String(x.k.due || "").localeCompare(String(y.k.due || "")));
-  const tot = {}; rows.filter((r) => r.c.commission_status === "pending").forEach((r) => tot[r.k.cur] = (tot[r.k.cur] || 0) + r.k.amount);
+  const tot = {}; rows.filter((r) => r.c.commission_status === "pending").forEach((r) => tot[r.k.cur] = (tot[r.k.cur] || 0) + r.k.toPay);
   const stTxt = (r) => r.c.commission_status === "paid" ? `<span class="badge accepted">paid</span>` : r.c.commission_status === "waived" ? `<span class="badge">not due</span>`
-    : r.c.commission_status === "refunded" ? `<span class="badge">refunded</span>` : r.k.late ? `<span class="badge declined">late &gt; 10 days</span>` : r.k.open ? `<span class="badge new">to collect</span>` : `<span class="badge in_progress">upcoming</span>`;
+    : r.c.commission_status === "refunded" ? `<span class="badge">refunded</span>` : r.c.commission_status === "credit" ? `<span class="badge">advance${r.c.commission_credit_used ? " used" : " for next booking"}</span>` : r.k.late ? `<span class="badge declined">unpaid &gt; 10 days</span>` : r.k.open ? `<span class="badge new">to collect</span>` : `<span class="badge in_progress">upcoming</span>`;
   box.innerHTML = `<h3 style="margin-bottom:.3rem">Artist commissions</h3>
-    <p class="muted" style="margin-bottom:.6rem">Confirmed bookings only. 15 %: due once the promoter's deposit is received · 10 %: due after the event · computed on the net fee only.
+    <p class="muted" style="margin-bottom:.6rem">Confirmed bookings only. 15 %: due as soon as the promoter's payment is received · 10 %: within 10 days · unpaid after 10 days → you can stop working for the artist · computed on the net fee only, without costs or supplements. A 10 % commission paid for a date that did not happen becomes an advance on the next booking.
     ${Object.keys(tot).length ? `Still to collect: <b>${Object.entries(tot).map(([cur, n]) => esc(FloriqaContract.money(n, cur))).join(" + ")}</b>` : ""}</p>
     ${rows.length ? rows.map((r) => `<div class="list-item" data-cm="${r.c.booking_id}" style="cursor:pointer;display:flex;justify-content:space-between;gap:.6rem;align-items:center">
       <div><b>${esc(r.b.artist_name || "")}</b> · ${esc(r.b.event || "")} <span class="muted">· contract ${r.k.pct} % · n° ${esc(r.c.number)}</span>
