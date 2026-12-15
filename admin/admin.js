@@ -37,27 +37,25 @@ function mountInviteLink(box) {
   const inviteText = (r) => {
     const fr = `Bonjour ${r.name},
 
-On suit ton travail depuis un moment, et ton style correspond vraiment à la direction artistique de Floriqa. C'est pour cela que nous souhaitons prendre contact avec toi, en vue d'une éventuelle représentation artistique.
+Suite à notre échange, voici le lien pour finaliser notre collaboration :
 
-Notre objectif : te trouver des bookings, t'aider à gérer tes contrats, tes documents et tes feuilles de route pendant tes voyages. Et, si tu le souhaites, proposer tes tracks à quelques labels partenaires.
-
-Pour découvrir tout cela, clique sur ce lien :
 ${url(r)}
+
+Ça prend quelques minutes : une courte présentation de Floriqa, puis un formulaire avec les informations nécessaires pour préparer ton contrat.
 
 À très vite,`;
     const en = `Hello ${r.name},
 
-We have been following your work for a while, and your style really fits Floriqa's artistic direction. That is why we would like to get in touch with you about a possible artist representation.
+Following our conversation, here is the link to finalise our collaboration:
 
-Our goal: to find bookings for you, and to help you manage your contracts, your documents and your roadmaps while you travel. And, if you wish, to pitch your tracks to a few partner labels.
-
-To find out more, click on this link:
 ${url(r)}
 
+It takes a few minutes: a short presentation of Floriqa, then a form with the details we need to prepare your contract.
+
 Talk soon,`;
-    if (r.lang === "fr") return { subject: `${r.name}, Floriqa aimerait te représenter`, text: fr };
-    if (r.lang === "en") return { subject: `${r.name}, Floriqa would love to represent you`, text: en };
-    return { subject: `${r.name}, Floriqa aimerait te représenter · would love to represent you`, text: `${fr}\n\n— English below —\n\n${en}` };
+    if (r.lang === "fr") return { subject: `${r.name}, pour finaliser notre collaboration`, text: fr };
+    if (r.lang === "en") return { subject: `${r.name}, finalising our collaboration`, text: en };
+    return { subject: `${r.name}, pour finaliser notre collaboration · finalising our collaboration`, text: `${fr}\n\n— English below —\n\n${en}` };
   };
   const paint = async () => {
     const { data, error } = await sb.from("floriqa_invite_links").select("*").order("created_at", { ascending: false });
