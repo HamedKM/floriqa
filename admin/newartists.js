@@ -36,7 +36,7 @@
   ];
   const applies = (x, f) => !x[4] || x[4](f);
   // demandés plus tard (après le contrat) : pas comptés comme manquants pour l'instant
-  const LATER = ["id_number", "id_date", "ministry_no", "bank_holder", "bank_name", "rib", "iban", "bic"];
+  const LATER = ["ministry_no", "bank_holder", "bank_name", "rib", "iban", "bic"];
   // suivi : lien ouvert → intéressé → formulaire envoyé → formulaire rempli (la suite viendra)
   const back = (j, msgs) => j.contract?.sent_at ? (msgs || []).filter((m) => m.author_kind === "artist" && (m.attachments || []).length && m.created_at > j.contract.sent_at) : [];
   const steps = (j, inv, msgs) => [
@@ -115,7 +115,8 @@
               ${inp("instagram")}${inp("soundcloud")}</div></div>
             <div class="bl-card"><div class="bl-subh">🏠 Residence</div><div class="row2">
               <label class="field"><span>Country of residence</span><select name="residence_code"><option value="">—</option>${CTRY().map((x) => `<option value="${x.c}" ${f.residence_code === x.c ? "selected" : ""}>${esc(x.en)}</option>`).join("")}</select></label>
-              ${inp("residence_city")}${inp("nationalities", (f.nationalities || "").split(",").filter(Boolean).map((c) => cName(c)).join(", "), "Tunisia, France")}</div></div>
+              ${inp("residence_city")}${inp("nationalities", (f.nationalities || "").split(",").filter(Boolean).map((c) => cName(c)).join(", "), "Tunisia, France")}${inp("id_number")}${inp("id_date", null, "jj-mm-aaaa")}</div>
+              <p class="muted" style="font-size:.82rem;margin:.2rem 0 0">${(f.nationalities || "").split(",").includes("TN") ? "Tunisian: CIN number and issue date." : "Not Tunisian: passport number and issue date."}</p></div>
             <button class="btn primary" type="submit">Save the form</button>
           </form>
           <h3 style="margin-top:1.2rem">✍️ Contract Artist ↔ Agency</h3>
@@ -155,6 +156,7 @@
     // formulaire
     const form = $("[data-form]", box);
     $$("[name=payee_kind]", form).forEach((r) => r.onchange = () => { const co = r.value === "company"; $("[data-co]", form).hidden = !co; });
+    if (form.id_date) { form.id_date.inputMode = "numeric"; form.id_date.maxLength = 10; form.id_date.oninput = () => Floriqa.dateType(form.id_date); }
     form.onsubmit = async (e) => {
       e.preventDefault();
       const fd = new FormData(form), nf = { ...f };
@@ -164,6 +166,8 @@
       nf.residence_code = fd.get("residence_code") || "";
       nf.nationalities = String(fd.get("nationalities") || "").split(",").map((s) => s.trim()).filter(Boolean).map((s) => (typeof codeOf === "function" ? codeOf(s) : null) || s.toUpperCase().slice(0, 2)).join(",");
       nf.residence_country = cName(nf.residence_code, "fr");
+      nf.id_kind = nf.nationalities.split(",").includes("TN") ? "cin" : "passport";
+      { const er = nf.id_date ? Floriqa.dateErr(nf.id_date) : ""; if (er) { form.id_date.classList.add("bad"); form.id_date.focus(); return toast({ format: "Dates must be written jj-mm-aaaa (e.g. 23-10-2024).", invalid: "This date does not exist — check the day and the month (jj-mm-aaaa).", future: "This date is in the future — please check it.", old: "Please check the year of this date." }[er], "err"); } }
       const email = String(fd.get("_email") || "").trim().toLowerCase(), phoneV = String(fd.get("_phone") || "").trim();
       if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("This e-mail address doesn't look right.", "err");
       const { error } = await sb.from("floriqa_join_requests").update({ form: nf, email: email || null, phone: phoneV || null, updated_at: new Date().toISOString() }).eq("id", j.id);
@@ -246,6 +250,7 @@
       bt.disabled = false; };
     w.querySelector("[data-send]").onclick = async (e) => {
       const bt = e.currentTarget;
+      if (!String(f.id_number || "").trim() || !String(f.id_date || "").trim()) return toast("The contract needs the artist's ID document: fill in the CIN / passport number and its issue date in the form first.", "err");
       if (!confirm(`Send this contract to ${j.email}, already signed by Floriqa?`)) return;
       bt.disabled = true; bt.textContent = "Sending…";
       try {

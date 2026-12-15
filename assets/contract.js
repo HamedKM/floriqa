@@ -306,7 +306,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     ]);
     par(T("**Maladie de l'Artiste**", "**Artist's illness**"));
     ol([
-      T(`L'Artiste prévient le Promoteur au plus vite. Toutes les sommes versées à la signature${is15 ? ", part de l'Agence comprise," : ""} sont remboursées intégralement ${rFr}, sans pénalité, sauf si une nouvelle date est convenue aux mêmes conditions (avec une « Mise à jour du contrat »), auquel cas elles sont conservées pour cette date.`, `The Artist informs the Promoter as soon as possible. All sums paid at signature${is15 ? ", Agency share included," : ""} are fully refunded ${rEn}, without penalty, unless a new date is agreed on the same terms (by a "Contract update"), in which case they are kept for that date.`),
+      T(`L'Artiste prévient le Promoteur au plus vite. Toutes les sommes déjà versées (à la signature et, s'il a été payé, le solde)${is15 ? ", part de l'Agence comprise," : ""} sont remboursées intégralement ${rFr}, sans pénalité, sauf si une nouvelle date est convenue aux mêmes conditions (avec une « Mise à jour du contrat »), auquel cas elles sont conservées pour cette date.`, `The Artist informs the Promoter as soon as possible. All sums already paid (at signature and, if already paid, the balance)${is15 ? ", Agency share included," : ""} are fully refunded ${rEn}, without penalty, unless a new date is agreed on the same terms (by a "Contract update"), in which case they are kept for that date.`),
     ]);
     // annulation par l'Artiste sans raison valable / visa refusé faute de documents fournis à temps par l'Artiste (texte fixe)
     par(T("**Annulation par l'Artiste**", "**Cancellation by the Artist**"));

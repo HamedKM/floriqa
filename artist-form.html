@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Your artist form – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797333504" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797334312" />
   <style>
     .af { max-width: 720px; margin: 0 auto; }
     .af-lang { display: flex; justify-content: flex-end; gap: .3rem; margin-bottom: .8rem; }
@@ -43,8 +43,8 @@
     </div>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797333504"></script>
-  <script src="assets/common.js?v=1797333504"></script>
+  <script src="assets/config.js?v=1797334312"></script>
+  <script src="assets/common.js?v=1797334312"></script>
   <script>
     Floriqa.buildChrome({});
     const { esc, cfg } = Floriqa;
@@ -97,11 +97,14 @@
     const tn = () => (form.residence_code || "") === "TN";
     // cases obligatoires selon la situation (société ou non, résidence en Tunisie ou non)
     const required = () => {
-      const r = ["stage_name", "legal_name", "perf_types", "phone", "instagram", "residence_code", "residence_city", "nationalities"];
+      const r = ["stage_name", "legal_name", "perf_types", "phone", "instagram", "residence_code", "residence_city", "nationalities", "id_number", "id_date"];
       if (!J.email) r.push("email");
       if (form.payee_kind === "company") r.push("company_name", "company_tax_id", "company_address");
       return r;
     };
+    const natTN = () => { const t = String(form.nationalities || ""); if (!t.trim()) return null;
+      const n = (x) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+      return t.split(/[,;/]+/).map(n).some((x) => x === "tn" || x === "tunisia" || x === "tunisie"); };
     function keep() {
       const f = box.querySelector("form"); if (!f) return;
       const fd = new FormData(f);
@@ -118,9 +121,12 @@
           <a class="af-btn" href="artists.html" style="display:inline-block;text-decoration:none">${esc(lang === "fr" ? "Voir nos artistes" : "See our artists")}</a>`;
         return;
       }
+      const tnx = natTN(), fr = lang === "fr";
+      const LAB = { id_number: tnx === true ? (fr ? "N° de CIN" : "National ID card (CIN) number") : tnx === false ? (fr ? "N° de passeport" : "Passport number") : (fr ? "N° de CIN (si tu es tunisien) ou de passeport" : "CIN number (if you are Tunisian) or passport number"),
+        id_date: tnx === true ? (fr ? "CIN délivrée le (jj-mm-aaaa)" : "CIN issued on (dd-mm-yyyy)") : tnx === false ? (fr ? "Passeport délivré le (jj-mm-aaaa)" : "Passport issued on (dd-mm-yyyy)") : (fr ? "Délivré(e) le (jj-mm-aaaa)" : "Issued on (dd-mm-yyyy)") };
       const fld = (k, extra = "") => { const optional = !req.includes(k);
         const v = k === "phone" ? phone : form[k] || "";
-        return `<label class="f" data-k="${k}"><span>${esc(L.f[k])}${optional ? ` <i>(${L.opt}${k === "iban" || k === "bic" ? ` — ${L.ibanTn}` : ""})</i>` : ""}</span><input type="${k === "phone" ? "tel" : "text"}" name="${k}" value="${esc(v)}" maxlength="300" ${extra}></label>`; };
+        return `<label class="f" data-k="${k}"><span>${esc(LAB[k] || L.f[k])}${optional ? ` <i>(${L.opt}${k === "iban" || k === "bic" ? ` — ${L.ibanTn}` : ""})</i>` : ""}</span><input type="${k === "phone" ? "tel" : "text"}" name="${k}" value="${esc(v)}" maxlength="300" ${extra}></label>`; };
       box.innerHTML = `
         <h1>${esc(L.title)}</h1>
         <p><b>${esc(L.hi(J.name || ""))}</b></p>
@@ -136,11 +142,14 @@
           <div class="af-sec"><h2>${esc(L.sRes)}</h2><div class="af-grid">
             <label class="f" data-k="residence_code"><span>${esc(L.f.residence_code)}</span><select name="residence_code"><option value="">—</option>${countries.map((x) => `<option value="${x.c}" ${form.residence_code === x.c ? "selected" : ""}>${esc(x.n)}</option>`).join("")}</select></label>
             ${fld("residence_city")}${fld("nationalities", 'list="natList"')}<datalist id="natList">${countries.map((x) => `<option value="${esc(x.n)}">`).join("")}</datalist></div></div>
+          <div class="af-sec"><h2>${esc(fr ? "Pièce d'identité" : "ID document")}</h2><p style="font-size:.85rem;opacity:.8;margin:-.3rem 0 .7rem">${esc(fr ? "Ta CIN si tu es tunisien, sinon ton passeport. Elle figure dans ton contrat." : "Your CIN if you are Tunisian, otherwise your passport. It appears in your contract.")}</p>
+            <div class="af-grid">${fld("id_number")}${fld("id_date", 'inputmode="numeric" placeholder="' + (fr ? "jj-mm-aaaa" : "dd-mm-yyyy") + '"')}</div></div>
           <button class="af-btn" type="submit">${esc(sent ? L.update : L.send)}</button>
           <p class="af-note">🔒 ${esc(L.intro.split(". ").slice(-1)[0])}</p>
         </form>`;
       const f = box.querySelector("form");
-      f.querySelectorAll("[name=payee_kind], [name=residence_code], [name=perf_types]").forEach((x) => x.onchange = () => { keep(); render(); });
+      f.querySelectorAll("[name=payee_kind], [name=residence_code], [name=perf_types], [name=nationalities]").forEach((x) => x.onchange = () => { keep(); render(); });
+      if (f.id_date) { f.id_date.maxLength = 10; f.id_date.oninput = () => Floriqa.dateType(f.id_date); }
       f.onsubmit = async (e) => {
         e.preventDefault(); keep();
         f.querySelectorAll(".bad").forEach((x) => x.classList.remove("bad"));
@@ -156,6 +165,7 @@
         const all = [...cList("en"), ...cList("fr")];
         form.nationalities = String(form.nationalities || "").split(/[,;/]+/).map((t) => t.trim()).filter(Boolean)
           .map((t) => (/^[A-Za-z]{2}$/.test(t) ? t.toUpperCase() : (all.find((x) => norm(x.n) === norm(t)) || {}).c || t)).join(",");
+        form.id_kind = natTN() === true || /(^|,)TN(,|$)/.test(form.nationalities) ? "cin" : "passport";
         const btn = f.querySelector(".af-btn"); btn.disabled = true;
         const { error } = await sb.rpc("floriqa_join_form_save", { p_token: key, p_form: form, p_phone: phone });
         btn.disabled = false;
