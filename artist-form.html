@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Your artist form – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797370596" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797370741" />
   <style>
     .af { max-width: 720px; margin: 0 auto; }
     .af-lang { display: flex; justify-content: flex-end; gap: .3rem; margin-bottom: .8rem; }
@@ -43,8 +43,8 @@
     </div>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797370596"></script>
-  <script src="assets/common.js?v=1797370596"></script>
+  <script src="assets/config.js?v=1797370741"></script>
+  <script src="assets/common.js?v=1797370741"></script>
   <script>
     Floriqa.buildChrome({});
     const { esc, cfg } = Floriqa;
@@ -86,6 +86,11 @@
       const { data } = await sb.rpc("floriqa_join_form_get", { p_token: key });
       if (!data) { box.innerHTML = `<p>${T.en.closed}</p><p>${T.fr.closed}</p>`; return; }
       J = data; lang = data.lang === "fr" ? "fr" : "en"; form = { ...(data.form || {}) }; phone = data.phone || "";
+      // liens laissés sur la page de présentation : Instagram → case Instagram, SoundCloud & co → case écoute
+      if (data.links && !data.submitted_at) for (const t of String(data.links).split(/[\s,;]+/).filter(Boolean)) {
+        if (/soundcloud|spotify|youtu|bandcamp|mixcloud|beatport|deezer|apple\.com/i.test(t)) { if (!form.soundcloud) form.soundcloud = t; }
+        else if (!form.instagram) form.instagram = t;
+      }
       if (!form.stage_name) form.stage_name = data.name || "";
       if (form.nationalities && /^[A-Z]{2}(,[A-Z]{2})*$/.test(form.nationalities)) { const cl = cList(lang); form.nationalities = form.nationalities.split(",").map((c) => (cl.find((x) => x.c === c) || {}).n || c).join(", "); }
       // formulaire déjà envoyé : on renvoie vers la page des artistes (rechargement, lien rouvert)
