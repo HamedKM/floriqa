@@ -423,7 +423,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
           `A visa is required for the Artist${d.visa_note ? ` (${d.visa_note})` : ""}. The Promoter sends the invitation letter and all required documents no later than ${d.visa_days ?? 45} days before the performance. If the Artist does not obtain the visa, **all sums paid to the Artist are refunded 100%** to the Promoter ${rEn}.`) : null,
         d.visa_needed ? T(`Les frais de visa${visaFee ? `, soit **${money(visaFee, f.cur)}**,` : ""} s'ajoutent au cachet et sont à la charge du Promoteur. Ils sont payés **à la signature, en même temps que ${full ? "le cachet" : "l'avance de l'Artiste"}${is15 ? " et la part de l'Agence" : ""}**.`,
           `Visa fees${visaFee ? `, i.e. **${money(visaFee, f.cur)}**,` : ""} come on top of the fee and are paid by the Promoter. They are paid **at signature, together with ${full ? "the fee" : "the Artist's deposit"}${is15 ? " and the Agency share" : ""}**.`) : null,
-        T(`L'impôt des non-résidents, les taxes locales sur les artistes, la TVA, les cotisations sociales et les assurances sont à la charge du Promoteur, l'Artiste résidant en ${blank(b.residence_country, "Tunisie")}.`, `Non-resident tax, local artist taxes, VAT, social contributions and insurance are borne by the Promoter, the Artist being resident in ${blank(b.residence_country, "Tunisia")}.`),
+        T(`L'impôt des non-résidents, les taxes locales sur les artistes, la TVA, les cotisations sociales et les assurances sont à la charge du Promoteur.`, `Non-resident tax, local artist taxes, VAT, social contributions and insurance are borne by the Promoter.`),
       ]);
     } else {
       article("Autorisations et taxes", "Permits and taxes");

@@ -377,7 +377,7 @@ async function dealData(b) {
     : d.transport?.by === "promoter" ? { by: "promoter", mode: "tickets", means: ["car"], travelers: 1 } : { by: "artist" };
   if (d.travel.by === "promoter" && !d.travel.means) d.travel.means = d.international ? ["plane"] : ["car"];
   if (d.meal_value == null) d.meal_value = saved.meal_buyout ?? base.meal_buyout ?? "";
-  d.lang = d.international ? "en" : "fr";
+  d.lang = d.fee_currency === "TND" ? "fr" : "en"; // français + TND seulement si l'artiste réside en Tunisie et joue en Tunisie ; sinon anglais + euros
   return { d, a, bill: bill || {}, base };
 }
 async function mountDeal(box, b, reload) {
@@ -1484,7 +1484,7 @@ function mountCommission(box, c, b, reload) {
   else if (st === "waived") line = `Not due${c.commission_note ? ` — ${esc(c.commission_note)}` : ""}`;
   else if (st === "refunded") line = `Refunded to the artist${c.commission_note ? ` — ${esc(c.commission_note)}` : ""}`;
   else if (c.status !== "signed") line = `<span class="muted">Not due yet (${when}).</span>`;
-  else if (k.late) line = `<b style="color:#c0392b">⚠️ Unpaid more than 10 days after ${fmtDay(k.due)} — freeze the artist's account and pending negotiations.</b>`;
+  else if (k.late) line = `<b style="color:#c0392b">⚠️ Unpaid more than 10 days after ${fmtDay(k.due)} — you may suspend your work for this artist until payment.</b>`;
   else if (k.open) line = `<b>To invoice and collect</b> — due since ${fmtDay(k.due)}`;
   else line = `Due on ${fmtDay(k.due)}`;
   // avance déduite (commission 10 % d'une date annulée)
@@ -1495,7 +1495,7 @@ function mountCommission(box, c, b, reload) {
     <b>Artist commission</b> — ${k.pct} % of the net fee = <b>${esc(k.label)}</b> (${when}; invoiced by Société MineBeat to the artist)<br>${line}
     <div class="toolbar" style="margin-top:.4rem">
       ${st === "pending" ? `<button class="btn small" id="cmPaid">Mark as paid</button><button class="btn small" id="cmWaive">Not due</button>` : ""}
-      ${st === "paid" && k.pct === 15 ? `<button class="btn small" id="cmRefund">Refunded (illness / amicable)</button>` : ""}
+      ${st === "paid" ? `<button class="btn small" id="cmRefund">Refunded (illness / amicable)</button>` : ""}
       ${st === "paid" && k.pct === 10 && !cancelled ? `<button class="btn small" id="cmCredit" title="The date did not take place: the 10 % commission is not refunded, it becomes an advance on the artist's next booking">Date cancelled → advance on next booking</button>` : ""}
       ${cancelled ? `<button class="btn small" id="cmCreditUndo">Cancel the advance</button>` : ""}
       ${st === "pending" && k.adv ? `<button class="btn small" id="cmAdvUndo">Cancel the deduction</button>` : ""}
