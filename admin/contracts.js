@@ -1769,19 +1769,26 @@ const pointDialog = (p, ref, bnd, back) => { p = p || {}; ref = ref || {}; bnd =
     <label class="field" data-not="airport"><span>Address</span><input type="text" name="address" value="${esc(p.kind === "airport" ? "" : p.address || "")}"></label>
     <div class="rt-sec">When</div>${rtBoundsNote(bnd)}
     <div class="row2"><label class="field"><span>Arrival day</span><input type="date" name="date" value="${esc(p.date || "")}"></label>
-    <label class="field"><span>Be there at <small class="muted">(optional)</small></span><input type="time" name="time" value="${esc(p.via ? "" : p.time || "")}"></label></div>
-    <p class="rt-hint">🕑 Leave the time empty if it doesn't matter: the transport that leads here will set it.</p>
+    <label class="field"><span>Be there at</span><input type="time" name="time" value="${esc(p.via ? "" : p.time || "")}"></label></div>
+    <p class="rt-hint">✱ Every field is required.</p>
     <label class="field" data-only="hotel"><span>Until (check-out day)</span><input type="date" name="until" value="${esc(p.until || "")}"></label>
     <label class="rt-opt" data-only="hotel"><input type="checkbox" name="event_here" ${p.event_here ? "checked" : ""}><span><b>🎧 The event takes place here too</b><small>The hotel and the venue are the same place</small></span></label>
     <!-- notes : à venir -->`,
-    (w) => { if (w._back) { const B = w._back; return { kind: B.kind, cc: B.cc, city: B.city || "", name: B.name || "", address: B.address || "", iata: B.iata || "", date: "", time: "", until: B.kind === "hotel" ? B.until || "" : "", note: "", event_here: false, back_to: B.back_to || B.id }; }
-      const g = (n) => (w.querySelector(`[name=${n}]`)?.value || "").trim(), kind = g("kind"), cc = g("cc");
+    (w) => { const g = (n) => (w.querySelector(`[name=${n}]`)?.value || "").trim(), kind = g("kind"), cc = g("cc");
       if (!cc) { toast("Choose the country first.", "err"); return null; }
       const v = { kind, cc, date: g("date"), time: g("time") || (p.via ? p.time || "" : ""), via: !g("time") && !!p.via, until: kind === "hotel" ? g("until") : "", note: p.note || "", event_here: kind === "hotel" && w.querySelector("[name=event_here]").checked };
       if (kind === "airport") { const a = (w._ap || []).find((x) => x[0] === g("iata")); if (!a) { toast("Choose the airport in the list.", "err"); return null; }
         Object.assign(v, { iata: a[0], name: `${a[1]} (${a[0]})`, city: a[2], address: [a[2], countryName(cc, "en")].filter(Boolean).join(", ") }); }
       else { Object.assign(v, { iata: "", city: g("city"), name: g("name"), address: g("address") });
         if (!v.name && !v.city) { toast("Give at least the city or a name.", "err"); return null; } }
+      // tout est obligatoire
+      if (kind !== "airport" && !v.city) { toast("Fill in the city.", "err"); return null; }
+      if (kind !== "airport" && !v.name) { toast("Fill in the name.", "err"); return null; }
+      if (kind !== "airport" && !v.address) { toast("Fill in the address.", "err"); return null; }
+      if (!v.date) { toast("Choose the arrival day.", "err"); return null; }
+      if (!g("time")) { toast("Choose the time to be there.", "err"); return null; }
+      if (kind === "hotel" && !v.until) { toast("Choose the check-out day.", "err"); return null; }
+      if (w._backId) v.back_to = w._backId;
       if (v.until && v.date && v.until < v.date) { toast("The check-out day is before the arrival day.", "err"); return null; }
       if (!rtInBounds(rtDT(v.date, v.time), bnd)) { toast("This arrival doesn't fit the roadmap: it must come after the previous step and before the next one.", "err"); return null; }
       return v; }, rtContract());
@@ -1805,7 +1812,11 @@ const pointDialog = (p, ref, bnd, back) => { p = p || {}; ref = ref || {}; bnd =
       const geo = (await Floriqa.geo.cities(cc)).map((x) => ({ city: x[0] }));
       const cities = [...new Set([...(p1 || []), ...(p2 || []), ...list.map((a) => ({ city: a[2] })), ...geo].map((x) => String(x.city || "").trim()).filter(Boolean))].sort((x, y) => x.localeCompare(y));
       dl.innerHTML = cities.map((c) => `<option value="${esc(c)}">`).join(""); };
-    w.querySelectorAll("[data-back]").forEach((bk) => bk.onclick = () => { w._back = back[+bk.dataset.back]; w.querySelector("[data-ok]").click(); });
+    w.querySelectorAll("[data-back]").forEach((bk) => bk.onclick = () => { const B = back[+bk.dataset.back]; w._backId = B.back_to || B.id;
+      w.querySelector(`[data-kind="${B.kind}"]`)?.click();
+      const set = (n, x) => { const f = w.querySelector(`[name=${n}]`); if (f) { f.value = x || ""; f.dispatchEvent(new Event("change", { bubbles: true })); f._fqPaint && f._fqPaint(); } };
+      p.iata = B.iata || ""; set("cc", B.cc); ["city", "name", "address"].forEach((n) => set(n, B.kind === "airport" ? "" : B[n])); if (B.kind === "hotel") set("until", B.until);
+      w.querySelectorAll("[data-back]").forEach((x) => x.classList.toggle("on", x === bk)); toast("Filled in — choose the day and the time, then save."); });
     w.querySelectorAll("[data-kind]").forEach((bt) => bt.onclick = () => { kd.value = bt.dataset.kind; w.querySelectorAll("[data-kind]").forEach((x) => x.classList.toggle("on", x === bt)); kd.dispatchEvent(new Event("change")); });
     rtApply(w, "date", "time", bnd); if (w.querySelector("[name=until]")) { const U = w.querySelector("[name=until]"), D = w.querySelector("[name=date]"); const su = () => { U.min = D.value || D.min || ""; if (bnd.max) U.max = bnd.max.slice(0, 10); }; D.addEventListener("change", su); su(); }
     kd.addEventListener("change", vis); cs.addEventListener("change", fill); vis(); fill(); }, 0);
