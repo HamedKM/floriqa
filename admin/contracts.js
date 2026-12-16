@@ -1670,7 +1670,7 @@ function roadHtml(r, ev, ends) {
   // transport = ce qui relie le point au-dessus au point en dessous
   const gap = (key) => { const t = trips[key], A = before(key), B = after(key);
     const trip = t ? `<div class="rt-trip"><div class="grow"><div class="rt-link">${esc(A)} <span>→</span> ${esc(B)}</div><b>${RT_MEANS[t.means] || "🧭 Transport"}</b>${t.ref ? ` · ${esc(t.ref)}` : ""}
-        <div class="muted">${[t.date ? rtWhen({ date: t.date }) : "", t.dep ? `departs ${esc(t.dep)}` : "", t.arr ? `arrives ${esc(t.arr)}` : "", t.by ? `booked by ${RT_BY[t.by]}` : ""].filter(Boolean).join(" · ")}</div>
+        <div class="muted">${[t.date ? rtWhen({ date: t.date }) : "", t.dep ? `departs ${esc(t.dep)}` : "", t.arr ? `arrives ${t.arr_date && t.arr_date !== t.date ? `${rtWhen({ date: t.arr_date })} ` : ""}${esc(t.arr)}` : "", t.dur ? `⏱ ${rtDurTxt(t.dur)}` : "", t.by ? `booked by ${RT_BY[t.by]}` : ""].filter(Boolean).join(" · ")}</div>
         ${t.note ? `<div class="muted">${esc(t.note)}</div>` : ""}</div>
         <button class="pg-x inline" type="button" data-trip="${key}" data-from="${esc(A)}" data-to="${esc(B)}" title="Edit">✎</button><button class="pg-x inline" type="button" data-deltrip="${key}" title="Remove">🗑</button></div>`
       : `<button class="btn small" type="button" data-trip="${key}" data-from="${esc(A)}" data-to="${esc(B)}" title="${esc(`${A} → ${B}`)}">🧭 Add transport <span class="muted">· ${esc(A)} → ${esc(B)}</span></button>`;
@@ -1754,7 +1754,23 @@ const pointDialog = (p, ref) => { p = p || {}; ref = ref || {};
     kd.addEventListener("change", vis); cs.addEventListener("change", fill); vis(); fill(); }, 0);
   return pr;
 };
+// durée d'un transport : même jour -> l'arrivée doit être après le départ ; autre jour -> le jour d'arrivée après le jour de départ
+const rtDur = (d1, t1, d2, t2, same) => {
+  if (!same && d1 && d2 && d2 <= d1) return { err: d2 === d1 ? "Same day: tick “Arrives the same day”." : "The arrival day can't be before the departure day." };
+  if (!d1 || !t1 || !t2 || (!same && !d2)) return {};
+  const a = new Date(`${d1}T${t1}`), b = new Date(`${same ? d1 : d2}T${t2}`), min = Math.round((b - a) / 60000);
+  if (min <= 0) return { err: same ? "Same day: the arrival time must be after the departure time." : "The arrival must be after the departure." };
+  return { min };
+};
+const rtDurTxt = (m) => m == null ? "" : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`;
 const tripDialog = (t, ok, from, to) => { t = t || {};
+  // la fenêtre ouverte : case « même jour », jour d'arrivée au plus tôt le jour de départ, durée en direct
+  setTimeout(() => { const w = document.querySelector("[name=same]")?.closest(".confirm-overlay"); if (!w) return;
+    const q = (n) => w.querySelector(`[name=${n}]`), same = q("same"), ad = w.querySelector("[data-arrday]"), out = w.querySelector("[data-dur]");
+    const upd = () => { ad.hidden = same.checked; const d1 = q("date").value; q("arr_date").min = d1 ? (() => { const x = new Date(d1 + "T12:00"); x.setDate(x.getDate() + 1); return x.toISOString().slice(0, 10); })() : "";
+      const r = rtDur(d1, q("dep").value, q("arr_date").value, q("arr").value, same.checked);
+      out.className = `rt-dur ${r.err ? "bad" : r.min ? "ok" : ""}`; out.textContent = r.err || (r.min ? `⏱ Total trip: ${rtDurTxt(r.min)}` : "Fill in the departure and arrival to see the trip duration."); };
+    ["same", "date", "dep", "arr_date", "arr"].forEach((n) => { q(n).addEventListener("change", upd); q(n).addEventListener("input", upd); }); upd(); }, 0);
   const tiles = (name, opts, cur) => `<select name="${name}" hidden>${opts.map(([k, l]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${l}</option>`).join("")}</select>
     <div class="rt-kinds" data-tiles="${name}">${opts.filter(([k]) => k).map(([k, l, ic, warn]) => `<button type="button" data-v="${k}" class="${cur === k ? "on" : ""}" ${warn ? `title="${warn}"` : ""}><span>${ic}</span>${l}${warn ? `<small class="rt-tile-warn">not in the contract</small>` : ""}</button>`).join("")}</div>`;
   const M = Object.entries(RT_MEANS).map(([k, l]) => { const [ic, ...rest] = l.split(" "); return [k, rest.join(" "), ic, ok.length && ["plane", "train", "car", "bus", "boat"].includes(k) && !ok.includes(k) ? "Not a means of transport accepted in the contract" : ""]; });
@@ -1765,14 +1781,19 @@ const tripDialog = (t, ok, from, to) => { t = t || {};
     <div class="rt-sec">Booked and paid by</div>
     ${tiles("by", [["", "—"], ["promoter", "Promoter", "🤝"], ["artist", "Artist", "🎧"], ["floriqa", "Floriqa", "🌸"]], t.by || "")}
     <div class="rt-sec">When</div>
-    <label class="field"><span>Day</span><input type="date" name="date" value="${esc(t.date || "")}"></label>
-    <div class="row2"><label class="field"><span>Departure time</span><input type="time" name="dep" value="${esc(t.dep || "")}"></label><label class="field"><span>Arrival time</span><input type="time" name="arr" value="${esc(t.arr || "")}"></label></div>
+    <div class="row2"><label class="field"><span>Departure day</span><input type="date" name="date" value="${esc(t.date || "")}"></label><label class="field"><span>Departure time</span><input type="time" name="dep" value="${esc(t.dep || "")}"></label></div>
+    <label class="rt-opt rt-same"><input type="checkbox" name="same" ${!t.arr_date || t.arr_date === t.date ? "checked" : ""}><span><b>Arrives the same day</b><small>Untick if the arrival is on a later day</small></span></label>
+    <div class="row2"><label class="field" data-arrday><span>Arrival day</span><input type="date" name="arr_date" value="${esc(t.arr_date && t.arr_date !== t.date ? t.arr_date : "")}"></label><label class="field"><span>Arrival time</span><input type="time" name="arr" value="${esc(t.arr || "")}"></label></div>
+    <div class="rt-dur" data-dur></div>
     <div class="rt-sec">Details</div>
     <label class="field"><span>Flight / train n°, booking ref</span><input type="text" name="ref" value="${esc(t.ref || "")}" placeholder="e.g. TU 712, PNR ABC123"></label>
     <label class="field"><span>Notes (driver, pick-up point, luggage…)</span><input type="text" name="note" value="${esc(t.note || "")}"></label>`,
     (w) => { const g = (n) => (w.querySelector(`[name=${n}]`)?.value || "").trim();
       if (t.dep && t.arr) {}
-      return { means: g("means"), by: g("by"), date: g("date"), ref: g("ref"), dep: g("dep"), arr: g("arr"), note: g("note") }; }, rtContract(["Transport"]));
+      const same = w.querySelector("[name=same]").checked, arr_date = same ? g("date") : g("arr_date");
+      const chk = rtDur(g("date"), g("dep"), arr_date, g("arr"), same);
+      if (chk.err) { toast(chk.err, "err"); return null; }
+      return { means: g("means"), by: g("by"), date: g("date"), ref: g("ref"), dep: g("dep"), arr_date: arr_date || "", arr: g("arr"), dur: chk.min ?? null, note: g("note") }; }, rtContract(["Transport"]));
 };
 async function mountTravel(el, b, c) {
   if (!el) return;
