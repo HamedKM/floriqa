@@ -1334,11 +1334,13 @@ window.Floriqa.previewList = (items, index, getUrls) => {
       // data-min (strictement après, ou à partir de si data-min-incl="1") et data-max (au plus tard) : heures hors limites grisées
       const mn = /^(\d{2}):(\d{2})$/.exec(inp.dataset.min || ""), minH = mn ? +mn[1] : -1, minM = mn ? +mn[2] : -1, incl = inp.dataset.minIncl === "1";
       const mx = /^(\d{2}):(\d{2})$/.exec(inp.dataset.max || ""), maxH = mx ? +mx[1] : 99, maxM = mx ? +mx[2] : 99;
+      // data-mark="HH:MM" : l'heure à laquelle il faut être arrivé (entourée)
+      const mk = /^(\d{2}):(\d{2})$/.exec(inp.dataset.mark || "");
       const mBad = (hh, mm) => (mn && (hh < minH || (hh === minH && (incl ? mm < minM : mm <= minM)))) || (mx && (hh > maxH || (hh === maxH && mm > maxM)));
       const hOff = (x) => [...Array(12).keys()].every((k) => mBad(x, k * 5)), mOff = (x) => h !== "" && mBad(+h, x * 5);
       if (mn && h !== "" && hOff(+h)) { h = ""; m = ""; }
-      const draw = () => { pop.innerHTML = `<div class="fq-tl">Hour${mn || mx ? ` <span class="fq-tmin">${[mn ? `${incl ? "from" : "after"} ${esc(inp.dataset.min)}` : "", mx ? `until ${esc(inp.dataset.max)}` : ""].filter(Boolean).join(" · ")}</span>` : ""}</div><div class="fq-tg fq-th">${[...Array(24).keys()].map((x) => { const v = String(x).padStart(2, "0"); return `<button type="button" data-h="${v}" class="${v === h ? "on" : ""}" ${hOff(x) ? "disabled" : ""}>${v}</button>`; }).join("")}</div>
-        <div class="fq-tl">Minutes</div><div class="fq-tg fq-tm">${[...Array(12).keys()].map((x) => { const v = String(x * 5).padStart(2, "0"); return `<button type="button" data-m="${v}" class="${v === m ? "on" : ""}" ${mOff(x) ? "disabled" : ""}>:${v}</button>`; }).join("")}</div>
+      const draw = () => { pop.innerHTML = `<div class="fq-tl">Hour${mn || mx ? ` <span class="fq-tmin">${[mn ? `${incl ? "from" : "after"} ${esc(inp.dataset.min)}` : "", mx && !mk ? `until ${esc(inp.dataset.max)}` : "", mk ? `arrive by ${esc(inp.dataset.mark)}` : ""].filter(Boolean).join(" · ")}</span>` : ""}</div><div class="fq-tg fq-th">${[...Array(24).keys()].map((x) => { const v = String(x).padStart(2, "0"); return `<button type="button" data-h="${v}" class="${v === h ? "on" : ""} ${mk && v === mk[1] ? "mk" : ""}" ${hOff(x) ? "disabled" : ""}>${v}</button>`; }).join("")}</div>
+        <div class="fq-tl">Minutes</div><div class="fq-tg fq-tm">${[...Array(12).keys()].map((x) => { const v = String(x * 5).padStart(2, "0"); return `<button type="button" data-m="${v}" class="${v === m ? "on" : ""} ${mk && v === mk[2] && (h === "" || h === mk[1]) ? "mk" : ""}" ${mOff(x) ? "disabled" : ""}>:${v}</button>`; }).join("")}</div>
         <div class="fq-tf"><button type="button" data-clear>Clear</button><button type="button" data-ok class="ok">OK</button></div>`; };
       const set = () => { if (!h) return; if (m === "" || mOff(+m / 5)) { const k = [...Array(12).keys()].find((x) => !mOff(x)); m = String((k ?? 0) * 5).padStart(2, "0"); } inp.value = `${h}:${m}`; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); };
       draw();

@@ -1813,7 +1813,8 @@ const rtApply = (w, dName, tName, b) => { const D = w.querySelector(`[name=${dNa
   if (mD && (!D.min || D.min < mD)) D.min = mD; if (xD) D.max = xD;
   const upd = () => { if (!T) return; const d = D.value;
     if (b.min && d === mD && !b.min.endsWith("T00:00")) { T.dataset.min = b.min.slice(11, 16); T.dataset.minIncl = "1"; } else if (T.dataset.minIncl === "1") { delete T.dataset.min; delete T.dataset.minIncl; }
-    if (b.max && d === xD && (b.by || !b.max.endsWith("T23:59"))) T.dataset.max = b.max.slice(11, 16); else delete T.dataset.max; };
+    if (b.max && d === xD && (b.by || !b.max.endsWith("T23:59"))) T.dataset.max = b.max.slice(11, 16); else delete T.dataset.max;
+    if (b.by && b.max && d === xD) T.dataset.mark = b.max.slice(11, 16); else delete T.dataset.mark; };
   D.addEventListener("change", upd); upd(); return upd; };
 const rtBoundsNote = (b) => { if (b.min && b.max && b.max <= b.min) return `<div class="rt-bounds bad">⚠️ No time left between the previous step (${esc(b.min.slice(11, 16))}) and the next one (${esc(b.max.slice(11, 16))}) on ${esc(rtWhen({ date: b.min.slice(0, 10) }))}: change the next step first.</div>`;
   const f = (x, t) => x ? `${rtWhen({ date: x.slice(0, 10) })}${!t && (x.endsWith("T00:00") || x.endsWith("T23:59")) ? "" : ` ${x.slice(11, 16)}`}` : "";
@@ -1833,14 +1834,15 @@ const tripDialog = (t, ok, from, to, bnd) => { t = t || {}; bnd = bnd || { min: 
   setTimeout(() => { const w = document.querySelector("[name=same]")?.closest(".confirm-overlay"); if (!w) return;
     const q = (n) => w.querySelector(`[name=${n}]`), same = q("same"), ad = w.querySelector("[data-arrday]"), out = w.querySelector("[data-dur]");
     rtApply(w, "date", "dep", bnd);
-    const updArr = rtApply(w, "arr_date", "arr", { min: "", max: bnd.max });
+    const updArr = rtApply(w, "arr_date", "arr", { min: "", max: bnd.max, by: bnd.by });
     const upd = () => {
       // pas d'autre jour possible (l'étape suivante est le jour même du départ) : même jour d'office, la case n'apparaît pas
       const only = !!bnd.max && !!q("date").value && q("date").value >= bnd.max.slice(0, 10);
       if (only) same.checked = true; same.closest(".rt-opt").hidden = only;
       ad.hidden = same.checked;
       // même jour : après le départ (et au plus tard avant l'étape suivante si c'est ce jour-là)
-      if (same.checked) { q("arr").dataset.min = q("dep").value; delete q("arr").dataset.minIncl; if (bnd.max && q("date").value === bnd.max.slice(0, 10) && !bnd.max.endsWith("T23:59")) q("arr").dataset.max = bnd.max.slice(11, 16); else delete q("arr").dataset.max; }
+      if (same.checked) { q("arr").dataset.min = q("dep").value; delete q("arr").dataset.minIncl; if (bnd.max && q("date").value === bnd.max.slice(0, 10) && (bnd.by || !bnd.max.endsWith("T23:59"))) q("arr").dataset.max = bnd.max.slice(11, 16); else delete q("arr").dataset.max;
+        if (bnd.by && bnd.max && q("date").value === bnd.max.slice(0, 10)) q("arr").dataset.mark = bnd.max.slice(11, 16); else delete q("arr").dataset.mark; }
       else { delete q("arr").dataset.min; updArr && updArr(); } const d1 = q("date").value; q("arr_date").min = d1 ? (() => { const x = new Date(d1 + "T12:00"); x.setDate(x.getDate() + 1); return x.toISOString().slice(0, 10); })() : "";
       const r = rtDur(d1, q("dep").value, q("arr_date").value, q("arr").value, same.checked);
       out.className = `rt-dur ${r.err ? "bad" : r.min ? "ok" : ""}`; out.textContent = r.err || (r.min ? `⏱ Total trip: ${rtDurTxt(r.min)}` : "Fill in the departure and arrival to see the trip duration."); };
