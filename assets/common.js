@@ -1274,7 +1274,8 @@ window.Floriqa.previewList = (items, index, getUrls) => {
   };
   // 1) <select> de pays ou de ville
   const enhanceSelect = (sel) => {
-    if (sel._fq || sel.multiple) return; const country = isCountrySel(sel), city = !country && isCitySel(sel); if (!country && !city) return;
+    if (sel._fq || sel.multiple) return; const generic = sel.dataset.fq === "list";
+    const country = !generic && isCountrySel(sel), city = !country && !generic && isCitySel(sel); if (!country && !city && !generic) return;
     sel._fq = true; sel.classList.add("fq-native");
     const btn = document.createElement("button"); btn.type = "button"; btn.className = "fq-pick"; sel.after(btn);
     if (sel.style.maxWidth) btn.style.maxWidth = sel.style.maxWidth; if (sel.style.width) btn.style.width = sel.style.width;
@@ -1286,11 +1287,11 @@ window.Floriqa.previewList = (items, index, getUrls) => {
       return { value: o.value, label, code, alt: code ? enName(code) : "" }; });
     const paint = () => { const o = sel.options[sel.selectedIndex], it = o ? items()[sel.selectedIndex] : null;
       btn.disabled = sel.disabled; btn.title = sel.title || "";
-      btn.innerHTML = `${country && it?.code ? `<span class="fq-flag">${F.flag(it.code)}</span>` : country ? `<span class="fq-flag">🌍</span>` : ""}<span class="fq-lbl ${it && it.value ? "" : "fq-ph"}">${esc(it?.label || (country ? "Country" : "City"))}</span><span class="fq-caret">▾</span>`; sel._fqv = sel.value; };
+      btn.innerHTML = `${country && it?.code ? `<span class="fq-flag">${F.flag(it.code)}</span>` : country ? `<span class="fq-flag">🌍</span>` : ""}<span class="fq-lbl ${it && it.value ? "" : "fq-ph"}">${esc(it?.label || sel.dataset.fqPh || (country ? "Country" : "City"))}</span><span class="fq-caret">▾</span>`; sel._fqv = sel.value; };
     paint(); sel._fqPaint = paint;
     sel.addEventListener("change", paint);
     new MutationObserver(paint).observe(sel, { childList: true, attributes: true, attributeFilter: ["disabled"] });
-    btn.onclick = () => openList(btn, items().filter((x) => x.value || !country || sel.options.length < 3 || true), { country, current: sel.value, placeholder: country ? "Search a country…" : "Search a city…",
+    btn.onclick = () => openList(btn, items().filter((x) => x.value || !country || sel.options.length < 3 || true), { country, current: sel.value, placeholder: sel.dataset.fqSearch || (country ? "Search a country…" : "Search a city…"),
       onPick: (v) => { if (sel.value === v.value) return; sel.value = v.value; paint(); sel.dispatchEvent(new Event("input", { bubbles: true })); sel.dispatchEvent(new Event("change", { bubbles: true })); } });
   };
   // 2) champ texte avec une liste de suggestions (datalist) de pays ou de villes ; plusieurs pays séparés par des virgules possibles
@@ -1325,4 +1326,23 @@ window.Floriqa.previewList = (items, index, getUrls) => {
     // valeur changée par le code sans événement : on remet le bouton à jour
     setInterval(() => document.querySelectorAll("select.fq-native").forEach((s) => { if (s._fqv !== s.value && s._fqPaint) s._fqPaint(); }), 700); };
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+})();
+
+// ---------- villes et aéroports par pays (fichiers data/), distances ----------
+(() => {
+  const F = window.Floriqa, root = (document.currentScript?.src || "").replace(/assets\/common\.js.*$/, "") || "/";
+  const cache = {}, get = (k, url) => cache[k] || (cache[k] = fetch(root + url).then((r) => r.ok ? r.json() : null).catch(() => null));
+  const norm = (x) => String(x || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  F.geo = {
+    // [[nom, lat, lon], …] (villes GeoNames du pays)
+    cities: async (cc) => (/^[A-Z]{2}$/.test(cc || "") && await get("c" + cc, `data/cities/${cc}.json`)) || [],
+    // [[IATA, nom, ville, lat, lon], …]
+    airports: async (cc) => ((await get("ap", "data/airports.json")) || {})[cc] || [],
+    // position d'une ville (ou d'un aéroport de cette ville)
+    where: async (cc, city) => { if (!cc || !city) return null; const n = norm(city);
+      const c = (await F.geo.cities(cc)).find((x) => norm(x[0]) === n); if (c) return { lat: c[1], lon: c[2] };
+      const a = (await F.geo.airports(cc)).find((x) => norm(x[2]) === n); return a ? { lat: a[3], lon: a[4] } : null; },
+    km: (a, b) => { const R = 6371, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lon - a.lon) * r;
+      const h = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return Math.round(2 * R * Math.asin(Math.sqrt(h))); },
+  };
 })();

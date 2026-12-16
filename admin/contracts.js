@@ -1664,7 +1664,7 @@ function roadHtml(r) {
     return `<div class="rt-mid">${trip}<button class="btn small" type="button" data-addpt="${key}">📍 Add arrival point</button></div>`; };
   return gap("start") + points.map((p, i) => { const T = RT_PT[p.kind] || RT_PT.other;
     return `<div class="rt-pt"><span class="rt-pt-ico">${T[0]}</span><div class="grow"><b>${esc(p.name || T[1])}</b> <span class="muted">· ${T[1]}${p.event_here ? " + 🎧 venue (the event takes place here)" : ""}</span>
-        <div class="muted">${[p.address, rtWhen(p), p.until ? `until ${rtWhen({ date: p.until })}` : ""].filter(Boolean).map(esc).join(" · ")}</div>${p.note ? `<div class="muted">${esc(p.note)}</div>` : ""}</div>
+        <div class="muted">${p.cc ? `${Floriqa.flag(p.cc)} ` : ""}${[p.address || p.city, rtWhen(p), p.until ? `until ${rtWhen({ date: p.until })}` : ""].filter(Boolean).map(esc).join(" · ")}</div>${p.note ? `<div class="muted">${esc(p.note)}</div>` : ""}</div>
       <span class="rt-pt-acts">${i ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:-1" title="Move up">↑</button>` : ""}${i < points.length - 1 ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:1" title="Move down">↓</button>` : ""}
         <button class="pg-x inline" type="button" data-editpt="${p.id}" title="Edit">✎</button><button class="pg-x inline" type="button" data-delpt="${p.id}" title="Remove">🗑</button></span></div>${gap(p.id)}`; }).join("");
 }
@@ -1676,23 +1676,54 @@ const rtDialog = (title, body, read) => new Promise((resolve) => {
   const close = (v) => { w.remove(); resolve(v); };
   w.querySelector("[data-no]").onclick = () => close(null);
   w.querySelector("[data-ok]").onclick = () => { const v = read(w); if (v) close(v); };
-  const kd = w.querySelector("[name=kind]"), ev = w.querySelector("[data-evhere]"); if (kd && ev) kd.onchange = () => { ev.hidden = kd.value !== "hotel"; };
   setTimeout(() => w.querySelector("input, select")?.focus(), 30);
 });
-const pointDialog = (p) => { p = p || {};
-  return rtDialog(p.id ? "✎ Arrival point" : "📍 Add an arrival point",
-    `<label class="field"><span>Type</span><select name="kind">${Object.entries(RT_PT).map(([k, [i, l]]) => `<option value="${k}" ${p.kind === k ? "selected" : ""}>${i} ${l}</option>`).join("")}</select></label>
-    <label class="field"><span>Name</span><input type="text" name="name" value="${esc(p.name || "")}" placeholder="e.g. Hotel Lumière, Sunwaves festival, Tunis-Carthage airport"></label>
-    <label class="field"><span>Address / city</span><input type="text" name="address" value="${esc(p.address || "")}"></label>
+// point d'arrivée : type, puis le pays ; un aéroport se choisit dans la liste des aéroports du pays, les autres lieux : ville + nom + adresse
+// ref = où se trouve l'artiste juste avant ce point (départ ou point précédent) : les aéroports sont classés du plus proche au plus loin
+const pointDialog = (p, ref) => { p = p || {}; ref = ref || {};
+  const ccOpts = (v) => `<option value="">— Country —</option>${COUNTRIES.map((x) => `<option value="${x.c}" ${v === x.c ? "selected" : ""}>${Floriqa.flag(x.c)} ${esc(x.en)}</option>`).join("")}`;
+  const pr = rtDialog(p.id ? "✎ Arrival point" : "📍 Add an arrival point",
+    `<label class="field"><span>Type</span><select name="kind">${Object.entries(RT_PT).map(([k, [i, l]]) => `<option value="${k}" ${(p.kind || "hotel") === k ? "selected" : ""}>${i} ${l}</option>`).join("")}</select></label>
+    <label class="field"><span>Country</span><select name="cc">${ccOpts(p.cc || ref.cc || "")}</select></label>
+    <label class="field" data-only="airport"><span>Airport</span><select name="iata" data-fq="list" data-fq-ph="Choose the country first" data-fq-search="Search an airport, a city or a code…"><option value=""></option></select></label>
+    <label class="field" data-not="airport"><span>City</span><input type="text" name="city" list="rtpc-list" value="${esc(p.city || "")}" placeholder="City"><datalist id="rtpc-list"></datalist></label>
+    <label class="field" data-not="airport"><span>Name</span><input type="text" name="name" value="${esc(p.kind === "airport" ? "" : p.name || "")}" placeholder="e.g. Hotel Lumière, Sunwaves festival, Tunis train station"></label>
+    <label class="field" data-not="airport"><span>Address</span><input type="text" name="address" value="${esc(p.kind === "airport" ? "" : p.address || "")}"></label>
     <div class="row2"><label class="field"><span>Arrival day</span><input type="date" name="date" value="${esc(p.date || "")}"></label><label class="field"><span>Arrival time</span><input type="time" name="time" value="${esc(p.time || "")}"></label></div>
-    <label class="field"><span>Until (for a hotel: check-out day)</span><input type="date" name="until" value="${esc(p.until || "")}"></label>
-    <label class="lg-chk" data-evhere ${p.kind && p.kind !== "hotel" ? "hidden" : ""}><input type="checkbox" name="event_here" ${p.event_here ? "checked" : ""}> 🎧 The event takes place here too (hotel and venue are the same place)</label>
+    <label class="field" data-only="hotel"><span>Until (check-out day)</span><input type="date" name="until" value="${esc(p.until || "")}"></label>
+    <label class="lg-chk" data-only="hotel"><input type="checkbox" name="event_here" ${p.event_here ? "checked" : ""}> 🎧 The event takes place here too (hotel and venue are the same place)</label>
     <label class="field"><span>Notes (booking n°, contact on site…)</span><input type="text" name="note" value="${esc(p.note || "")}"></label>`,
-    (w) => { const g = (n) => w.querySelector(`[name=${n}]`).value.trim();
-      const v = { kind: g("kind"), name: g("name"), address: g("address"), date: g("date"), time: g("time"), until: g("until"), note: g("note"), event_here: g("kind") === "hotel" && w.querySelector("[name=event_here]").checked };
-      if (!v.name && !v.address) { toast("Give at least a name or an address.", "err"); return null; }
-      if (v.until && v.date && v.until < v.date) { toast("The “until” day is before the arrival day.", "err"); return null; }
+    (w) => { const g = (n) => (w.querySelector(`[name=${n}]`)?.value || "").trim(), kind = g("kind"), cc = g("cc");
+      if (!cc) { toast("Choose the country first.", "err"); return null; }
+      const v = { kind, cc, date: g("date"), time: g("time"), until: kind === "hotel" ? g("until") : "", note: g("note"), event_here: kind === "hotel" && w.querySelector("[name=event_here]").checked };
+      if (kind === "airport") { const a = (w._ap || []).find((x) => x[0] === g("iata")); if (!a) { toast("Choose the airport in the list.", "err"); return null; }
+        Object.assign(v, { iata: a[0], name: `${a[1]} (${a[0]})`, city: a[2], address: [a[2], countryName(cc, "en")].filter(Boolean).join(", ") }); }
+      else { Object.assign(v, { iata: "", city: g("city"), name: g("name"), address: g("address") });
+        if (!v.name && !v.city) { toast("Give at least the city or a name.", "err"); return null; } }
+      if (v.until && v.date && v.until < v.date) { toast("The check-out day is before the arrival day.", "err"); return null; }
       return v; });
+  // la fenêtre est ouverte : champs selon le type, aéroports et villes selon le pays
+  setTimeout(() => { const w = document.querySelector(".rt-dlg")?.closest(".confirm-overlay"); if (!w) return;
+    const kd = w.querySelector("[name=kind]"), cs = w.querySelector("[name=cc]"), ap = w.querySelector("[name=iata]");
+    const vis = () => { w.querySelectorAll("[data-only]").forEach((x) => x.hidden = x.dataset.only !== kd.value); w.querySelectorAll("[data-not]").forEach((x) => x.hidden = x.dataset.not === kd.value); };
+    const fill = async () => { const cc = cs.value;
+      let list = cc ? await Floriqa.geo.airports(cc) : []; w._ap = list;
+      // du plus proche au plus loin de l'endroit où se trouve l'artiste (ville de départ ou point précédent)
+      const from = ref.lat != null ? ref : ref.iata ? await (async () => { const x = (await Floriqa.geo.airports(ref.cc)).find((y) => y[0] === ref.iata); return x ? { lat: x[3], lon: x[4] } : null; })() : await Floriqa.geo.where(ref.cc, ref.city);
+      const km = (a) => from && a[3] != null ? Floriqa.geo.km(from, { lat: a[3], lon: a[4] }) : null;
+      if (from) list = list.slice().sort((x, y) => km(x) - km(y));
+      ap.innerHTML = `<option value=""></option>` + list.map((a) => { const d = km(a); return `<option value="${a[0]}" ${p.iata === a[0] ? "selected" : ""}>${esc(`${a[1]} (${a[0]})${a[2] ? ` — ${a[2]}` : ""}${d != null ? ` · ${d.toLocaleString("en-GB")} km` : ""}`)}</option>`; }).join("");
+      ap.dataset.fqSearch = from ? `Closest to ${ref.city || "the previous point"} first — search an airport, a city or a code…` : "Search an airport, a city or a code…";
+      ap.dataset.fqPh = !cc ? "Choose the country first" : list.length ? "Choose the airport" : "No airport found for this country"; ap.disabled = !cc || !list.length; ap._fqPaint && ap._fqPaint();
+      const dl = w.querySelector("#rtpc-list"); if (!cc || !dl) return;
+      const fr = countryName(cc, "fr"), en = countryName(cc, "en");
+      const [{ data: p1 }, { data: p2 }] = await Promise.all([sb.from("floriqa_prospects").select("city").in("country", [fr, en]).not("city", "is", null).limit(2000),
+        sb.from("floriqa_bookings").select("city").in("country", [fr, en, cc]).not("city", "is", null).limit(500)]);
+      const geo = (await Floriqa.geo.cities(cc)).map((x) => ({ city: x[0] }));
+      const cities = [...new Set([...(p1 || []), ...(p2 || []), ...list.map((a) => ({ city: a[2] })), ...geo].map((x) => String(x.city || "").trim()).filter(Boolean))].sort((x, y) => x.localeCompare(y));
+      dl.innerHTML = cities.map((c) => `<option value="${esc(c)}">`).join(""); };
+    kd.addEventListener("change", vis); cs.addEventListener("change", fill); vis(); fill(); }, 0);
+  return pr;
 };
 const tripDialog = (t, ok) => { t = t || {};
   return rtDialog(t.means ? "✎ Trajet" : "＋ Add a trajet",
@@ -1801,17 +1832,18 @@ async function mountTravel(el, b, c) {
     const fr = countryName(v.cc, "fr"), en = countryName(v.cc, "en");
     const [{ data: p1 }, { data: p2 }] = await Promise.all([sb.from("floriqa_prospects").select("city").in("country", [fr, en]).not("city", "is", null).limit(2000),
       sb.from("floriqa_bookings").select("city").in("country", [fr, en, v.cc]).not("city", "is", null).limit(500)]);
-    const list = [...new Set([...(p1 || []), ...(p2 || [])].map((x) => String(x.city).trim()).filter(Boolean))].sort((x, y) => x.localeCompare(y));
+    const geo = (await Floriqa.geo.cities(v.cc)).map((x) => ({ city: x[0] }));
+    const list = [...new Set([...(p1 || []), ...(p2 || []), ...geo].map((x) => String(x.city).trim()).filter(Boolean))].sort((x, y) => x.localeCompare(y));
     const dl = el.querySelector(`#rtc-${f.dataset.endcity}`); if (dl) dl.innerHTML = list.map((c) => `<option value="${esc(c)}">`).join(""); });
   // points d'arrivée (hôtel, festival, aéroport…) et trajets entre deux points
   const pts = () => [...((c.roadmap || {}).points || [])], trips = () => ({ ...((c.roadmap || {}).trips || {}) });
   el.querySelectorAll("[data-addpt]").forEach((bt) => bt.onclick = async () => {
-    const v = await pointDialog(null); if (!v) return;
     const list = pts(), after = bt.dataset.addpt, at = after === "start" ? 0 : list.findIndex((x) => x.id === after) + 1;
+    const v = await pointDialog(null, at === 0 ? endOf("start") : list[at - 1]); if (!v) return;
     list.splice(at, 0, { id: crypto.randomUUID(), ...v }); saveR({ points: list });
   });
   el.querySelectorAll("[data-editpt]").forEach((bt) => bt.onclick = async () => {
-    const list = pts(), k = list.findIndex((x) => x.id === bt.dataset.editpt), v = await pointDialog(list[k]); if (!v) return;
+    const list = pts(), k = list.findIndex((x) => x.id === bt.dataset.editpt), v = await pointDialog(list[k], k ? list[k - 1] : endOf("start")); if (!v) return;
     list[k] = { ...list[k], ...v }; saveR({ points: list });
   });
   el.querySelectorAll("[data-delpt]").forEach((bt) => bt.onclick = () => {
