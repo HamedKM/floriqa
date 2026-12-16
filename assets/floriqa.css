@@ -1404,3 +1404,12 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-next-row { justify-content: space-between; }
 .rt-dl[disabled] { opacity: .45; cursor: not-allowed; }
 .rt-dl-why { margin: 0; font-size: .82rem; text-align: right; }
+/* qui paie : rappel du contrat ; jaune = en attente du billet / voucher du promoteur */
+.rt-pay { margin: .5rem 0 .2rem; padding: .65rem .8rem; border-radius: 10px; background: #eef3fc; color: #26385f; font-size: .88rem; line-height: 1.45; }
+.rt-pay.ok { background: #e9f6ee; color: #1f5a2c; } .rt-pay.warn { background: #fff4e5; color: #9a5b00; } .rt-pay.wait { background: #fff9db; color: #7a5d00; border: 1px solid #f2d35b; }
+.rt-pay select { display: block; width: 100%; margin-top: .45rem; padding: .5rem; border-radius: 8px; border: 1px solid rgba(127,127,127,.3); font: inherit; background: #fff; }
+.rt-pay small { display: block; margin-top: .3rem; opacity: .8; }
+.rt-pt.wait, .rt-pt.rt-ev.wait { background: #fff9db; border-color: #f2d35b; }
+.rt-trip.wait { background: #fff9db; border-color: #f2d35b; }
+.rt-mid.waiting { border-left-color: #f2c94c; } .rt-mid.waiting .rt-line-ico { border-color: #f2c94c; background: #fff9db; }
+.rt-wait-txt { margin-top: .25rem; font-size: .82rem; font-weight: 700; color: #8a6a00; } .rt-ok-txt { margin-top: .25rem; font-size: .82rem; font-weight: 700; color: #2f7a4a; }

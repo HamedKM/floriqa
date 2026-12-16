@@ -1681,8 +1681,10 @@ function roadHtml(r, ev, ends, phase = "points") { const P = phase === "points";
   const before = (key) => key === "start" ? ends.start || "Departure" : nm(points.find((x) => x.id === key));
   // transport = ce qui relie le point au-dessus au point en dessous
   const gap = (key) => { const t = trips[key], A = before(key), B = after(key);
-    const trip = t ? `<div class="rt-trip"><div class="grow"><div class="rt-link">${esc(A)} <span>→</span> ${esc(B)}</div><b>${RT_MEANS[t.means] || "🧭 Transport"}</b>${t.ref ? ` · ${esc(t.ref)}` : ""}
+    const tw = t && rtWait(t, "transport"), tv = t && rtNeedsDoc(t, "transport") && t.doc;
+    const trip = t ? `<div class="rt-trip ${tw ? "wait" : ""}"><div class="grow"><div class="rt-link">${esc(A)} <span>→</span> ${esc(B)}</div><b>${RT_MEANS[t.means] || "🧭 Transport"}</b>${t.ref ? ` · ${esc(t.ref)}` : ""}
         <div class="muted">${[t.date ? rtWhen({ date: t.date }) : "", t.dep ? `departs ${esc(t.dep)}` : "", t.arr ? `arrives ${t.arr_date && t.arr_date !== t.date ? `${rtWhen({ date: t.arr_date })} ` : ""}${esc(t.arr)}` : "", t.by ? `booked by ${RT_BY[t.by]}` : ""].filter(Boolean).join(" · ")}</div>
+        ${tw ? `<div class="rt-wait-txt">🎫 Waiting for the promoter's ticket — attach it from the booking files (✎)</div>` : tv ? `<div class="rt-ok-txt">🎫 Ticket attached</div>` : ""}
         ${t.note ? `<div class="muted">${esc(t.note)}</div>` : ""}</div>
         <button class="pg-x inline" type="button" data-trip="${key}" data-from="${esc(A)}" data-to="${esc(B)}" title="Edit">✎</button><button class="pg-x inline" type="button" data-deltrip="${key}" title="Remove">🗑</button></div>`
       : `<button class="btn small" type="button" data-trip="${key}" data-from="${esc(A)}" data-to="${esc(B)}" title="${esc(`${A} → ${B}`)}">🧭 Add transport <span class="muted">· ${esc(A)} → ${esc(B)}</span></button>`;
@@ -1691,9 +1693,9 @@ function roadHtml(r, ev, ends, phase = "points") { const P = phase === "points";
     const dm = t ? (t.dur ?? rtDur(t.date, t.dep, t.arr_date || t.date, t.arr, !t.arr_date || t.arr_date === t.date).min) : null;
     // 1re phase : on pose les points d'arrivée ; 2e phase : on les relie par des transports
     // déjà relié par un transport : on montre le moyen et la durée sur le pointillé, et on ne peut plus insérer de point ici (ça casserait le transport)
-    if (P) return t ? `<div class="rt-mid has-trip linked rt-mid-ro"><span class="rt-line-ico" title="${esc(RT_MEANS[t.means] || "")}">${ico || "🧭"}${dm ? `<small class="rt-line-dur">${rtDurTxt(dm)}</small>` : ""}</span><span class="muted rt-mid-txt">${esc(RT_MEANS[t.means] || "Transport")}${dm ? ` · ${rtDurTxt(dm)}` : ""}</span></div>`
+    if (P) return t ? `<div class="rt-mid has-trip linked rt-mid-ro ${tw ? "waiting" : ""}"><span class="rt-line-ico" title="${esc(RT_MEANS[t.means] || "")}">${ico || "🧭"}${dm ? `<small class="rt-line-dur">${rtDurTxt(dm)}</small>` : ""}</span><span class="muted rt-mid-txt">${esc(RT_MEANS[t.means] || "Transport")}${dm ? ` · ${rtDurTxt(dm)}` : ""}</span></div>`
       : `<div class="rt-mid"><button class="btn small" type="button" data-addpt="${key}">📍 Add arrival point</button></div>`;
-    return `<div class="rt-mid ${t ? "has-trip linked" : "unlinked"}">${ico ? `<span class="rt-line-ico" title="${esc(RT_MEANS[t.means] || "")}">${ico}${dm ? `<small class="rt-line-dur">${rtDurTxt(dm)}</small>` : ""}</span>` : ""}${trip}</div>`; };
+    return `<div class="rt-mid ${t ? `has-trip linked ${tw ? "waiting" : ""}` : "unlinked"}">${ico ? `<span class="rt-line-ico" title="${esc(RT_MEANS[t.means] || "")}">${ico}${dm ? `<small class="rt-line-dur">${rtDurTxt(dm)}</small>` : ""}</span>` : ""}${trip}</div>`; };
   return gap("start") + points.map((p, i) => {
     // l'événement est vert dès qu'un transport y arrive et qu'un autre en repart
     const inE = !!trips[keyBefore(i)], outE = !!trips[p.id];
@@ -1703,8 +1705,9 @@ function roadHtml(r, ev, ends, phase = "points") { const P = phase === "points";
         ${P ? "" : `<div class="rt-why">${inE && outE ? "✓ Linked: a transport arrives here and another one leaves" : !inE && !outE ? "Not linked yet: add the transport that brings the artist here and the one that leaves" : !inE ? "Missing: the transport that brings the artist here" : "Missing: the transport that leaves after the set"}</div>`}</div>
       <span class="rt-pt-acts">${!P ? "" : i ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:-1" title="Move up">↑</button>` : ""}${i < points.length - 1 ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:1" title="Move down">↓</button>` : ""}</span></div>${gap(p.id)}`;
     const T = RT_PT[p.kind] || RT_PT.other, ok = p.event_here ? toEv && toEnd : !!trips[keyBefore(i)];
-    return `<div class="rt-pt ${P ? (trips[keyBefore(i)] || trips[p.id] ? "ok" : "") : ok ? "ok" : "todo"} ${p.event_here ? "rt-ev" : ""}"><span class="rt-pt-ico">${T[0]}${p.cc ? `<span class="rt-pt-flag" title="${esc(countryName(p.cc, "en"))}">${Floriqa.flag(p.cc)}</span>` : ""}</span><div class="grow"><b>${esc(p.name || T[1])}</b> <span class="muted">· ${T[1]}${p.event_here ? " + 🎧 venue (the event takes place here)" : ""}</span>
-        <div class="muted">${[p.address || p.city, (() => { const a = rtArrOf(r, points, i); return a.date ? `${rtWhen(a)}${a.via ? " (via the transport)" : a.time ? " (be there)" : ""}` : ""; })(), p.until ? `until ${rtWhen({ date: p.until })}` : "", p.by ? `paid by ${RT_BY[p.by] || p.by}` : ""].filter(Boolean).map(esc).join(" · ")}</div>${p.note ? `<div class="muted">${esc(p.note)}</div>` : ""}</div>
+    const pwt = rtWait(p, rtPayKey(p.kind));
+    return `<div class="rt-pt ${pwt ? "wait" : P ? (trips[keyBefore(i)] || trips[p.id] ? "ok" : "") : ok ? "ok" : "todo"} ${p.event_here ? "rt-ev" : ""}"><span class="rt-pt-ico">${T[0]}${p.cc ? `<span class="rt-pt-flag" title="${esc(countryName(p.cc, "en"))}">${Floriqa.flag(p.cc)}</span>` : ""}</span><div class="grow"><b>${esc(p.name || T[1])}</b> <span class="muted">· ${T[1]}${p.event_here ? " + 🎧 venue (the event takes place here)" : ""}</span>
+        <div class="muted">${[p.address || p.city, (() => { const a = rtArrOf(r, points, i); return a.date ? `${rtWhen(a)}${a.via ? " (via the transport)" : a.time ? " (be there)" : ""}` : ""; })(), p.until ? `until ${rtWhen({ date: p.until })}` : "", p.by ? `paid by ${RT_BY[p.by] || p.by}` : ""].filter(Boolean).map(esc).join(" · ")}${pwt ? `<div class="rt-wait-txt">🎫 Waiting for the promoter's voucher — attach it from the booking files (✎)</div>` : rtNeedsDoc(p, rtPayKey(p.kind)) ? `<div class="rt-ok-txt">🎫 Voucher attached</div>` : ""}</div>${p.note ? `<div class="muted">${esc(p.note)}</div>` : ""}</div>
       <span class="rt-pt-acts">${P && i ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:-1" title="Move up">↑</button>` : ""}${P && i < points.length - 1 ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:1" title="Move down">↓</button>` : ""}
         <button class="pg-x inline" type="button" data-editpt="${p.id}" title="Edit">✎</button>${P ? `<button class="pg-x inline" type="button" data-delpt="${p.id}" title="Remove">🗑</button>` : ""}</span></div>${gap(p.id)}`; }).join("");
 }
@@ -1716,6 +1719,30 @@ const rtDocsHtml = () => { const D = window.rtDocs || []; if (!D.length) return 
   const list = D.slice().sort((a, b) => (order.indexOf(a.category) + 1 || 9) - (order.indexOf(b.category) + 1 || 9));
   return `<details class="rt-docs" ${D.some((x) => order.includes(x.category)) ? "open" : ""}><summary>📁 Booking files <span class="muted">(${D.length}) — click to view a ticket and check its times</span></summary>
     <div class="rt-docs-l">${list.map((x) => `<a href="#" data-rtdoc="${esc(x.path)}" data-name="${esc(x.name || x.path.split("/").pop() || "document.pdf")}" title="Open"><b>${esc(x.title || x.name || "Document")}</b><span>${esc(cats[x.category] || "")}</span></a>`).join("")}</div></details>`; };
+// qui paie une étape, selon le contrat : transport (billets ou budget), hôtel (réservé ou budget), restaurant (repas fournis ou budget)
+// window.rtPay = { transport | hotel | restaurant : { mode: "tickets" | "budget" | "provided" | "own", amount } } (rempli par mountTravel)
+const rtPayKey = (kind) => kind === "trip" ? "transport" : kind === "hotel" ? "hotel" : kind === "restaurant" ? "restaurant" : "";
+const rtNeedsDoc = (st, key) => st && st.by === "promoter" && (window.rtPay || {})[key]?.mode === "tickets";
+const rtWait = (st, key) => rtNeedsDoc(st, key) && !st.doc;
+const rtPayHtml = (key, by, doc) => { const R = (window.rtPay || {})[key]; if (!R) return "";
+  const what = key === "transport" ? "transport" : key === "hotel" ? "accommodation" : "meals";
+  if (by === "promoter") {
+    if (R.mode === "budget") return `<div class="rt-pay ok">💰 <b>Covered by the promoter's budget</b> — the contract gives a ${what} budget${R.amount ? ` of ${esc(R.amount)}` : ""}: choosing Promoter means this step is paid from that budget, already granted.</div>`;
+    if (R.mode === "tickets") { const D = (window.rtDocs || []).slice().sort((a, b) => (["travel", "accommodation"].indexOf(a.category) + 1 || 9) - (["travel", "accommodation"].indexOf(b.category) + 1 || 9));
+      return `<div class="rt-pay ${doc ? "ok" : "wait"}">🎫 <b>The promoter ${key === "transport" ? "sends the tickets" : "books it and sends the voucher"}</b> (contract). Attach the ${key === "transport" ? "ticket" : "voucher / booking"} from the booking files${doc ? "" : " — until then this step stays yellow"}:
+        <select name="doc"><option value="">— Choose the document —</option>${D.map((x) => `<option value="${esc(x.path)}" ${doc === x.path ? "selected" : ""}>${esc(x.title || x.name || x.path.split("/").pop())}</option>`).join("")}</select>
+        ${D.length ? "" : `<small>No booking file yet: add it in “Booking files” of this booking, then come back.</small>`}</div>`; }
+    if (R.mode === "provided") return `<div class="rt-pay ok">🍽️ <b>Provided by the promoter</b> (contract).</div>`;
+    return `<div class="rt-pay warn">⚠️ In the contract the promoter doesn't cover the ${what}. Choose Promoter only if it was agreed by e-mail.</div>`; }
+  const c = R.mode === "budget" ? `the promoter gives a ${what} budget${R.amount ? ` of ${esc(R.amount)}` : ""}` : R.mode === "tickets" ? `the promoter ${key === "transport" ? "sends the tickets" : "books it"}` : R.mode === "provided" ? "the promoter provides the meals" : `the ${what} is not covered by the promoter`;
+  return by ? `<div class="rt-pay">📜 Contract: ${c}. Some steps can still be done by the artist or Floriqa — check your e-mails.</div>` : `<div class="rt-pay">📜 Contract: ${c}.</div>`; };
+// la boîte « qui paie » se met à jour quand on change de choix
+const rtPayWire = (w, key, st) => { const sel = w.querySelector("select[name=by]"), box = w.querySelector("[data-paybox]"); if (!sel || !box) return;
+  let doc = st?.doc || ""; const draw = () => { box.innerHTML = rtPayHtml(key, sel.value, doc); const ds = box.querySelector("[name=doc]"); if (ds) ds.onchange = () => { doc = ds.value; draw(); }; };
+  sel.addEventListener("change", draw);
+  // pas encore choisi : on part de ce que dit le contrat
+  if (!sel.value && ["tickets", "budget", "provided"].includes((window.rtPay || {})[key]?.mode)) w.querySelector('[data-tiles="by"] [data-v="promoter"]')?.click();
+  draw(); };
 const rtDialog = (title, body, read, top = "") => new Promise((resolve) => {
   const w = document.createElement("div"); w.className = "confirm-overlay";
   w.innerHTML = `<div class="card confirm-box rt-box"><div class="rt-box-h"><h3>${title}</h3><button type="button" class="rt-x" data-no title="Close">✕</button></div>${top}${(window.rtAfterEv ? (window.rtNextKnown || "") + (window.rtPerfNext || "") : window.rtPerfNote) || ""}<div class="rt-dlg">${body}</div>
@@ -1772,6 +1799,7 @@ const pointDialog = (p, ref, bnd, back) => { p = p || {}; ref = ref || {}; bnd =
     <div class="rt-sec">Booked and paid by</div>
     <select name="by" hidden><option value=""></option>${Object.keys(RT_BY).map((k) => `<option value="${k}" ${p.by === k ? "selected" : ""}></option>`).join("")}</select>
     <div class="rt-kinds" data-tiles="by">${[["promoter", "Promoter", "🤝"], ["artist", "Artist", "🎧"], ["floriqa", "Floriqa", "🌸"]].map(([k, l, ic]) => `<button type="button" data-v="${k}" class="${p.by === k ? "on" : ""}"><span>${ic}</span>${l}</button>`).join("")}</div>
+    <div data-paybox></div>
     <div class="rt-sec">When</div>${rtBoundsNote(bnd)}
     <div class="row2"><label class="field"><span>Arrival day</span><input type="date" name="date" value="${esc(p.date || "")}"></label>
     <label class="field"><span>Be there at</span><input type="time" name="time" value="${esc(p.via ? "" : p.time || "")}"></label></div>
@@ -1791,6 +1819,7 @@ const pointDialog = (p, ref, bnd, back) => { p = p || {}; ref = ref || {}; bnd =
       if (kind !== "airport" && !v.name) { toast("Fill in the name.", "err"); return null; }
       if (kind !== "airport" && !v.address) { toast("Fill in the address.", "err"); return null; }
       v.by = g("by"); if (!v.by) { toast("Choose who books and pays: promoter, artist or Floriqa.", "err"); return null; }
+      v.doc = rtNeedsDoc(v, rtPayKey(kind)) ? g("doc") : "";
       if (!v.date) { toast("Choose the arrival day.", "err"); return null; }
       if (!g("time")) { toast("Choose the time to be there.", "err"); return null; }
       if (kind === "hotel" && !v.until) { toast("Choose the check-out day.", "err"); return null; }
@@ -1825,7 +1854,10 @@ const pointDialog = (p, ref, bnd, back) => { p = p || {}; ref = ref || {}; bnd =
       w.querySelectorAll("[data-back]").forEach((x) => x.classList.toggle("on", x === bk)); toast("Filled in — choose the day and the time, then save."); });
     w.querySelectorAll("[data-kind]").forEach((bt) => bt.onclick = () => { kd.value = bt.dataset.kind; w.querySelectorAll("[data-kind]").forEach((x) => x.classList.toggle("on", x === bt)); kd.dispatchEvent(new Event("change")); });
     rtApply(w, "date", "time", bnd); if (w.querySelector("[name=until]")) { const U = w.querySelector("[name=until]"), D = w.querySelector("[name=date]"); const su = () => { U.min = D.value || D.min || ""; if (bnd.max) U.max = bnd.max.slice(0, 10); }; D.addEventListener("change", su); su(); }
-    kd.addEventListener("change", vis); cs.addEventListener("change", fill); vis(); fill(); }, 0);
+    kd.addEventListener("change", vis); cs.addEventListener("change", fill); vis(); fill();
+    // qui paie : rappel du contrat selon le type de lieu (hôtel, restaurant)
+    const pw = () => { const box = w.querySelector("[data-paybox]"); box.innerHTML = ""; const k = rtPayKey(kd.value); if (k) rtPayWire(w, k, p); };
+    kd.addEventListener("change", pw); pw(); }, 0);
   return pr;
 };
 // chronologie de la roadmap : chaque point et chaque transport a un début et une fin ; un nouvel élément se place entre ce qui est avant et ce qui est après
@@ -1884,6 +1916,7 @@ const tripDialog = (t, ok, from, to, bnd, allowed = null, geo = null) => { t = t
     const updArr = rtApply(w, "arr_date", "arr", { min: "", max: bnd.max, by: bnd.by });
     // durée minimale estimée entre les deux points (distance, route) : pour signaler un trajet trop serré
     let est = null; if (geo) geo.then((x) => { est = x; upd(); }).catch(() => {});
+    rtPayWire(w, "transport", t);
     const upd = () => {
       // pas d'autre jour possible (l'étape suivante est le jour même du départ) : même jour d'office, la case n'apparaît pas
       const only = !!bnd.max && !!q("date").value && q("date").value >= bnd.max.slice(0, 10);
@@ -1915,6 +1948,7 @@ const tripDialog = (t, ok, from, to, bnd, allowed = null, geo = null) => { t = t
     ${AL.length > 1 && AL.includes("train") ? `<p class="rt-hint">🚉 Between two stations: train or bus.</p>` : ""}
     <div class="rt-sec">Booked and paid by</div>
     ${tiles("by", [["", "—"], ["promoter", "Promoter", "🤝"], ["artist", "Artist", "🎧"], ["floriqa", "Floriqa", "🌸"]], t.by || "")}
+    <div data-paybox></div>
     <div class="rt-sec">When</div>${rtBoundsNote(bnd)}
     <div class="row2"><label class="field"><span>Departure day</span><input type="date" name="date" value="${esc(t.date || "")}"></label><label class="field"><span>Departure time</span><input type="time" name="dep" value="${esc(t.dep || "")}"></label></div>
     <label class="rt-opt rt-same"><input type="checkbox" name="same" ${!t.arr_date || t.arr_date === t.date ? "checked" : ""}><span><b>Arrives the same day</b><small>Untick if the arrival is on a later day</small></span></label>
@@ -1929,7 +1963,8 @@ const tripDialog = (t, ok, from, to, bnd, allowed = null, geo = null) => { t = t
       if (!rtInBounds(rtDT(g("date"), g("dep")), bnd) || !rtInBounds(rtDT(arr_date, g("arr")), bnd)) { toast("This transport doesn't fit the roadmap: it must leave after the previous step and arrive before the next one.", "err"); return null; }
       if (!g("means")) { toast("Choose the means of transport.", "err"); return null; }
       if (!AL.includes(g("means"))) { toast("This means of transport isn't possible between these two places.", "err"); return null; }
-      return { means: g("means"), by: g("by"), date: g("date"), ref: t.ref || "", dep: g("dep"), arr_date: arr_date || "", arr: g("arr"), dur: chk.min ?? null, note: t.note || "" }; }, rtContract());
+      if (!g("by")) { toast("Choose who books and pays: promoter, artist or Floriqa.", "err"); return null; }
+      return { doc: rtNeedsDoc({ by: g("by") }, "transport") ? g("doc") : "", means: g("means"), by: g("by"), date: g("date"), ref: t.ref || "", dep: g("dep"), arr_date: arr_date || "", arr: g("arr"), dur: chk.min ?? null, note: t.note || "" }; }, rtContract());
 };
 async function mountTravel(el, b, c) {
   if (!el) return;
@@ -2013,6 +2048,9 @@ async function mountTravel(el, b, c) {
       let en = ms.length > 1 ? hm(ms[ms.length - 1]) : du ? st + Math.round(parseFloat(du[1].replace(",", ".")) * 60) + (+du[2] || 0) : null; if (en == null) return null;
       if (en <= st) en += 1440; const t = new Date(`${dt}T00:00:00Z`); t.setUTCMinutes(en); return t.toISOString().slice(0, 16); }).filter(Boolean).sort().at(-1) || "";
     if (at) rights.splice(1, 0, ["⏱️", "Arrival on site", `The artist must be at the venue ${mins} min before the set — at the latest ${rtWhen({ date: at.slice(0, 10) })} at ${at.slice(11, 16)}.`]); }
+  window.rtPay = { transport: { mode: T.mode, amount: money(d.travel?.budget) },
+    hotel: { mode: acc.by !== "promoter" ? "own" : acc.mode === "budget" ? "budget" : "tickets", amount: money(acc.details) },
+    restaurant: { mode: d.meal_mode === "provided" ? "provided" : d.meal_mode === "budget" ? "budget" : "own", amount: d.meal_buyout || money(d.meal_value) } };
   window.rtRights = rights; window.rtDocs = docs || []; window.rtDressing = ["private", "shared"].includes(d.dressing?.mode);
   Floriqa.calMarks = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort();
   const endDone = (v) => !!v && (v.home || (v.cc && v.city));
@@ -2060,9 +2098,11 @@ async function mountTravel(el, b, c) {
       ${endHtml("end", "🛬 Arrival (end of the trip)")}
       <div class="rt-next">${phase === "points" ? `<p class="muted">When all the places are set (with the times you must be there), link them with transports.</p>` : ""}
         <div class="rt-next-row">${phase === "points" ? `<button type="button" class="btn primary" data-phase="transports">Next: transports →</button>` : `<button type="button" class="btn" data-phase="points">← Back to the arrival points</button>`}
-        ${(() => { const ch = rtChains(r), all = ch.toEv && ch.toEnd && !!endOf("start")?.ok && !!endOf("end")?.ok, miss = [...Array(ch.list.length + 1).keys()].filter((i) => !(r.trips || {})[i ? ch.list[i - 1].id : "start"]).length;
-          return `<button type="button" class="btn primary rt-dl" data-rtpdf ${all ? "" : `disabled title="${esc(miss ? `Link every step with a transport first (${miss} missing)` : "Confirm the departure and the arrival first")}"`}>⬇️ Download the roadmap</button>`; })()}</div>
-        ${(() => { const ch = rtChains(r); return ch.toEv && ch.toEnd ? "" : `<p class="muted rt-dl-why">⬇️ The roadmap can be downloaded once every step is green (all linked by transports).</p>`; })()}</div>
+        ${(() => { const ch = rtChains(r), nW = ["start", ...ch.list.map((p) => p.id)].filter((k) => rtWait((r.trips || {})[k], "transport")).length + ch.list.filter((p) => rtWait(p, rtPayKey(p.kind))).length,
+            all = ch.toEv && ch.toEnd && !!endOf("start")?.ok && !!endOf("end")?.ok && !nW, miss = [...Array(ch.list.length + 1).keys()].filter((i) => !(r.trips || {})[i ? ch.list[i - 1].id : "start"]).length;
+          return `<button type="button" class="btn primary rt-dl" data-rtpdf ${all ? "" : `disabled title="${esc(miss ? `Link every step with a transport first (${miss} missing)` : nW ? `${nW} step${nW > 1 ? "s" : ""} still waiting for the promoter's ticket or voucher (yellow)` : "Confirm the departure and the arrival first")}"`}>⬇️ Download the roadmap</button>`; })()}</div>
+        ${(() => { const ch = rtChains(r); const nW = ["start", ...ch.list.map((p) => p.id)].filter((k) => rtWait((r.trips || {})[k], "transport")).length + ch.list.filter((p) => rtWait(p, rtPayKey(p.kind))).length;
+          return ch.toEv && ch.toEnd && !nW ? "" : `<p class="muted rt-dl-why">⬇️ The roadmap can be downloaded once every step is green: all linked by transports, and no yellow step waiting for a ticket or voucher.</p>`; })()}</div>
   </div>`;
   el.querySelectorAll("[data-phase]").forEach((bt) => bt.onclick = () => saveR({ phase: bt.dataset.phase }));
   // télécharger la roadmap (PDF) : seulement quand tout est relié
