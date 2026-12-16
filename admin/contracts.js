@@ -1722,11 +1722,10 @@ const pointDialog = (p, ref, bnd) => { p = p || {}; ref = ref || {}; bnd = bnd |
     <div class="row2"><label class="field"><span>Arrival day</span><input type="date" name="date" value="${esc(p.date || "")}"></label><label class="field"><span>Arrival time</span><input type="time" name="time" value="${esc(p.time || "")}"></label></div>
     <label class="field" data-only="hotel"><span>Until (check-out day)</span><input type="date" name="until" value="${esc(p.until || "")}"></label>
     <label class="rt-opt" data-only="hotel"><input type="checkbox" name="event_here" ${p.event_here ? "checked" : ""}><span><b>🎧 The event takes place here too</b><small>The hotel and the venue are the same place</small></span></label>
-    <div class="rt-sec">Notes</div>
-    <label class="field"><span>Booking n°, contact on site…</span><input type="text" name="note" value="${esc(p.note || "")}"></label>`,
+    <!-- notes : à venir -->`,
     (w) => { const g = (n) => (w.querySelector(`[name=${n}]`)?.value || "").trim(), kind = g("kind"), cc = g("cc");
       if (!cc) { toast("Choose the country first.", "err"); return null; }
-      const v = { kind, cc, date: g("date"), time: g("time"), until: kind === "hotel" ? g("until") : "", note: g("note"), event_here: kind === "hotel" && w.querySelector("[name=event_here]").checked };
+      const v = { kind, cc, date: g("date"), time: g("time"), until: kind === "hotel" ? g("until") : "", note: p.note || "", event_here: kind === "hotel" && w.querySelector("[name=event_here]").checked };
       if (kind === "airport") { const a = (w._ap || []).find((x) => x[0] === g("iata")); if (!a) { toast("Choose the airport in the list.", "err"); return null; }
         Object.assign(v, { iata: a[0], name: `${a[1]} (${a[0]})`, city: a[2], address: [a[2], countryName(cc, "en")].filter(Boolean).join(", ") }); }
       else { Object.assign(v, { iata: "", city: g("city"), name: g("name"), address: g("address") });
