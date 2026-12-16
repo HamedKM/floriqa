@@ -1634,7 +1634,7 @@ function mountRoadmap(box, c, reload, b) {
       <dl class="kv">${RM_FIELDS.filter(([k]) => pr[k]).map(([k, l]) => `<dt>${l}</dt><dd>${esc(pr[k])}</dd>`).join("")}</dl>` : `<p class="muted" style="margin:.5rem 0">The promoter hasn't filled in their part yet (on the contract page).</p>`}
     <form id="rmForm" style="margin-top:.6rem"><p class="muted" style="margin-bottom:.4rem">Your part (overrides / additions):</p>
       <div class="row2">${RM_FIELDS.map(([k, l]) => `<label class="field"><span>${l}</span><input type="text" name="${k}" value="${esc(mg[k] || "")}"></label>`).join("")}</div>
-      </form><div class="rm-save"><button class="btn primary" type="submit" form="rmForm">💾 Save roadmap</button></div></details>`;
+      </form></details>`;
   if (b) mountTravel($("#rmTravel", box), b, c);
   $("#rmForm", box).onsubmit = async (e) => {
     e.preventDefault();
@@ -2012,8 +2012,9 @@ async function mountTravel(el, b, c) {
       ${endHtml("start", "🛫 Departure")}
       ${roadHtml(r, evInfo, { start: endLabel("start"), end: endLabel("end") }, phase)}
       ${endHtml("end", "🛬 Arrival (end of the trip)")}
-      ${phase === "points" ? `<div class="rt-next"><p class="muted">When all the places are set (with the times you must be there), link them with transports.</p><button type="button" class="btn primary" data-phase="transports">Next: transports →</button></div>`
-        : `<div class="rt-next"><button type="button" class="btn" data-phase="points">← Back to the arrival points</button></div>`}
+      <div class="rt-next">${phase === "points" ? `<p class="muted">When all the places are set (with the times you must be there), link them with transports.</p>` : ""}
+        <div class="rt-next-row">${phase === "points" ? `<button type="button" class="btn primary" data-phase="transports">Next: transports →</button>` : `<button type="button" class="btn" data-phase="points">← Back to the arrival points</button>`}
+        ${document.getElementById("rmForm") ? `<button class="btn primary" type="submit" form="rmForm">💾 Save roadmap</button>` : ""}</div></div>
   </div>`;
   el.querySelectorAll("[data-phase]").forEach((bt) => bt.onclick = () => saveR({ phase: bt.dataset.phase }));
   el.querySelectorAll(".rt-doc").forEach((a) => a.onclick = (e) => { e.preventDefault(); Floriqa.docOpen(a.dataset.path); });

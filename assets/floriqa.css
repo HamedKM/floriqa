@@ -1374,3 +1374,5 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-pt-ico { flex-direction: row; align-items: center; gap: .5rem; min-width: 0; }
 .rt-pt-flag { order: -1; margin-top: 0; width: 2.4rem; height: 2.4rem; font-size: 1.45rem; }
 .rt-pt.rt-ev .rt-pt-flag { width: 2.6rem; height: 2.6rem; font-size: 1.6rem; }
+.rt-next { align-items: stretch; }
+.rt-next-row { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; }
