@@ -1649,7 +1649,7 @@ function mountRoadmap(box, c, reload, b) {
 // les billets sont fournis par le promoteur (il les achète) ou par l'artiste (budget payé par le promoteur, ou ses propres moyens) ;
 // prêt quand le trajet est complet dans les deux sens (escales réglées) et validé par Floriqa ; budget : d'abord la preuve de paiement
 // ---------- feuille de route : départ → points d'arrivée (hôtel, festival…) → arrivée, avec un trajet entre chaque point ----------
-const RT_PT = { hotel: ["🏨", "Hotel"], venue: ["🎧", "Festival / venue"], dressing: ["🚪", "Dressing room"], restaurant: ["🍽️", "Restaurant"], airport: ["✈️", "Airport"], station: ["🚉", "Train / bus station"], port: ["⛴️", "Port"], other: ["📍", "Other place"] };
+const RT_PT = { hotel: ["🏨", "Hotel"], venue: ["🎧", "Festival / venue"], restaurant: ["🍽️", "Restaurant"], airport: ["✈️", "Airport"], station: ["🚉", "Train / bus station"], port: ["⛴️", "Port"], other: ["📍", "Other place"], dressing: ["🚪", "Dressing room"] };
 const RT_MEANS = { plane: "✈️ Plane", train: "🚆 Train", car: "🚗 Car", bus: "🚌 Bus", boat: "⛴️ Boat", transfer: "🚐 Transfer / shuttle", taxi: "🚕 Taxi", walk: "🚶 On foot" };
 const RT_BY = { promoter: "Promoter", artist: "Artist", floriqa: "Floriqa" };
 const rtWhen = (x) => [x.date ? new Date(x.date + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : "", x.time || ""].filter(Boolean).join(" · ");
