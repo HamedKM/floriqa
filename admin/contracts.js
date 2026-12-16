@@ -439,7 +439,7 @@ async function mountDeal(box, b, reload) {
             return t("pl_full_name", "Full name", sv.promoter_legal?.full_name ?? fn, "Real first and last name"); })()}<span></span></div>
           <div class="row2"><label class="field"><span>ID document</span><select name="pl_id_type"><option value="CIN" ${L.id_type === "CIN" ? "selected" : ""}>CIN</option><option value="passeport" ${L.id_type !== "CIN" ? "selected" : ""}>Passport</option></select></label>${t("pl_id_number", "ID / passport number", L.id_number)}</div>
         </div>
-        <p class="muted dl-hint">Left empty, the promoter fills these in when completing the contract.</p>`; })()}
+        <p class="muted dl-hint">Required: the contract cannot be sent while anything in it is left blank (……).</p>`; })()}
       <h4>Event</h4>
       <div class="row2">${fix("event", "Event", d.event)}${fix("capacity", "Capacity", d.capacity)}</div>
       <div class="row2">${fix("venue", "Venue", d.venue)}${fix("lineup", "Line-up", d.lineup)}</div>
@@ -877,6 +877,14 @@ async function mountDeal(box, b, reload) {
       if (!co && cur !== "TND" && !(bill?.iban && bill?.bic)) add("artist's IBAN and BIC / SWIFT (international payment) in Artists → Billing"); }
     if (imgs && (!imgs.signature || !imgs.stamp)) add("agency signature and stamp in Settings");
     if (b.artist_approval && b.artist_approval.state !== "accepted") add(`${b.artist_name}'s approval of the new proposal (in their panel)`);
+    if (form.venue_address && !form.venue_address.value.trim()) add("exact venue address", form.venue_address);
+    // aucun « ……………… » ne doit rester dans le contrat : on le génère tel qu'il partirait et on cherche les trous
+    try { const { deal: dl } = read(), { contract: k, ...neg } = dl, lang = k.lang;
+      const pv = { number: ct?.number || "", lang, data: { ...k, deal: neg }, billing: bill || {}, commission_pct: k.commission_pct === 10 ? 10 : 15, promoter: promoterOf(b, k.promoter_legal), booking: b };
+      const box2 = document.createElement("div"); box2.innerHTML = FloriqaContract.html(pv);
+      box2.querySelectorAll("tr, p, li").forEach((x) => { if (!x.textContent.includes("……")) return; if (x.closest("tr") && x.tagName !== "TR") return;
+        const lbl = x.tagName === "TR" ? x.querySelector("td")?.textContent.trim() : x.textContent.replace(/\s+/g, " ").trim().split("……")[0].slice(-60).trim();
+        add(`blank in the contract: “${lbl || "…"}”`); }); } catch (e) { console.warn("contract check", e); }
     return out;
   };
   const checkSend = () => {
