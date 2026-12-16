@@ -1767,7 +1767,7 @@ async function mountTravel(el, b, c) {
         <input type="text" data-endcity="${k}" list="rtc-${k}" value="${esc(v.city || "")}" placeholder="${v.cc ? "City" : "Choose the country first"}" ${v.cc ? "" : "disabled"}><datalist id="rtc-${k}"></datalist></div>` : ""}
       <div class="rt-confirm"><button type="button" class="btn small primary" data-endok="${k}" ${endDone(v) ? "" : "disabled title=\"Choose home, or a country and a city first\""}>✓ Confirm</button></div></div>`; };
   el.innerHTML = `<div class="rt ${T.step === "done" ? "ready" : ""}">
-    <div class="rt-head"><h4>🧳 Transport</h4><span class="badge ${T.step === "done" ? "accepted" : "in_progress"}">${esc(T.label)}</span></div>
+    <div class="rt-head"><h4>🧳 Transport</h4><button type="button" class="badge rt-gapsbtn ${T.step === "done" ? "accepted" : "in_progress"}" data-gaps title="See what is missing">${esc(T.label)} ▾</button></div>
     <div class="muted rt-sub">${esc(T.startN.city || cn(T.home))} → ${esc(T.eventN.city || cn(T.dest))} · then ${esc(T.retN.gig ? T.retN.label.replace(/^\S+ /, "") : `back to ${T.retN.city || cn(T.ret)}`)} — door to door</div>
     <p class="rt-note">${who}${T.means.length && T.owner === "promoter" ? ` (${T.means.map((x) => L[x] || x).join(", ")})` : ""}${T.travelers > 1 ? ` — ${T.travelers} travellers` : ""}.</p>
     ${stepHtml}${budget}
@@ -1783,6 +1783,23 @@ async function mountTravel(el, b, c) {
   if (q("[data-tv-ok]")) q("[data-tv-ok]").onclick = () => saveR({ travel_ok: { sig: T.sig, at: new Date().toISOString(), by: me.display_name || user.email } });
   if (q("[data-tv-undo]")) q("[data-tv-undo]").onclick = () => saveR({ travel_ok: null });
   if (q("[data-ret]")) q("[data-ret]").onchange = (e) => saveR({ return_to: e.target.value });
+  // ce que la plateforme a détecté comme manquant (trajets de porte à porte, sur place, nuits d'escale)
+  if (q("[data-gaps]")) q("[data-gaps]").onclick = () => {
+    const nm = (n) => !n ? "?" : n.any ? `the event (${b.city || cn(n.c)})` : [n.label && n.label !== n.city ? n.label : "", n.city || "", n.c ? cn(n.c) : ""].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", ") || "?";
+    const day = (x) => x ? ` · ${new Date(String(x).slice(0, 10) + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}` : "";
+    const rows = [
+      ...T.out.gaps.map((g) => ["🛫 Going to the event", `${nm(g.a)} → ${nm(g.b)}`]),
+      ...T.site.gaps.map((g) => ["📍 On site", `${g.step || `${nm(g.a)} → ${nm(g.b)}`}${day(g.day)}`]),
+      ...T.back.gaps.map((g) => ["🛬 Coming back", `${nm(g.a)} → ${nm(g.b)}`]),
+      ...[...T.sOut, ...T.sBack].flatMap((x) => x.needHotel ? [...(!x.toHotel ? [["🏨 Stopover", `${cn(x.x)}: to the hotel for the night`]] : []), ...(!x.fromHotel ? [["🏨 Stopover", `${cn(x.x)}: from the hotel back to the next departure`]] : [])] : []),
+      ...[...T.sOut, ...T.sBack].filter((x) => !x.done && !x.needHotel).map((x) => ["📍 Stopover to settle", `${cn(x.x)}${x.wait ? ` (${x.wait})` : ""}`]) ];
+    const w = document.createElement("div"); w.className = "confirm-overlay";
+    w.innerHTML = `<div class="card confirm-box"><h3>🧳 ${esc(T.label)}</h3>
+      <p class="muted" style="margin:.2rem 0 .7rem">Detected automatically from the contract (who travels, the event, the hotel) and the tickets already added. Door to door: ${esc(nm(T.startN))} → event → ${esc(nm(T.retN))}.</p>
+      ${rows.length ? `<div class="lgp-list">${rows.map(([k, t]) => `<div class="lgp-row"><b>${esc(k)}</b><span>${esc(t)}</span></div>`).join("")}</div>` : `<p>Nothing missing.</p>`}
+      <div class="toolbar" style="justify-content:flex-end;margin-top:.8rem"><button class="btn primary" data-x>OK</button></div></div>`;
+    document.body.appendChild(w); w.querySelector("[data-x]").onclick = () => w.remove(); w.onclick = (e) => { if (e.target === w) w.remove(); };
+  };
   // départ / arrivée : domicile ou pays + ville, puis confirmation
   el.querySelectorAll("[data-endhome]").forEach((bt) => bt.onclick = () => { const k = bt.dataset.endhome; saveR({ [k]: { home: true, cc: homeCC, city: home }, [`${k}_city`]: home }); });
   el.querySelectorAll("[data-endother]").forEach((bt) => bt.onclick = () => { const k = bt.dataset.endother, v = endOf(k); if (v && !v.home) return; saveR({ [k]: { cc: "", city: "" }, [`${k}_city`]: null }); });

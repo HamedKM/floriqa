@@ -1191,3 +1191,4 @@ input.bad { outline: 2px solid #ff7a7a; outline-offset: 1px; }
 .rt-confirm { width: 100%; display: flex; justify-content: flex-end; }
 .rt-end.ok { background: #e9f6ee; border: 1px solid #bfe3cc; }
 .rt-final { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.rt-gapsbtn { border: 0; cursor: pointer; font: inherit; }
