@@ -1021,8 +1021,13 @@ function mountSentContract(box, b, c, a, reload) {
     const link = `${SITE}presskit.html?k=${data.token}`;
     // documents juridiques : le promoteur ne reçoit jamais les originaux, seulement des copies filigranées à son nom (zones masquées)
     if (legal) {
-      const { data: lk } = await sb.from("floriqa_presskit_links").select("id, artist_id, full_files").eq("id", data.id).single();
-      const r = await Floriqa.pkLegalPrepare(sb, lk || { id: data.id, artist_id: b.artist_id, full_files: [] }, { promoter: b.organization || b.promoter, event: b.event });
+      const { data: lk } = await sb.from("floriqa_presskit_links").select("id, artist_id, full_files, legal_files").eq("id", data.id).single();
+      // on choisit d'abord quels documents envoyer
+      const pick = await legalPick(b.artist_id, lk?.legal_files);
+      if (!pick) return;
+      const { error: ep } = await sb.from("floriqa_presskit_links").update({ legal_files: pick }).eq("id", data.id);
+      if (ep) return toast("Error: " + ep.message, "err");
+      const r = await Floriqa.pkLegalPrepare(sb, { ...(lk || { id: data.id, artist_id: b.artist_id, full_files: [] }), legal_files: pick }, { promoter: b.organization || b.promoter, event: b.event });
       if (!r.total) return toast("The Legal documents folder of this artist is empty — add the documents in Press & Docs first.", "err");
       if (r.skipped.length) toast(`${r.skipped.length} document(s) could not be prepared: ${r.skipped.join(", ")}`, "err");
     }
@@ -1050,6 +1055,31 @@ function mountSentContract(box, b, c, a, reload) {
 }
 
 // infos légales du promoteur saisies dans le formulaire de booking (société ou personne) -> partie « Promoteur » du contrat
+// documents juridiques : choisir lesquels envoyer au promoteur (cochés : ceux choisis la dernière fois, sinon tous)
+async function legalPick(artistId, prev) {
+  const { data: fo } = await sb.from("floriqa_presskit_folders").select("id, name").eq("artist_id", artistId).eq("legal", true);
+  const ids = (fo || []).map((x) => x.id);
+  const { data: files } = ids.length ? await sb.from("floriqa_presskit_files").select("id, name, folder_id, expires_on, mask, view_only").in("folder_id", ids).order("sort") : { data: [] };
+  if (!files?.length) { toast("The Legal documents folder of this artist is empty — add the documents in Press & Docs first.", "err"); return null; }
+  return new Promise((resolve) => {
+    const w = document.createElement("div"); w.className = "confirm-overlay";
+    const on = (f) => !Array.isArray(prev) || prev.includes(f.id);
+    w.innerHTML = `<div class="card confirm-box"><h3>⚖️ Which legal documents to send?</h3>
+      <p class="muted" style="margin:.2rem 0 .7rem">Tick the documents this promoter needs (hotel, travel, visa). They get watermarked copies in their name — never the originals.</p>
+      <div class="lgp-list">${files.map((f) => { const e = Floriqa.expiryState(f.expires_on), n = (f.mask || []).length;
+        return `<label class="lg-chk lgp-row"><input type="checkbox" data-f="${f.id}" ${on(f) ? "checked" : ""}> <b>${esc(f.name)}</b>
+          <span class="muted">${(fo.length > 1 ? `${esc(fo.find((x) => x.id === f.folder_id)?.name || "")} · ` : "")}${n ? `${n} hidden zone(s)` : "nothing hidden"}${f.view_only ? " · view only" : ""}${e && e.cls !== "exp-ok" ? ` · <b style="color:#b3261e">${e.txt}</b>` : ""}</span></label>`; }).join("")}</div>
+      <div class="toolbar" style="justify-content:space-between;margin-top:.8rem"><a href="#" data-all>Select all / none</a><span><button class="btn" data-no>Cancel</button> <button class="btn primary" data-ok>Prepare and add the link</button></span></div></div>`;
+    document.body.appendChild(w);
+    const boxes = [...w.querySelectorAll("[data-f]")];
+    const close = (v) => { w.remove(); resolve(v); };
+    w.querySelector("[data-no]").onclick = () => close(null);
+    w.addEventListener("click", (e) => { if (e.target === w) close(null); });
+    w.querySelector("[data-all]").onclick = (e) => { e.preventDefault(); const all = boxes.every((x) => x.checked); boxes.forEach((x) => x.checked = !all); };
+    w.querySelector("[data-ok]").onclick = () => { const v = boxes.filter((x) => x.checked).map((x) => x.dataset.f);
+      if (!v.length) return toast("Tick at least one document.", "err"); close(v); };
+  });
+}
 function promoterOf(b, legal) {
   const L = legal || b.deal?.contract?.promoter_legal || {}, clean = Object.fromEntries(Object.entries(L).filter(([, x]) => x != null && String(x).trim() !== ""));
   const bi = b.promoter_info || {};

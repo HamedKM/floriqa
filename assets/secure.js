@@ -116,7 +116,11 @@
     const store = F.pkStore(client), skipped = [];
     const { data: folders } = await client.from("floriqa_presskit_folders").select("id").eq("artist_id", link.artist_id).eq("legal", true);
     const ids = (folders || []).map((x) => x.id);
-    const { data: files } = ids.length ? await client.from("floriqa_presskit_files").select("*").in("folder_id", ids).order("sort") : { data: [] };
+    let { data: files } = ids.length ? await client.from("floriqa_presskit_files").select("*").in("folder_id", ids).order("sort") : { data: [] };
+    // seulement les documents choisis pour ce lien (s'il y a un choix) ; les copies des autres sont retirées plus bas
+    let pick = link.legal_files;
+    if (pick === undefined) pick = (await client.from("floriqa_presskit_links").select("legal_files").eq("id", link.id).maybeSingle()).data?.legal_files ?? null;
+    if (Array.isArray(pick)) files = (files || []).filter((f) => pick.includes(f.id));
     const { data: old } = await client.from("floriqa_pk_copies").select("*").eq("link_id", link.id);
     const day = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }), ref = String(link.id).slice(0, 8).toUpperCase();
     const who = String(promoter || "the promoter").slice(0, 60), ev = String(event || "the event").slice(0, 60);
