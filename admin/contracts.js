@@ -2166,6 +2166,11 @@ async function mountTravel(el, b, c) {
       try { if (/\.pdf$/i.test(a.path)) { const dp = await PDFDocument.load(raw, { ignoreEncryption: true }); (await pdf.copyPages(dp, dp.getPageIndices())).forEach((pg) => pdf.addPage(pg)); }
         else if (/\.(png|jpe?g)$/i.test(a.path)) { const im = /\.png$/i.test(a.path) ? await pdf.embedPng(raw) : await pdf.embedJpg(raw), pg = pdf.addPage([595.28, 841.89]), sc = Math.min(535 / im.width, 780 / im.height, 1);
           pg.drawImage(im, { x: (595.28 - im.width * sc) / 2, y: 841.89 - 30 - im.height * sc, width: im.width * sc, height: im.height * sc }); } } catch (e) { console.warn("annex", e); } }
+    // numéros de page sur toutes les pages (annexes comprises), pour ne rien mélanger après impression
+    { const font = await pdf.embedFont(window.PDFLib.StandardFonts.HelveticaBold), all = pdf.getPages(), N = all.length, { rgb } = window.PDFLib;
+      all.forEach((pg, k) => { const { width } = pg.getSize(), txt = `Floriqa roadmap n° ${c.number || ""} — page ${k + 1} / ${N}`, tw = font.widthOfTextAtSize(txt, 9);
+        pg.drawRectangle({ x: (width - tw) / 2 - 8, y: 10, width: tw + 16, height: 16, color: rgb(1, 1, 1), opacity: 0.92 });
+        pg.drawText(txt, { x: (width - tw) / 2, y: 15, size: 9, font, color: rgb(0.14, 0.21, 0.35) }); }); }
     const blobAll = new Blob([await pdf.save()], { type: "application/pdf" });
     if (!preview) { const a = document.createElement("a"); a.href = URL.createObjectURL(blobAll); a.download = `roadmap-${c.number || "floriqa"}.pdf`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return; }
     const url = URL.createObjectURL(blobAll);
