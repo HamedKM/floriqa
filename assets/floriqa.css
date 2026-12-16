@@ -1397,3 +1397,5 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 /* boutons d'étape de la roadmap : à droite */
 .rt-next { align-items: flex-end; }
 .rt-next-row { justify-content: flex-end; }
+.rt-auto { padding: .8rem 1rem; border-radius: 12px; background: #24365a; color: #fff; font-weight: 800; font-size: 1.05rem; }
+.rt-auto small { font-weight: 500; opacity: .75; font-size: .82rem; }
