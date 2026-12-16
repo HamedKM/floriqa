@@ -1805,15 +1805,15 @@ const rtTimeline = (r, evDays) => { const list = rtList(r), tr = r.trips || {}, 
   list.forEach((p, i) => { const ev = p.id === "event" || p.event_here, inT = tr[i ? list[i - 1].id : "start"];
     const s0 = p.time && !p.via && p.date ? rtDT(p.date, p.time) : inT && inT.arr ? rtDT(inT.arr_date || inT.date, inT.arr) : p.date ? rtDT(p.date, "") : ev && evDays[0] ? rtDT(evDays[0], "") : null;
     // fin : le jour de l'événement (sans heure : on peut repartir le jour même) ; un hôtel ne bloque pas la suite (on peut sortir et revenir avant le check-out)
-    const e0 = ev && evDays.length && !p.date ? rtDT(evDays.at(-1), "") : s0;
+    const e0 = ev && window.rtLeaveAfter ? window.rtLeaveAfter : ev && evDays.length && !p.date ? rtDT(evDays.at(-1), "") : s0;
     // le lieu de l'événement : il faut y être au plus tard à l'heure fixée par le contrat (X min avant le set)
     const by = ev && window.rtArriveBy;
-    out.push({ id: `pt:${p.id}`, s: by || s0, sDay: by ? false : !((p.time && !p.via && p.date) || (inT && inT.arr)), by: !!by, e: e0 }); trip(p.id); });
+    out.push({ id: `pt:${p.id}`, s: by || s0, sDay: by ? false : !((p.time && !p.via && p.date) || (inT && inT.arr)), by: !!by, e: e0, set: !!(ev && window.rtLeaveAfter) }); trip(p.id); });
   return out; };
 // limites pour un élément placé à l'index idx (sans lui-même) : min = la fin la plus tardive avant, max = le début le plus tôt après
-const rtBounds = (tl, idx) => { const before = tl.slice(0, idx).map((x) => x.e).filter(Boolean),
+const rtBounds = (tl, idx) => { const bf = tl.slice(0, idx).filter((x) => x.e).sort((a, b) => a.e < b.e ? -1 : a.e > b.e ? 1 : 0).at(-1), before = tl.slice(0, idx).map((x) => x.e).filter(Boolean),
     after = tl.slice(idx).filter((x) => x.s).map((x) => ({ v: x.sDay !== false && x.s.endsWith("T00:00") ? `${x.s.slice(0, 10)}T23:59` : x.s, by: x.by })).sort((a, b) => a.v < b.v ? -1 : a.v > b.v ? 1 : 0); // un jour sans heure : jusqu'à la fin de ce jour
-  return { min: before.sort().at(-1) || "", max: after[0]?.v || "", by: !!after[0]?.by }; };
+  return { min: before.sort().at(-1) || "", max: after[0]?.v || "", by: !!after[0]?.by, set: !!bf?.set }; };
 // applique les limites à un couple jour + heure de la fenêtre ; rappel en clair
 const rtApply = (w, dName, tName, b) => { const D = w.querySelector(`[name=${dName}]`), T = w.querySelector(`[name=${tName}]`); if (!D) return;
   const mD = b.min.slice(0, 10), xD = b.max.slice(0, 10);
@@ -1825,7 +1825,7 @@ const rtApply = (w, dName, tName, b) => { const D = w.querySelector(`[name=${dNa
   D.addEventListener("change", upd); upd(); return upd; };
 const rtBoundsNote = (b) => { if (b.min && b.max && b.max <= b.min) return `<div class="rt-bounds bad">⚠️ No time left between the previous step (${esc(b.min.slice(11, 16))}) and the next one (${esc(b.max.slice(11, 16))}) on ${esc(rtWhen({ date: b.min.slice(0, 10) }))}: change the next step first.</div>`;
   const f = (x, t) => x ? `${rtWhen({ date: x.slice(0, 10) })}${!t && (x.endsWith("T00:00") || x.endsWith("T23:59")) ? "" : ` ${x.slice(11, 16)}`}` : "";
-  return b.min || b.max ? `<div class="rt-bounds">🕑 ${b.min ? `After the previous step: <b>${esc(f(b.min))}</b>` : ""}${b.min && b.max ? " · " : ""}${b.max ? b.by ? `At the venue by: <b>${esc(f(b.max, true))}</b> <span class="muted">(contract)</span>` : `Before the next step: <b>${esc(f(b.max))}</b>` : ""}</div>` : ""; };
+  return b.min || b.max ? `<div class="rt-bounds">🕑 ${b.min ? b.set ? `After the end of the set: <b>${esc(f(b.min, true))}</b>` : `After the previous step: <b>${esc(f(b.min))}</b>` : ""}${b.min && b.max ? " · " : ""}${b.max ? b.by ? `At the venue by: <b>${esc(f(b.max, true))}</b> <span class="muted">(contract)</span>` : `Before the next step: <b>${esc(f(b.max))}</b>` : ""}</div>` : ""; };
 const rtInBounds = (v, b) => !v || ((!b.min || v >= b.min) && (!b.max || v <= b.max));
 // durée d'un transport : même jour -> l'arrivée doit être après le départ ; autre jour -> le jour d'arrivée après le jour de départ
 const rtDur = (d1, t1, d2, t2, same) => {
@@ -1970,6 +1970,13 @@ async function mountTravel(el, b, c) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dt) || !m) return null; let h = +m[1] % 24; const ap = (m[3] || "").toLowerCase(); if (ap === "pm" && h < 12) h += 12; if (ap === "am" && h === 12) h = 0;
       const t = new Date(`${dt}T00:00:00Z`); t.setUTCMinutes(h * 60 + (+m[2] || 0) - mins); return t.toISOString().slice(0, 16); }).filter(Boolean).sort()[0] || "";
     window.rtArriveBy = at;
+    // fin du dernier set : on ne peut pas repartir avant (heure de fin « 1:00 AM – 4:00 AM », sinon début + durée)
+    const hm = (m) => { let h = +m[1] % 24; const ap = (m[3] || "").toLowerCase(); if (ap === "pm" && h < 12) h += 12; if (ap === "am" && h === 12) h = 0; return h * 60 + (+m[2] || 0); };
+    window.rtLeaveAfter = (d.performances || []).filter((_, i) => !off.includes(i)).map((x) => { const dt = isoOf(x.date) || ((b.event_days || []).length === 1 ? String(b.event_days[0]).slice(0, 10) : "");
+      const ms = [...String(x.time || "").matchAll(/(\d{1,2})(?:[:h.](\d{2}))?\s*(am|pm)?/gi)]; if (!/^\d{4}-\d{2}-\d{2}$/.test(dt) || !ms.length) return null;
+      const st = hm(ms[0]), du = String(x.duration || "").match(/(\d+(?:[.,]\d+)?)\s*h(?:\s*(\d+))?/i);
+      let en = ms.length > 1 ? hm(ms[ms.length - 1]) : du ? st + Math.round(parseFloat(du[1].replace(",", ".")) * 60) + (+du[2] || 0) : null; if (en == null) return null;
+      if (en <= st) en += 1440; const t = new Date(`${dt}T00:00:00Z`); t.setUTCMinutes(en); return t.toISOString().slice(0, 16); }).filter(Boolean).sort().at(-1) || "";
     if (at) rights.splice(1, 0, ["⏱️", "Arrival on site", `The artist must be at the venue ${mins} min before the set — at the latest ${rtWhen({ date: at.slice(0, 10) })} at ${at.slice(11, 16)}.`]); }
   window.rtRights = rights; window.rtDocs = docs || []; window.rtDressing = ["private", "shared"].includes(d.dressing?.mode);
   Floriqa.calMarks = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort();
