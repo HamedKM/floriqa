@@ -1413,3 +1413,4 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-trip.wait { background: #fff9db; border-color: #f2d35b; }
 .rt-mid.waiting { border-left-color: #f2c94c; } .rt-mid.waiting .rt-line-ico { border-color: #f2c94c; background: #fff9db; }
 .rt-wait-txt { margin-top: .25rem; font-size: .82rem; font-weight: 700; color: #8a6a00; } .rt-ok-txt { margin-top: .25rem; font-size: .82rem; font-weight: 700; color: #2f7a4a; }
+.rt-mid-ro[data-gototrip] { cursor: pointer; } .rt-mid-ro[data-gototrip]:hover .rt-mid-txt { text-decoration: underline; }

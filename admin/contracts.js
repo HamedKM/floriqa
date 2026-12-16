@@ -1693,7 +1693,7 @@ function roadHtml(r, ev, ends, phase = "points") { const P = phase === "points";
     const dm = t ? (t.dur ?? rtDur(t.date, t.dep, t.arr_date || t.date, t.arr, !t.arr_date || t.arr_date === t.date).min) : null;
     // 1re phase : on pose les points d'arrivée ; 2e phase : on les relie par des transports
     // déjà relié par un transport : on montre le moyen et la durée sur le pointillé, et on ne peut plus insérer de point ici (ça casserait le transport)
-    if (P) return t ? `<div class="rt-mid has-trip linked rt-mid-ro ${tw ? "waiting" : ""}"><span class="rt-line-ico" title="${esc(RT_MEANS[t.means] || "")}">${ico || "🧭"}${dm ? `<small class="rt-line-dur">${rtDurTxt(dm)}</small>` : ""}</span><span class="muted rt-mid-txt">${esc(RT_MEANS[t.means] || "Transport")}${dm ? ` · ${rtDurTxt(dm)}` : ""}</span></div>`
+    if (P) return t ? `<div class="rt-mid has-trip linked rt-mid-ro ${tw ? "waiting" : ""}" data-gototrip="${key}" title="Open this transport"><span class="rt-line-ico" title="${esc(RT_MEANS[t.means] || "")}">${ico || "🧭"}${dm ? `<small class="rt-line-dur">${rtDurTxt(dm)}</small>` : ""}</span><span class="muted rt-mid-txt">${esc(RT_MEANS[t.means] || "Transport")}${dm ? ` · ${rtDurTxt(dm)}` : ""}</span></div>`
       : `<div class="rt-mid"><button class="btn small" type="button" data-addpt="${key}">📍 Add arrival point</button></div>`;
     return `<div class="rt-mid ${t ? `has-trip linked ${tw ? "waiting" : ""}` : "unlinked"}">${ico ? `<span class="rt-line-ico" title="${esc(RT_MEANS[t.means] || "")}">${ico}${dm ? `<small class="rt-line-dur">${rtDurTxt(dm)}</small>` : ""}</span>` : ""}${trip}</div>`; };
   return gap("start") + points.map((p, i) => {
@@ -2107,6 +2107,9 @@ async function mountTravel(el, b, c) {
           return ch.toEv && ch.toEnd && !nW ? "" : `<p class="muted rt-dl-why">⬇️ The roadmap can be downloaded once every step is green: all linked by transports, and no yellow step waiting for a ticket or voucher.</p>`; })()}</div>
   </div>`;
   el.querySelectorAll("[data-phase]").forEach((bt) => bt.onclick = () => saveR({ phase: bt.dataset.phase }));
+  // un transport cliqué depuis les points d'arrivée : on passe sur l'onglet Transports et on l'ouvre
+  el.querySelectorAll("[data-gototrip]").forEach((g) => g.onclick = async () => { const k = g.dataset.gototrip; await saveR({ phase: "transports" });
+    const bt = el.querySelector(`.rt-trip [data-trip="${k}"]`); if (bt) { bt.closest(".rt-mid")?.scrollIntoView({ behavior: "smooth", block: "center" }); bt.click(); } });
   // télécharger la roadmap (PDF) : seulement quand tout est relié
   el.querySelectorAll("[data-rtpdf]").forEach((bt) => bt.onclick = async () => { bt.disabled = true; const old = bt.textContent; bt.textContent = "Preparing…";
     try { await rtPdf(); } catch (e) { toast("PDF failed: " + (e?.message || e), "err"); } bt.disabled = false; bt.textContent = old; });
