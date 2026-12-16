@@ -1683,11 +1683,11 @@ function roadHtml(r, ev) {
 }
 const rtDialog = (title, body, read) => new Promise((resolve) => {
   const w = document.createElement("div"); w.className = "confirm-overlay";
-  w.innerHTML = `<div class="card confirm-box"><h3>${title}</h3><div class="rt-dlg">${body}</div>
-    <div class="toolbar" style="justify-content:flex-end;margin-top:.8rem"><button class="btn" data-no>Cancel</button><button class="btn primary" data-ok>Save</button></div></div>`;
+  w.innerHTML = `<div class="card confirm-box rt-box"><div class="rt-box-h"><h3>${title}</h3><button type="button" class="rt-x" data-no title="Close">✕</button></div><div class="rt-dlg">${body}</div>
+    <div class="rt-box-f"><button class="btn" data-no>Cancel</button><button class="btn primary" data-ok>Save</button></div></div>`;
   document.body.appendChild(w);
   const close = (v) => { w.remove(); resolve(v); };
-  w.querySelector("[data-no]").onclick = () => close(null);
+  w.querySelectorAll("[data-no]").forEach((x) => x.onclick = () => close(null));
   w.querySelector("[data-ok]").onclick = () => { const v = read(w); if (v) close(v); };
   setTimeout(() => w.querySelector("input, select")?.focus(), 30);
 });
@@ -1696,16 +1696,21 @@ const rtDialog = (title, body, read) => new Promise((resolve) => {
 const pointDialog = (p, ref) => { p = p || {}; ref = ref || {};
   const ccOpts = (v) => `<option value="">— Country —</option>${COUNTRIES.map((x) => `<option value="${x.c}" ${v === x.c ? "selected" : ""}>${Floriqa.flag(x.c)} ${esc(x.en)}</option>`).join("")}`;
   const pr = rtDialog(p.id ? "✎ Arrival point" : "📍 Add an arrival point",
-    `<label class="field"><span>Type</span><select name="kind">${Object.entries(RT_PT).map(([k, [i, l]]) => `<option value="${k}" ${(p.kind || "hotel") === k ? "selected" : ""}>${i} ${l}</option>`).join("")}</select></label>
+    `<div class="rt-sec">Type of place</div>
+    <select name="kind" hidden>${Object.entries(RT_PT).map(([k, [i, l]]) => `<option value="${k}" ${(p.kind || "hotel") === k ? "selected" : ""}>${i} ${l}</option>`).join("")}</select>
+    <div class="rt-kinds">${Object.entries(RT_PT).map(([k, [i, l]]) => `<button type="button" data-kind="${k}" class="${(p.kind || "hotel") === k ? "on" : ""}"><span>${i}</span>${l}</button>`).join("")}</div>
+    <div class="rt-sec">Where</div>
     <label class="field"><span>Country</span><select name="cc">${ccOpts(p.cc || ref.cc || "")}</select></label>
     <label class="field" data-only="airport"><span>Airport</span><select name="iata" data-fq="list" data-fq-ph="Choose the country first" data-fq-search="Search an airport, a city or a code…"><option value=""></option></select></label>
     <label class="field" data-not="airport"><span>City</span><input type="text" name="city" list="rtpc-list" value="${esc(p.city || "")}" placeholder="City"><datalist id="rtpc-list"></datalist></label>
     <label class="field" data-not="airport"><span>Name</span><input type="text" name="name" value="${esc(p.kind === "airport" ? "" : p.name || "")}" placeholder="e.g. Hotel Lumière, Sunwaves festival, Tunis train station"></label>
     <label class="field" data-not="airport"><span>Address</span><input type="text" name="address" value="${esc(p.kind === "airport" ? "" : p.address || "")}"></label>
+    <div class="rt-sec">When</div>
     <div class="row2"><label class="field"><span>Arrival day</span><input type="date" name="date" value="${esc(p.date || "")}"></label><label class="field"><span>Arrival time</span><input type="time" name="time" value="${esc(p.time || "")}"></label></div>
     <label class="field" data-only="hotel"><span>Until (check-out day)</span><input type="date" name="until" value="${esc(p.until || "")}"></label>
-    <label class="lg-chk" data-only="hotel"><input type="checkbox" name="event_here" ${p.event_here ? "checked" : ""}> 🎧 The event takes place here too (hotel and venue are the same place)</label>
-    <label class="field"><span>Notes (booking n°, contact on site…)</span><input type="text" name="note" value="${esc(p.note || "")}"></label>`,
+    <label class="rt-opt" data-only="hotel"><input type="checkbox" name="event_here" ${p.event_here ? "checked" : ""}><span><b>🎧 The event takes place here too</b><small>The hotel and the venue are the same place</small></span></label>
+    <div class="rt-sec">Notes</div>
+    <label class="field"><span>Booking n°, contact on site…</span><input type="text" name="note" value="${esc(p.note || "")}"></label>`,
     (w) => { const g = (n) => (w.querySelector(`[name=${n}]`)?.value || "").trim(), kind = g("kind"), cc = g("cc");
       if (!cc) { toast("Choose the country first.", "err"); return null; }
       const v = { kind, cc, date: g("date"), time: g("time"), until: kind === "hotel" ? g("until") : "", note: g("note"), event_here: kind === "hotel" && w.querySelector("[name=event_here]").checked };
@@ -1735,6 +1740,7 @@ const pointDialog = (p, ref) => { p = p || {}; ref = ref || {};
       const geo = (await Floriqa.geo.cities(cc)).map((x) => ({ city: x[0] }));
       const cities = [...new Set([...(p1 || []), ...(p2 || []), ...list.map((a) => ({ city: a[2] })), ...geo].map((x) => String(x.city || "").trim()).filter(Boolean))].sort((x, y) => x.localeCompare(y));
       dl.innerHTML = cities.map((c) => `<option value="${esc(c)}">`).join(""); };
+    w.querySelectorAll("[data-kind]").forEach((bt) => bt.onclick = () => { kd.value = bt.dataset.kind; w.querySelectorAll("[data-kind]").forEach((x) => x.classList.toggle("on", x === bt)); kd.dispatchEvent(new Event("change")); });
     kd.addEventListener("change", vis); cs.addEventListener("change", fill); vis(); fill(); }, 0);
   return pr;
 };

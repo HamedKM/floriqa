@@ -1190,7 +1190,25 @@ input.bad { outline: 2px solid #ff7a7a; outline-offset: 1px; }
 .rt-pt { display: flex; align-items: flex-start; gap: .6rem; padding: .7rem .9rem; border-radius: 12px; background: #fff; border: 1px solid rgba(127,127,127,.25); }
 .rt-pt-ico { font-size: 1.5rem; line-height: 1.2; }
 .rt-pt-acts { display: flex; gap: .2rem; flex-shrink: 0; }
-.rt-dlg { display: flex; flex-direction: column; gap: .2rem; min-width: min(520px, 80vw); }
+.rt-box { width: min(580px, 100%); max-height: calc(100vh - 2rem); overflow: auto; padding: 1.2rem 1.4rem; box-sizing: border-box; }
+.rt-box-h { display: flex; align-items: center; gap: .5rem; margin-bottom: .4rem; } .rt-box-h h3 { margin: 0; flex: 1; }
+.rt-x { width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(127,127,127,.12); cursor: pointer; color: inherit; }
+.rt-x:hover { background: rgba(127,127,127,.22); }
+.rt-dlg { display: flex; flex-direction: column; gap: .15rem; }
+.rt-dlg .field { margin: 0 0 .55rem; min-width: 0; }
+.rt-dlg input[type=text], .rt-dlg input[type=date], .rt-dlg input[type=time], .rt-dlg select, .rt-dlg .fq-pick { width: 100%; box-sizing: border-box; }
+.rt-dlg .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.rt-sec { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: #8a909a; margin: .7rem 0 .4rem; padding-top: .6rem; border-top: 1px solid rgba(127,127,127,.15); }
+.rt-dlg > .rt-sec:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+.rt-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45rem; }
+.rt-kinds button { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .6rem .3rem; border-radius: 12px; border: 1px solid rgba(127,127,127,.25); background: #fff; font: inherit; font-size: .82rem; font-weight: 600; color: inherit; cursor: pointer; }
+.rt-kinds button span { font-size: 1.35rem; }
+.rt-kinds button:hover { border-color: rgba(34,58,92,.4); }
+.rt-kinds button.on { border-color: #223a5c; background: #223a5c; color: #fff; }
+.rt-opt { display: flex; gap: .7rem; align-items: flex-start; padding: .7rem .8rem; border-radius: 12px; border: 1px solid rgba(127,127,127,.25); cursor: pointer; margin: .2rem 0 .3rem; }
+.rt-opt input { margin-top: .25rem; } .rt-opt span { display: flex; flex-direction: column; } .rt-opt small { color: #8a909a; }
+.rt-box-f { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; padding-top: .8rem; border-top: 1px solid rgba(127,127,127,.15); }
+@media (max-width: 520px) { .rt-kinds { grid-template-columns: repeat(2, 1fr); } .rt-dlg .row2 { grid-template-columns: 1fr; } }
 .rt-choice { display: flex; gap: .4rem; flex-wrap: wrap; width: 100%; }
 .rt-choice button { border: 1px solid rgba(127,127,127,.35); background: #fff; border-radius: 999px; padding: .45rem .9rem; font: inherit; font-size: .9rem; cursor: pointer; color: inherit; }
 .rt-choice button.on { background: #223a5c; color: #fff; border-color: #223a5c; }
@@ -1210,7 +1228,8 @@ select.fq-native { position: absolute !important; opacity: 0 !important; width: 
 .fq-pick .fq-ph { color: #8a909a; }
 .fq-pick .fq-caret, .fq-open { color: #8a909a; font-size: .8rem; }
 .fq-flag { width: 1.3rem; text-align: center; flex-shrink: 0; }
-.fq-open { border: 0; background: none; cursor: pointer; margin-left: -2rem; width: 2rem; align-self: center; }
+.fq-open { display: none; }
+input.fq-input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%238a909a'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .85rem center; padding-right: 2rem; }
 .fq-pop { position: fixed; z-index: 2000; background: #fff; color: #1a1f29; border-radius: 12px; box-shadow: 0 12px 36px rgba(0,0,0,.22); padding: .5rem; max-width: min(420px, calc(100vw - 16px)); }
 .fq-pop .fq-q { width: 100%; box-sizing: border-box; padding: .55rem .7rem; border: 1px solid rgba(127,127,127,.3); border-radius: 8px; background: #f3f5f8; color: #1a1f29; font: inherit; margin-bottom: .4rem; }
 .fq-pop .fq-list { max-height: 280px; overflow-y: auto; }
