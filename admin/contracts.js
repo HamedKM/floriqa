@@ -1670,7 +1670,7 @@ function roadHtml(r, ev, ends) {
   // transport = ce qui relie le point au-dessus au point en dessous
   const gap = (key) => { const t = trips[key], A = before(key), B = after(key);
     const trip = t ? `<div class="rt-trip"><div class="grow"><div class="rt-link">${esc(A)} <span>→</span> ${esc(B)}</div><b>${RT_MEANS[t.means] || "🧭 Transport"}</b>${t.ref ? ` · ${esc(t.ref)}` : ""}
-        <div class="muted">${[t.date ? rtWhen({ date: t.date }) : "", t.dep ? `departs ${esc(t.dep)}` : "", t.arr ? `arrives ${t.arr_date && t.arr_date !== t.date ? `${rtWhen({ date: t.arr_date })} ` : ""}${esc(t.arr)}` : "", t.dur ? `⏱ ${rtDurTxt(t.dur)}` : "", t.by ? `booked by ${RT_BY[t.by]}` : ""].filter(Boolean).join(" · ")}</div>
+        <div class="muted">${[t.date ? rtWhen({ date: t.date }) : "", t.dep ? `departs ${esc(t.dep)}` : "", t.arr ? `arrives ${t.arr_date && t.arr_date !== t.date ? `${rtWhen({ date: t.arr_date })} ` : ""}${esc(t.arr)}` : "", t.by ? `booked by ${RT_BY[t.by]}` : ""].filter(Boolean).join(" · ")}</div>
         ${t.note ? `<div class="muted">${esc(t.note)}</div>` : ""}</div>
         <button class="pg-x inline" type="button" data-trip="${key}" data-from="${esc(A)}" data-to="${esc(B)}" title="Edit">✎</button><button class="pg-x inline" type="button" data-deltrip="${key}" title="Remove">🗑</button></div>`
       : `<button class="btn small" type="button" data-trip="${key}" data-from="${esc(A)}" data-to="${esc(B)}" title="${esc(`${A} → ${B}`)}">🧭 Add transport <span class="muted">· ${esc(A)} → ${esc(B)}</span></button>`;
