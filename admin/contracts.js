@@ -1761,7 +1761,7 @@ const pointDialog = (p, ref, bnd, back) => { p = p || {}; ref = ref || {}; bnd =
         if (!v.name && !v.city) { toast("Give at least the city or a name.", "err"); return null; } }
       if (v.until && v.date && v.until < v.date) { toast("The check-out day is before the arrival day.", "err"); return null; }
       if (!rtInBounds(rtDT(v.date, v.time), bnd)) { toast("This arrival doesn't fit the roadmap: it must come after the previous step and before the next one.", "err"); return null; }
-      return v; }, rtContract(["Accommodation", "Hospitality", "Dressing room"]));
+      return v; }, rtContract(["Arrival on site", "Accommodation", "Hospitality", "Dressing room"]));
   // la fenêtre est ouverte : champs selon le type, aéroports et villes selon le pays
   setTimeout(() => { const w = document.querySelector(".rt-dlg")?.closest(".confirm-overlay"); if (!w) return;
     const kd = w.querySelector("[name=kind]"), cs = w.querySelector("[name=cc]"), ap = w.querySelector("[name=iata]");
@@ -1791,29 +1791,31 @@ const pointDialog = (p, ref, bnd, back) => { p = p || {}; ref = ref || {}; bnd =
 // chronologie de la roadmap : chaque point et chaque transport a un début et une fin ; un nouvel élément se place entre ce qui est avant et ce qui est après
 const rtDT = (d, t, end) => d ? (t ? `${d}T${t}` : `${d}T${end ? "23:59" : "00:00"}`) : null;
 const rtTimeline = (r, evDays) => { const list = rtList(r), tr = r.trips || {}, out = [];
-  const trip = (k) => { const t = tr[k]; if (t) out.push({ id: `trip:${k}`, s: rtDT(t.date, t.dep), e: rtDT(t.arr_date || t.date, t.arr) || rtDT(t.date, t.dep) }); };
+  const trip = (k) => { const t = tr[k]; if (t) out.push({ id: `trip:${k}`, s: rtDT(t.date, t.dep), sDay: !t.dep, e: rtDT(t.arr_date || t.date, t.arr) || rtDT(t.date, t.dep) }); };
   trip("start");
   list.forEach((p, i) => { const ev = p.id === "event" || p.event_here, inT = tr[i ? list[i - 1].id : "start"];
     const s0 = inT && inT.arr ? rtDT(inT.arr_date || inT.date, inT.arr) : p.date ? rtDT(p.date, "") : ev && evDays[0] ? rtDT(evDays[0], "") : null;
-    // fin : jour de départ de l'hôtel, ou jour de l'événement (sans heure : on peut repartir le jour même)
-    const e0 = p.until ? rtDT(p.until, "") : ev && evDays.length && !p.date ? rtDT(evDays.at(-1), "") : s0;
-    out.push({ id: `pt:${p.id}`, s: s0, e: e0 }); trip(p.id); });
+    // fin : le jour de l'événement (sans heure : on peut repartir le jour même) ; un hôtel ne bloque pas la suite (on peut sortir et revenir avant le check-out)
+    const e0 = ev && evDays.length && !p.date ? rtDT(evDays.at(-1), "") : s0;
+    // le lieu de l'événement : il faut y être au plus tard à l'heure fixée par le contrat (X min avant le set)
+    const by = ev && window.rtArriveBy;
+    out.push({ id: `pt:${p.id}`, s: by || s0, sDay: by ? false : !(inT && inT.arr), by: !!by, e: e0 }); trip(p.id); });
   return out; };
 // limites pour un élément placé à l'index idx (sans lui-même) : min = la fin la plus tardive avant, max = le début le plus tôt après
 const rtBounds = (tl, idx) => { const before = tl.slice(0, idx).map((x) => x.e).filter(Boolean),
-    after = tl.slice(idx).map((x) => x.s && x.s.endsWith("T00:00") ? `${x.s.slice(0, 10)}T23:59` : x.s).filter(Boolean); // un jour sans heure : jusqu'à la fin de ce jour
-  return { min: before.sort().at(-1) || "", max: after.sort()[0] || "" }; };
+    after = tl.slice(idx).filter((x) => x.s).map((x) => ({ v: x.sDay !== false && x.s.endsWith("T00:00") ? `${x.s.slice(0, 10)}T23:59` : x.s, by: x.by })).sort((a, b) => a.v < b.v ? -1 : a.v > b.v ? 1 : 0); // un jour sans heure : jusqu'à la fin de ce jour
+  return { min: before.sort().at(-1) || "", max: after[0]?.v || "", by: !!after[0]?.by }; };
 // applique les limites à un couple jour + heure de la fenêtre ; rappel en clair
 const rtApply = (w, dName, tName, b) => { const D = w.querySelector(`[name=${dName}]`), T = w.querySelector(`[name=${tName}]`); if (!D) return;
   const mD = b.min.slice(0, 10), xD = b.max.slice(0, 10);
   if (mD && (!D.min || D.min < mD)) D.min = mD; if (xD) D.max = xD;
   const upd = () => { if (!T) return; const d = D.value;
     if (b.min && d === mD && !b.min.endsWith("T00:00")) { T.dataset.min = b.min.slice(11, 16); T.dataset.minIncl = "1"; } else if (T.dataset.minIncl === "1") { delete T.dataset.min; delete T.dataset.minIncl; }
-    if (b.max && d === xD && !b.max.endsWith("T23:59")) T.dataset.max = b.max.slice(11, 16); else delete T.dataset.max; };
+    if (b.max && d === xD && (b.by || !b.max.endsWith("T23:59"))) T.dataset.max = b.max.slice(11, 16); else delete T.dataset.max; };
   D.addEventListener("change", upd); upd(); return upd; };
 const rtBoundsNote = (b) => { if (b.min && b.max && b.max <= b.min) return `<div class="rt-bounds bad">⚠️ No time left between the previous step (${esc(b.min.slice(11, 16))}) and the next one (${esc(b.max.slice(11, 16))}) on ${esc(rtWhen({ date: b.min.slice(0, 10) }))}: change the next step first.</div>`;
-  const f = (x) => x ? `${rtWhen({ date: x.slice(0, 10) })}${x.endsWith("T00:00") || x.endsWith("T23:59") ? "" : ` ${x.slice(11, 16)}`}` : "";
-  return b.min || b.max ? `<div class="rt-bounds">🕑 ${b.min ? `After the previous step: <b>${esc(f(b.min))}</b>` : ""}${b.min && b.max ? " · " : ""}${b.max ? `Before the next step: <b>${esc(f(b.max))}</b>` : ""}</div>` : ""; };
+  const f = (x, t) => x ? `${rtWhen({ date: x.slice(0, 10) })}${!t && (x.endsWith("T00:00") || x.endsWith("T23:59")) ? "" : ` ${x.slice(11, 16)}`}` : "";
+  return b.min || b.max ? `<div class="rt-bounds">🕑 ${b.min ? `After the previous step: <b>${esc(f(b.min))}</b>` : ""}${b.min && b.max ? " · " : ""}${b.max ? b.by ? `At the venue by: <b>${esc(f(b.max, true))}</b> <span class="muted">(contract)</span>` : `Before the next step: <b>${esc(f(b.max))}</b>` : ""}</div>` : ""; };
 const rtInBounds = (v, b) => !v || ((!b.min || v >= b.min) && (!b.max || v <= b.max));
 // durée d'un transport : même jour -> l'arrivée doit être après le départ ; autre jour -> le jour d'arrivée après le jour de départ
 const rtDur = (d1, t1, d2, t2, same) => {
@@ -1862,7 +1864,7 @@ const tripDialog = (t, ok, from, to, bnd) => { t = t || {}; bnd = bnd || { min: 
       const chk = rtDur(g("date"), g("dep"), arr_date, g("arr"), same);
       if (chk.err) { toast(chk.err, "err"); return null; }
       if (!rtInBounds(rtDT(g("date"), g("dep")), bnd) || !rtInBounds(rtDT(arr_date, g("arr")), bnd)) { toast("This transport doesn't fit the roadmap: it must leave after the previous step and arrive before the next one.", "err"); return null; }
-      return { means: g("means"), by: g("by"), date: g("date"), ref: t.ref || "", dep: g("dep"), arr_date: arr_date || "", arr: g("arr"), dur: chk.min ?? null, note: t.note || "" }; }, rtContract(["Transport"]));
+      return { means: g("means"), by: g("by"), date: g("date"), ref: t.ref || "", dep: g("dep"), arr_date: arr_date || "", arr: g("arr"), dur: chk.min ?? null, note: t.note || "" }; }, rtContract(["Transport", "Arrival on site"]));
 };
 async function mountTravel(el, b, c) {
   if (!el) return;
@@ -1927,6 +1929,13 @@ async function mountTravel(el, b, c) {
     ["🚪", "Dressing room", d.dressing?.mode === "private" ? `Private dressing room${d.dressing.details ? ` — ${d.dressing.details}` : ""}.` : d.dressing?.mode === "shared" ? `Shared dressing room${d.dressing.details ? ` — ${d.dressing.details}` : ""}.` : "No dressing room in the contract."],
     ["🍽️", "Hospitality", d.meal_mode === "provided" ? `The promoter provides ${nMeals || 1} meal${nMeals > 1 ? "s" : ""} on site.` : d.meal_mode === "budget" ? `Meal budget instead${d.meal_buyout || money(d.meal_value) ? `: ${d.meal_buyout || money(d.meal_value)}` : ""} (paid with the fee).` : d.meal_mode === "artist" ? "Not provided: meals are on the artist." : "Not set in the contract."],
   ];
+  // heure limite d'arrivée sur le lieu : début du premier set moins le délai du contrat (60 min par défaut)
+  { const off = d.perf_off || [], mins = d.arrival_minutes === "" || d.arrival_minutes == null ? 60 : +d.arrival_minutes || 0;
+    const at = (d.performances || []).filter((_, i) => !off.includes(i)).map((x) => { const dt = String(x.date || "").slice(0, 10), m = String(x.time || "").match(/(\d{1,2})(?:[:h.](\d{2}))?\s*(am|pm)?/i);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dt) || !m) return null; let h = +m[1] % 24; const ap = (m[3] || "").toLowerCase(); if (ap === "pm" && h < 12) h += 12; if (ap === "am" && h === 12) h = 0;
+      const t = new Date(`${dt}T00:00:00Z`); t.setUTCMinutes(h * 60 + (+m[2] || 0) - mins); return t.toISOString().slice(0, 16); }).filter(Boolean).sort()[0] || "";
+    window.rtArriveBy = at;
+    if (at) rights.splice(1, 0, ["⏱️", "Arrival on site", `The artist must be at the venue ${mins} min before the set — at the latest ${rtWhen({ date: at.slice(0, 10) })} at ${at.slice(11, 16)}.`]); }
   window.rtRights = rights; window.rtDocs = docs || []; window.rtDressing = ["private", "shared"].includes(d.dressing?.mode);
   Floriqa.calMarks = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort();
   const endDone = (v) => !!v && (v.home || (v.cc && v.city));
