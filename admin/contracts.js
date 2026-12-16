@@ -1221,6 +1221,7 @@ async function verifyDialog(b, c, a, scanIds) {
   return new Promise((resolve) => {
     const img = (cv) => cv ? `<img src="${cv.toDataURL("image/jpeg", .8)}" alt="">` : `<div class="vf-none">No page</div>`;
     const draw = () => {
+      const sy = [w.scrollTop, w.querySelector(".vf-box")?.scrollTop || 0];
       w.innerHTML = `<div class="card confirm-box vf-box" role="dialog" aria-modal="true"><h3>✅ Activate the contract — 2 · Check the signed contract</h3>
         ${bad.length ? `<div class="vf-warn">⚠️ <b>This file is not a plain scan:</b> ${esc(bad.join(", "))}. Hidden content can change what is signed. It will be removed (each page becomes a picture), but read it before going on.
           ${W.text ? `<details><summary>Show the hidden / digital text</summary><pre>${esc(W.text.slice(0, 6000))}</pre></details>` : ""}</div>` : `<div class="vf-ok">✓ Plain scan: no hidden text, notes, fields, attachments or code.</div>`}
@@ -1230,9 +1231,11 @@ async function verifyDialog(b, c, a, scanIds) {
         <div class="vf-two"><div><div class="muted">Our contract (sent)</div>${img(ours.pages[i])}</div><div><div class="muted">Received from the promoter</div><div class="${reveal ? "vf-rev" : ""}">${img(theirs.pages[i])}</div></div></div>
         <div class="vf-checks">${checks.map(([k, l]) => `<label class="lg-chk"><input type="checkbox" data-ck="${k}" ${draw.ck?.[k] ? "checked" : ""}> ${esc(l)}</label>`).join("")}</div>
         <div class="toolbar" style="justify-content:flex-end;margin-top:.8rem"><button class="btn" data-no>Cancel</button><button class="btn primary" data-yes ${checks.every(([k]) => draw.ck?.[k]) ? "" : "disabled"}>I checked every page — next: our signature</button></div></div>`;
+      w.scrollTop = sy[0]; { const bx = w.querySelector(".vf-box"); if (bx) bx.scrollTop = sy[1]; }
       w.querySelectorAll("[data-p]").forEach((x) => x.onclick = () => { i += +x.dataset.p; draw(); });
       w.querySelector("[data-rev]").onchange = (e) => { reveal = e.target.checked; draw(); };
-      w.querySelectorAll("[data-ck]").forEach((x) => x.onchange = () => { (draw.ck ||= {})[x.dataset.ck] = x.checked; draw(); });
+      // une case cochée ne redessine pas la fenêtre (sinon elle remonte en haut)
+      w.querySelectorAll("[data-ck]").forEach((x) => x.onchange = () => { (draw.ck ||= {})[x.dataset.ck] = x.checked; w.querySelector("[data-yes]").disabled = !checks.every(([k]) => draw.ck?.[k]); });
       w.querySelector("[data-no]").onclick = () => { w.remove(); resolve(null); };
       w.querySelector("[data-yes]").onclick = () => { w.remove(); resolve({ pages: theirs.pages, verify: { by: me.display_name || user.email, at: new Date().toISOString(), codes, pages: [n1, n2], warnings: bad } }); };
     };

@@ -346,6 +346,7 @@ window.agreementVerify = (ct, cands, artistName) => new Promise((resolve) => {
     let i = 0, reveal = false; const ck = {};
     const img = (cv) => cv ? `<img src="${cv.toDataURL("image/jpeg", .8)}" alt="">` : `<div class="vf-none">No page</div>`;
     const draw = () => {
+      const sy = [w.scrollTop, w.querySelector(".vf-box")?.scrollTop || 0];
       w.innerHTML = `<div class="card confirm-box vf-box" role="dialog" aria-modal="true"><h3>✍️ Signed agreement — 2 · Check the signed contract</h3>
         ${bad.length ? `<div class="vf-warn">⚠️ <b>This file is not a plain scan:</b> ${esc(bad.join(", "))}. Hidden content can change what is signed: read it before going on.
           ${W.text ? `<details><summary>Show the hidden / digital text</summary><pre>${esc(W.text.slice(0, 6000))}</pre></details>` : ""}</div>` : `<div class="vf-ok">✓ Plain scan: no hidden text, notes, fields, attachments or code.</div>`}
@@ -355,9 +356,11 @@ window.agreementVerify = (ct, cands, artistName) => new Promise((resolve) => {
         <div class="vf-two"><div><div class="muted">Contract sent</div>${img(ours.pages[i])}</div><div><div class="muted">Received from the artist</div><div class="${reveal ? "vf-rev" : ""}">${img(theirs.pages[i])}</div></div></div>
         <div class="vf-checks">${checks.map(([k, l]) => `<label class="lg-chk"><input type="checkbox" data-ck="${k}" ${ck[k] ? "checked" : ""}> ${esc(l)}</label>`).join("")}</div>
         <div class="toolbar" style="justify-content:flex-end;margin-top:.8rem"><button class="btn" data-back>‹ Other file</button><button class="btn" data-no>Cancel</button><button class="btn primary" data-yes ${checks.every(([k]) => ck[k]) ? "" : "disabled"}>I checked every page — save the signed contract</button></div></div>`;
+      w.scrollTop = sy[0]; { const bx = w.querySelector(".vf-box"); if (bx) bx.scrollTop = sy[1]; }
       w.querySelectorAll("[data-p]").forEach((x) => x.onclick = () => { i += +x.dataset.p; draw(); });
       w.querySelector("[data-rev]").onchange = (e) => { reveal = e.target.checked; draw(); };
-      w.querySelectorAll("[data-ck]").forEach((x) => x.onchange = () => { ck[x.dataset.ck] = x.checked; draw(); });
+      // une case cochée ne redessine pas la fenêtre (sinon elle remonte en haut)
+      w.querySelectorAll("[data-ck]").forEach((x) => x.onchange = () => { ck[x.dataset.ck] = x.checked; w.querySelector("[data-yes]").disabled = !checks.every(([k]) => ck[k]); });
       w.querySelector("[data-back]").onclick = () => pick();
       w.querySelector("[data-no]").onclick = () => close(null);
       w.querySelector("[data-yes]").onclick = () => close({ files: got, verify: { by: (typeof me !== "undefined" && me?.display_name) || "Floriqa", at: new Date().toISOString(), pages: [n1, n2], warnings: bad } });
