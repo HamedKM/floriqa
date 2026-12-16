@@ -1661,6 +1661,9 @@ const rtChains = (r) => { const list = rtList(r), trips = r.trips || {}, E = lis
   const toEv = [...Array(E + 1).keys()].every((i) => !!trips[keyBefore(i)]);
   const toEnd = list.slice(E).every((x) => !!trips[x.id]);
   return { list, E, keyBefore, toEv, toEnd }; };
+// arrivée d'un point : celle du transport qui y mène, sinon son jour
+const rtArrOf = (r, list, i) => { const t = (r.trips || {})[i ? list[i - 1].id : "start"], p = list[i];
+  return t && t.arr ? { date: t.arr_date || t.date, time: t.arr, via: true } : { date: p.date || "", time: "", via: false }; };
 function roadHtml(r, ev, ends) {
   const { list: points, E, keyBefore, toEv, toEnd } = rtChains(r), trips = r.trips || {};
   // nom court d'un point (pour « A → B »)
@@ -1685,7 +1688,7 @@ function roadHtml(r, ev, ends) {
       <span class="rt-pt-acts">${i ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:-1" title="Move up">↑</button>` : ""}${i < points.length - 1 ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:1" title="Move down">↓</button>` : ""}</span></div>${gap(p.id)}`;
     const T = RT_PT[p.kind] || RT_PT.other, ok = p.event_here ? toEv && toEnd : !!trips[keyBefore(i)];
     return `<div class="rt-pt ${ok ? "ok" : "todo"} ${p.event_here ? "rt-ev" : ""}"><span class="rt-pt-ico">${T[0]}</span><div class="grow"><b>${esc(p.name || T[1])}</b> <span class="muted">· ${T[1]}${p.event_here ? " + 🎧 venue (the event takes place here)" : ""}</span>
-        <div class="muted">${p.cc ? `${Floriqa.flag(p.cc)} ` : ""}${[p.address || p.city, rtWhen(p), p.until ? `until ${rtWhen({ date: p.until })}` : ""].filter(Boolean).map(esc).join(" · ")}</div>${p.note ? `<div class="muted">${esc(p.note)}</div>` : ""}</div>
+        <div class="muted">${p.cc ? `${Floriqa.flag(p.cc)} ` : ""}${[p.address || p.city, (() => { const a = rtArrOf(r, points, i); return a.date ? `${rtWhen(a)}${a.via ? " (via the transport)" : ""}` : ""; })(), p.until ? `until ${rtWhen({ date: p.until })}` : ""].filter(Boolean).map(esc).join(" · ")}</div>${p.note ? `<div class="muted">${esc(p.note)}</div>` : ""}</div>
       <span class="rt-pt-acts">${i ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:-1" title="Move up">↑</button>` : ""}${i < points.length - 1 ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:1" title="Move down">↓</button>` : ""}
         <button class="pg-x inline" type="button" data-editpt="${p.id}" title="Edit">✎</button><button class="pg-x inline" type="button" data-delpt="${p.id}" title="Remove">🗑</button></span></div>${gap(p.id)}`; }).join("");
 }
@@ -1733,13 +1736,14 @@ const pointDialog = (p, ref, bnd) => { p = p || {}; ref = ref || {}; bnd = bnd |
     <label class="field" data-not="airport"><span>Name</span><input type="text" name="name" value="${esc(p.kind === "airport" ? "" : p.name || "")}" placeholder="e.g. Hotel Lumière, Sunwaves festival, Tunis train station"></label>
     <label class="field" data-not="airport"><span>Address</span><input type="text" name="address" value="${esc(p.kind === "airport" ? "" : p.address || "")}"></label>
     <div class="rt-sec">When</div>${rtBoundsNote(bnd)}
-    <div class="row2"><label class="field"><span>Arrival day</span><input type="date" name="date" value="${esc(p.date || "")}"></label><label class="field"><span>Arrival time</span><input type="time" name="time" value="${esc(p.time || "")}"></label></div>
+    <label class="field"><span>Arrival day</span><input type="date" name="date" value="${esc(p.date || "")}"></label>
+    <p class="rt-hint">🕑 The arrival time is set by the transport that leads here.</p>
     <label class="field" data-only="hotel"><span>Until (check-out day)</span><input type="date" name="until" value="${esc(p.until || "")}"></label>
     <label class="rt-opt" data-only="hotel"><input type="checkbox" name="event_here" ${p.event_here ? "checked" : ""}><span><b>🎧 The event takes place here too</b><small>The hotel and the venue are the same place</small></span></label>
     <!-- notes : à venir -->`,
     (w) => { const g = (n) => (w.querySelector(`[name=${n}]`)?.value || "").trim(), kind = g("kind"), cc = g("cc");
       if (!cc) { toast("Choose the country first.", "err"); return null; }
-      const v = { kind, cc, date: g("date"), time: g("time"), until: kind === "hotel" ? g("until") : "", note: p.note || "", event_here: kind === "hotel" && w.querySelector("[name=event_here]").checked };
+      const v = { kind, cc, date: g("date"), time: p.via ? p.time || "" : "", until: kind === "hotel" ? g("until") : "", note: p.note || "", event_here: kind === "hotel" && w.querySelector("[name=event_here]").checked };
       if (kind === "airport") { const a = (w._ap || []).find((x) => x[0] === g("iata")); if (!a) { toast("Choose the airport in the list.", "err"); return null; }
         Object.assign(v, { iata: a[0], name: `${a[1]} (${a[0]})`, city: a[2], address: [a[2], countryName(cc, "en")].filter(Boolean).join(", ") }); }
       else { Object.assign(v, { iata: "", city: g("city"), name: g("name"), address: g("address") });
@@ -1777,8 +1781,8 @@ const rtDT = (d, t, end) => d ? (t ? `${d}T${t}` : `${d}T${end ? "23:59" : "00:0
 const rtTimeline = (r, evDays) => { const list = rtList(r), tr = r.trips || {}, out = [];
   const trip = (k) => { const t = tr[k]; if (t) out.push({ id: `trip:${k}`, s: rtDT(t.date, t.dep), e: rtDT(t.arr_date || t.date, t.arr) || rtDT(t.date, t.dep) }); };
   trip("start");
-  list.forEach((p) => { const ev = p.id === "event" || p.event_here;
-    const s0 = p.date ? rtDT(p.date, p.time) : ev && evDays[0] ? rtDT(evDays[0], "") : null;
+  list.forEach((p, i) => { const ev = p.id === "event" || p.event_here, inT = tr[i ? list[i - 1].id : "start"];
+    const s0 = inT && inT.arr ? rtDT(inT.arr_date || inT.date, inT.arr) : p.date ? rtDT(p.date, "") : ev && evDays[0] ? rtDT(evDays[0], "") : null;
     // fin : jour de départ de l'hôtel, ou jour de l'événement (sans heure : on peut repartir le jour même)
     const e0 = p.until ? rtDT(p.until, "") : ev && evDays.length && !p.date ? rtDT(evDays.at(-1), "") : s0;
     out.push({ id: `pt:${p.id}`, s: s0, e: e0 }); trip(p.id); });
@@ -1795,7 +1799,8 @@ const rtApply = (w, dName, tName, b) => { const D = w.querySelector(`[name=${dNa
     if (b.min && d === mD && !b.min.endsWith("T00:00")) { T.dataset.min = b.min.slice(11, 16); T.dataset.minIncl = "1"; } else if (T.dataset.minIncl === "1") { delete T.dataset.min; delete T.dataset.minIncl; }
     if (b.max && d === xD && !b.max.endsWith("T23:59")) T.dataset.max = b.max.slice(11, 16); else delete T.dataset.max; };
   D.addEventListener("change", upd); upd(); return upd; };
-const rtBoundsNote = (b) => { const f = (x) => x ? `${rtWhen({ date: x.slice(0, 10) })}${x.endsWith("T00:00") || x.endsWith("T23:59") ? "" : ` ${x.slice(11, 16)}`}` : "";
+const rtBoundsNote = (b) => { if (b.min && b.max && b.max <= b.min) return `<div class="rt-bounds bad">⚠️ No time left between the previous step (${esc(b.min.slice(11, 16))}) and the next one (${esc(b.max.slice(11, 16))}) on ${esc(rtWhen({ date: b.min.slice(0, 10) }))}: change the next step first.</div>`;
+  const f = (x) => x ? `${rtWhen({ date: x.slice(0, 10) })}${x.endsWith("T00:00") || x.endsWith("T23:59") ? "" : ` ${x.slice(11, 16)}`}` : "";
   return b.min || b.max ? `<div class="rt-bounds">🕑 ${b.min ? `After the previous step: <b>${esc(f(b.min))}</b>` : ""}${b.min && b.max ? " · " : ""}${b.max ? `Before the next step: <b>${esc(f(b.max))}</b>` : ""}</div>` : ""; };
 const rtInBounds = (v, b) => !v || ((!b.min || v >= b.min) && (!b.max || v <= b.max));
 // durée d'un transport : même jour -> l'arrivée doit être après le départ ; autre jour -> le jour d'arrivée après le jour de départ
@@ -1995,9 +2000,14 @@ async function mountTravel(el, b, c) {
   });
   el.querySelectorAll("[data-trip]").forEach((bt) => bt.onclick = async () => {
     const t = trips(), k = bt.dataset.trip;
-    const tl = rtTimeline(c.roadmap || {}, evDays).filter((x) => x.id !== `trip:${k}`), idx = k === "start" ? 0 : posAfter(tl, `pt:${k}`);
+    const L = pts(), ni = k === "start" ? 0 : L.findIndex((x) => x.id === k) + 1, nxt = L[ni];
+    // le point d'arrivée de ce transport prend son heure : il ne sert pas de limite (sauf le lieu de l'événement, dont le jour est fixé)
+    const skipNext = nxt && nxt.id !== "event" && !nxt.event_here ? `pt:${nxt.id}` : "";
+    const tl = rtTimeline(c.roadmap || {}, evDays).filter((x) => x.id !== `trip:${k}` && x.id !== skipNext), idx = k === "start" ? 0 : posAfter(tl, `pt:${k}`);
     const v = await tripDialog(t[k], d.travel?.means || [], bt.dataset.from, bt.dataset.to, rtBounds(tl, idx)); if (!v) return;
-    t[k] = v; saveR({ trips: t });
+    t[k] = v;
+    if (skipNext && v.arr) { const list = L.map((x) => x.id === nxt.id ? { ...x, date: v.arr_date || v.date, time: v.arr, via: true } : x); saveR({ trips: t, points: list }); }
+    else saveR({ trips: t });
   });
   el.querySelectorAll("[data-deltrip]").forEach((bt) => bt.onclick = () => {
     if (!confirm("Remove this trajet?")) return; const t = trips(); delete t[bt.dataset.deltrip]; saveR({ trips: t });

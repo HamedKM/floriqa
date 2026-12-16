@@ -1318,3 +1318,5 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-docs-l a:hover { background: #eef3fb; } .rt-docs-l a span { color: #8a909a; font-size: .78rem; white-space: nowrap; }
 .rt-docs-l a b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .pv-overlay { z-index: 3000; }
+.rt-hint { font-size: .82rem; color: #8a909a; margin: -.2rem 0 .5rem; }
+.rt-bounds.bad { background: #fdecea; color: #b3261e; font-weight: 600; }
