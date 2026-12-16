@@ -1649,7 +1649,9 @@ function mountRoadmap(box, c, reload, b) {
   $("#rmForm", box).onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target), manager = Object.fromEntries(RM_FIELDS.map(([k]) => [k, String(fd.get(k) || "").trim()]).filter(([, v]) => v));
-    const { error } = await sb.from("floriqa_contracts").update({ roadmap: { ...r, manager, manager_at: new Date().toISOString() } }).eq("id", c.id);
+    // on relit la roadmap telle qu'elle est maintenant (points et transports enregistrés entre-temps) et on ne change que « ta partie »
+    const { data: cur, error: e0 } = await sb.from("floriqa_contracts").select("roadmap").eq("id", c.id).single(); if (e0) return toast("Error: " + e0.message, "err");
+    const { error } = await sb.from("floriqa_contracts").update({ roadmap: { ...(cur?.roadmap || {}), manager, manager_at: new Date().toISOString() } }).eq("id", c.id);
     if (error) return toast("Error: " + error.message, "err");
     toast("Roadmap saved."); reload();
   };
