@@ -1362,3 +1362,7 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-pt.rt-ev .grow > b { font-size: 1.25rem; }
 .rt-ev-tag { position: absolute; top: -.7rem; left: 1rem; padding: .1rem .6rem; border-radius: 999px; background: #e8912d; color: #fff; font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
 .rt-pt.rt-ev.ok .rt-ev-tag { background: #4caf72; }
+/* drapeau du pays bien visible sous l'icône de chaque point */
+.rt-pt-ico { display: flex; flex-direction: column; align-items: center; gap: .15rem; min-width: 2.6rem; }
+.rt-pt-flag { font-size: 1.9rem; line-height: 1; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
+.rt-pt.rt-ev .rt-pt-flag { font-size: 2.2rem; }
