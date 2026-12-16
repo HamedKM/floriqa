@@ -1354,3 +1354,11 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 /* phase points : liaison déjà faite (lecture seule) */
 .rt-mid-ro { min-height: 3.2rem; justify-content: center; }
 .rt-mid-txt { font-size: .85rem; padding-left: 1.4rem; }
+/* le lieu de l'événement : mis en valeur par rapport aux autres points */
+.rt-pt.rt-ev { position: relative; padding: 1.1rem 1.1rem .95rem; margin: .5rem 0; border: 2px solid #e8912d; background: linear-gradient(135deg, #fff6e8, #ffe9c7); box-shadow: 0 6px 20px rgba(232,145,45,.22); }
+.rt-pt.rt-ev.ok { border-color: #4caf72; background: linear-gradient(135deg, #eef9f1, #d9f1e1); box-shadow: 0 6px 20px rgba(76,175,114,.22); }
+.rt-pt.rt-ev.todo { border-color: #e8912d; }
+.rt-pt.rt-ev .rt-pt-ico { font-size: 2rem; }
+.rt-pt.rt-ev .grow > b { font-size: 1.25rem; }
+.rt-ev-tag { position: absolute; top: -.7rem; left: 1rem; padding: .1rem .6rem; border-radius: 999px; background: #e8912d; color: #fff; font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.rt-pt.rt-ev.ok .rt-ev-tag { background: #4caf72; }
