@@ -1351,3 +1351,6 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-next { align-items: flex-start; }
 .rm-save { position: sticky; bottom: 1rem; display: flex; justify-content: flex-end; margin-top: .8rem; pointer-events: none; z-index: 5; }
 .rm-save .btn { pointer-events: auto; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+/* phase points : liaison déjà faite (lecture seule) */
+.rt-mid-ro { min-height: 3.2rem; justify-content: center; }
+.rt-mid-txt { font-size: .85rem; padding-left: 1.4rem; }

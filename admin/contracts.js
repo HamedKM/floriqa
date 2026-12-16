@@ -1682,7 +1682,9 @@ function roadHtml(r, ev, ends, phase = "points") { const P = phase === "points";
     const ico = t ? (RT_MEANS[t.means] || "🧭").split(" ")[0] : "";
     const dm = t ? (t.dur ?? rtDur(t.date, t.dep, t.arr_date || t.date, t.arr, !t.arr_date || t.arr_date === t.date).min) : null;
     // 1re phase : on pose les points d'arrivée ; 2e phase : on les relie par des transports
-    if (P) return `<div class="rt-mid"><button class="btn small" type="button" data-addpt="${key}">📍 Add arrival point</button></div>`;
+    // déjà relié par un transport : on montre le moyen et la durée sur le pointillé, et on ne peut plus insérer de point ici (ça casserait le transport)
+    if (P) return t ? `<div class="rt-mid has-trip linked rt-mid-ro"><span class="rt-line-ico" title="${esc(RT_MEANS[t.means] || "")}">${ico || "🧭"}${dm ? `<small class="rt-line-dur">${rtDurTxt(dm)}</small>` : ""}</span><span class="muted rt-mid-txt">${esc(RT_MEANS[t.means] || "Transport")}${dm ? ` · ${rtDurTxt(dm)}` : ""}</span></div>`
+      : `<div class="rt-mid"><button class="btn small" type="button" data-addpt="${key}">📍 Add arrival point</button></div>`;
     return `<div class="rt-mid ${t ? "has-trip linked" : "unlinked"}">${ico ? `<span class="rt-line-ico" title="${esc(RT_MEANS[t.means] || "")}">${ico}${dm ? `<small class="rt-line-dur">${rtDurTxt(dm)}</small>` : ""}</span>` : ""}${trip}</div>`; };
   return gap("start") + points.map((p, i) => {
     if (p.id === "event") return `<div class="rt-pt rt-ev ${P ? "" : toEv && toEnd ? "ok" : "todo"}"><span class="rt-pt-ico">🎧</span><div class="grow"><b>${esc(ev.name || "Event")}</b> <span class="muted">· Event venue</span>
