@@ -1683,7 +1683,7 @@ function roadHtml(r, ev) {
 }
 const rtDialog = (title, body, read) => new Promise((resolve) => {
   const w = document.createElement("div"); w.className = "confirm-overlay";
-  w.innerHTML = `<div class="card confirm-box rt-box"><div class="rt-box-h"><h3>${title}</h3><button type="button" class="rt-x" data-no title="Close">✕</button></div><div class="rt-dlg">${body}</div>
+  w.innerHTML = `<div class="card confirm-box rt-box"><div class="rt-box-h"><h3>${title}</h3><button type="button" class="rt-x" data-no title="Close">✕</button></div>${window.rtPerfNote || ""}<div class="rt-dlg">${body}</div>
     <div class="rt-box-f"><button class="btn" data-no>Cancel</button><button class="btn primary" data-ok>Save</button></div></div>`;
   document.body.appendChild(w);
   const close = (v) => { w.remove(); resolve(v); };
@@ -1821,6 +1821,10 @@ async function mountTravel(el, b, c) {
   const evInfo = { name: b.event, venue: b.venue, city: b.city, country: evCC ? countryName(evCC, "en") : b.country, cc: evCC,
     days: (b.event_days || []).map((x) => String(x).slice(0, 10)).sort().map((x) => new Date(x + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })).join(", ") };
   const chainsOk = rtChains(r);
+  // rappel dans les fenêtres d'ajout : date et heure de la performance
+  { const fd = (x) => /^\d{4}-\d{2}-\d{2}/.test(String(x || "")) ? new Date(String(x).slice(0, 10) + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : String(x || "");
+    const off = (d.perf_off || []), perfs = (d.performances || []).filter((_, i) => !off.includes(i));
+    window.rtPerfNote = perfs.length ? `<div class="rt-perfnote"><span>🎧</span><div><b>Performance${perfs.length > 1 ? "s" : ""}</b>${perfs.map((x) => `<div>${esc(fd(x.date))}${x.time ? ` · <b>${esc(x.time)}</b>` : " · time not set"}${x.type ? ` · ${esc(x.type)}` : ""}</div>`).join("")}<div class="muted">${esc([b.venue, b.city, evInfo.country].filter(Boolean).join(", "))}</div></div></div>` : ""; }
   const endHtml = (k, label) => { const v = endOf(k);
     // le départ confirmé est justifié ; l'arrivée ne passe au vert que reliée à l'événement par des trajets
     if (v?.ok) return `<div class="rt-end ${k === "start" || chainsOk.toEnd ? "ok" : "todo"}"><span class="rt-lbl">${label}</span><div class="rt-final"><b>${v.home ? "🏠 Home — " : ""}${Floriqa.flag(v.cc)} ${esc(v.city)}${v.cc ? `, ${esc(countryName(v.cc, "en"))}` : ""}</b> <span class="rt-ok">✓ Confirmed</span>${k === "end" && !chainsOk.toEnd ? `<span class="rt-warn">not connected to the event yet</span>` : ""}

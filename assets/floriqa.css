@@ -1250,3 +1250,5 @@ input.fq-input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://
 .rt-right { display: grid; grid-template-columns: 1.6rem 8.5rem 1fr; gap: .4rem; align-items: baseline; font-size: .93rem; }
 @media (max-width: 640px) { .rt-right { grid-template-columns: 1.6rem 1fr; } .rt-right span:last-child { grid-column: 2; } }
 .rt-dlg [hidden], .rt-opt[hidden] { display: none !important; }
+.rt-perfnote { display: flex; gap: .7rem; align-items: flex-start; padding: .7rem .9rem; border-radius: 12px; background: #fff4e5; border: 1px solid #f3cf9a; color: #6b4300; margin: .2rem 0 .8rem; font-size: .92rem; }
+.rt-perfnote > span { font-size: 1.4rem; line-height: 1; } .rt-perfnote .muted { color: #9a6a26; font-size: .82rem; }
