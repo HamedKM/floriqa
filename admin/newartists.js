@@ -54,7 +54,7 @@
     const { data, error } = await sb.from("floriqa_join_requests").select("*, floriqa_join_messages(author_kind, created_at)").order("updated_at", { ascending: false });
     if (error) { $("#naList").innerHTML = `<p class="muted">Error: ${esc(error.message)}</p>`; return; }
     list = data || [];
-    const waiting = list.filter(unread).length, fresh = list.filter((j) => j.status === "new").length;
+    const live = list.filter((j) => !["signed", "declined"].includes(j.status)), waiting = live.filter(unread).length, fresh = live.filter((j) => j.status === "new" && !unread(j)).length;
     $("#nNa").textContent = waiting + fresh ? String(waiting + fresh) : "";
     paintList();
     if (openId) open(openId); else if (cur) open(cur.id, true);
