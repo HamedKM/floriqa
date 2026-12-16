@@ -1343,17 +1343,88 @@ window.Floriqa.previewList = (items, index, getUrls) => {
     };
     inp.addEventListener("click", open);
   };
+  // 4) dates : un calendrier (mois, flèches ‹ ›, clic sur le titre pour changer d'année vite), le même partout
+  const MO = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const fmtLong = (v) => { const d = new Date(v + "T12:00"); return isNaN(d) ? v : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }); };
+  // openCal(anchor, { value: "YYYY-MM-DD", min, max, onPick(iso), clear })
+  const openCal = (anchor, o) => { closePop();
+    pop = document.createElement("div"); pop.className = "fq-pop fq-cal"; document.body.appendChild(pop);
+    const r = anchor.getBoundingClientRect(), W = 300, H = 360; pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - W - 8)) + "px";
+    pop.style.top = (window.innerHeight - r.bottom > H || r.top < H ? r.bottom + 4 : r.top - H - 4) + "px";
+    const today = iso(new Date()), sel = /^\d{4}-\d{2}-\d{2}$/.test(o.value || "") ? o.value : "";
+    let view = sel ? new Date(sel + "T12:00") : o.min && o.min > today ? new Date(o.min + "T12:00") : o.max && o.max < today ? new Date(o.max + "T12:00") : new Date(), mode = "days";
+    const ok = (v) => (!o.min || v >= o.min) && (!o.max || v <= o.max);
+    const draw = () => { const y = view.getFullYear(), m = view.getMonth();
+      if (mode === "years") { const y0 = Math.floor(y / 12) * 12;
+        pop.innerHTML = `<div class="fq-ch"><button type="button" data-nav="-12">‹</button><b>${y0} – ${y0 + 11}</b><button type="button" data-nav="12">›</button></div>
+          <div class="fq-cg3">${[...Array(12).keys()].map((i) => `<button type="button" data-y="${y0 + i}" class="${y0 + i === y ? "on" : ""}">${y0 + i}</button>`).join("")}</div>`; return; }
+      if (mode === "months") { pop.innerHTML = `<div class="fq-ch"><button type="button" data-nav="-12">‹</button><button type="button" class="fq-ct" data-mode="years">${y}</button><button type="button" data-nav="12">›</button></div>
+          <div class="fq-cg3">${MO.map((n, i) => `<button type="button" data-m="${i}" class="${i === m ? "on" : ""}">${n.slice(0, 3)}</button>`).join("")}</div>`; return; }
+      const first = (new Date(y, m, 1).getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate();
+      pop.innerHTML = `<div class="fq-ch"><button type="button" data-nav="-1">‹</button><button type="button" class="fq-ct" data-mode="months">${MO[m]} ${y}</button><button type="button" data-nav="1">›</button></div>
+        <div class="fq-cw">${["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((x) => `<span>${x}</span>`).join("")}</div>
+        <div class="fq-cg">${"<span></span>".repeat(first)}${[...Array(n).keys()].map((i) => { const v = iso(new Date(y, m, i + 1));
+          return `<button type="button" data-d="${v}" class="${v === sel ? "on" : ""} ${v === today ? "today" : ""}" ${ok(v) ? "" : "disabled"}>${i + 1}</button>`; }).join("")}</div>
+        <div class="fq-tf">${o.clear !== false ? `<button type="button" data-clear>Clear</button>` : "<span></span>"}${ok(today) ? `<button type="button" data-d="${today}">Today</button>` : ""}</div>`; };
+    draw();
+    pop.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || b.disabled) return; e.stopPropagation();
+      if (b.dataset.nav) { const k = +b.dataset.nav; if (mode === "days") view = new Date(view.getFullYear(), view.getMonth() + k, 1); else view = new Date(view.getFullYear() + (mode === "years" ? k : k / 12), view.getMonth(), 1); draw(); }
+      else if (b.dataset.mode) { mode = b.dataset.mode; draw(); }
+      else if (b.dataset.y) { view = new Date(+b.dataset.y, view.getMonth(), 1); mode = "months"; draw(); }
+      else if (b.dataset.m) { view = new Date(view.getFullYear(), +b.dataset.m, 1); mode = "days"; draw(); }
+      else if (b.dataset.d) { closePop(); o.onPick(b.dataset.d); }
+      else if (b.hasAttribute("data-clear")) { closePop(); o.onPick(""); } });
+  };
+  F.openCal = openCal;
+  const fire = (i) => { i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
+  // champs date (AAAA-MM-JJ) : un bouton qui affiche la date en clair ; dans le formulaire de booking, la case existante ouvre le calendrier
+  const enhanceDate = (inp) => {
+    if (inp._fq) return; inp._fq = true; inp.classList.add("fq-native"); inp.tabIndex = -1;
+    const box = inp.closest(".date-field");
+    let btn = box;
+    if (!box) { btn = document.createElement("button"); btn.type = "button"; btn.className = "fq-pick fq-date"; inp.after(btn);
+      if (inp.style.maxWidth) btn.style.maxWidth = inp.style.maxWidth; }
+    const paint = () => { inp._fqv = inp.value; if (box) return; btn.disabled = inp.disabled;
+      btn.innerHTML = `<span class="fq-flag">📅</span><span class="fq-lbl ${inp.value ? "" : "fq-ph"}">${inp.value ? esc(fmtLong(inp.value)) : esc(inp.getAttribute("aria-label") || inp.placeholder || "Choose a date")}</span><span class="fq-caret">▾</span>`; };
+    paint(); inp._fqPaint = paint; inp.addEventListener("change", paint);
+    btn.addEventListener("click", (e) => { if (e.target.closest(".del")) return; e.preventDefault(); e.stopPropagation(); if (inp.disabled) return;
+      openCal(btn, { value: inp.value, min: inp.min, max: inp.max, onPick: (v) => { inp.value = v; paint(); fire(inp); } }); });
+  };
+  // date et heure (datetime-local) : calendrier puis grille des heures
+  const enhanceDT = (inp) => {
+    if (inp._fq) return; inp._fq = true; inp.classList.add("fq-native"); inp.tabIndex = -1;
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "fq-pick fq-date"; inp.after(btn);
+    const paint = () => { inp._fqv = inp.value; const [d, t] = (inp.value || "").split("T");
+      btn.innerHTML = `<span class="fq-flag">📅</span><span class="fq-lbl ${inp.value ? "" : "fq-ph"}">${inp.value ? `${esc(fmtLong(d))} · ${esc((t || "").slice(0, 5))}` : "Choose the date and time"}</span><span class="fq-caret">▾</span>`; };
+    paint(); inp._fqPaint = paint; inp.addEventListener("change", paint);
+    btn.onclick = (e) => { e.stopPropagation(); const [d0, t0] = (inp.value || "").split("T");
+      openCal(btn, { value: d0, min: (inp.min || "").slice(0, 10), max: (inp.max || "").slice(0, 10), onPick: (d) => { if (!d) { inp.value = ""; paint(); fire(inp); return; }
+        // puis l'heure, avec la même grille que les champs d'heure
+        const tmp = document.createElement("input"); tmp.type = "time"; tmp.value = (t0 || "").slice(0, 5); tmp.style.cssText = "position:fixed;opacity:0;pointer-events:none"; btn.after(tmp);
+        enhanceTime(tmp); tmp.addEventListener("change", () => { if (/^\d{2}:\d{2}$/.test(tmp.value)) { inp.value = `${d}T${tmp.value}`; paint(); fire(inp); } tmp.remove(); });
+        setTimeout(() => { const r = btn.getBoundingClientRect(); Object.assign(tmp.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" }); tmp.click(); }, 0); } }); };
+  };
+  // dates tapées « jj-mm-aaaa » (dates de délivrance…) : le même calendrier, en plus de la saisie
+  const isDMY = (i) => i.tagName === "INPUT" && i.type === "text" && (/^(jj-mm-aaaa|dd-mm-yyyy)$/i.test(i.placeholder || "") || /^(id_date|ministry_date)$/.test(i.name || ""));
+  document.addEventListener("click", (e) => { const i = e.target; if (!isDMY(i) || i.disabled || i.readOnly) return;
+    const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(i.value.trim());
+    openCal(i, { value: m ? `${m[3]}-${m[2]}-${m[1]}` : "", max: /issue|délivr|issued|_date/i.test(`${i.name} ${i.closest("label")?.textContent || ""}`) ? iso(new Date()) : "",
+      onPick: (v) => { if (!v) { i.value = ""; } else { const [y, mo, d] = v.split("-"); i.value = `${d}-${mo}-${y}`; } i.classList.remove("bad"); fire(i); } }); });
+  document.addEventListener("focusin", (e) => { if (isDMY(e.target)) e.target.classList.add("fq-dmy"); });
   const scan = (root) => { if (!root.querySelectorAll) return;
+    root.querySelectorAll('input[type="date"]').forEach(enhanceDate);
+    root.querySelectorAll('input[type="datetime-local"]').forEach(enhanceDT);
     root.querySelectorAll("select").forEach(enhanceSelect);
     root.querySelectorAll("input[list]").forEach(enhanceInput);
     root.querySelectorAll('input[type="time"]').forEach(enhanceTime); };
   const start = () => { scan(document);
-    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === "SELECT") enhanceSelect(n); else if (n.tagName === "INPUT" && n.getAttribute("list")) enhanceInput(n); else if (n.tagName === "INPUT" && n.type === "time") enhanceTime(n); else scan(n); }
+    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === "SELECT") enhanceSelect(n); else if (n.tagName === "INPUT" && n.getAttribute("list")) enhanceInput(n); else if (n.tagName === "INPUT" && n.type === "time") enhanceTime(n); else if (n.tagName === "INPUT" && n.type === "date") enhanceDate(n); else if (n.tagName === "INPUT" && n.type === "datetime-local") enhanceDT(n); else scan(n); }
       // options ajoutées après coup à une <select> pas encore reconnue (ex. filtre de pays rempli par le code)
       for (const m of ms) if (m.target.tagName === "SELECT" && !m.target._fq) enhanceSelect(m.target); })
       .observe(document.body, { childList: true, subtree: true });
     // valeur changée par le code sans événement : on remet le bouton à jour
-    setInterval(() => document.querySelectorAll("select.fq-native").forEach((s) => { if (s._fqv !== s.value && s._fqPaint) s._fqPaint(); }), 700); };
+    setInterval(() => document.querySelectorAll("select.fq-native, input.fq-native").forEach((s) => { if (s._fqv !== s.value && s._fqPaint) s._fqPaint(); }), 700); };
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
 
