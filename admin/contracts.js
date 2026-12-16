@@ -1649,7 +1649,7 @@ function mountRoadmap(box, c, reload, b) {
 // les billets sont fournis par le promoteur (il les achète) ou par l'artiste (budget payé par le promoteur, ou ses propres moyens) ;
 // prêt quand le trajet est complet dans les deux sens (escales réglées) et validé par Floriqa ; budget : d'abord la preuve de paiement
 // ---------- feuille de route : départ → points d'arrivée (hôtel, festival…) → arrivée, avec un trajet entre chaque point ----------
-const RT_PT = { hotel: ["🏨", "Hotel"], venue: ["🎧", "Festival / venue"], airport: ["✈️", "Airport"], station: ["🚉", "Train / bus station"], port: ["⛴️", "Port"], other: ["📍", "Other place"] };
+const RT_PT = { hotel: ["🏨", "Hotel"], venue: ["🎧", "Festival / venue"], dressing: ["🚪", "Dressing room"], restaurant: ["🍽️", "Restaurant"], airport: ["✈️", "Airport"], station: ["🚉", "Train / bus station"], port: ["⛴️", "Port"], other: ["📍", "Other place"] };
 const RT_MEANS = { plane: "✈️ Plane", train: "🚆 Train", car: "🚗 Car", bus: "🚌 Bus", boat: "⛴️ Boat", transfer: "🚐 Transfer / shuttle", taxi: "🚕 Taxi", walk: "🚶 On foot" };
 const RT_BY = { promoter: "Promoter", artist: "Artist", floriqa: "Floriqa" };
 const rtWhen = (x) => [x.date ? new Date(x.date + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : "", x.time || ""].filter(Boolean).join(" · ");
@@ -1711,7 +1711,8 @@ const pointDialog = (p, ref, bnd) => { p = p || {}; ref = ref || {}; bnd = bnd |
   const pr = rtDialog(p.id ? "✎ Arrival point" : "📍 Add an arrival point",
     `<div class="rt-sec">Type of place</div>
     <select name="kind" hidden>${Object.entries(RT_PT).map(([k, [i, l]]) => `<option value="${k}" ${(p.kind || "hotel") === k ? "selected" : ""}>${i} ${l}</option>`).join("")}</select>
-    <div class="rt-kinds">${Object.entries(RT_PT).map(([k, [i, l]]) => `<button type="button" data-kind="${k}" class="${(p.kind || "hotel") === k ? "on" : ""}"><span>${i}</span>${l}</button>`).join("")}</div>
+    <div class="rt-kinds">${Object.entries(RT_PT).map(([k, [i, l]]) => { const off = k === "dressing" && !window.rtDressing && p.kind !== "dressing";
+      return `<button type="button" data-kind="${k}" class="${(p.kind || "hotel") === k ? "on" : ""}" ${off ? `disabled title="No dressing room in the contract"` : ""}><span>${i}</span>${l}${off ? `<small class="rt-tile-warn">not in the contract</small>` : ""}</button>`; }).join("")}</div>
     <div class="rt-sec">Where</div>
     <label class="field"><span>Country</span><select name="cc">${ccOpts(p.cc || ref.cc || "")}</select></label>
     <label class="field" data-only="airport"><span>Airport</span><select name="iata" data-fq="list" data-fq-ph="Choose the country first" data-fq-search="Search an airport, a city or a code…"><option value=""></option></select></label>
@@ -1732,7 +1733,7 @@ const pointDialog = (p, ref, bnd) => { p = p || {}; ref = ref || {}; bnd = bnd |
         if (!v.name && !v.city) { toast("Give at least the city or a name.", "err"); return null; } }
       if (v.until && v.date && v.until < v.date) { toast("The check-out day is before the arrival day.", "err"); return null; }
       if (!rtInBounds(rtDT(v.date, v.time), bnd)) { toast("This arrival doesn't fit the roadmap: it must come after the previous step and before the next one.", "err"); return null; }
-      return v; }, rtContract(["Accommodation", "Hospitality"]));
+      return v; }, rtContract(["Accommodation", "Hospitality", "Dressing room"]));
   // la fenêtre est ouverte : champs selon le type, aéroports et villes selon le pays
   setTimeout(() => { const w = document.querySelector(".rt-dlg")?.closest(".confirm-overlay"); if (!w) return;
     const kd = w.querySelector("[name=kind]"), cs = w.querySelector("[name=cc]"), ap = w.querySelector("[name=iata]");
@@ -1893,9 +1894,10 @@ async function mountTravel(el, b, c) {
   const rights = [
     ["🧳", "Transport", `${who}${T.means.length && T.owner === "promoter" ? ` (${T.means.map((x) => L[x] || x).join(", ")})` : ""}${T.travelers > 1 ? ` — ${T.travelers} travellers` : ""}${d.travel?.class ? ` — ${d.travel.class}` : ""}${d.travel?.baggage ? ` — baggage: ${d.travel.baggage}` : ""}.`],
     ["🏨", "Accommodation", acc.by !== "promoter" ? "Paid by the artist (not provided by the promoter)." : acc.mode === "budget" ? `The promoter gives an accommodation budget${money(acc.details) ? ` of ${money(acc.details)}` : ""}; the artist books.` : `The promoter books and pays the hotel${acc.details ? ` — ${acc.details}` : ""}.`],
+    ["🚪", "Dressing room", d.dressing?.mode === "private" ? `Private dressing room${d.dressing.details ? ` — ${d.dressing.details}` : ""}.` : d.dressing?.mode === "shared" ? `Shared dressing room${d.dressing.details ? ` — ${d.dressing.details}` : ""}.` : "No dressing room in the contract."],
     ["🍽️", "Hospitality", d.meal_mode === "provided" ? `The promoter provides ${nMeals || 1} meal${nMeals > 1 ? "s" : ""} on site.` : d.meal_mode === "budget" ? `Meal budget instead${d.meal_buyout || money(d.meal_value) ? `: ${d.meal_buyout || money(d.meal_value)}` : ""} (paid with the fee).` : d.meal_mode === "artist" ? "Not provided: meals are on the artist." : "Not set in the contract."],
   ];
-  window.rtRights = rights;
+  window.rtRights = rights; window.rtDressing = ["private", "shared"].includes(d.dressing?.mode);
   Floriqa.calMarks = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort();
   const endDone = (v) => !!v && (v.home || (v.cc && v.city));
   const evCC = Floriqa.countryCode ? Floriqa.countryCode(b.country_code || b.country || "") : "";
