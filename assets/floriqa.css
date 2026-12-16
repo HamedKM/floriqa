@@ -1144,8 +1144,8 @@ input.bad { outline: 2px solid #ff7a7a; outline-offset: 1px; }
 /* liens très longs (presse kit, contrat…) : retour à la ligne dans les messages */
 .comment, .comment .body, .na-msg, .na-body, .cl-txt, .iv-prev div, .confirm-preview, .rp-txt { overflow-wrap: anywhere; word-break: break-word; min-width: 0; }
 /* press kit promoteur : dossiers comme dans l'admin */
-.pkv .pks-folder, .pkv .pks-item { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.18); color: inherit; }
-.pkv .pks-folder:hover, .pkv .pks-item:hover { background: rgba(255,255,255,.18); border-color: rgba(255,255,255,.35); }
+.pkv .pks-folder, .pkv .pks-item { background: rgba(20,30,50,.28); border-color: rgba(255,255,255,.18); color: #fff; }
+.pkv .pks-folder:hover, .pkv .pks-item:hover { background: rgba(20,30,50,.42); border-color: rgba(255,255,255,.35); }
 .pkv .pks-crumb { color: inherit; opacity: .75; } .pkv .pks-crumb.cur { opacity: 1; }
 .pkv .pks-prev { background: rgba(0,0,0,.25); }
 .pkv .pks-prev span { color: #fff; }
