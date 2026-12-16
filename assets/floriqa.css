@@ -1182,3 +1182,12 @@ input.bad { outline: 2px solid #ff7a7a; outline-offset: 1px; }
 .rt-pt-ico { font-size: 1.5rem; line-height: 1.2; }
 .rt-pt-acts { display: flex; gap: .2rem; flex-shrink: 0; }
 .rt-dlg { display: flex; flex-direction: column; gap: .2rem; min-width: min(520px, 80vw); }
+.rt-choice { display: flex; gap: .4rem; flex-wrap: wrap; width: 100%; }
+.rt-choice button { border: 1px solid rgba(127,127,127,.35); background: #fff; border-radius: 999px; padding: .45rem .9rem; font: inherit; font-size: .9rem; cursor: pointer; color: inherit; }
+.rt-choice button.on { background: #223a5c; color: #fff; border-color: #223a5c; }
+.rt-choice button[disabled] { opacity: .45; cursor: not-allowed; }
+.rt-cc { display: flex; gap: .5rem; flex-wrap: wrap; width: 100%; }
+.rt-cc select { max-width: 260px; } .rt-cc input { flex: 1; min-width: 180px; }
+.rt-confirm { width: 100%; display: flex; justify-content: flex-end; }
+.rt-end.ok { background: #e9f6ee; border: 1px solid #bfe3cc; }
+.rt-final { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }

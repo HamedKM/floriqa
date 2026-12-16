@@ -1708,7 +1708,7 @@ async function mountTravel(el, b, c) {
   const [{ data: docs }, { data: legs }] = await Promise.all([sb.from("floriqa_booking_docs").select("*").eq("booking_id", b.id).order("created_at"),
     sb.from("floriqa_travel_legs").select("*").eq("booking_id", b.id)]);
   // de porte à porte : départ de chez l'artiste, retour chez lui ou vers le prochain gig (s'il commence dans les 2 jours)
-  const { data: ar0 } = await sb.from("floriqa_artists").select("residence_city").eq("id", b.artist_id).single();
+  const { data: ar0 } = await sb.from("floriqa_artists").select("residence_city, residence_code").eq("id", b.artist_id).single();
   const evL = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort().at(-1) || "";
   let next = null; if (evL) try { const P = await Floriqa.artistPlaces(b.artist_id), dd = new Date(evL + "T12:00"); dd.setDate(dd.getDate() + 1);
     const n = P.next(dd.toISOString().slice(0, 10), b.id); if (n && (new Date(n.day) - new Date(evL)) / 864e5 <= 2) next = n; } catch {}
@@ -1753,17 +1753,28 @@ async function mountTravel(el, b, c) {
     return `<div class="rt-stop ${st.done ? "ok" : ""}" data-sk="${esc(st.key)}"><div class="rt-stop-h">📍 Stopover in <b>${esc(cn(st.x))}</b>${st.wait ? ` · ⏱ ${esc(st.wait)} until the next movement` : ""} ${st.done ? "<span class='rt-ok'>✓</span>" : "<span class='rt-miss'>to settle</span>"}</div>
       <div class="rt-stop-f">${sel("layover")}${s.layover === "night" ? sel("stay") : ""}${s.layover === "night" && s.stay && s.stay !== "airport" ? `<label class="field"><span>Hotel for the night</span><input type="text" data-sf="hotel" value="${esc(s.hotel || "")}" placeholder="Name and address"></label>` : ""}${sel("transport")}${sel("visa")}
         <label class="field rt-wide"><span>Details (times, hotel, transfer, who meets the artist…)</span><input type="text" data-sf="note" value="${esc(s.note || "")}"></label></div></div>`; };
+  // départ / arrivée : soit le domicile de l'artiste, soit un pays puis une ville (liste) ; puis « ✓ Confirm » (choix définitif, modifiable par « Change »)
+  const home = ar0?.residence_city || "", homeCC = ar0?.residence_code || "";
+  const endOf = (k) => { const v = r[k]; if (v && typeof v === "object") return v; const old = r[`${k}_city`]; return old ? (old === home ? { home: true, cc: homeCC, city: home } : { cc: "", city: old }) : null; };
+  const endDone = (v) => !!v && (v.home || (v.cc && v.city));
+  const endHtml = (k, label) => { const v = endOf(k);
+    if (v?.ok) return `<div class="rt-end ok"><span class="rt-lbl">${label}</span><div class="rt-final"><b>${v.home ? "🏠 Home — " : ""}${Floriqa.flag(v.cc)} ${esc(v.city)}${v.cc ? `, ${esc(countryName(v.cc, "en"))}` : ""}</b> <span class="rt-ok">✓ Confirmed</span>
+      <button type="button" class="pg-x inline" data-endchange="${k}">Change</button></div></div>`;
+    return `<div class="rt-end"><span class="rt-lbl">${label}</span>
+      <div class="rt-choice"><button type="button" class="${v?.home ? "on" : ""}" data-endhome="${k}" ${home ? "" : "disabled title=\"No city of residence in the artist's page\""}>🏠 Home${home ? ` — ${esc(home)}` : ""}${homeCC ? ` ${Floriqa.flag(homeCC)}` : ""}</button>
+        <button type="button" class="${v && !v.home ? "on" : ""}" data-endother="${k}">🌍 Other city</button></div>
+      ${v && !v.home ? `<div class="rt-cc"><select data-endcc="${k}"><option value="">— Country —</option>${COUNTRIES.map((x) => `<option value="${x.c}" ${v.cc === x.c ? "selected" : ""}>${Floriqa.flag(x.c)} ${esc(x.en)}</option>`).join("")}</select>
+        <input type="text" data-endcity="${k}" list="rtc-${k}" value="${esc(v.city || "")}" placeholder="${v.cc ? "City" : "Choose the country first"}" ${v.cc ? "" : "disabled"}><datalist id="rtc-${k}"></datalist></div>` : ""}
+      <div class="rt-confirm"><button type="button" class="btn small primary" data-endok="${k}" ${endDone(v) ? "" : "disabled title=\"Choose home, or a country and a city first\""}>✓ Confirm</button></div></div>`; };
   el.innerHTML = `<div class="rt ${T.step === "done" ? "ready" : ""}">
     <div class="rt-head"><h4>🧳 Transport</h4><span class="badge ${T.step === "done" ? "accepted" : "in_progress"}">${esc(T.label)}</span></div>
     <div class="muted rt-sub">${esc(T.startN.city || cn(T.home))} → ${esc(T.eventN.city || cn(T.dest))} · then ${esc(T.retN.gig ? T.retN.label.replace(/^\S+ /, "") : `back to ${T.retN.city || cn(T.ret)}`)} — door to door</div>
     <p class="rt-note">${who}${T.means.length && T.owner === "promoter" ? ` (${T.means.map((x) => L[x] || x).join(", ")})` : ""}${T.travelers > 1 ? ` — ${T.travelers} travellers` : ""}.</p>
     ${stepHtml}${budget}
     <div class="rt-road">
-      <div class="rt-end"><span class="rt-lbl">🛫 Departure city</span><input type="text" data-rc="start_city" value="${esc(r.start_city || "")}" placeholder="Where the artist leaves from">
-        ${ctx.homeCity && r.start_city !== ctx.homeCity ? `<button type="button" class="pg-x inline" data-rcfill="start_city">🏠 ${esc(ctx.homeCity)}</button>` : ""}</div>
+      ${endHtml("start", "🛫 Departure")}
       ${roadHtml(r)}
-      <div class="rt-end"><span class="rt-lbl">🛬 Arrival city (end of the trip)</span><input type="text" data-rc="end_city" value="${esc(r.end_city || "")}" placeholder="Where the artist ends the trip">
-        ${ctx.homeCity && r.end_city !== ctx.homeCity ? `<button type="button" class="pg-x inline" data-rcfill="end_city">🏠 ${esc(ctx.homeCity)}</button>` : ""}</div>
+      ${endHtml("end", "🛬 Arrival (end of the trip)")}
   </div>`;
   el.querySelectorAll(".rt-doc").forEach((a) => a.onclick = (e) => { e.preventDefault(); Floriqa.docOpen(a.dataset.path); });
   const q = (s) => el.querySelector(s);
@@ -1772,9 +1783,24 @@ async function mountTravel(el, b, c) {
   if (q("[data-tv-ok]")) q("[data-tv-ok]").onclick = () => saveR({ travel_ok: { sig: T.sig, at: new Date().toISOString(), by: me.display_name || user.email } });
   if (q("[data-tv-undo]")) q("[data-tv-undo]").onclick = () => saveR({ travel_ok: null });
   if (q("[data-ret]")) q("[data-ret]").onchange = (e) => saveR({ return_to: e.target.value });
-  // feuille de route : ville de départ et ville d'arrivée choisies par Floriqa, puis les trajets entre les deux (à venir)
-  el.querySelectorAll("[data-rc]").forEach((f) => f.onchange = () => saveR({ [f.dataset.rc]: f.value.trim() || null }));
-  el.querySelectorAll("[data-rcfill]").forEach((bt) => bt.onclick = () => saveR({ [bt.dataset.rcfill]: ctx.homeCity }));
+  // départ / arrivée : domicile ou pays + ville, puis confirmation
+  el.querySelectorAll("[data-endhome]").forEach((bt) => bt.onclick = () => { const k = bt.dataset.endhome; saveR({ [k]: { home: true, cc: homeCC, city: home }, [`${k}_city`]: home }); });
+  el.querySelectorAll("[data-endother]").forEach((bt) => bt.onclick = () => { const k = bt.dataset.endother, v = endOf(k); if (v && !v.home) return; saveR({ [k]: { cc: "", city: "" }, [`${k}_city`]: null }); });
+  el.querySelectorAll("[data-endcc]").forEach((f) => f.onchange = () => { const k = f.dataset.endcc; saveR({ [k]: { cc: f.value, city: "" }, [`${k}_city`]: null }); });
+  el.querySelectorAll("[data-endcity]").forEach((f) => f.onchange = () => { const k = f.dataset.endcity; saveR({ [k]: { ...endOf(k), home: false, city: f.value.trim() }, [`${k}_city`]: f.value.trim() || null }); });
+  el.querySelectorAll("[data-endok]").forEach((bt) => bt.onclick = () => { const k = bt.dataset.endok, v = endOf(k);
+    // la ville tapée mais pas encore enregistrée compte aussi
+    const typed = el.querySelector(`[data-endcity="${k}"]`)?.value.trim(); const nv = { ...v, ...(typed && !v.home ? { city: typed } : {}) };
+    if (!endDone(nv)) return toast("Choose home, or a country and a city first.", "err");
+    saveR({ [k]: { ...nv, ok: true, ok_at: new Date().toISOString(), ok_by: me.display_name || user.email }, [`${k}_city`]: nv.city }); });
+  el.querySelectorAll("[data-endchange]").forEach((bt) => bt.onclick = () => { const k = bt.dataset.endchange, v = endOf(k); const { ok, ok_at, ok_by, ...rest } = v; saveR({ [k]: rest }); });
+  // villes proposées : celles déjà connues pour ce pays (prospects, bookings)
+  el.querySelectorAll("[data-endcity]").forEach(async (f) => { const v = endOf(f.dataset.endcity); if (!v?.cc) return;
+    const fr = countryName(v.cc, "fr"), en = countryName(v.cc, "en");
+    const [{ data: p1 }, { data: p2 }] = await Promise.all([sb.from("floriqa_prospects").select("city").in("country", [fr, en]).not("city", "is", null).limit(2000),
+      sb.from("floriqa_bookings").select("city").in("country", [fr, en, v.cc]).not("city", "is", null).limit(500)]);
+    const list = [...new Set([...(p1 || []), ...(p2 || [])].map((x) => String(x.city).trim()).filter(Boolean))].sort((x, y) => x.localeCompare(y));
+    const dl = el.querySelector(`#rtc-${f.dataset.endcity}`); if (dl) dl.innerHTML = list.map((c) => `<option value="${esc(c)}">`).join(""); });
   // points d'arrivée (hôtel, festival, aéroport…) et trajets entre deux points
   const pts = () => [...((c.roadmap || {}).points || [])], trips = () => ({ ...((c.roadmap || {}).trips || {}) });
   el.querySelectorAll("[data-addpt]").forEach((bt) => bt.onclick = async () => {
