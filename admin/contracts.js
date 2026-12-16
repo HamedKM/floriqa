@@ -2098,13 +2098,12 @@ async function mountTravel(el, b, c) {
       ${endHtml("start", "🛫 Departure")}
       ${roadHtml(r, evInfo, { start: endLabel("start"), end: endLabel("end") }, phase)}
       ${endHtml("end", "🛬 Arrival (end of the trip)")}
-      <div class="rt-next">${phase === "points" ? `<p class="muted">When all the places are set (with the times you must be there), link them with transports.</p>` : ""}
+      <div class="rt-next">
         <div class="rt-next-row">${phase === "points" ? `<button type="button" class="btn primary" data-phase="transports">Next: transports →</button>` : `<button type="button" class="btn" data-phase="points">← Back to the arrival points</button>`}
         ${(() => { const ch = rtChains(r), nW = ["start", ...ch.list.map((p) => p.id)].filter((k) => rtWait((r.trips || {})[k], "transport")).length + ch.list.filter((p) => rtWait(p, rtPayKey(p.kind))).length,
             all = ch.toEv && ch.toEnd && !!endOf("start")?.ok && !!endOf("end")?.ok && !nW, miss = [...Array(ch.list.length + 1).keys()].filter((i) => !(r.trips || {})[i ? ch.list[i - 1].id : "start"]).length;
           return `<button type="button" class="btn primary rt-dl" data-rtpdf ${all ? "" : `disabled title="${esc(miss ? `Link every step with a transport first (${miss} missing)` : nW ? `${nW} step${nW > 1 ? "s" : ""} still waiting for the promoter's ticket or voucher (yellow)` : "Confirm the departure and the arrival first")}"`}>⬇️ Download the roadmap</button>`; })()}</div>
-        ${(() => { const ch = rtChains(r); const nW = ["start", ...ch.list.map((p) => p.id)].filter((k) => rtWait((r.trips || {})[k], "transport")).length + ch.list.filter((p) => rtWait(p, rtPayKey(p.kind))).length;
-          return ch.toEv && ch.toEnd && !nW ? "" : `<p class="muted rt-dl-why">⬇️ The roadmap can be downloaded once every step is green: all linked by transports, and no yellow step waiting for a ticket or voucher.</p>`; })()}</div>
+</div>
   </div>`;
   el.querySelectorAll("[data-phase]").forEach((bt) => bt.onclick = () => saveR({ phase: bt.dataset.phase }));
   // un transport cliqué depuis les points d'arrivée : on passe sur l'onglet Transports et on l'ouvre
