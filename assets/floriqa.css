@@ -1383,3 +1383,7 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-mid-ro { min-height: 7.5rem; }
 .rt-mid.has-trip .rt-line-ico { top: calc(50% - 11px); }
 .rt-mid.has-trip .rt-trip { margin: .2rem 0; }
+/* grille des heures : trop tôt pour arriver (départ + minimum estimé) — possible mais serré */
+.fq-tg button.tight:not(:disabled) { background: #fff1dc; border-color: #f0b35a; color: #9a5b00; }
+.fq-tg button.tight.on { background: #e8912d; color: #fff; }
+.fq-ttight { color: #b5651d; margin-left: .4rem; }

@@ -1864,6 +1864,10 @@ const tripDialog = (t, ok, from, to, bnd, planeOk = true, geo = null) => { t = t
       else { delete q("arr").dataset.min; updArr && updArr(); } const d1 = q("date").value; q("arr_date").min = d1 ? (() => { const x = new Date(d1 + "T12:00"); x.setDate(x.getDate() + 1); return x.toISOString().slice(0, 10); })() : "";
       const r = rtDur(d1, q("dep").value, q("arr_date").value, q("arr").value, same.checked);
       const mn = rtMinTrip(est, q("means").value), tight = !r.err && r.min && mn && r.min < mn;
+      // heures d'arrivée trop tôt (départ + minimum estimé) : en orange dans la grille
+      const A = q("arr"); delete A.dataset.tight;
+      if (mn && d1 && q("dep").value) { const e = new Date(`${d1}T${q("dep").value}:00Z`); e.setUTCMinutes(e.getUTCMinutes() + mn); const eD = e.toISOString().slice(0, 10), eT = e.toISOString().slice(11, 16), aD = same.checked ? d1 : q("arr_date").value;
+        if (aD && aD < eD) A.dataset.tight = "24:00"; else if ((aD || d1) === eD) A.dataset.tight = eT; }
       out.className = `rt-dur ${r.err ? "bad" : tight ? "tight" : r.min ? "ok" : ""}`;
       out.textContent = r.err || (r.min ? `⏱ Total trip: ${rtDurTxt(r.min)}${mn ? tight ? ` — ⚠️ tight: at least ${rtDurTxt(mn)} estimated between these two places` : ` · minimum estimated: ${rtDurTxt(mn)} ✓` : ""}` : mn ? `Minimum estimated between these two places: ${rtDurTxt(mn)}` : "Fill in the departure and arrival to see the trip duration."); };
     ["means", "same", "date", "dep", "arr_date", "arr"].forEach((n) => { q(n).addEventListener("change", upd); q(n).addEventListener("input", upd); }); upd(); }, 0);
