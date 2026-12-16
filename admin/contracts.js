@@ -1689,6 +1689,9 @@ const rtDialog = (title, body, read) => new Promise((resolve) => {
   const close = (v) => { w.remove(); resolve(v); };
   w.querySelectorAll("[data-no]").forEach((x) => x.onclick = () => close(null));
   w.querySelector("[data-ok]").onclick = () => { const v = read(w); if (v) close(v); };
+  // tuiles (choix en cases) : elles remplissent la liste cachée du même nom
+  w.querySelectorAll("[data-tiles]").forEach((g) => g.querySelectorAll("[data-v]").forEach((bt) => bt.onclick = () => {
+    const sel = w.querySelector(`select[name=${g.dataset.tiles}]`); sel.value = bt.dataset.v; g.querySelectorAll("[data-v]").forEach((x) => x.classList.toggle("on", x === bt)); sel.dispatchEvent(new Event("change")); }));
   setTimeout(() => w.querySelector("input, select")?.focus(), 30);
 });
 // point d'arrivée : type, puis le pays ; un aéroport se choisit dans la liste des aéroports du pays, les autres lieux : ville + nom + adresse
@@ -1745,13 +1748,22 @@ const pointDialog = (p, ref) => { p = p || {}; ref = ref || {};
   return pr;
 };
 const tripDialog = (t, ok) => { t = t || {};
-  return rtDialog(t.means ? "✎ Trajet" : "＋ Add a trajet",
-    `<label class="field"><span>Means of transport</span><select name="means">${Object.entries(RT_MEANS).map(([k, l]) => `<option value="${k}" ${t.means === k ? "selected" : ""}>${l}${ok.length && ["plane", "train", "car", "bus", "boat"].includes(k) && !ok.includes(k) ? " — not in the contract" : ""}</option>`).join("")}</select></label>
-    <label class="field"><span>Booked and paid by</span><select name="by"><option value="">— Choose —</option>${Object.entries(RT_BY).map(([k, l]) => `<option value="${k}" ${t.by === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-    <div class="row2"><label class="field"><span>Day</span><input type="date" name="date" value="${esc(t.date || "")}"></label><label class="field"><span>Flight / train n°, booking ref</span><input type="text" name="ref" value="${esc(t.ref || "")}"></label></div>
+  const tiles = (name, opts, cur) => `<select name="${name}" hidden>${opts.map(([k, l]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+    <div class="rt-kinds" data-tiles="${name}">${opts.filter(([k]) => k).map(([k, l, ic, warn]) => `<button type="button" data-v="${k}" class="${cur === k ? "on" : ""}" ${warn ? `title="${warn}"` : ""}><span>${ic}</span>${l}${warn ? `<small class="rt-tile-warn">not in the contract</small>` : ""}</button>`).join("")}</div>`;
+  const M = Object.entries(RT_MEANS).map(([k, l]) => { const [ic, ...rest] = l.split(" "); return [k, rest.join(" "), ic, ok.length && ["plane", "train", "car", "bus", "boat"].includes(k) && !ok.includes(k) ? "Not a means of transport accepted in the contract" : ""]; });
+  return rtDialog(t.means ? "✎ Trajet" : "🧭 Add a trajet",
+    `<div class="rt-sec">Means of transport</div>
+    ${tiles("means", M, t.means || "plane")}
+    <div class="rt-sec">Booked and paid by</div>
+    ${tiles("by", [["", "—"], ["promoter", "Promoter", "🤝"], ["artist", "Artist", "🎧"], ["floriqa", "Floriqa", "🌸"]], t.by || "")}
+    <div class="rt-sec">When</div>
+    <label class="field"><span>Day</span><input type="date" name="date" value="${esc(t.date || "")}"></label>
     <div class="row2"><label class="field"><span>Departure time</span><input type="time" name="dep" value="${esc(t.dep || "")}"></label><label class="field"><span>Arrival time</span><input type="time" name="arr" value="${esc(t.arr || "")}"></label></div>
+    <div class="rt-sec">Details</div>
+    <label class="field"><span>Flight / train n°, booking ref</span><input type="text" name="ref" value="${esc(t.ref || "")}" placeholder="e.g. TU 712, PNR ABC123"></label>
     <label class="field"><span>Notes (driver, pick-up point, luggage…)</span><input type="text" name="note" value="${esc(t.note || "")}"></label>`,
-    (w) => { const g = (n) => w.querySelector(`[name=${n}]`).value.trim();
+    (w) => { const g = (n) => (w.querySelector(`[name=${n}]`)?.value || "").trim();
+      if (t.dep && t.arr) {}
       return { means: g("means"), by: g("by"), date: g("date"), ref: g("ref"), dep: g("dep"), arr: g("arr"), note: g("note") }; });
 };
 async function mountTravel(el, b, c) {
