@@ -2121,29 +2121,46 @@ async function mountTravel(el, b, c) {
     const day = (x) => x ? new Date(x.slice(0, 10) + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "";
     const nm = (p) => p.id === "event" ? (evInfo.venue || evInfo.name || "Event venue") : (p.name || p.city || (RT_PT[p.kind] || RT_PT.other)[1]);
     const endTxt = (k) => { const v = endOf(k); return v ? `${v.home ? "Home — " : ""}${v.city || ""}${v.cc ? `, ${countryName(v.cc, "en")}` : ""}` : ""; };
-    const rows = [], head = (t) => ({ text: t, bold: true, fontSize: 11, color: "#24365a", margin: [0, 12, 0, 4] });
-    const pt = (title, sub, when, color) => rows.push([{ text: "", fillColor: color }, { stack: [{ text: title, bold: true, fontSize: 11 }, sub ? { text: sub, fontSize: 9, color: "#555" } : ""], margin: [4, 4, 0, 4] }, { text: when, fontSize: 10, bold: true, alignment: "right", margin: [0, 4, 4, 4] }]);
-    const tr = (t, a, z) => { const dm = t.dur ?? rtDur(t.date, t.dep, t.arr_date || t.date, t.arr, !t.arr_date || t.arr_date === t.date).min;
-      rows.push([{ text: "" }, { stack: [{ text: `${noE(RT_MEANS[t.means]) || "Transport"} — ${a} to ${z}`, fontSize: 10, color: "#24365a", bold: true }, { text: [t.by ? `Booked and paid by ${RT_BY[t.by] || t.by}` : "", dm ? `Duration ${rtDurTxt(dm)}` : ""].filter(Boolean).join(" · "), fontSize: 9, color: "#666" }], margin: [16, 2, 0, 2] },
-        { text: `${day(t.date)} ${t.dep || ""} to ${t.arr_date && t.arr_date !== t.date ? `${day(t.arr_date)} ` : ""}${t.arr || ""}`, fontSize: 9, alignment: "right", color: "#24365a", margin: [0, 2, 4, 2] }]); };
-    pt("Departure", endTxt("start"), "", "#4caf72");
-    let prev = endOf("start")?.city || "Departure";
-    if (T.start) tr(T.start, prev, list[0] ? nm(list[0]) : endOf("end")?.city || "Arrival");
-    list.forEach((p, i) => { const ev = p.id === "event", a = rtArrOf(R, list, i), K = RT_PT[p.kind] || RT_PT.other;
+    // couleurs de la plateforme : bleu nuit, vert (relié), jaune (billet / voucher attendu), orange (l'événement), bleu clair (transport)
+    const C = { navy: "#24365a", green: "#4caf72", greenBg: "#e9f6ee", yellow: "#e0b400", yellowBg: "#fff9db", orange: "#e8912d", orangeBg: "#fff1dc", blueBg: "#eef3fc", grey: "#6b7280", line: "#e5e7eb" };
+    const docName = (path) => { const x = (window.rtDocs || []).find((y) => y.path === path); return x ? (x.title || x.name || path.split("/").pop()) : ""; };
+    const rows = [], head = (t) => ({ text: t.toUpperCase(), bold: true, fontSize: 9, color: C.grey, characterSpacing: 1, margin: [0, 14, 0, 6] });
+    // un lieu : carte colorée selon son état
+    const pt = (title, sub, when, st, tag) => { const col = st === "event" ? [C.orange, C.orangeBg] : st === "wait" ? [C.yellow, C.yellowBg] : st === "ok" ? [C.green, C.greenBg] : [C.navy, "#ffffff"];
+      rows.push([{ text: "", fillColor: col[0] }, { fillColor: col[1], margin: [8, 7, 4, 7], stack: [tag ? { text: tag, fontSize: 7, bold: true, color: col[0], characterSpacing: 1 } : "", { text: title, bold: true, fontSize: 11.5, color: "#111827" }, sub ? { text: sub, fontSize: 9, color: C.grey, margin: [0, 2, 0, 0] } : "", st === "wait" ? { text: "Waiting for the promoter's voucher", fontSize: 8.5, bold: true, color: "#8a6a00", margin: [0, 2, 0, 0] } : ""] },
+        { fillColor: col[1], text: when, fontSize: 10, bold: true, alignment: "right", color: C.navy, margin: [0, 7, 8, 7] }]);
+      rows.push([{ text: "", colSpan: 3, border: [false, false, false, false], margin: [0, 1, 0, 1] }, "", ""]); };
+    // un transport : bandeau bleu clair avec tous les détails
+    const tr = (t, a, z) => { const dm = t.dur ?? rtDur(t.date, t.dep, t.arr_date || t.date, t.arr, !t.arr_date || t.arr_date === t.date).min, wt = rtWait(t, "transport"), by = rtBy(t, "transport"), R = (window.rtPay || {}).transport || {};
+      const pay = by === "promoter" ? (R.mode === "budget" ? `Paid by the promoter — within the transport budget${R.amount ? ` (${R.amount})` : ""}` : R.mode === "tickets" ? (t.doc ? `Ticket sent by the promoter — ${docName(t.doc)}` : "Ticket to be sent by the promoter") : "Paid by the promoter") : by ? `Booked and paid by ${RT_BY[by]}` : "";
+      rows.push([{ text: "", fillColor: wt ? C.yellow : C.green }, { fillColor: wt ? C.yellowBg : C.blueBg, margin: [22, 6, 4, 6], stack: [
+          { text: [{ text: `${noE(RT_MEANS[t.means]) || "Transport"}`, bold: true, color: C.navy }, { text: `   ${a}  >  ${z}`, color: "#111827" }], fontSize: 10 },
+          { text: [`Departs ${day(t.date)} ${t.dep || ""}`, `   ·   Arrives ${day(t.arr_date || t.date)} ${t.arr || ""}`].join(""), fontSize: 9, color: C.navy, margin: [0, 2, 0, 0] },
+          pay ? { text: pay, fontSize: 8.5, color: wt ? "#8a6a00" : C.grey, bold: wt, margin: [0, 2, 0, 0] } : "", t.ref ? { text: `Ref. ${t.ref}`, fontSize: 8.5, color: C.grey } : ""] },
+        { fillColor: wt ? C.yellowBg : C.blueBg, text: dm ? rtDurTxt(dm) : "", bold: true, fontSize: 10, alignment: "right", color: C.navy, margin: [0, 6, 8, 6] }]);
+      rows.push([{ text: "", colSpan: 3, border: [false, false, false, false], margin: [0, 1, 0, 1] }, "", ""]); };
+    pt("Departure", endTxt("start"), "", "ok", "START");
+    if (T.start) tr(T.start, endOf("start")?.city || "Departure", list[0] ? nm(list[0]) : endOf("end")?.city || "Arrival");
+    list.forEach((p, i) => { const ev = p.id === "event", a = rtArrOf(R, list, i), K = RT_PT[p.kind] || RT_PT.other, key = rtPayKey(p.kind), by = rtBy(p, key), Rk = (window.rtPay || {})[key] || {};
+      const pay = !by ? "" : by === "promoter" ? (Rk.mode === "budget" ? `Paid by the promoter — within the budget${Rk.amount ? ` (${Rk.amount})` : ""}` : Rk.mode === "tickets" ? (p.doc ? `Voucher from the promoter — ${docName(p.doc)}` : "") : "Paid by the promoter") : `Booked and paid by ${RT_BY[by]}`;
       const sub = ev ? [evInfo.venue, evInfo.address, [evInfo.city, evInfo.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ")
-        : [K[1], p.address && p.address !== p.city ? p.address : "", [p.city, p.cc ? countryName(p.cc, "en") : ""].filter(Boolean).join(", "), p.until ? `until ${day(p.until)}` : "", p.by ? `Booked and paid by ${RT_BY[p.by] || p.by}` : ""].filter(Boolean).join(" · ");
-      const when = ev ? (window.rtArriveBy ? `Be there by ${day(window.rtArriveBy)} ${window.rtArriveBy.slice(11, 16)}` : day(evInfo.days ? "" : "")) : a.date ? `${day(a.date)}${a.time ? ` ${a.time}` : ""}` : "";
-      pt(ev ? `THE EVENT — ${evInfo.name || ""}` : nm(p), sub, when, ev ? "#e8912d" : "#24365a");
+        : [K[1], p.address && p.address !== p.city ? p.address : "", [p.city, p.cc ? countryName(p.cc, "en") : ""].filter(Boolean).join(", "), p.until ? `until ${day(p.until)}` : "", pay].filter(Boolean).join(" · ");
+      const when = ev ? (window.rtArriveBy ? `By ${day(window.rtArriveBy)} ${window.rtArriveBy.slice(11, 16)}` : "") : a.date ? `${day(a.date)}${a.time ? ` ${a.time}` : ""}` : "";
+      pt(ev ? (evInfo.name || "The event") : nm(p), sub, when, ev ? "event" : rtWait(p, key) ? "wait" : "ok", ev ? "THE EVENT" : K[1].toUpperCase());
       if (T[p.id]) tr(T[p.id], nm(p), list[i + 1] ? nm(list[i + 1]) : endOf("end")?.city || "Arrival"); });
-    pt("Arrival (end of the trip)", endTxt("end"), "", "#4caf72");
+    pt("Arrival", endTxt("end"), "", "ok", "END OF THE TRIP");
     const perfsTxt = (d.performances || []).filter((_, i) => !(d.perf_off || []).includes(i)).map((x) => `${x.date || ""} · ${x.time || "time not set"}${x.type ? ` · ${x.type}` : ""}`);
-    const doc = { pageSize: "A4", pageMargins: [36, 40, 36, 40], defaultStyle: { fontSize: 10 },
-      content: [{ text: "ROADMAP", fontSize: 20, bold: true, color: "#24365a" }, { text: `${b.artist_name || ""} — ${evInfo.name || ""}`, fontSize: 13, bold: true, margin: [0, 2, 0, 0] },
-        { text: [evInfo.venue, evInfo.address, [evInfo.city, evInfo.country].filter(Boolean).join(", ")].filter(Boolean).join(" · "), color: "#555" }, { text: `Contract n° ${c.number || ""}`, color: "#888", fontSize: 9, margin: [0, 2, 0, 0] },
-        head("Performance"), ...perfsTxt.map((x) => ({ text: x })), window.rtArriveBy ? { text: `At the venue by ${day(window.rtArriveBy)} ${window.rtArriveBy.slice(11, 16)} (contract)`, bold: true, color: "#9a5b00" } : "",
-        head("What the contract gives us"), { table: { widths: [110, "*"], body: (window.rtRights || []).map(([, t, v]) => [{ text: t, bold: true }, { text: noE(v) }]) }, layout: "noBorders" },
-        head("Itinerary"), { table: { widths: [4, "*", 150], body: rows }, layout: { hLineWidth: () => 0.5, vLineWidth: () => 0, hLineColor: () => "#e5e7eb" } }],
-      footer: (cur, tot) => ({ text: `Floriqa — roadmap · ${cur}/${tot}`, alignment: "center", fontSize: 8, color: "#999", margin: [0, 10, 0, 0] }) };
+    const box = (body, bg, col) => ({ table: { widths: ["*"], body: [[{ stack: body, fillColor: bg, margin: [10, 8, 10, 8] }]] }, layout: { hLineWidth: () => 0, vLineWidth: (i) => i === 0 ? 3 : 0, vLineColor: () => col } });
+    const doc = { pageSize: "A4", pageMargins: [36, 36, 36, 40], defaultStyle: { fontSize: 10, color: "#111827" },
+      content: [
+        { table: { widths: ["*"], body: [[{ fillColor: C.navy, margin: [14, 12, 14, 12], stack: [{ text: "ROADMAP", fontSize: 9, bold: true, color: "#c9d4ea", characterSpacing: 2 },
+          { text: `${b.artist_name || ""} — ${evInfo.name || ""}`, fontSize: 17, bold: true, color: "#ffffff", margin: [0, 3, 0, 2] },
+          { text: [evInfo.venue, evInfo.address, [evInfo.city, evInfo.country].filter(Boolean).join(", ")].filter(Boolean).join(" · "), fontSize: 9.5, color: "#dbe3f3" },
+          { text: `Contract n° ${c.number || ""}`, fontSize: 8, color: "#9fb0d0", margin: [0, 3, 0, 0] }] }]] }, layout: "noBorders" },
+        head("Performance"), box([...perfsTxt.map((x) => ({ text: x, bold: true, color: "#6b4300" })), window.rtArriveBy ? { text: `At the venue by ${day(window.rtArriveBy)} ${window.rtArriveBy.slice(11, 16)} (contract)`, fontSize: 9, color: "#9a6a26", margin: [0, 2, 0, 0] } : ""], C.orangeBg, C.orange),
+        head("What the contract gives us"), box([{ table: { widths: [105, "*"], body: (window.rtRights || []).map(([, t, v]) => [{ text: t, bold: true, color: C.navy }, { text: noE(v), color: "#26385f" }]) }, layout: "noBorders" }], C.blueBg, C.navy),
+        head("Itinerary"), { table: { widths: [3, "*", 120], body: rows }, layout: "noBorders" }],
+      footer: (cur, tot) => ({ text: `Floriqa — roadmap · ${cur}/${tot}`, alignment: "center", fontSize: 8, color: "#9ca3af", margin: [0, 12, 0, 0] }) };
     const pdf = window.pdfMake.createPdf(doc);
     if (!preview) return pdf.download(`roadmap-${c.number || "floriqa"}.pdf`);
     const blob = await new Promise((res) => pdf.getBlob(res)), url = URL.createObjectURL(blob);
