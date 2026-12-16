@@ -1707,7 +1707,7 @@ function roadHtml(r, ev, ends, phase = "points") { const P = phase === "points";
     const T = RT_PT[p.kind] || RT_PT.other, ok = p.event_here ? toEv && toEnd : !!trips[keyBefore(i)];
     const pwt = rtWait(p, rtPayKey(p.kind));
     return `<div class="rt-pt ${pwt ? "wait" : P ? (trips[keyBefore(i)] || trips[p.id] ? "ok" : "") : ok ? "ok" : "todo"} ${p.event_here ? "rt-ev" : ""}"><span class="rt-pt-ico">${T[0]}${p.cc ? `<span class="rt-pt-flag" title="${esc(countryName(p.cc, "en"))}">${Floriqa.flag(p.cc)}</span>` : ""}</span><div class="grow"><b>${esc(p.name || T[1])}</b> <span class="muted">· ${T[1]}${p.event_here ? " + 🎧 venue (the event takes place here)" : ""}</span>
-        <div class="muted">${[p.address || p.city, (() => { const a = rtArrOf(r, points, i); return a.date ? `${rtWhen(a)}${a.via ? " (via the transport)" : a.time ? " (be there)" : ""}` : ""; })(), p.until ? `until ${rtWhen({ date: p.until })}` : "", p.by ? `paid by ${RT_BY[p.by] || p.by}` : ""].filter(Boolean).map(esc).join(" · ")}${pwt ? `<div class="rt-wait-txt">🎫 Waiting for the promoter's voucher — attach it from the booking files (✎)</div>` : rtNeedsDoc(p, rtPayKey(p.kind)) ? `<div class="rt-ok-txt">🎫 Voucher attached</div>` : ""}</div>${p.note ? `<div class="muted">${esc(p.note)}</div>` : ""}</div>
+        <div class="muted">${[p.address || p.city, (() => { const a = rtArrOf(r, points, i); return a.date ? `${rtWhen(a)}${a.via ? " (via the transport)" : a.time ? " (be there)" : ""}` : ""; })(), p.until ? `until ${rtWhen({ date: p.until })}` : "", rtBy(p, rtPayKey(p.kind)) ? `paid by ${RT_BY[rtBy(p, rtPayKey(p.kind))]}${p.by ? "" : " (contract)"}` : ""].filter(Boolean).map(esc).join(" · ")}${pwt ? `<div class="rt-wait-txt">🎫 Waiting for the promoter's voucher — attach it from the booking files (✎)</div>` : rtNeedsDoc(p, rtPayKey(p.kind)) ? `<div class="rt-ok-txt">🎫 Voucher attached</div>` : ""}</div>${p.note ? `<div class="muted">${esc(p.note)}</div>` : ""}</div>
       <span class="rt-pt-acts">${P && i ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:-1" title="Move up">↑</button>` : ""}${P && i < points.length - 1 ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:1" title="Move down">↓</button>` : ""}
         <button class="pg-x inline" type="button" data-editpt="${p.id}" title="Edit">✎</button>${P ? `<button class="pg-x inline" type="button" data-delpt="${p.id}" title="Remove">🗑</button>` : ""}</span></div>${gap(p.id)}`; }).join("");
 }
@@ -1722,7 +1722,9 @@ const rtDocsHtml = () => { const D = window.rtDocs || []; if (!D.length) return 
 // qui paie une étape, selon le contrat : transport (billets ou budget), hôtel (réservé ou budget), restaurant (repas fournis ou budget)
 // window.rtPay = { transport | hotel | restaurant : { mode: "tickets" | "budget" | "provided" | "own", amount } } (rempli par mountTravel)
 const rtPayKey = (kind) => kind === "trip" ? "transport" : kind === "hotel" ? "hotel" : kind === "restaurant" ? "restaurant" : "";
-const rtNeedsDoc = (st, key) => st && st.by === "promoter" && (window.rtPay || {})[key]?.mode === "tickets";
+// qui paie : choisi sur l'étape, sinon ce que dit le contrat (le promoteur s'il couvre ce poste)
+const rtBy = (st, key) => st?.by || (["tickets", "budget", "provided"].includes((window.rtPay || {})[key]?.mode) ? "promoter" : "");
+const rtNeedsDoc = (st, key) => !!st && rtBy(st, key) === "promoter" && (window.rtPay || {})[key]?.mode === "tickets";
 const rtWait = (st, key) => rtNeedsDoc(st, key) && !st.doc;
 const rtPayHtml = (key, by, doc) => { const R = (window.rtPay || {})[key]; if (!R) return "";
   const what = key === "transport" ? "transport" : key === "hotel" ? "accommodation" : "meals";
