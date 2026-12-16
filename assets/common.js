@@ -1330,12 +1330,16 @@ window.Floriqa.previewList = (items, index, getUrls) => {
       const r = inp.getBoundingClientRect(); pop.style.left = Math.min(r.left, window.innerWidth - 330) + "px";
       const H = 300, below = window.innerHeight - r.bottom > H || r.top < H; pop.style.top = (below ? r.bottom + 4 : r.top - H - 4) + "px";
       let [h, m] = (inp.value.match(/^(\d{2}):(\d{2})$/) || [, "", ""]).slice(1);
-      const draw = () => { pop.innerHTML = `<div class="fq-tl">Hour</div><div class="fq-tg fq-th">${[...Array(24).keys()].map((x) => { const v = String(x).padStart(2, "0"); return `<button type="button" data-h="${v}" class="${v === h ? "on" : ""}">${v}</button>`; }).join("")}</div>
-        <div class="fq-tl">Minutes</div><div class="fq-tg fq-tm">${[...Array(12).keys()].map((x) => { const v = String(x * 5).padStart(2, "0"); return `<button type="button" data-m="${v}" class="${v === m ? "on" : ""}">:${v}</button>`; }).join("")}</div>
+      // data-min="HH:MM" : seules les heures après celle-ci sont possibles (ex. arrivée le même jour après le départ)
+      const mn = /^(\d{2}):(\d{2})$/.exec(inp.dataset.min || ""), minH = mn ? +mn[1] : -1, minM = mn ? +mn[2] : -1;
+      const hOff = (x) => mn && (x < minH || (x === minH && minM >= 55)), mOff = (x) => mn && h !== "" && +h === minH && x * 5 <= minM;
+      if (mn && h !== "" && hOff(+h)) { h = ""; m = ""; }
+      const draw = () => { pop.innerHTML = `<div class="fq-tl">Hour${mn ? ` <span class="fq-tmin">after ${esc(inp.dataset.min)}</span>` : ""}</div><div class="fq-tg fq-th">${[...Array(24).keys()].map((x) => { const v = String(x).padStart(2, "0"); return `<button type="button" data-h="${v}" class="${v === h ? "on" : ""}" ${hOff(x) ? "disabled" : ""}>${v}</button>`; }).join("")}</div>
+        <div class="fq-tl">Minutes</div><div class="fq-tg fq-tm">${[...Array(12).keys()].map((x) => { const v = String(x * 5).padStart(2, "0"); return `<button type="button" data-m="${v}" class="${v === m ? "on" : ""}" ${mOff(x) ? "disabled" : ""}>:${v}</button>`; }).join("")}</div>
         <div class="fq-tf"><button type="button" data-clear>Clear</button><button type="button" data-ok class="ok">OK</button></div>`; };
-      const set = () => { if (!h) return; inp.value = `${h}:${m || "00"}`; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); };
+      const set = () => { if (!h) return; if (m === "" || mOff(+m / 5)) m = mn && +h === minH ? String(Math.ceil((minM + 1) / 5) * 5).padStart(2, "0") : (m || "00"); inp.value = `${h}:${m}`; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); };
       draw();
-      pop.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
+      pop.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || b.disabled) return;
         if (b.dataset.h) { h = b.dataset.h; set(); draw(); }
         else if (b.dataset.m) { m = b.dataset.m; if (!h) h = "00"; set(); closePop(); }
         else if (b.hasAttribute("data-clear")) { inp.value = ""; inp.dispatchEvent(new Event("change", { bubbles: true })); closePop(); }
