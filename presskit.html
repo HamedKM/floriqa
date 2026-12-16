@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Press kit – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797439805" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797439966" />
   <style>
     .pk-sec { margin-top: 1.5rem; padding: 1.2rem; }
     .pk-sec h2 { font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 1rem; }
@@ -36,8 +36,8 @@
 <body>
   <main class="page" id="content"><div class="glass soon">Loading…</div></main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797439805"></script>
-  <script src="assets/common.js?v=1797439805"></script>
+  <script src="assets/config.js?v=1797439966"></script>
+  <script src="assets/common.js?v=1797439966"></script>
   <script>
     const { esc, media, buildChrome, fmtSize, cfg } = Floriqa;
     buildChrome({});
@@ -162,7 +162,12 @@
       const loose = {}; (files || []).forEach((f) => (loose[f.category] ||= []).push(f));
       const all = [...kitFolders, ...Object.entries(loose).map(([c, items]) => ({ name: CAT[c] || "Other files", items }))];
       // contenu de la page publique de l'artiste (photos, musique, vidéos), en dossiers aussi
-      if (pubPhotos.length) all.push({ name: "Photos — artist page", items: pubPhotos.map((u, n) => ({ pub: media(u), name: `${a.name} ${n + 1}.jpg`, category: "photo" })) });
+      // photos de la page publique : dans le premier dossier de photos (ex. « Communication photos »), sinon dans un dossier à part
+      if (pubPhotos.length) {
+        const pub = pubPhotos.map((u, n) => ({ pub: media(u), name: `${a.name} ${n + 1}.jpg`, category: "photo" }));
+        const ph = all.find((f) => /photo/i.test(f.name) && !/designer/i.test(f.name)) || all.find((f) => f.items.some((x) => x.category === "photo"));
+        if (ph) ph.items = [...ph.items, ...pub]; else all.push({ name: "Photos", items: pub });
+      }
       if (tracks.length) all.push({ name: "Music", items: tracks.map((t) => ({ pub: media(t.audio_url), name: t.title, category: "audio" })) });
       if (vids.length) all.push({ name: "Videos — artist page", items: vids.map((v) => ({ pub: media(v.video_url), name: v.title || "Video", category: "video" })) });
       mountFolders(document.getElementById("pkv"), all);
