@@ -1693,7 +1693,7 @@ function roadHtml(r, ev, ends, phase = "points") { const P = phase === "points";
     const dm = t ? (t.dur ?? rtDur(t.date, t.dep, t.arr_date || t.date, t.arr, !t.arr_date || t.arr_date === t.date).min) : null;
     // 1re phase : on pose les points d'arrivée ; 2e phase : on les relie par des transports
     // déjà relié par un transport : on montre le moyen et la durée sur le pointillé, et on ne peut plus insérer de point ici (ça casserait le transport)
-    if (P) return t ? `<div class="rt-mid has-trip linked rt-mid-ro ${tw ? "waiting" : ""}" data-gototrip="${key}" title="Open this transport"><span class="rt-line-ico" title="${esc(RT_MEANS[t.means] || "")}">${ico || "🧭"}${dm ? `<small class="rt-line-dur">${rtDurTxt(dm)}</small>` : ""}</span><span class="muted rt-mid-txt">${esc(RT_MEANS[t.means] || "Transport")}${dm ? ` · ${rtDurTxt(dm)}` : ""}</span></div>`
+    if (P) return t ? `<div class="rt-mid has-trip linked rt-mid-ro ${tw ? "waiting" : ""}" data-gototrip="${key}" title="Open this transport"><span class="rt-line-ico" title="${esc(RT_MEANS[t.means] || "")}">${ico || "🧭"}${dm ? `<small class="rt-line-dur">${rtDurTxt(dm)}</small>` : ""}</span><span class="muted rt-mid-txt">${esc(RT_MEANS[t.means] || "Transport")}${dm ? ` · ${rtDurTxt(dm)}` : ""}</span><button class="btn small rt-add-mid" type="button" data-addpt="${key}">📍 Add arrival point</button></div>`
       : `<div class="rt-mid"><button class="btn small" type="button" data-addpt="${key}">📍 Add arrival point</button></div>`;
     return `<div class="rt-mid ${t ? `has-trip linked ${tw ? "waiting" : ""}` : "unlinked"}">${ico ? `<span class="rt-line-ico" title="${esc(RT_MEANS[t.means] || "")}">${ico}${dm ? `<small class="rt-line-dur">${rtDurTxt(dm)}</small>` : ""}</span>` : ""}${trip}</div>`; };
   return gap("start") + points.map((p, i) => {
@@ -2227,19 +2227,38 @@ async function mountTravel(el, b, c) {
     if (p.kind === "airport" && p.iata) { const a = (await Floriqa.geo.airports(p.cc)).find((x) => x[0] === p.iata); if (a) return { lat: a[3], lon: a[4] }; }
     return (p.address && await Floriqa.geo.address([p.name, p.address, p.city].filter(Boolean).join(", "), p.cc)) || (p.address && await Floriqa.geo.address([p.address, p.city].filter(Boolean).join(", "), p.cc)) || await Floriqa.geo.where(p.cc, p.city); };
   const endPos = async (k) => { const v = endOf(k); return v ? await Floriqa.geo.where(v.cc, v.city) : null; };
-  el.querySelectorAll("[data-addpt]").forEach((bt) => bt.onclick = async () => {
+  el.querySelectorAll("[data-addpt]").forEach((bt) => bt.onclick = async (e) => { e?.stopPropagation();
     const list = pts(), after = bt.dataset.addpt, at = after === "start" ? 0 : list.findIndex((x) => x.id === after) + 1;
     window.rtAfterEv = at > rtEvIdx(list);
-    const tl = rtTimeline(c.roadmap || {}, evDays), tk = `trip:${after}`, idx = tl.some((x) => x.id === tk) ? posAfter(tl, tk) : after === "start" ? 0 : posAfter(tl, `pt:${after}`);
+    const T0 = trips()[after]; // un transport relie déjà ces deux points : le nouveau point se place pendant ce trajet
+    const tl0 = rtTimeline(c.roadmap || {}, evDays), tk = `trip:${after}`, tl = T0 ? tl0.filter((x) => x.id !== tk) : tl0, idx = T0 ? (after === "start" ? 0 : posAfter(tl, `pt:${after}`)) : tl.some((x) => x.id === tk) ? posAfter(tl, tk) : after === "start" ? 0 : posAfter(tl, `pt:${after}`);
     window.rtNextKnown = window.rtAfterEv ? nextKnown(tl, idx) : "";
-    const v = await pointDialog(null, at === 0 ? endOf("start") : list[at - 1], rtBounds(tl, idx), [rtBackHotel(c.roadmap || {}, list, at), rtBackHotel(c.roadmap || {}, list, at, "airport")].filter(Boolean)); if (!v) return;
+    const bnd0 = rtBounds(tl, idx); if (T0) { const d0 = rtDT(T0.date, T0.dep); if (d0 && (!bnd0.min || d0 > bnd0.min)) bnd0.min = d0; }
+    const v = await pointDialog(null, at === 0 ? endOf("start") : list[at - 1], bnd0, [rtBackHotel(c.roadmap || {}, list, at), rtBackHotel(c.roadmap || {}, list, at, "airport")].filter(Boolean)); if (!v) return;
     const add = [{ id: crypto.randomUUID(), ...v }];
     // aéroport, gare, port : ça va par paire (on part de l'un, on arrive à l'autre) — si c'est un départ, on demande tout de suite l'arrivée
     if (RT_PAIR.includes(v.kind) && !rtClosesPair(list, at, v.kind)) {
       const w2 = await pointDialog({ kind: v.kind, _pair: true }, v, rtBounds(tl, idx));
       if (!w2) return toast(`${(RT_PT[v.kind] || RT_PT.other)[1]}s go in pairs: nothing was added.`, "err");
       add.push({ id: crypto.randomUUID(), ...w2 }); }
-    list.splice(at, 0, ...add); saveR({ points: list });
+    list.splice(at, 0, ...add);
+    if (!T0) return saveR({ points: list });
+    // le transport qui reliait A à B : jusqu'au nouveau point seulement, ou il continue ensuite jusqu'à B ?
+    const X = add.at(-1), A = after === "start" ? (endOf("start")?.city || "Departure") : (list[at - 1]?.name || "the previous point"), B = list[at + add.length] ? (list[at + add.length].name || list[at + add.length].city || "the next point") : (endOf("end")?.city || "the arrival");
+    const how = await rtDialog("🧭 The transport already planned", `<div class="rt-route"><span>${esc(A)}</span><b>→</b><span>${esc(B)}</span></div>
+      <p class="rt-hint">A ${esc(RT_MEANS[T0.means] || "transport")} was planned from ${esc(A)} to ${esc(B)}. You added <b>${esc(X.name || X.city || "a stop")}</b> in between.</p>
+      <select name="how" hidden><option value="both">both</option><option value="to">to</option></select>
+      <div class="rt-kinds rt-how" data-tiles="how"><button type="button" data-v="both" class="on"><span>🔁</span>Same transport: ${esc(A)} → ${esc(X.name || "stop")} → ${esc(B)}<small>It waits and takes the artist on afterwards</small></button>
+        <button type="button" data-v="to"><span>➡️</span>Only to ${esc(X.name || "the stop")}<small>Add the next transport yourself</small></button></div>`, (w) => w.querySelector("[name=how]").value);
+    const tt = trips(), dur = (t0, d1, t1) => rtDur(t0.date, t0.dep, d1, t1, d1 === t0.date).min;
+    // jusqu'au nouveau point : il arrive à l'heure où il faut y être
+    tt[after] = { ...T0, arr_date: X.date || T0.date, arr: X.time || T0.arr, dur: X.time ? dur(T0, X.date || T0.date, X.time) : T0.dur };
+    if (how !== "both") return saveR({ points: list, trips: tt });
+    await saveR({ points: list, trips: tt, phase: "transports" });
+    // la suite (même moyen, même payeur, même document) : on ouvre la fenêtre du trajet pour caler l'heure de départ
+    toast("Now set when the same transport leaves the stop."); const k2 = X.id;
+    let b2 = null; for (let n = 0; n < 40 && !b2; n++) { await new Promise((r2) => setTimeout(r2, 100)); b2 = el.querySelector(`[data-trip="${k2}"]`); }
+    if (b2) { window._rtPrefill = { means: T0.means, by: T0.by, doc: T0.doc || "", date: X.date || T0.date, arr_date: T0.arr_date || T0.date, arr: T0.arr }; b2.click(); }
   });
   el.querySelectorAll("[data-editpt]").forEach((bt) => bt.onclick = async () => {
     const list = pts(), k = list.findIndex((x) => x.id === bt.dataset.editpt); window.rtAfterEv = k > rtEvIdx(list);
@@ -2267,7 +2286,8 @@ async function mountTravel(el, b, c) {
     const prv = k === "start" ? null : L[ni - 1], pk = prv?.kind, nk = nxt?.kind;
     const allowed = pk === "airport" && nk === "airport" ? ["plane"] : pk === "station" && nk === "station" ? ["train", "bus"] : pk === "port" && nk === "port" ? ["boat"] : ["car", "taxi", "transfer", "bus", "walk"];
     const geo = Promise.all([prv ? ptPos(prv) : endPos("start"), nxt ? ptPos(nxt) : endPos("end")]).then(async ([a, z]) => a && z ? { km: Floriqa.geo.km(a, z), drive: await Floriqa.geo.drive(a, z) } : null);
-    const v = await tripDialog(t[k], d.travel?.means || [], bt.dataset.from, bt.dataset.to, rtBounds(tl, idx), allowed, geo); if (!v) return;
+    const pre = window._rtPrefill; window._rtPrefill = null;
+    const v = await tripDialog(t[k] || pre || null, d.travel?.means || [], bt.dataset.from, bt.dataset.to, rtBounds(tl, idx), allowed, geo); if (!v) return;
     t[k] = v;
     if (skipNext && v.arr) { const list = L.map((x) => x.id === nxt.id ? { ...x, date: v.arr_date || v.date, time: v.arr, via: true } : x); saveR({ trips: t, points: list }); }
     else saveR({ trips: t });

@@ -1443,3 +1443,6 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-print-head > div { display: flex; flex-direction: column; gap: 4px; }
 .rt-print-head.with-ph { flex-direction: row; align-items: center; gap: 18px; }
 .rt-print-head img { width: 86px; height: 86px; border-radius: 50%; object-fit: cover; border: 3px solid rgba(255,255,255,.85); flex: none; }
+.rt-mid-ro .rt-add-mid { margin-left: 1.4rem; }
+.rt-how button { text-align: center; } .rt-how button small { display: block; font-weight: 500; opacity: .7; font-size: .75rem; margin-top: .2rem; }
+.rt-kinds.rt-how { grid-template-columns: 1fr 1fr; }
