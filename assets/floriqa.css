@@ -1370,3 +1370,7 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-pt.rt-ev .rt-pt-flag { width: 2.9rem; height: 2.9rem; font-size: 1.75rem; border-color: #e8912d; }
 .rt-pt.rt-ev.ok .rt-pt-flag, .rt-pt.ok .rt-pt-flag { border-color: #4caf72; }
 .rt-pt-ico { min-width: 2.9rem; }
+/* drapeau à gauche de l'icône, sur la même ligne (la carte ne grandit pas) */
+.rt-pt-ico { flex-direction: row; align-items: center; gap: .5rem; min-width: 0; }
+.rt-pt-flag { order: -1; margin-top: 0; width: 2.4rem; height: 2.4rem; font-size: 1.45rem; }
+.rt-pt.rt-ev .rt-pt-flag { width: 2.6rem; height: 2.6rem; font-size: 1.6rem; }
