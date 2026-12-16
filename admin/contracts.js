@@ -1688,9 +1688,9 @@ function roadHtml(r, ev, ends) {
 }
 // rappel de ce que dit le contrat, en haut des fenêtres (transport ; hébergement et hospitalité)
 const rtContract = (keys) => { const R = (window.rtRights || []).filter(([, t]) => keys.includes(t)); return R.length ? `<div class="rt-contract"><div class="rt-contract-h">📜 The contract says</div>${R.map(([ic, t, v]) => `<div><b>${ic} ${t}</b> — ${esc(v)}</div>`).join("")}</div>` : ""; };
-const rtDialog = (title, body, read) => new Promise((resolve) => {
+const rtDialog = (title, body, read, top = "") => new Promise((resolve) => {
   const w = document.createElement("div"); w.className = "confirm-overlay";
-  w.innerHTML = `<div class="card confirm-box rt-box"><div class="rt-box-h"><h3>${title}</h3><button type="button" class="rt-x" data-no title="Close">✕</button></div>${window.rtPerfNote || ""}<div class="rt-dlg">${body}</div>
+  w.innerHTML = `<div class="card confirm-box rt-box"><div class="rt-box-h"><h3>${title}</h3><button type="button" class="rt-x" data-no title="Close">✕</button></div>${top}${window.rtPerfNote || ""}<div class="rt-dlg">${body}</div>
     <div class="rt-box-f"><button class="btn" data-no>Cancel</button><button class="btn primary" data-ok>Save</button></div></div>`;
   document.body.appendChild(w);
   const close = (v) => { w.remove(); resolve(v); };
@@ -1706,7 +1706,7 @@ const rtDialog = (title, body, read) => new Promise((resolve) => {
 const pointDialog = (p, ref) => { p = p || {}; ref = ref || {};
   const ccOpts = (v) => `<option value="">— Country —</option>${COUNTRIES.map((x) => `<option value="${x.c}" ${v === x.c ? "selected" : ""}>${Floriqa.flag(x.c)} ${esc(x.en)}</option>`).join("")}`;
   const pr = rtDialog(p.id ? "✎ Arrival point" : "📍 Add an arrival point",
-    `${rtContract(["Accommodation", "Hospitality"])}<div class="rt-sec">Type of place</div>
+    `<div class="rt-sec">Type of place</div>
     <select name="kind" hidden>${Object.entries(RT_PT).map(([k, [i, l]]) => `<option value="${k}" ${(p.kind || "hotel") === k ? "selected" : ""}>${i} ${l}</option>`).join("")}</select>
     <div class="rt-kinds">${Object.entries(RT_PT).map(([k, [i, l]]) => `<button type="button" data-kind="${k}" class="${(p.kind || "hotel") === k ? "on" : ""}"><span>${i}</span>${l}</button>`).join("")}</div>
     <div class="rt-sec">Where</div>
@@ -1729,7 +1729,7 @@ const pointDialog = (p, ref) => { p = p || {}; ref = ref || {};
       else { Object.assign(v, { iata: "", city: g("city"), name: g("name"), address: g("address") });
         if (!v.name && !v.city) { toast("Give at least the city or a name.", "err"); return null; } }
       if (v.until && v.date && v.until < v.date) { toast("The check-out day is before the arrival day.", "err"); return null; }
-      return v; });
+      return v; }, rtContract(["Accommodation", "Hospitality"]));
   // la fenêtre est ouverte : champs selon le type, aéroports et villes selon le pays
   setTimeout(() => { const w = document.querySelector(".rt-dlg")?.closest(".confirm-overlay"); if (!w) return;
     const kd = w.querySelector("[name=kind]"), cs = w.querySelector("[name=cc]"), ap = w.querySelector("[name=iata]");
@@ -1759,7 +1759,7 @@ const tripDialog = (t, ok, from, to) => { t = t || {};
     <div class="rt-kinds" data-tiles="${name}">${opts.filter(([k]) => k).map(([k, l, ic, warn]) => `<button type="button" data-v="${k}" class="${cur === k ? "on" : ""}" ${warn ? `title="${warn}"` : ""}><span>${ic}</span>${l}${warn ? `<small class="rt-tile-warn">not in the contract</small>` : ""}</button>`).join("")}</div>`;
   const M = Object.entries(RT_MEANS).map(([k, l]) => { const [ic, ...rest] = l.split(" "); return [k, rest.join(" "), ic, ok.length && ["plane", "train", "car", "bus", "boat"].includes(k) && !ok.includes(k) ? "Not a means of transport accepted in the contract" : ""]; });
   return rtDialog(t.means ? "✎ Transport" : "🧭 Add transport",
-    `<div class="rt-route"><span>${esc(from || "Departure")}</span><b>→</b><span>${esc(to || "Arrival")}</span></div>${rtContract(["Transport"])}
+    `<div class="rt-route"><span>${esc(from || "Departure")}</span><b>→</b><span>${esc(to || "Arrival")}</span></div>
     <div class="rt-sec">Means of transport</div>
     ${tiles("means", M, t.means || "plane")}
     <div class="rt-sec">Booked and paid by</div>
@@ -1772,7 +1772,7 @@ const tripDialog = (t, ok, from, to) => { t = t || {};
     <label class="field"><span>Notes (driver, pick-up point, luggage…)</span><input type="text" name="note" value="${esc(t.note || "")}"></label>`,
     (w) => { const g = (n) => (w.querySelector(`[name=${n}]`)?.value || "").trim();
       if (t.dep && t.arr) {}
-      return { means: g("means"), by: g("by"), date: g("date"), ref: g("ref"), dep: g("dep"), arr: g("arr"), note: g("note") }; });
+      return { means: g("means"), by: g("by"), date: g("date"), ref: g("ref"), dep: g("dep"), arr: g("arr"), note: g("note") }; }, rtContract(["Transport"]));
 };
 async function mountTravel(el, b, c) {
   if (!el) return;

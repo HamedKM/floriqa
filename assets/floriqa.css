@@ -1261,3 +1261,4 @@ input.fq-input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://
 .rt-mid .btn .muted { font-weight: 500; }
 .rt-contract { padding: .7rem .9rem; border-radius: 12px; background: #eef3fb; border: 1px solid #d6e1f2; font-size: .9rem; display: flex; flex-direction: column; gap: .25rem; margin-bottom: .2rem; }
 .rt-contract-h { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: #4a6a99; }
+.rt-contract { margin-bottom: .6rem; }
