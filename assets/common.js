@@ -1331,13 +1331,16 @@ window.Floriqa.previewList = (items, index, getUrls) => {
       const H = 300, below = window.innerHeight - r.bottom > H || r.top < H; pop.style.top = (below ? r.bottom + 4 : r.top - H - 4) + "px";
       let [h, m] = (inp.value.match(/^(\d{2}):(\d{2})$/) || [, "", ""]).slice(1);
       // data-min="HH:MM" : seules les heures après celle-ci sont possibles (ex. arrivée le même jour après le départ)
-      const mn = /^(\d{2}):(\d{2})$/.exec(inp.dataset.min || ""), minH = mn ? +mn[1] : -1, minM = mn ? +mn[2] : -1;
-      const hOff = (x) => mn && (x < minH || (x === minH && minM >= 55)), mOff = (x) => mn && h !== "" && +h === minH && x * 5 <= minM;
+      // data-min (strictement après, ou à partir de si data-min-incl="1") et data-max (au plus tard) : heures hors limites grisées
+      const mn = /^(\d{2}):(\d{2})$/.exec(inp.dataset.min || ""), minH = mn ? +mn[1] : -1, minM = mn ? +mn[2] : -1, incl = inp.dataset.minIncl === "1";
+      const mx = /^(\d{2}):(\d{2})$/.exec(inp.dataset.max || ""), maxH = mx ? +mx[1] : 99, maxM = mx ? +mx[2] : 99;
+      const mBad = (hh, mm) => (mn && (hh < minH || (hh === minH && (incl ? mm < minM : mm <= minM)))) || (mx && (hh > maxH || (hh === maxH && mm > maxM)));
+      const hOff = (x) => [...Array(12).keys()].every((k) => mBad(x, k * 5)), mOff = (x) => h !== "" && mBad(+h, x * 5);
       if (mn && h !== "" && hOff(+h)) { h = ""; m = ""; }
-      const draw = () => { pop.innerHTML = `<div class="fq-tl">Hour${mn ? ` <span class="fq-tmin">after ${esc(inp.dataset.min)}</span>` : ""}</div><div class="fq-tg fq-th">${[...Array(24).keys()].map((x) => { const v = String(x).padStart(2, "0"); return `<button type="button" data-h="${v}" class="${v === h ? "on" : ""}" ${hOff(x) ? "disabled" : ""}>${v}</button>`; }).join("")}</div>
+      const draw = () => { pop.innerHTML = `<div class="fq-tl">Hour${mn || mx ? ` <span class="fq-tmin">${[mn ? `${incl ? "from" : "after"} ${esc(inp.dataset.min)}` : "", mx ? `until ${esc(inp.dataset.max)}` : ""].filter(Boolean).join(" · ")}</span>` : ""}</div><div class="fq-tg fq-th">${[...Array(24).keys()].map((x) => { const v = String(x).padStart(2, "0"); return `<button type="button" data-h="${v}" class="${v === h ? "on" : ""}" ${hOff(x) ? "disabled" : ""}>${v}</button>`; }).join("")}</div>
         <div class="fq-tl">Minutes</div><div class="fq-tg fq-tm">${[...Array(12).keys()].map((x) => { const v = String(x * 5).padStart(2, "0"); return `<button type="button" data-m="${v}" class="${v === m ? "on" : ""}" ${mOff(x) ? "disabled" : ""}>:${v}</button>`; }).join("")}</div>
         <div class="fq-tf"><button type="button" data-clear>Clear</button><button type="button" data-ok class="ok">OK</button></div>`; };
-      const set = () => { if (!h) return; if (m === "" || mOff(+m / 5)) m = mn && +h === minH ? String(Math.ceil((minM + 1) / 5) * 5).padStart(2, "0") : (m || "00"); inp.value = `${h}:${m}`; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); };
+      const set = () => { if (!h) return; if (m === "" || mOff(+m / 5)) { const k = [...Array(12).keys()].find((x) => !mOff(x)); m = String((k ?? 0) * 5).padStart(2, "0"); } inp.value = `${h}:${m}`; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); };
       draw();
       pop.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || b.disabled) return;
         if (b.dataset.h) { h = b.dataset.h; set(); draw(); }

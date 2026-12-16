@@ -1676,7 +1676,8 @@ function roadHtml(r, ev, ends) {
       : `<button class="btn small" type="button" data-trip="${key}" data-from="${esc(A)}" data-to="${esc(B)}" title="${esc(`${A} → ${B}`)}">🧭 Add transport <span class="muted">· ${esc(A)} → ${esc(B)}</span></button>`;
     // le moyen de transport posé sur le pointillé
     const ico = t ? (RT_MEANS[t.means] || "🧭").split(" ")[0] : "";
-    return `<div class="rt-mid ${t ? "has-trip" : ""}">${ico ? `<span class="rt-line-ico" title="${esc(RT_MEANS[t.means] || "")}">${ico}</span>` : ""}${trip}<button class="btn small" type="button" data-addpt="${key}">📍 Add arrival point</button></div>`; };
+    const dm = t ? (t.dur ?? rtDur(t.date, t.dep, t.arr_date || t.date, t.arr, !t.arr_date || t.arr_date === t.date).min) : null;
+    return `<div class="rt-mid ${t ? "has-trip" : ""}">${ico ? `<span class="rt-line-ico" title="${esc(RT_MEANS[t.means] || "")}">${ico}${dm ? `<small class="rt-line-dur">${rtDurTxt(dm)}</small>` : ""}</span>` : ""}${trip}<button class="btn small" type="button" data-addpt="${key}">📍 Add arrival point</button></div>`; };
   return gap("start") + points.map((p, i) => {
     if (p.id === "event") return `<div class="rt-pt rt-ev ${toEv && toEnd ? "ok" : "todo"}"><span class="rt-pt-ico">🎧</span><div class="grow"><b>${esc(ev.name || "Event")}</b> <span class="muted">· Event venue</span>
         <div class="muted">${ev.cc ? `${Floriqa.flag(ev.cc)} ` : ""}${[ev.venue, [ev.city, ev.country].filter(Boolean).join(", "), ev.days].filter(Boolean).map(esc).join(" · ")}</div>
@@ -1705,7 +1706,7 @@ const rtDialog = (title, body, read, top = "") => new Promise((resolve) => {
 });
 // point d'arrivée : type, puis le pays ; un aéroport se choisit dans la liste des aéroports du pays, les autres lieux : ville + nom + adresse
 // ref = où se trouve l'artiste juste avant ce point (départ ou point précédent) : les aéroports sont classés du plus proche au plus loin
-const pointDialog = (p, ref) => { p = p || {}; ref = ref || {};
+const pointDialog = (p, ref, bnd) => { p = p || {}; ref = ref || {}; bnd = bnd || { min: "", max: "" };
   const ccOpts = (v) => `<option value="">— Country —</option>${COUNTRIES.map((x) => `<option value="${x.c}" ${v === x.c ? "selected" : ""}>${Floriqa.flag(x.c)} ${esc(x.en)}</option>`).join("")}`;
   const pr = rtDialog(p.id ? "✎ Arrival point" : "📍 Add an arrival point",
     `<div class="rt-sec">Type of place</div>
@@ -1717,7 +1718,7 @@ const pointDialog = (p, ref) => { p = p || {}; ref = ref || {};
     <label class="field" data-not="airport"><span>City</span><input type="text" name="city" list="rtpc-list" value="${esc(p.city || "")}" placeholder="City"><datalist id="rtpc-list"></datalist></label>
     <label class="field" data-not="airport"><span>Name</span><input type="text" name="name" value="${esc(p.kind === "airport" ? "" : p.name || "")}" placeholder="e.g. Hotel Lumière, Sunwaves festival, Tunis train station"></label>
     <label class="field" data-not="airport"><span>Address</span><input type="text" name="address" value="${esc(p.kind === "airport" ? "" : p.address || "")}"></label>
-    <div class="rt-sec">When</div>
+    <div class="rt-sec">When</div>${rtBoundsNote(bnd)}
     <div class="row2"><label class="field"><span>Arrival day</span><input type="date" name="date" value="${esc(p.date || "")}"></label><label class="field"><span>Arrival time</span><input type="time" name="time" value="${esc(p.time || "")}"></label></div>
     <label class="field" data-only="hotel"><span>Until (check-out day)</span><input type="date" name="until" value="${esc(p.until || "")}"></label>
     <label class="rt-opt" data-only="hotel"><input type="checkbox" name="event_here" ${p.event_here ? "checked" : ""}><span><b>🎧 The event takes place here too</b><small>The hotel and the venue are the same place</small></span></label>
@@ -1731,6 +1732,7 @@ const pointDialog = (p, ref) => { p = p || {}; ref = ref || {};
       else { Object.assign(v, { iata: "", city: g("city"), name: g("name"), address: g("address") });
         if (!v.name && !v.city) { toast("Give at least the city or a name.", "err"); return null; } }
       if (v.until && v.date && v.until < v.date) { toast("The check-out day is before the arrival day.", "err"); return null; }
+      if (!rtInBounds(rtDT(v.date, v.time), bnd)) { toast("This arrival doesn't fit the roadmap: it must come after the previous step and before the next one.", "err"); return null; }
       return v; }, rtContract(["Accommodation", "Hospitality"]));
   // la fenêtre est ouverte : champs selon le type, aéroports et villes selon le pays
   setTimeout(() => { const w = document.querySelector(".rt-dlg")?.closest(".confirm-overlay"); if (!w) return;
@@ -1753,9 +1755,36 @@ const pointDialog = (p, ref) => { p = p || {}; ref = ref || {};
       const cities = [...new Set([...(p1 || []), ...(p2 || []), ...list.map((a) => ({ city: a[2] })), ...geo].map((x) => String(x.city || "").trim()).filter(Boolean))].sort((x, y) => x.localeCompare(y));
       dl.innerHTML = cities.map((c) => `<option value="${esc(c)}">`).join(""); };
     w.querySelectorAll("[data-kind]").forEach((bt) => bt.onclick = () => { kd.value = bt.dataset.kind; w.querySelectorAll("[data-kind]").forEach((x) => x.classList.toggle("on", x === bt)); kd.dispatchEvent(new Event("change")); });
+    rtApply(w, "date", "time", bnd); if (w.querySelector("[name=until]")) { const U = w.querySelector("[name=until]"), D = w.querySelector("[name=date]"); const su = () => { U.min = D.value || D.min || ""; if (bnd.max) U.max = bnd.max.slice(0, 10); }; D.addEventListener("change", su); su(); }
     kd.addEventListener("change", vis); cs.addEventListener("change", fill); vis(); fill(); }, 0);
   return pr;
 };
+// chronologie de la roadmap : chaque point et chaque transport a un début et une fin ; un nouvel élément se place entre ce qui est avant et ce qui est après
+const rtDT = (d, t, end) => d ? (t ? `${d}T${t}` : `${d}T${end ? "23:59" : "00:00"}`) : null;
+const rtTimeline = (r, evDays) => { const list = rtList(r), tr = r.trips || {}, out = [];
+  const trip = (k) => { const t = tr[k]; if (t) out.push({ id: `trip:${k}`, s: rtDT(t.date, t.dep), e: rtDT(t.arr_date || t.date, t.arr) || rtDT(t.date, t.dep) }); };
+  trip("start");
+  list.forEach((p) => { const ev = p.id === "event" || p.event_here;
+    const s0 = p.date ? rtDT(p.date, p.time) : ev && evDays[0] ? rtDT(evDays[0], "") : null;
+    // fin : jour de départ de l'hôtel, ou jour de l'événement (sans heure : on peut repartir le jour même)
+    const e0 = p.until ? rtDT(p.until, "") : ev && evDays.length && !p.date ? rtDT(evDays.at(-1), "") : s0;
+    out.push({ id: `pt:${p.id}`, s: s0, e: e0 }); trip(p.id); });
+  return out; };
+// limites pour un élément placé à l'index idx (sans lui-même) : min = la fin la plus tardive avant, max = le début le plus tôt après
+const rtBounds = (tl, idx) => { const before = tl.slice(0, idx).map((x) => x.e).filter(Boolean),
+    after = tl.slice(idx).map((x) => x.s && x.s.endsWith("T00:00") ? `${x.s.slice(0, 10)}T23:59` : x.s).filter(Boolean); // un jour sans heure : jusqu'à la fin de ce jour
+  return { min: before.sort().at(-1) || "", max: after.sort()[0] || "" }; };
+// applique les limites à un couple jour + heure de la fenêtre ; rappel en clair
+const rtApply = (w, dName, tName, b) => { const D = w.querySelector(`[name=${dName}]`), T = w.querySelector(`[name=${tName}]`); if (!D) return;
+  const mD = b.min.slice(0, 10), xD = b.max.slice(0, 10);
+  if (mD && (!D.min || D.min < mD)) D.min = mD; if (xD) D.max = xD;
+  const upd = () => { if (!T) return; const d = D.value;
+    if (b.min && d === mD && !b.min.endsWith("T00:00")) { T.dataset.min = b.min.slice(11, 16); T.dataset.minIncl = "1"; } else if (T.dataset.minIncl === "1") { delete T.dataset.min; delete T.dataset.minIncl; }
+    if (b.max && d === xD && !b.max.endsWith("T23:59")) T.dataset.max = b.max.slice(11, 16); else delete T.dataset.max; };
+  D.addEventListener("change", upd); upd(); return upd; };
+const rtBoundsNote = (b) => { const f = (x) => x ? `${rtWhen({ date: x.slice(0, 10) })}${x.endsWith("T00:00") || x.endsWith("T23:59") ? "" : ` ${x.slice(11, 16)}`}` : "";
+  return b.min || b.max ? `<div class="rt-bounds">🕑 ${b.min ? `After the previous step: <b>${esc(f(b.min))}</b>` : ""}${b.min && b.max ? " · " : ""}${b.max ? `Before the next step: <b>${esc(f(b.max))}</b>` : ""}</div>` : ""; };
+const rtInBounds = (v, b) => !v || ((!b.min || v >= b.min) && (!b.max || v <= b.max));
 // durée d'un transport : même jour -> l'arrivée doit être après le départ ; autre jour -> le jour d'arrivée après le jour de départ
 const rtDur = (d1, t1, d2, t2, same) => {
   if (!same && d1 && d2 && d2 <= d1) return { err: d2 === d1 ? "Same day: tick “Arrives the same day”." : "The arrival day can't be before the departure day." };
@@ -1765,11 +1794,16 @@ const rtDur = (d1, t1, d2, t2, same) => {
   return { min };
 };
 const rtDurTxt = (m) => m == null ? "" : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`;
-const tripDialog = (t, ok, from, to) => { t = t || {};
+const tripDialog = (t, ok, from, to, bnd) => { t = t || {}; bnd = bnd || { min: "", max: "" };
   // la fenêtre ouverte : case « même jour », jour d'arrivée au plus tôt le jour de départ, durée en direct
   setTimeout(() => { const w = document.querySelector("[name=same]")?.closest(".confirm-overlay"); if (!w) return;
     const q = (n) => w.querySelector(`[name=${n}]`), same = q("same"), ad = w.querySelector("[data-arrday]"), out = w.querySelector("[data-dur]");
-    const upd = () => { ad.hidden = same.checked; q("arr").dataset.min = same.checked ? q("dep").value : ""; const d1 = q("date").value; q("arr_date").min = d1 ? (() => { const x = new Date(d1 + "T12:00"); x.setDate(x.getDate() + 1); return x.toISOString().slice(0, 10); })() : "";
+    rtApply(w, "date", "dep", bnd);
+    const updArr = rtApply(w, "arr_date", "arr", { min: "", max: bnd.max });
+    const upd = () => { ad.hidden = same.checked;
+      // même jour : après le départ (et au plus tard avant l'étape suivante si c'est ce jour-là)
+      if (same.checked) { q("arr").dataset.min = q("dep").value; delete q("arr").dataset.minIncl; if (bnd.max && q("date").value === bnd.max.slice(0, 10) && !bnd.max.endsWith("T23:59")) q("arr").dataset.max = bnd.max.slice(11, 16); else delete q("arr").dataset.max; }
+      else { delete q("arr").dataset.min; updArr && updArr(); } const d1 = q("date").value; q("arr_date").min = d1 ? (() => { const x = new Date(d1 + "T12:00"); x.setDate(x.getDate() + 1); return x.toISOString().slice(0, 10); })() : "";
       const r = rtDur(d1, q("dep").value, q("arr_date").value, q("arr").value, same.checked);
       out.className = `rt-dur ${r.err ? "bad" : r.min ? "ok" : ""}`; out.textContent = r.err || (r.min ? `⏱ Total trip: ${rtDurTxt(r.min)}` : "Fill in the departure and arrival to see the trip duration."); };
     ["same", "date", "dep", "arr_date", "arr"].forEach((n) => { q(n).addEventListener("change", upd); q(n).addEventListener("input", upd); }); upd(); }, 0);
@@ -1782,7 +1816,7 @@ const tripDialog = (t, ok, from, to) => { t = t || {};
     ${tiles("means", M, t.means || "plane")}
     <div class="rt-sec">Booked and paid by</div>
     ${tiles("by", [["", "—"], ["promoter", "Promoter", "🤝"], ["artist", "Artist", "🎧"], ["floriqa", "Floriqa", "🌸"]], t.by || "")}
-    <div class="rt-sec">When</div>
+    <div class="rt-sec">When</div>${rtBoundsNote(bnd)}
     <div class="row2"><label class="field"><span>Departure day</span><input type="date" name="date" value="${esc(t.date || "")}"></label><label class="field"><span>Departure time</span><input type="time" name="dep" value="${esc(t.dep || "")}"></label></div>
     <label class="rt-opt rt-same"><input type="checkbox" name="same" ${!t.arr_date || t.arr_date === t.date ? "checked" : ""}><span><b>Arrives the same day</b><small>Untick if the arrival is on a later day</small></span></label>
     <div class="row2"><label class="field" data-arrday><span>Arrival day</span><input type="date" name="arr_date" value="${esc(t.arr_date && t.arr_date !== t.date ? t.arr_date : "")}"></label><label class="field"><span>Arrival time</span><input type="time" name="arr" value="${esc(t.arr || "")}"></label></div>
@@ -1793,6 +1827,7 @@ const tripDialog = (t, ok, from, to) => { t = t || {};
       const same = w.querySelector("[name=same]").checked, arr_date = same ? g("date") : g("arr_date");
       const chk = rtDur(g("date"), g("dep"), arr_date, g("arr"), same);
       if (chk.err) { toast(chk.err, "err"); return null; }
+      if (!rtInBounds(rtDT(g("date"), g("dep")), bnd) || !rtInBounds(rtDT(arr_date, g("arr")), bnd)) { toast("This transport doesn't fit the roadmap: it must leave after the previous step and arrive before the next one.", "err"); return null; }
       return { means: g("means"), by: g("by"), date: g("date"), ref: t.ref || "", dep: g("dep"), arr_date: arr_date || "", arr: g("arr"), dur: chk.min ?? null, note: t.note || "" }; }, rtContract(["Transport"]));
 };
 async function mountTravel(el, b, c) {
@@ -1917,13 +1952,18 @@ async function mountTravel(el, b, c) {
     const dl = el.querySelector(`#rtc-${f.dataset.endcity}`); if (dl) dl.innerHTML = list.map((c) => `<option value="${esc(c)}">`).join(""); });
   // points d'arrivée (hôtel, festival, aéroport…) et trajets entre deux points
   const pts = () => rtList(c.roadmap || {}), trips = () => ({ ...((c.roadmap || {}).trips || {}) });
+  // index dans la chronologie : juste après l'élément « id » (ou au début)
+  const posAfter = (tl, id) => id ? tl.findIndex((x) => x.id === id) + 1 : 0;
   el.querySelectorAll("[data-addpt]").forEach((bt) => bt.onclick = async () => {
     const list = pts(), after = bt.dataset.addpt, at = after === "start" ? 0 : list.findIndex((x) => x.id === after) + 1;
-    const v = await pointDialog(null, at === 0 ? endOf("start") : list[at - 1]); if (!v) return;
+    const tl = rtTimeline(c.roadmap || {}, evDays), tk = `trip:${after}`, idx = tl.some((x) => x.id === tk) ? posAfter(tl, tk) : after === "start" ? 0 : posAfter(tl, `pt:${after}`);
+    const v = await pointDialog(null, at === 0 ? endOf("start") : list[at - 1], rtBounds(tl, idx)); if (!v) return;
     list.splice(at, 0, { id: crypto.randomUUID(), ...v }); saveR({ points: list });
   });
   el.querySelectorAll("[data-editpt]").forEach((bt) => bt.onclick = async () => {
-    const list = pts(), k = list.findIndex((x) => x.id === bt.dataset.editpt), v = await pointDialog(list[k], k ? list[k - 1] : endOf("start")); if (!v) return;
+    const list = pts(), k = list.findIndex((x) => x.id === bt.dataset.editpt);
+    const tl0 = rtTimeline(c.roadmap || {}, evDays), i0 = tl0.findIndex((x) => x.id === `pt:${list[k].id}`), tl = tl0.filter((_, i) => i !== i0);
+    const v = await pointDialog(list[k], k ? list[k - 1] : endOf("start"), rtBounds(tl, i0)); if (!v) return;
     list[k] = { ...list[k], ...v }; saveR({ points: list });
   });
   el.querySelectorAll("[data-delpt]").forEach((bt) => bt.onclick = () => {
@@ -1936,7 +1976,9 @@ async function mountTravel(el, b, c) {
     if (j < 0 || j >= list.length) return; [list[k], list[j]] = [list[j], list[k]]; saveR({ points: list });
   });
   el.querySelectorAll("[data-trip]").forEach((bt) => bt.onclick = async () => {
-    const t = trips(), k = bt.dataset.trip, v = await tripDialog(t[k], d.travel?.means || [], bt.dataset.from, bt.dataset.to); if (!v) return;
+    const t = trips(), k = bt.dataset.trip;
+    const tl = rtTimeline(c.roadmap || {}, evDays).filter((x) => x.id !== `trip:${k}`), idx = k === "start" ? 0 : posAfter(tl, `pt:${k}`);
+    const v = await tripDialog(t[k], d.travel?.means || [], bt.dataset.from, bt.dataset.to, rtBounds(tl, idx)); if (!v) return;
     t[k] = v; saveR({ trips: t });
   });
   el.querySelectorAll("[data-deltrip]").forEach((bt) => bt.onclick = () => {

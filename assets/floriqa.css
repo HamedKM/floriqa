@@ -1305,3 +1305,5 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-mid.has-trip { border-left: 2px dashed #223a5c; }
 .rt-line-ico { position: absolute; left: -1px; top: 50%; transform: translate(-50%, -50%); width: 34px; height: 34px; border-radius: 50%; background: #fff; border: 2px solid #223a5c; display: grid; place-items: center; font-size: 1.05rem; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
 .rt-mid.has-trip { padding-left: 1.6rem; }
+.rt-bounds { font-size: .82rem; color: #4a6a99; background: #eef3fb; border-radius: 8px; padding: .45rem .7rem; margin-bottom: .55rem; }
+.rt-line-dur { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: .7rem; font-weight: 800; color: #fff; background: #223a5c; border-radius: 999px; padding: .1rem .45rem; }
