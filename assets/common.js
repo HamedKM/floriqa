@@ -1263,7 +1263,7 @@ window.Floriqa.previewList = (items, index, getUrls) => {
     const render = () => { const t = norm(q.value);
       const hits = items.filter((x) => !t || norm(x.label).includes(t) || (x.code && norm(x.code) === t) || (x.alt && norm(x.alt).includes(t)));
       const extra = free && q.value.trim() && !items.some((x) => norm(x.label) === t) ? `<button type="button" data-free>＋ “${esc(q.value.trim())}”</button>` : "";
-      box.innerHTML = hits.slice(0, 400).map((x, i) => `<button type="button" data-i="${items.indexOf(x)}" class="${x.value === current ? "on" : ""}">${country ? `<span class="fq-flag">${x.code ? F.flag(x.code) : "🌍"}</span>` : ""}<span>${esc(x.label)}</span></button>`).join("") + extra
+      box.innerHTML = hits.slice(0, 400).map((x, i) => !x.label ? "" : `<button type="button" data-i="${items.indexOf(x)}" class="${x.value === current ? "on" : ""}">${country ? `<span class="fq-flag">${x.code ? F.flag(x.code) : "🌍"}</span>` : ""}<span>${esc(x.label)}</span></button>`).join("") + extra
         || `<p class="fq-none">${country ? "No country found" : "No city found"}</p>`; };
     render();
     q.addEventListener("input", render);
@@ -1278,7 +1278,12 @@ window.Floriqa.previewList = (items, index, getUrls) => {
     sel._fq = true; sel.classList.add("fq-native");
     const btn = document.createElement("button"); btn.type = "button"; btn.className = "fq-pick"; sel.after(btn);
     if (sel.style.maxWidth) btn.style.maxWidth = sel.style.maxWidth; if (sel.style.width) btn.style.width = sel.style.width;
-    const items = () => [...sel.options].map((o) => { const code = country ? codeOf(o.value) || codeOf(o.textContent) : ""; return { value: o.value, label: o.textContent.replace(/^\s*[\u{1F1E6}-\u{1F1FF}]{2}\s*/u, "").trim(), code }; });
+    const enName = (c) => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(c); } catch { return c; } };
+    const items = () => [...sel.options].map((o) => { const code = country ? codeOf(o.value) || codeOf(o.textContent) : "";
+      let label = o.textContent.replace(/^\s*[\u{1F1E6}-\u{1F1FF}]{2}\s*/u, "").trim();
+      if (country && code && (/^[A-Z]{2}$/.test(label) || !label)) label = enName(code);
+      if (!o.value && /^[—–-]*$/.test(label)) label = "";
+      return { value: o.value, label, code, alt: code ? enName(code) : "" }; });
     const paint = () => { const o = sel.options[sel.selectedIndex], it = o ? items()[sel.selectedIndex] : null;
       btn.disabled = sel.disabled; btn.title = sel.title || "";
       btn.innerHTML = `${country && it?.code ? `<span class="fq-flag">${F.flag(it.code)}</span>` : country ? `<span class="fq-flag">🌍</span>` : ""}<span class="fq-lbl ${it && it.value ? "" : "fq-ph"}">${esc(it?.label || (country ? "Country" : "City"))}</span><span class="fq-caret">▾</span>`; sel._fqv = sel.value; };
