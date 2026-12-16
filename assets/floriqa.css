@@ -1218,3 +1218,6 @@ select.fq-native { position: absolute !important; opacity: 0 !important; width: 
 .rt-warn { font-size: .82rem; font-weight: 600; color: #9a5b00; }
 .rt .pg-x.inline, .rt-road .pg-x.inline { background: rgba(34,58,92,.1); color: #223a5c; }
 .rt .pg-x.inline:hover { background: rgba(34,58,92,.2); }
+.rt-rights { display: flex; flex-direction: column; gap: .35rem; padding: .7rem .9rem; border-radius: 12px; background: rgba(34,58,92,.05); margin: .5rem 0 .3rem; }
+.rt-right { display: grid; grid-template-columns: 1.6rem 8.5rem 1fr; gap: .4rem; align-items: baseline; font-size: .93rem; }
+@media (max-width: 640px) { .rt-right { grid-template-columns: 1.6rem 1fr; } .rt-right span:last-child { grid-column: 2; } }

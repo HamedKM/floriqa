@@ -1802,6 +1802,14 @@ async function mountTravel(el, b, c) {
   // départ / arrivée : soit le domicile de l'artiste, soit un pays puis une ville (liste) ; puis « ✓ Confirm » (choix définitif, modifiable par « Change »)
   const home = ar0?.residence_city || "", homeCC = ar0?.residence_code || "";
   const endOf = (k) => { const v = r[k]; if (v && typeof v === "object") return v; const old = r[`${k}_city`]; return old ? (old === home ? { home: true, cc: homeCC, city: home } : { cc: "", city: old }) : null; };
+  // rappel de nos droits (contrat) : transport, hébergement, hospitalité
+  const money = (x) => x && /\d/.test(String(x)) ? FloriqaContract.money(+String(x).replace(",", "."), d.fee_currency) : "";
+  const acc = d.accommodation || {}, nMeals = +d.meals || 0;
+  const rights = [
+    ["🧳", "Transport", `${who}${T.means.length && T.owner === "promoter" ? ` (${T.means.map((x) => L[x] || x).join(", ")})` : ""}${T.travelers > 1 ? ` — ${T.travelers} travellers` : ""}${d.travel?.class ? ` — ${d.travel.class}` : ""}${d.travel?.baggage ? ` — baggage: ${d.travel.baggage}` : ""}.`],
+    ["🏨", "Accommodation", acc.by !== "promoter" ? "Paid by the artist (not provided by the promoter)." : acc.mode === "budget" ? `The promoter gives an accommodation budget${money(acc.details) ? ` of ${money(acc.details)}` : ""}; the artist books.` : `The promoter books and pays the hotel${acc.details ? ` — ${acc.details}` : ""}.`],
+    ["🍽️", "Hospitality", d.meal_mode === "provided" ? `The promoter provides ${nMeals || 1} meal${nMeals > 1 ? "s" : ""} on site.` : d.meal_mode === "budget" ? `Meal budget instead${d.meal_buyout || money(d.meal_value) ? `: ${d.meal_buyout || money(d.meal_value)}` : ""} (paid with the fee).` : d.meal_mode === "artist" ? "Not provided: meals are on the artist." : "Not set in the contract."],
+  ];
   const endDone = (v) => !!v && (v.home || (v.cc && v.city));
   const evCC = Floriqa.countryCode ? Floriqa.countryCode(b.country_code || b.country || "") : "";
   const evInfo = { name: b.event, venue: b.venue, city: b.city, country: evCC ? countryName(evCC, "en") : b.country, cc: evCC,
@@ -1818,10 +1826,10 @@ async function mountTravel(el, b, c) {
         <input type="text" data-endcity="${k}" list="rtc-${k}" value="${esc(v.city || "")}" placeholder="${v.cc ? "City" : "Choose the country first"}" ${v.cc ? "" : "disabled"}><datalist id="rtc-${k}"></datalist></div>` : ""}
       <div class="rt-confirm"><button type="button" class="btn small primary" data-endok="${k}" ${endDone(v) ? "" : "disabled title=\"Choose home, or a country and a city first\""}>✓ Confirm</button></div></div>`; };
   el.innerHTML = `<div class="rt ${T.step === "done" ? "ready" : ""}">
-    <div class="rt-head"><h4>🧳 Transport</h4></div>
-    <div class="muted rt-sub">${esc(T.startN.city || cn(T.home))} → ${esc(T.eventN.city || cn(T.dest))} · then ${esc(T.retN.gig ? T.retN.label.replace(/^\S+ /, "") : `back to ${T.retN.city || cn(T.ret)}`)} — door to door</div>
-    <p class="rt-note">${who}${T.means.length && T.owner === "promoter" ? ` (${T.means.map((x) => L[x] || x).join(", ")})` : ""}${T.travelers > 1 ? ` — ${T.travelers} travellers` : ""}.</p>
-    ${stepHtml}${budget}
+    <div class="rt-head"><h4>🗺️ Roadmap</h4></div>
+    <div class="rt-rights"><div class="rt-lbl">What the contract gives us</div>
+      ${rights.map(([ic, t, v]) => `<div class="rt-right"><span class="rt-right-ico">${ic}</span><b>${t}</b><span>${esc(v)}</span></div>`).join("")}</div>
+    ${budget}
     <div class="rt-road">
       ${endHtml("start", "🛫 Departure")}
       ${roadHtml(r, evInfo)}
