@@ -1684,7 +1684,7 @@ function roadHtml(r, ev, ends) {
   return gap("start") + points.map((p, i) => {
     if (p.id === "event") return `<div class="rt-pt rt-ev ${toEv && toEnd ? "ok" : "todo"}"><span class="rt-pt-ico">🎧</span><div class="grow"><b>${esc(ev.name || "Event")}</b> <span class="muted">· Event venue</span>
         <div class="muted">${ev.cc ? `${Floriqa.flag(ev.cc)} ` : ""}${[ev.venue, [ev.city, ev.country].filter(Boolean).join(", "), ev.days].filter(Boolean).map(esc).join(" · ")}</div>
-        <div class="rt-why">${toEv && toEnd ? "✓ Connected from the departure and to the arrival" : !toEv && !toEnd ? "Not connected yet: add the trajets from the departure and to the arrival" : !toEv ? "Missing: the trajets from the departure to the event" : "Missing: the trajets from the event to the arrival"}</div></div>
+        <div class="rt-why">${toEv && toEnd ? "✓ Connected from the departure and to the arrival" : !toEv && !toEnd ? "Not connected yet: add the transports from the departure and to the arrival" : !toEv ? "Missing: the transport from the departure to the event" : "Missing: the transport from the event to the arrival"}</div></div>
       <span class="rt-pt-acts">${i ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:-1" title="Move up">↑</button>` : ""}${i < points.length - 1 ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:1" title="Move down">↓</button>` : ""}</span></div>${gap(p.id)}`;
     const T = RT_PT[p.kind] || RT_PT.other, ok = p.event_here ? toEv && toEnd : !!trips[keyBefore(i)];
     return `<div class="rt-pt ${ok ? "ok" : "todo"} ${p.event_here ? "rt-ev" : ""}"><span class="rt-pt-ico">${T[0]}</span><div class="grow"><b>${esc(p.name || T[1])}</b> <span class="muted">· ${T[1]}${p.event_here ? " + 🎧 venue (the event takes place here)" : ""}</span>
@@ -1722,10 +1722,20 @@ const rtDialog = (title, body, read, top = "") => new Promise((resolve) => {
 });
 // point d'arrivée : type, puis le pays ; un aéroport se choisit dans la liste des aéroports du pays, les autres lieux : ville + nom + adresse
 // ref = où se trouve l'artiste juste avant ce point (départ ou point précédent) : les aéroports sont classés du plus proche au plus loin
-const pointDialog = (p, ref, bnd) => { p = p || {}; ref = ref || {}; bnd = bnd || { min: "", max: "" };
+// retour à l'hôtel : le dernier hôtel avant l'endroit où l'on ajoute, tant qu'on n'a pas pris l'avion ni changé de pays depuis
+const rtBackHotel = (r, list, at) => { const tr = r.trips || {}, X = list[at - 1]; if (!X) return null;
+  for (let h = at - 1; h >= 0; h--) { const H = list[h];
+    if (h < at - 1 && tr[H.id]?.means === "plane") return null;
+    if (H.kind !== "hotel") continue;
+    if (h === at - 1) return null;
+    const here = X.id === "event" ? window.rtEventCc || H.cc : X.cc || H.cc;
+    return here === H.cc ? H : null; }
+  return null; };
+const pointDialog = (p, ref, bnd, back) => { p = p || {}; ref = ref || {}; bnd = bnd || { min: "", max: "" };
   const ccOpts = (v) => `<option value="">— Country —</option>${COUNTRIES.map((x) => `<option value="${x.c}" ${v === x.c ? "selected" : ""}>${Floriqa.flag(x.c)} ${esc(x.en)}</option>`).join("")}`;
   const pr = rtDialog(p.id ? "✎ Arrival point" : "📍 Add an arrival point",
-    `<div class="rt-sec">Type of place</div>
+    `${back ? `<button type="button" class="rt-back" data-back><span>↩</span><span class="grow"><b>Back to ${esc(back.name || "the hotel")}</b><small>Shortcut — or choose another place below</small></span></button>` : ""}
+    <div class="rt-sec">Type of place</div>
     <select name="kind" hidden>${Object.entries(RT_PT).map(([k, [i, l]]) => `<option value="${k}" ${(p.kind || "hotel") === k ? "selected" : ""}>${i} ${l}</option>`).join("")}</select>
     <div class="rt-kinds">${Object.entries(RT_PT).map(([k, [i, l]]) => { const off = k === "dressing" && !window.rtDressing && p.kind !== "dressing";
       return `<button type="button" data-kind="${k}" class="${(p.kind || "hotel") === k ? "on" : ""}" ${off ? `disabled title="No dressing room in the contract"` : ""}><span>${i}</span>${l}${off ? `<small class="rt-tile-warn">not in the contract</small>` : ""}</button>`; }).join("")}</div>
@@ -1741,7 +1751,8 @@ const pointDialog = (p, ref, bnd) => { p = p || {}; ref = ref || {}; bnd = bnd |
     <label class="field" data-only="hotel"><span>Until (check-out day)</span><input type="date" name="until" value="${esc(p.until || "")}"></label>
     <label class="rt-opt" data-only="hotel"><input type="checkbox" name="event_here" ${p.event_here ? "checked" : ""}><span><b>🎧 The event takes place here too</b><small>The hotel and the venue are the same place</small></span></label>
     <!-- notes : à venir -->`,
-    (w) => { const g = (n) => (w.querySelector(`[name=${n}]`)?.value || "").trim(), kind = g("kind"), cc = g("cc");
+    (w) => { if (w._back) return { kind: "hotel", cc: back.cc, city: back.city || "", name: back.name || "", address: back.address || "", iata: "", date: "", time: "", until: back.until || "", note: "", event_here: false, back_to: back.back_to || back.id };
+      const g = (n) => (w.querySelector(`[name=${n}]`)?.value || "").trim(), kind = g("kind"), cc = g("cc");
       if (!cc) { toast("Choose the country first.", "err"); return null; }
       const v = { kind, cc, date: g("date"), time: p.via ? p.time || "" : "", until: kind === "hotel" ? g("until") : "", note: p.note || "", event_here: kind === "hotel" && w.querySelector("[name=event_here]").checked };
       if (kind === "airport") { const a = (w._ap || []).find((x) => x[0] === g("iata")); if (!a) { toast("Choose the airport in the list.", "err"); return null; }
@@ -1771,6 +1782,7 @@ const pointDialog = (p, ref, bnd) => { p = p || {}; ref = ref || {}; bnd = bnd |
       const geo = (await Floriqa.geo.cities(cc)).map((x) => ({ city: x[0] }));
       const cities = [...new Set([...(p1 || []), ...(p2 || []), ...list.map((a) => ({ city: a[2] })), ...geo].map((x) => String(x.city || "").trim()).filter(Boolean))].sort((x, y) => x.localeCompare(y));
       dl.innerHTML = cities.map((c) => `<option value="${esc(c)}">`).join(""); };
+    const bk = w.querySelector("[data-back]"); if (bk) bk.onclick = () => { w._back = true; w.querySelector("[data-ok]").click(); };
     w.querySelectorAll("[data-kind]").forEach((bt) => bt.onclick = () => { kd.value = bt.dataset.kind; w.querySelectorAll("[data-kind]").forEach((x) => x.classList.toggle("on", x === bt)); kd.dispatchEvent(new Event("change")); });
     rtApply(w, "date", "time", bnd); if (w.querySelector("[name=until]")) { const U = w.querySelector("[name=until]"), D = w.querySelector("[name=date]"); const su = () => { U.min = D.value || D.min || ""; if (bnd.max) U.max = bnd.max.slice(0, 10); }; D.addEventListener("change", su); su(); }
     kd.addEventListener("change", vis); cs.addEventListener("change", fill); vis(); fill(); }, 0);
@@ -1919,7 +1931,7 @@ async function mountTravel(el, b, c) {
   Floriqa.calMarks = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort();
   const endDone = (v) => !!v && (v.home || (v.cc && v.city));
   const evCC = Floriqa.countryCode ? Floriqa.countryCode(b.country_code || b.country || "") : "";
-  const evInfo = { name: b.event, venue: b.venue, city: b.city, country: evCC ? countryName(evCC, "en") : b.country, cc: evCC,
+  window.rtEventCc = evCC; const evInfo = { name: b.event, venue: b.venue, city: b.city, country: evCC ? countryName(evCC, "en") : b.country, cc: evCC,
     days: (b.event_days || []).map((x) => String(x).slice(0, 10)).sort().map((x) => new Date(x + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })).join(", ") };
   const chainsOk = rtChains(r);
   const endLabel = (k) => { const v = endOf(k); return v ? `${v.home ? "🏠 " : ""}${v.city || ""}`.trim() : ""; };
@@ -1980,7 +1992,7 @@ async function mountTravel(el, b, c) {
   el.querySelectorAll("[data-addpt]").forEach((bt) => bt.onclick = async () => {
     const list = pts(), after = bt.dataset.addpt, at = after === "start" ? 0 : list.findIndex((x) => x.id === after) + 1;
     const tl = rtTimeline(c.roadmap || {}, evDays), tk = `trip:${after}`, idx = tl.some((x) => x.id === tk) ? posAfter(tl, tk) : after === "start" ? 0 : posAfter(tl, `pt:${after}`);
-    const v = await pointDialog(null, at === 0 ? endOf("start") : list[at - 1], rtBounds(tl, idx)); if (!v) return;
+    const v = await pointDialog(null, at === 0 ? endOf("start") : list[at - 1], rtBounds(tl, idx), rtBackHotel(c.roadmap || {}, list, at)); if (!v) return;
     list.splice(at, 0, { id: crypto.randomUUID(), ...v }); saveR({ points: list });
   });
   el.querySelectorAll("[data-editpt]").forEach((bt) => bt.onclick = async () => {
@@ -1991,7 +2003,7 @@ async function mountTravel(el, b, c) {
   });
   el.querySelectorAll("[data-delpt]").forEach((bt) => bt.onclick = () => {
     const list = pts(), k = list.findIndex((x) => x.id === bt.dataset.delpt);
-    if (!confirm(`Remove “${list[k].name || "this point"}” and the trajet that leaves from it?`)) return;
+    if (!confirm(`Remove “${list[k].name || "this point"}” and the transport that leaves from it?`)) return;
     const t = trips(); delete t[list[k].id]; list.splice(k, 1); saveR({ points: list, trips: t });
   });
   el.querySelectorAll("[data-mvpt]").forEach((bt) => bt.onclick = () => {
@@ -2010,7 +2022,7 @@ async function mountTravel(el, b, c) {
     else saveR({ trips: t });
   });
   el.querySelectorAll("[data-deltrip]").forEach((bt) => bt.onclick = () => {
-    if (!confirm("Remove this trajet?")) return; const t = trips(); delete t[bt.dataset.deltrip]; saveR({ trips: t });
+    if (!confirm("Remove this transport?")) return; const t = trips(); delete t[bt.dataset.deltrip]; saveR({ trips: t });
   });
   el.querySelectorAll(".rt-stop [data-sf]").forEach((f) => f.onchange = () => {
     const k = f.closest(".rt-stop").dataset.sk, st = { ...((c.roadmap || {}).stops || {}) }, cur = { ...(st[k] || {}), [f.dataset.sf]: f.value.trim() };

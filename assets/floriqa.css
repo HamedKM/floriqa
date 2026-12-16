@@ -1320,3 +1320,8 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .pv-overlay { z-index: 3000; }
 .rt-hint { font-size: .82rem; color: #8a909a; margin: -.2rem 0 .5rem; }
 .rt-bounds.bad { background: #fdecea; color: #b3261e; font-weight: 600; }
+/* roadmap : raccourci « retour à l'hôtel » */
+.rt-back { display: flex; align-items: center; gap: .7rem; width: 100%; padding: .7rem .9rem; margin-bottom: .4rem; border-radius: 12px; border: 1.5px dashed #e0b25a; background: #fdf5e6; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.rt-back > span:first-child { font-size: 1.3rem; }
+.rt-back small { display: block; font-size: .78rem; opacity: .65; font-weight: 400; }
+.rt-back:hover { border-style: solid; background: #fbecd2; }
