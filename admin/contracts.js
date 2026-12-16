@@ -2102,7 +2102,7 @@ async function mountTravel(el, b, c) {
         <div class="rt-next-row">${phase === "points" ? `<button type="button" class="btn primary" data-phase="transports">Next: transports →</button>` : `<button type="button" class="btn" data-phase="points">← Back to the arrival points</button>`}
         ${(() => { const ch = rtChains(r), nW = ["start", ...ch.list.map((p) => p.id)].filter((k) => rtWait((r.trips || {})[k], "transport")).length + ch.list.filter((p) => rtWait(p, rtPayKey(p.kind))).length,
             all = ch.toEv && ch.toEnd && !!endOf("start")?.ok && !!endOf("end")?.ok && !nW, miss = [...Array(ch.list.length + 1).keys()].filter((i) => !(r.trips || {})[i ? ch.list[i - 1].id : "start"]).length;
-          return `<button type="button" class="btn primary rt-dl" data-rtpdf ${all ? "" : `disabled title="${esc(miss ? `Link every step with a transport first (${miss} missing)` : nW ? `${nW} step${nW > 1 ? "s" : ""} still waiting for the promoter's ticket or voucher (yellow)` : "Confirm the departure and the arrival first")}"`}>⬇️ Download the roadmap</button>`; })()}</div>
+          return `<span class="rt-dl-btns"><button type="button" class="btn" data-rtpreview>👁 Preview roadmap</button><button type="button" class="btn primary rt-dl" data-rtpdf ${all ? "" : `disabled title="${esc(miss ? `Link every step with a transport first (${miss} missing)` : nW ? `${nW} step${nW > 1 ? "s" : ""} still waiting for the promoter's ticket or voucher (yellow)` : "Confirm the departure and the arrival first")}"`}>⬇️ Download the roadmap</button></span>`; })()}</div>
 </div>
   </div>`;
   el.querySelectorAll("[data-phase]").forEach((bt) => bt.onclick = () => saveR({ phase: bt.dataset.phase }));
@@ -2112,7 +2112,10 @@ async function mountTravel(el, b, c) {
   // télécharger la roadmap (PDF) : seulement quand tout est relié
   el.querySelectorAll("[data-rtpdf]").forEach((bt) => bt.onclick = async () => { bt.disabled = true; const old = bt.textContent; bt.textContent = "Preparing…";
     try { await rtPdf(); } catch (e) { toast("PDF failed: " + (e?.message || e), "err"); } bt.disabled = false; bt.textContent = old; });
-  const rtPdf = async () => {
+  // aperçu dans la page (possible à tout moment, même si tout n'est pas encore vert)
+  el.querySelectorAll("[data-rtpreview]").forEach((bt) => bt.onclick = async () => { bt.disabled = true;
+    try { await rtPdf(true); } catch (e) { toast("Preview failed: " + (e?.message || e), "err"); } bt.disabled = false; });
+  const rtPdf = async (preview) => {
     await FloriqaContract.preload(); if (!window.pdfMake) throw new Error("PDF tool not loaded");
     const R = c.roadmap || {}, list = rtList(R), T = R.trips || {}, noE = (x) => String(x || "").replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}\u{2B00}-\u{2BFF}\u{1F1E6}-\u{1F1FF}]/gu, "").replace(/\s+/g, " ").trim();
     const day = (x) => x ? new Date(x.slice(0, 10) + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "";
@@ -2141,7 +2144,14 @@ async function mountTravel(el, b, c) {
         head("What the contract gives us"), { table: { widths: [110, "*"], body: (window.rtRights || []).map(([, t, v]) => [{ text: t, bold: true }, { text: noE(v) }]) }, layout: "noBorders" },
         head("Itinerary"), { table: { widths: [4, "*", 150], body: rows }, layout: { hLineWidth: () => 0.5, vLineWidth: () => 0, hLineColor: () => "#e5e7eb" } }],
       footer: (cur, tot) => ({ text: `Floriqa — roadmap · ${cur}/${tot}`, alignment: "center", fontSize: 8, color: "#999", margin: [0, 10, 0, 0] }) };
-    window.pdfMake.createPdf(doc).download(`roadmap-${c.number || "floriqa"}.pdf`); };
+    const pdf = window.pdfMake.createPdf(doc);
+    if (!preview) return pdf.download(`roadmap-${c.number || "floriqa"}.pdf`);
+    const blob = await new Promise((res) => pdf.getBlob(res)), url = URL.createObjectURL(blob);
+    const ov = document.createElement("div"); ov.className = "confirm-overlay rt-prev";
+    ov.innerHTML = `<div class="card rt-prev-box"><div class="rt-box-h"><h3>👁 Roadmap preview</h3><button type="button" class="rt-x" title="Close">✕</button></div><iframe src="${url}#view=FitH"></iframe></div>`;
+    document.body.appendChild(ov); const close = () => { ov.remove(); URL.revokeObjectURL(url); document.removeEventListener("keydown", esc2); };
+    const esc2 = (e) => { if (e.key === "Escape") close(); }; document.addEventListener("keydown", esc2);
+    ov.querySelector(".rt-x").onclick = close; ov.onclick = (e) => { if (e.target === ov) close(); }; };
   el.querySelectorAll(".rt-doc").forEach((a) => a.onclick = (e) => { e.preventDefault(); Floriqa.docOpen(a.dataset.path); });
   const q = (s) => el.querySelector(s);
   if (q("[data-tp-ok]")) q("[data-tp-ok]").onclick = () => saveR({ travel_paid: { doc: q("[data-tp-doc]").value, at: new Date().toISOString() } });

@@ -1414,3 +1414,6 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-mid.waiting { border-left-color: #f2c94c; } .rt-mid.waiting .rt-line-ico { border-color: #f2c94c; background: #fff9db; }
 .rt-wait-txt { margin-top: .25rem; font-size: .82rem; font-weight: 700; color: #8a6a00; } .rt-ok-txt { margin-top: .25rem; font-size: .82rem; font-weight: 700; color: #2f7a4a; }
 .rt-mid-ro[data-gototrip] { cursor: pointer; } .rt-mid-ro[data-gototrip]:hover .rt-mid-txt { text-decoration: underline; }
+.rt-dl-btns { display: inline-flex; gap: .5rem; flex-wrap: wrap; }
+.rt-prev-box { width: min(900px, 94vw); height: 90vh; display: flex; flex-direction: column; padding: 1rem; }
+.rt-prev-box iframe { flex: 1; width: 100%; border: 0; border-radius: 10px; background: #fff; }
