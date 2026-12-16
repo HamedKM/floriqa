@@ -521,6 +521,7 @@ function artistForm(a) {
 
   $("#arDetail").innerHTML = `
     <div class="toolbar"><h3 class="grow">${isNew ? "New artist" : esc(a.name)}</h3>
+      <label class="ar-vis" title="Shows or hides this artist on floriqa.xyz"><span>Visible on the site</span><span class="switch"><input type="checkbox" id="arVis" ${a.published ? "checked" : ""}><span class="slider"></span></span></label>
       ${isNew ? "" : `<a class="btn small" target="_blank" href="../artist.html?a=${esc(a.slug)}">View public page ↗</a>
         <a class="btn small" target="_blank" rel="noopener" href="${esc(Floriqa.bookingUrl(a.name, a.slug))}">Booking form ↗</a>
         <button class="btn small" type="button" id="arBookCopy">Copy booking link</button>
@@ -539,7 +540,7 @@ function artistForm(a) {
         <label class="field"><span>City of residence</span><input type="text" name="residence_city" value="${esc(a.residence_city || "")}" placeholder="e.g. Tunis">
           </label>
         <label class="field"><span>Order on the artists page</span><input type="number" name="sort" value="${a.sort}"></label>
-        <label class="field"><span>Visible on the site</span><select name="published"><option value="1" ${a.published ? "selected" : ""}>Yes</option><option value="0" ${a.published ? "" : "selected"}>No (hidden)</option></select></label>
+        <input type="hidden" name="published" value="${a.published ? "1" : "0"}">
       </div>
       <div class="field"><span>Types of performance the artist offers</span>
         <div class="pt-chk">${PERF_TYPES.map((t) => `<label class="pt-opt"><input type="checkbox" name="perf_types" value="${esc(t)}" ${(a.perf_types?.length ? a.perf_types : ["DJ Set"]).includes(t) ? "checked" : ""}> ${esc(t)}</label>`).join("")}</div>
@@ -598,6 +599,18 @@ function artistForm(a) {
     toast(isNew ? "Artist created. Now choose the photo for the artists list and add contacts; the page content is in the Pages tab." : "Saved.");
     arSel = data.id; loadArtists();
   });
+  // visible / caché : enregistré tout de suite (pour un nouvel artiste : au premier « Save »)
+  $("#arVis").onchange = async (e) => {
+    const on = e.target.checked; $('#arForm [name="published"]').value = on ? "1" : "0";
+    if (isNew) return;
+    const { error } = await sb.from("floriqa_artists").update({ published: on }).eq("id", a.id);
+    if (error) { e.target.checked = !on; $('#arForm [name="published"]').value = on ? "0" : "1"; return toast("Error: " + error.message, "err"); }
+    a.published = on; const x = artists.find((y) => y.id === a.id); if (x) x.published = on;
+    toast(on ? `${a.name} is now visible on floriqa.xyz.` : `${a.name} is now hidden from the site.`);
+    // seulement la pastille « Hidden » de la liste : le reste de la fiche (modifs non enregistrées) n'est pas touché
+    const li = $(`#arList .list-item[data-id="${a.id}"]`);
+    if (li) { li.querySelector(":scope > .badge")?.remove(); if (!on) li.insertAdjacentHTML("beforeend", `<span class="badge">Hidden</span>`); }
+  };
   if (isNew) return;
 
   $("#arBookCopy").onclick = () => Floriqa.copyText(Floriqa.bookingUrl(a.name, a.slug));
