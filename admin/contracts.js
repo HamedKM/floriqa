@@ -1697,7 +1697,7 @@ function roadHtml(r, ev, ends, phase = "points") { const P = phase === "points";
         <button class="pg-x inline" type="button" data-editpt="${p.id}" title="Edit">✎</button>${P ? `<button class="pg-x inline" type="button" data-delpt="${p.id}" title="Remove">🗑</button>` : ""}</span></div>${gap(p.id)}`; }).join("");
 }
 // rappel de ce que dit le contrat, en haut des fenêtres (transport ; hébergement et hospitalité)
-const rtContract = (keys) => { const R = (window.rtRights || []).filter(([, t]) => keys.includes(t)); return R.length ? `<div class="rt-contract"><div class="rt-contract-h">📜 The contract says</div>${R.map(([ic, t, v]) => `<div><b>${ic} ${t}</b> — ${esc(v)}</div>`).join("")}</div>` : ""; };
+const rtContract = (keys) => { const R = (window.rtRights || []).filter(([, t]) => !keys || keys.includes(t)); return R.length ? `<div class="rt-contract"><div class="rt-contract-h">📜 The contract says</div>${R.map(([ic, t, v]) => `<div><b>${ic} ${t}</b> — ${esc(v)}</div>`).join("")}</div>` : ""; };
 // documents du booking (billets, réservations…) consultables depuis les fenêtres de la roadmap ; les billets d'abord
 const rtDocsHtml = () => { const D = window.rtDocs || []; if (!D.length) return "";
   const order = ["travel", "accommodation"], cats = Object.fromEntries(Floriqa.DOC_CATS || []);
@@ -1768,7 +1768,7 @@ const pointDialog = (p, ref, bnd, back) => { p = p || {}; ref = ref || {}; bnd =
         if (!v.name && !v.city) { toast("Give at least the city or a name.", "err"); return null; } }
       if (v.until && v.date && v.until < v.date) { toast("The check-out day is before the arrival day.", "err"); return null; }
       if (!rtInBounds(rtDT(v.date, v.time), bnd)) { toast("This arrival doesn't fit the roadmap: it must come after the previous step and before the next one.", "err"); return null; }
-      return v; }, rtContract(["Arrival on site", "Accommodation", "Hospitality", "Dressing room"]));
+      return v; }, rtContract());
   // la fenêtre est ouverte : champs selon le type, aéroports et villes selon le pays
   setTimeout(() => { const w = document.querySelector(".rt-dlg")?.closest(".confirm-overlay"); if (!w) return;
     const kd = w.querySelector("[name=kind]"), cs = w.querySelector("[name=cc]"), ap = w.querySelector("[name=iata]");
@@ -1875,7 +1875,7 @@ const tripDialog = (t, ok, from, to, bnd, planeOk = true) => { t = t || {}; bnd 
       if (!rtInBounds(rtDT(g("date"), g("dep")), bnd) || !rtInBounds(rtDT(arr_date, g("arr")), bnd)) { toast("This transport doesn't fit the roadmap: it must leave after the previous step and arrive before the next one.", "err"); return null; }
       if (!g("means")) { toast("Choose the means of transport.", "err"); return null; }
       if (g("means") === "plane" && !planeOk) { toast("A plane only goes from one airport to another.", "err"); return null; }
-      return { means: g("means"), by: g("by"), date: g("date"), ref: t.ref || "", dep: g("dep"), arr_date: arr_date || "", arr: g("arr"), dur: chk.min ?? null, note: t.note || "" }; }, rtContract(["Transport", "Arrival on site"]));
+      return { means: g("means"), by: g("by"), date: g("date"), ref: t.ref || "", dep: g("dep"), arr_date: arr_date || "", arr: g("arr"), dur: chk.min ?? null, note: t.note || "" }; }, rtContract());
 };
 async function mountTravel(el, b, c) {
   if (!el) return;
@@ -1942,7 +1942,12 @@ async function mountTravel(el, b, c) {
   ];
   // heure limite d'arrivée sur le lieu : début du premier set moins le délai du contrat (60 min par défaut)
   { const off = d.perf_off || [], mins = d.arrival_minutes === "" || d.arrival_minutes == null ? 60 : +d.arrival_minutes || 0;
-    const at = (d.performances || []).filter((_, i) => !off.includes(i)).map((x) => { const dt = String(x.date || "").slice(0, 10), m = String(x.time || "").match(/(\d{1,2})(?:[:h.](\d{2}))?\s*(am|pm)?/i);
+    // la date du set peut être « 2026-12-26 » ou « Sat, 26 Dec 2026 » (texte du contrat)
+    const MO = { jan: 1, janv: 1, feb: 2, fev: 2, fév: 2, mar: 3, mars: 3, apr: 4, avr: 4, may: 5, mai: 5, jun: 6, juin: 6, jul: 7, juil: 7, aug: 8, aou: 8, aoû: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12, déc: 12 };
+    const isoOf = (v) => { v = String(v || "").trim(); if (/^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10);
+      const m = v.match(/(\d{1,2})\s+([a-zéû]+)\.?\s+(\d{4})/i); if (!m) return ""; const k = m[2].toLowerCase(), mo = MO[k] || MO[k.slice(0, 4)] || MO[k.slice(0, 3)];
+      return mo ? `${m[3]}-${String(mo).padStart(2, "0")}-${m[1].padStart(2, "0")}` : ""; };
+    const at = (d.performances || []).filter((_, i) => !off.includes(i)).map((x) => { const dt = isoOf(x.date) || ((b.event_days || []).length === 1 ? String(b.event_days[0]).slice(0, 10) : ""), m = String(x.time || "").match(/(\d{1,2})(?:[:h.](\d{2}))?\s*(am|pm)?/i);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dt) || !m) return null; let h = +m[1] % 24; const ap = (m[3] || "").toLowerCase(); if (ap === "pm" && h < 12) h += 12; if (ap === "am" && h === 12) h = 0;
       const t = new Date(`${dt}T00:00:00Z`); t.setUTCMinutes(h * 60 + (+m[2] || 0) - mins); return t.toISOString().slice(0, 16); }).filter(Boolean).sort()[0] || "";
     window.rtArriveBy = at;
