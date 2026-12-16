@@ -1387,3 +1387,7 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .fq-tg button.tight:not(:disabled) { background: #fff1dc; border-color: #f0b35a; color: #9a5b00; }
 .fq-tg button.tight.on { background: #e8912d; color: #fff; }
 .fq-ttight { color: #b5651d; margin-left: .4rem; }
+/* négociation : adresse exacte de la venue */
+.dl-addr { margin-top: .2rem; }
+.dl-addr-st { display: block; margin-top: .3rem; font-size: .82rem; font-weight: 600; color: #6b7280; }
+.dl-addr-st.ok { color: #2f7a4a; } .dl-addr-st.warn { color: #b5651d; }

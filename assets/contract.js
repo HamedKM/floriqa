@@ -160,7 +160,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     B.push({ kv: [
       [T("Artiste", "Artist"), artist],
       [T("Promoteur", "Promoter"), promoterName],
-      [T("Événement", "Event"), [d.event, d.venue, [d.city, d.country].filter(Boolean).join(", ")].filter(Boolean).join(" — ")],
+      [T("Événement", "Event"), [d.event, d.venue, d.venue_address, [d.city, d.country].filter(Boolean).join(", ")].filter(Boolean).join(" — ")],
       [T("Performance(s)", "Performance(s)"), perfs.map((x) => `${blank(x.date)} · ${blank(x.time)}${x.b2b ? ` · B2B ${x.b2b}` : ""}`).join(" / ") || d.event_dates],
       [T("Cachet net", "Net fee"), `${money(f.amount, f.cur)}${eq(f.amount)}`],
       ...(is15 ? [[T("Part de l'Agence (15 % du cachet)", "Agency share (15% of the fee)"), `${money(agAmt, agCur)} — ${T("en plus du cachet, payée en totalité à la signature à la Société MineBeat", "on top of the fee, paid in full at signature to Société MineBeat")}`]] : []),
@@ -196,7 +196,7 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
     const ptype = (t) => t === "Hybrid (DJ + Live)" ? T("Hybride (DJ + Live)", "Hybrid (DJ + Live)") : t;
     const allT = [...new Set(perfs.map((x) => x.type || d.perf_type || "DJ Set"))], oneType = allT.length <= 1 ? (allT[0] || d.perf_type || "DJ Set") : "";
     const kv = [
-      [T("Événement", "Event"), d.event], [T("Capacité", "Capacity"), d.capacity], [T("Établissement", "Venue"), d.venue],
+      [T("Événement", "Event"), d.event], [T("Capacité", "Capacity"), d.capacity], [T("Établissement", "Venue"), d.venue], [T("Adresse exacte de l'établissement", "Exact venue address"), blank(d.venue_address)],
       [T("Date(s) de l'événement", "Event date(s)"), d.event_dates], [T("Line-up", "Line-up"), d.lineup],
       [T("Ville", "City"), d.city], [T("Pays", "Country"), d.country], ...(oneType ? [[T("Type de performance", "Type of performance"), ptype(oneType)]] : []),
     ];

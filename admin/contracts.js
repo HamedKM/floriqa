@@ -443,6 +443,7 @@ async function mountDeal(box, b, reload) {
       <h4>Event</h4>
       <div class="row2">${fix("event", "Event", d.event)}${fix("capacity", "Capacity", d.capacity)}</div>
       <div class="row2">${fix("venue", "Venue", d.venue)}${fix("lineup", "Line-up", d.lineup)}</div>
+      <label class="field dl-addr"><span>Exact venue address <small class="muted">— street and number; written in the contract and used for the roadmap travel times</small></span><input type="text" name="venue_address" value="${v(d.venue_address)}" placeholder="e.g. Rruga Dëshmorët e Kombit 12, 1001 Tirana"><small class="dl-addr-st" data-addr-st></small></label>
       <div class="row2">${fix("city", "City", d.city)}${fix("country", "Country", d.country)}</div>
       <div class="row2">${fix("event_dates", "Event date(s)", d.event_dates)}${inp("hold_until", "Hold this date until (option)", b.hold_until, "date")}</div>
       <div class="row2"><label class="field"><span>Contract language 🔒</span><input type="hidden" name="lang" value="${v(d.lang)}"><input type="text" value="${d.lang === "en" ? "English" : "Français"}" readonly class="dl-fixed" tabindex="-1"></label><label class="field"><span>Abroad (event outside the artist's country of residence) 🔒</span><input type="hidden" name="international" value="${d.international ? "1" : ""}"><input type="text" value="${d.international ? "Yes — event abroad" : "No — event in the artist's country"}" readonly class="dl-fixed" tabindex="-1"></label></div>
@@ -510,6 +511,15 @@ async function mountDeal(box, b, reload) {
       <p class="muted dl-missing" id="dlMissing"></p>
     </form></details>`;
   const form = $("#dlForm", box);
+  // adresse exacte de la venue : on vérifie tout de suite qu'elle se trouve sur la carte (pour les temps de trajet de la roadmap)
+  { const A = form.querySelector("[name=venue_address]"), st = form.querySelector("[data-addr-st]");
+    const chk = async () => { const q = A.value.trim(); if (!q) { st.textContent = "⚠️ Not filled in yet: travel times will be estimated from the city only."; st.className = "dl-addr-st warn"; return; }
+      st.textContent = "Checking on the map…"; st.className = "dl-addr-st";
+      const cc = Floriqa.countryCode ? Floriqa.countryCode(b.country_code || d.country || b.country || "") : "", city = form.querySelector("[name=city]")?.value || d.city || "";
+      const pos = await Floriqa.geo.address([q, city].filter(Boolean).join(", "), cc) || await Floriqa.geo.address(q, cc);
+      if (A.value.trim() !== q) return;
+      st.textContent = pos ? "✓ Found on the map — the roadmap will use it for travel times." : "⚠️ Not found on the map: check the street, the number and the city."; st.className = `dl-addr-st ${pos ? "ok" : "warn"}`; };
+    if (A && st) { A.addEventListener("change", chk); chk(); } }
   // le promoteur a dit « Yes » dans le formulaire de booking : seulement budget ou prise en charge directe (pas « No » ni « Paid by the artist »)
   [["travel_mode", b.transport], ["acc_mode", b.accommodation], ["meal_mode", b.hospitality]].forEach(([k, yes]) => {
     const el = form?.[k]; if (!el || yes !== true) return;
@@ -736,7 +746,7 @@ async function mountDeal(box, b, reload) {
   const read = () => {
     const fd = new FormData(form), g = (k) => String(fd.get(k) ?? "").trim() || (DEF[k] ?? ""), n = (k) => g(k) === "" ? null : Number(g(k));
     const o = { ...d };
-    ["event", "capacity", "venue", "event_dates", "lineup", "city", "country", "fee_currency", "offer_extra", "meal_value", "hospitality", "billing_line", "extra", "lang"].forEach((k) => o[k] = g(k));
+    ["event", "capacity", "venue", "venue_address", "event_dates", "lineup", "city", "country", "fee_currency", "offer_extra", "meal_value", "hospitality", "billing_line", "extra", "lang"].forEach((k) => o[k] = g(k));
     ["arrival_minutes", "deposit_pct", "balance_days", "guests", "passes", "drink_tickets", "meals", "cancel_days", "visa_days"].forEach((k) => o[k] = n(k));
     o.meal_mode = g("meal_mode") === "no" ? "artist" : ["provided", "budget", "artist"].includes(g("meal_mode")) ? g("meal_mode") : "";
     o.decided = Object.keys(DEF).filter((k) => String(fd.get(k) ?? "").trim());
@@ -1688,7 +1698,7 @@ function roadHtml(r, ev, ends, phase = "points") { const P = phase === "points";
     return `<div class="rt-mid ${t ? "has-trip linked" : "unlinked"}">${ico ? `<span class="rt-line-ico" title="${esc(RT_MEANS[t.means] || "")}">${ico}${dm ? `<small class="rt-line-dur">${rtDurTxt(dm)}</small>` : ""}</span>` : ""}${trip}</div>`; };
   return gap("start") + points.map((p, i) => {
     if (p.id === "event") return `<div class="rt-pt rt-ev ${P ? (trips[keyBefore(i)] || trips[p.id] ? "ok" : "") : toEv && toEnd ? "ok" : "todo"}"><span class="rt-ev-tag">★ The event</span><span class="rt-pt-ico">🎧${ev.cc ? `<span class="rt-pt-flag" title="${esc(countryName(ev.cc, "en"))}">${Floriqa.flag(ev.cc)}</span>` : ""}</span><div class="grow"><b>${esc(ev.name || "Event")}</b> <span class="muted">· Event venue</span>
-        <div class="muted">${[ev.venue, [ev.city, ev.country].filter(Boolean).join(", "), ev.days].filter(Boolean).map(esc).join(" · ")}</div>
+        <div class="muted">${[ev.venue, ev.address, [ev.city, ev.country].filter(Boolean).join(", "), ev.days].filter(Boolean).map(esc).join(" · ")}</div>
         ${window.rtArriveBy ? `<div class="rt-by">⏱️ At the venue by <b>${esc(rtWhen({ date: window.rtArriveBy.slice(0, 10) }))} ${esc(window.rtArriveBy.slice(11, 16))}</b> <span class="muted">(contract)</span></div>` : ""}
         ${P ? "" : `<div class="rt-why">${toEv && toEnd ? "✓ Connected from the departure and to the arrival" : !toEv && !toEnd ? "Not connected yet: add the transports from the departure and to the arrival" : !toEv ? "Missing: the transport from the departure to the event" : "Missing: the transport from the event to the arrival"}</div>`}</div>
       <span class="rt-pt-acts">${!P ? "" : i ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:-1" title="Move up">↑</button>` : ""}${i < points.length - 1 ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:1" title="Move down">↓</button>` : ""}</span></div>${gap(p.id)}`;
@@ -1982,7 +1992,7 @@ async function mountTravel(el, b, c) {
   Floriqa.calMarks = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort();
   const endDone = (v) => !!v && (v.home || (v.cc && v.city));
   const evCC = Floriqa.countryCode ? Floriqa.countryCode(b.country_code || b.country || "") : "";
-  window.rtEventCc = evCC; const evInfo = { name: b.event, venue: b.venue, city: b.city, country: evCC ? countryName(evCC, "en") : b.country, cc: evCC,
+  window.rtEventCc = evCC; const evInfo = { name: b.event, venue: b.venue, address: d.venue_address || "", city: b.city, country: evCC ? countryName(evCC, "en") : b.country, cc: evCC,
     days: (b.event_days || []).map((x) => String(x).slice(0, 10)).sort().map((x) => new Date(x + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })).join(", ") };
   const chainsOk = rtChains(r);
   const endLabel = (k) => { const v = endOf(k); return v ? `${v.home ? "🏠 " : ""}${v.city || ""}`.trim() : ""; };
@@ -2069,7 +2079,7 @@ async function mountTravel(el, b, c) {
     return `<div class="rt-perfnote rt-perfnext"><span>⏭️</span><div><b>Next known step</b><div>${esc(what)}</div><div class="muted">${esc(when)}</div></div></div>`; };
   // position d'un point : aéroport (liste), adresse exacte (OpenStreetMap), sinon la ville
   const ptPos = async (p) => { if (!p) return null;
-    if (p.id === "event") return await Floriqa.geo.address([evInfo.venue, evInfo.city, evInfo.country].filter(Boolean).join(", "), evInfo.cc) || await Floriqa.geo.where(evInfo.cc, evInfo.city);
+    if (p.id === "event") return (evInfo.address && await Floriqa.geo.address([evInfo.address, evInfo.city].filter(Boolean).join(", "), evInfo.cc)) || await Floriqa.geo.address([evInfo.venue, evInfo.city, evInfo.country].filter(Boolean).join(", "), evInfo.cc) || await Floriqa.geo.where(evInfo.cc, evInfo.city);
     if (p.kind === "airport" && p.iata) { const a = (await Floriqa.geo.airports(p.cc)).find((x) => x[0] === p.iata); if (a) return { lat: a[3], lon: a[4] }; }
     return (p.address && await Floriqa.geo.address([p.name, p.address, p.city].filter(Boolean).join(", "), p.cc)) || (p.address && await Floriqa.geo.address([p.address, p.city].filter(Boolean).join(", "), p.cc)) || await Floriqa.geo.where(p.cc, p.city); };
   const endPos = async (k) => { const v = endOf(k); return v ? await Floriqa.geo.where(v.cc, v.city) : null; };
