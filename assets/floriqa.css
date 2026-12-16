@@ -1249,3 +1249,4 @@ input.fq-input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://
 .rt-rights { display: flex; flex-direction: column; gap: .35rem; padding: .7rem .9rem; border-radius: 12px; background: rgba(34,58,92,.05); margin: .5rem 0 .3rem; }
 .rt-right { display: grid; grid-template-columns: 1.6rem 8.5rem 1fr; gap: .4rem; align-items: baseline; font-size: .93rem; }
 @media (max-width: 640px) { .rt-right { grid-template-columns: 1.6rem 1fr; } .rt-right span:last-child { grid-column: 2; } }
+.rt-dlg [hidden], .rt-opt[hidden] { display: none !important; }
