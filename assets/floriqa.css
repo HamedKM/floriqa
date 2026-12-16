@@ -1325,3 +1325,6 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-back > span:first-child { font-size: 1.3rem; }
 .rt-back small { display: block; font-size: .78rem; opacity: .65; font-weight: 400; }
 .rt-back:hover { border-style: solid; background: #fbecd2; }
+/* roadmap : après l'événement, la prochaine performance (ou aucune contrainte) */
+.rt-perfnext { background: #eef3fc; border-color: #c9d8f2; color: #26385f; } .rt-perfnext .muted { color: #5a6f99; }
+.rt-perfnext.none { background: #eef8f0; border-color: #bfe3c7; color: #1f5a2c; } .rt-perfnext.none .muted { color: #4f8a5d; }

@@ -1702,7 +1702,7 @@ const rtDocsHtml = () => { const D = window.rtDocs || []; if (!D.length) return 
     <div class="rt-docs-l">${list.map((x) => `<a href="#" data-rtdoc="${esc(x.path)}" data-name="${esc(x.name || x.path.split("/").pop() || "document.pdf")}" title="Open"><b>${esc(x.title || x.name || "Document")}</b><span>${esc(cats[x.category] || "")}</span></a>`).join("")}</div></details>`; };
 const rtDialog = (title, body, read, top = "") => new Promise((resolve) => {
   const w = document.createElement("div"); w.className = "confirm-overlay";
-  w.innerHTML = `<div class="card confirm-box rt-box"><div class="rt-box-h"><h3>${title}</h3><button type="button" class="rt-x" data-no title="Close">✕</button></div>${top}${window.rtPerfNote || ""}<div class="rt-dlg">${body}</div>
+  w.innerHTML = `<div class="card confirm-box rt-box"><div class="rt-box-h"><h3>${title}</h3><button type="button" class="rt-x" data-no title="Close">✕</button></div>${top}${(window.rtAfterEv ? window.rtPerfNext : window.rtPerfNote) || ""}<div class="rt-dlg">${body}</div>
     ${rtDocsHtml()}
     <div class="rt-box-f"><button class="btn" data-no>Cancel</button><button class="btn primary" data-ok>Save</button></div></div>`;
   document.body.appendChild(w);
@@ -1723,6 +1723,8 @@ const rtDialog = (title, body, read, top = "") => new Promise((resolve) => {
 // point d'arrivée : type, puis le pays ; un aéroport se choisit dans la liste des aéroports du pays, les autres lieux : ville + nom + adresse
 // ref = où se trouve l'artiste juste avant ce point (départ ou point précédent) : les aéroports sont classés du plus proche au plus loin
 // retour à l'hôtel : le dernier hôtel avant l'endroit où l'on ajoute, tant qu'on n'a pas pris l'avion ni changé de pays depuis
+// index du lieu de l'événement dans la liste des points
+const rtEvIdx = (list) => list.findIndex((x) => x.id === "event" || x.event_here);
 const rtBackHotel = (r, list, at) => { const tr = r.trips || {}, X = list[at - 1]; if (!X) return null;
   for (let h = at - 1; h >= 0; h--) { const H = list[h];
     if (h < at - 1 && tr[H.id]?.means === "plane") return null;
@@ -1948,6 +1950,17 @@ async function mountTravel(el, b, c) {
   { const fd = (x) => /^\d{4}-\d{2}-\d{2}/.test(String(x || "")) ? new Date(String(x).slice(0, 10) + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : String(x || "");
     const off = (d.perf_off || []), perfs = (d.performances || []).filter((_, i) => !off.includes(i));
     window.rtPerfNote = perfs.length ? `<div class="rt-perfnote"><span>🎧</span><div><b>Performance${perfs.length > 1 ? "s" : ""}</b>${perfs.map((x) => `<div>${esc(fd(x.date))}${x.time ? ` · <b>${esc(x.time)}</b>` : " · time not set"}${x.type ? ` · ${esc(x.type)}` : ""}</div>`).join("")}<div class="muted">${esc([b.venue, b.city, evInfo.country].filter(Boolean).join(", "))}</div></div></div>` : ""; }
+  // après l'événement : on rappelle plutôt la prochaine performance de l'artiste (autre booking), sinon « pas de contrainte »
+  window.rtPerfNext = `<div class="rt-perfnote rt-perfnext"><span>🗓️</span><div><b>Next performance</b><div class="muted">Looking…</div></div></div>`;
+  { const last = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort().at(-1) || "";
+    const none = `<div class="rt-perfnote rt-perfnext none"><span>✅</span><div><b>No performance constraint</b><div class="muted">No other performance booked after this one.</div></div></div>`;
+    if (!b.artist_id || !last) window.rtPerfNext = none;
+    else sb.from("floriqa_bookings").select("id,event,venue,city,country,country_code,event_days,perf_time,status").eq("artist_id", b.artist_id).neq("id", b.id).is("deleted_at", null).then(({ data }) => {
+      const nx = (data || []).filter((x) => !["declined", "cancelled", "failed"].includes(x.status)).map((x) => ({ ...x, d0: (x.event_days || []).map((y) => String(y).slice(0, 10)).sort().find((y) => y > last) })).filter((x) => x.d0).sort((x, y) => x.d0 < y.d0 ? -1 : 1)[0];
+      if (!nx) { window.rtPerfNext = none; return; }
+      const cc = Floriqa.countryCode ? Floriqa.countryCode(nx.country_code || nx.country || "") : "";
+      const when = new Date(nx.d0 + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+      window.rtPerfNext = `<div class="rt-perfnote rt-perfnext"><span>🗓️</span><div><b>Next performance</b><div>${esc(when)}${nx.perf_time ? ` · <b>${esc(nx.perf_time)}</b>` : " · time not set"}${nx.event ? ` · ${esc(nx.event)}` : ""}</div><div class="muted">${cc ? `${Floriqa.flag(cc)} ` : ""}${esc([nx.venue, nx.city, cc ? countryName(cc, "en") : nx.country].filter(Boolean).join(", "))}</div></div></div>`; }); }
   const endHtml = (k, label) => { const v = endOf(k);
     // le départ confirmé est justifié ; l'arrivée ne passe au vert que reliée à l'événement par des trajets
     if (v?.ok) return `<div class="rt-end ${k === "start" || chainsOk.toEnd ? "ok" : "todo"}"><span class="rt-lbl">${label}</span><div class="rt-final"><b>${v.home ? "🏠 Home — " : ""}${Floriqa.flag(v.cc)} ${esc(v.city)}${v.cc ? `, ${esc(countryName(v.cc, "en"))}` : ""}</b> <span class="rt-ok">✓ Confirmed</span>${k === "end" && !chainsOk.toEnd ? `<span class="rt-warn">not connected to the event yet</span>` : ""}
@@ -2000,12 +2013,13 @@ async function mountTravel(el, b, c) {
   const posAfter = (tl, id) => id ? tl.findIndex((x) => x.id === id) + 1 : 0;
   el.querySelectorAll("[data-addpt]").forEach((bt) => bt.onclick = async () => {
     const list = pts(), after = bt.dataset.addpt, at = after === "start" ? 0 : list.findIndex((x) => x.id === after) + 1;
+    window.rtAfterEv = at > rtEvIdx(list);
     const tl = rtTimeline(c.roadmap || {}, evDays), tk = `trip:${after}`, idx = tl.some((x) => x.id === tk) ? posAfter(tl, tk) : after === "start" ? 0 : posAfter(tl, `pt:${after}`);
     const v = await pointDialog(null, at === 0 ? endOf("start") : list[at - 1], rtBounds(tl, idx), rtBackHotel(c.roadmap || {}, list, at)); if (!v) return;
     list.splice(at, 0, { id: crypto.randomUUID(), ...v }); saveR({ points: list });
   });
   el.querySelectorAll("[data-editpt]").forEach((bt) => bt.onclick = async () => {
-    const list = pts(), k = list.findIndex((x) => x.id === bt.dataset.editpt);
+    const list = pts(), k = list.findIndex((x) => x.id === bt.dataset.editpt); window.rtAfterEv = k > rtEvIdx(list);
     const tl0 = rtTimeline(c.roadmap || {}, evDays), i0 = tl0.findIndex((x) => x.id === `pt:${list[k].id}`), tl = tl0.filter((_, i) => i !== i0);
     const v = await pointDialog(list[k], k ? list[k - 1] : endOf("start"), rtBounds(tl, i0)); if (!v) return;
     list[k] = { ...list[k], ...v }; saveR({ points: list });
@@ -2021,7 +2035,7 @@ async function mountTravel(el, b, c) {
   });
   el.querySelectorAll("[data-trip]").forEach((bt) => bt.onclick = async () => {
     const t = trips(), k = bt.dataset.trip;
-    const L = pts(), ni = k === "start" ? 0 : L.findIndex((x) => x.id === k) + 1, nxt = L[ni];
+    const L = pts(), ni = k === "start" ? 0 : L.findIndex((x) => x.id === k) + 1, nxt = L[ni]; window.rtAfterEv = ni > rtEvIdx(L);
     // le point d'arrivée de ce transport prend son heure : il ne sert pas de limite (sauf le lieu de l'événement, dont le jour est fixé)
     const skipNext = nxt && nxt.id !== "event" && !nxt.event_here ? `pt:${nxt.id}` : "";
     const tl = rtTimeline(c.roadmap || {}, evDays).filter((x) => x.id !== `trip:${k}` && x.id !== skipNext), idx = k === "start" ? 0 : posAfter(tl, `pt:${k}`);
