@@ -1376,3 +1376,10 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-pt.rt-ev .rt-pt-flag { width: 2.6rem; height: 2.6rem; font-size: 1.6rem; }
 .rt-next { align-items: stretch; }
 .rt-next-row { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; }
+/* pointillés continus d'une carte à l'autre (on comble l'espace entre les cartes) et plus d'air autour de l'icône du transport */
+.rt-road > .rt-mid { margin-top: -.6rem; margin-bottom: -.6rem; padding-top: 1.1rem; padding-bottom: 1.1rem; }
+.rt-road > .rt-pt, .rt-road > .rt-end { position: relative; z-index: 1; }
+.rt-mid.has-trip { min-height: 7.5rem; justify-content: center; }
+.rt-mid-ro { min-height: 7.5rem; }
+.rt-mid.has-trip .rt-line-ico { top: calc(50% - 11px); }
+.rt-mid.has-trip .rt-trip { margin: .2rem 0; }
