@@ -1695,8 +1695,8 @@ const rtContract = (keys) => { const R = (window.rtRights || []).filter(([, t]) 
 const rtDocsHtml = () => { const D = window.rtDocs || []; if (!D.length) return "";
   const order = ["travel", "accommodation"], cats = Object.fromEntries(Floriqa.DOC_CATS || []);
   const list = D.slice().sort((a, b) => (order.indexOf(a.category) + 1 || 9) - (order.indexOf(b.category) + 1 || 9));
-  return `<details class="rt-docs" ${D.some((x) => order.includes(x.category)) ? "open" : ""}><summary>📁 Booking files <span class="muted">(${D.length}) — open a ticket to check its times</span></summary>
-    <div class="rt-docs-l">${list.map((x) => `<a href="#" data-rtdoc="${esc(x.path)}" title="Open"><b>${esc(x.title || x.name || "Document")}</b><span>${esc(cats[x.category] || "")}</span></a>`).join("")}</div></details>`; };
+  return `<details class="rt-docs" ${D.some((x) => order.includes(x.category)) ? "open" : ""}><summary>📁 Booking files <span class="muted">(${D.length}) — click to view a ticket and check its times</span></summary>
+    <div class="rt-docs-l">${list.map((x) => `<a href="#" data-rtdoc="${esc(x.path)}" data-name="${esc(x.name || x.path.split("/").pop() || "document.pdf")}" title="Open"><b>${esc(x.title || x.name || "Document")}</b><span>${esc(cats[x.category] || "")}</span></a>`).join("")}</div></details>`; };
 const rtDialog = (title, body, read, top = "") => new Promise((resolve) => {
   const w = document.createElement("div"); w.className = "confirm-overlay";
   w.innerHTML = `<div class="card confirm-box rt-box"><div class="rt-box-h"><h3>${title}</h3><button type="button" class="rt-x" data-no title="Close">✕</button></div>${top}${window.rtPerfNote || ""}<div class="rt-dlg">${body}</div>
@@ -1705,7 +1705,12 @@ const rtDialog = (title, body, read, top = "") => new Promise((resolve) => {
   document.body.appendChild(w);
   const close = (v) => { w.remove(); resolve(v); };
   w.querySelectorAll("[data-no]").forEach((x) => x.onclick = () => close(null));
-  w.querySelectorAll("[data-rtdoc]").forEach((x) => x.onclick = (e) => { e.preventDefault(); Floriqa.docOpen(x.dataset.rtdoc); });
+  // aperçu dans la page, par-dessus la fenêtre (‹ › pour passer d'un document à l'autre, Échap pour revenir)
+  w.querySelectorAll("[data-rtdoc]").forEach((x) => x.onclick = (e) => { e.preventDefault();
+    const links = [...w.querySelectorAll("[data-rtdoc]")], items = links.map((l) => ({ name: l.dataset.name || "document.pdf", path: l.dataset.rtdoc }));
+    Floriqa.previewList(items, links.indexOf(x), async (it) => { const st = sb.storage.from("floriqa-contracts");
+      const [{ data: a }, { data: b }] = await Promise.all([st.createSignedUrl(it.path, 600), st.createSignedUrl(it.path, 600, { download: it.name })]);
+      return { url: a?.signedUrl, download: b?.signedUrl }; }); });
   w.querySelector("[data-ok]").onclick = () => { const v = read(w); if (v) close(v); };
   // tuiles (choix en cases) : elles remplissent la liste cachée du même nom
   w.querySelectorAll("[data-tiles]").forEach((g) => g.querySelectorAll("[data-v]").forEach((bt) => bt.onclick = () => {
