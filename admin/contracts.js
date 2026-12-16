@@ -1785,15 +1785,13 @@ const tripDialog = (t, ok, from, to) => { t = t || {};
     <label class="rt-opt rt-same"><input type="checkbox" name="same" ${!t.arr_date || t.arr_date === t.date ? "checked" : ""}><span><b>Arrives the same day</b><small>Untick if the arrival is on a later day</small></span></label>
     <div class="row2"><label class="field" data-arrday><span>Arrival day</span><input type="date" name="arr_date" value="${esc(t.arr_date && t.arr_date !== t.date ? t.arr_date : "")}"></label><label class="field"><span>Arrival time</span><input type="time" name="arr" value="${esc(t.arr || "")}"></label></div>
     <div class="rt-dur" data-dur></div>
-    <div class="rt-sec">Details</div>
-    <label class="field"><span>Flight / train n°, booking ref</span><input type="text" name="ref" value="${esc(t.ref || "")}" placeholder="e.g. TU 712, PNR ABC123"></label>
-    <label class="field"><span>Notes (driver, pick-up point, luggage…)</span><input type="text" name="note" value="${esc(t.note || "")}"></label>`,
+    <!-- détails (n° de vol, billets…) : à venir, selon qui réserve et paie (promoteur, artiste ou Floriqa) -->`,
     (w) => { const g = (n) => (w.querySelector(`[name=${n}]`)?.value || "").trim();
       if (t.dep && t.arr) {}
       const same = w.querySelector("[name=same]").checked, arr_date = same ? g("date") : g("arr_date");
       const chk = rtDur(g("date"), g("dep"), arr_date, g("arr"), same);
       if (chk.err) { toast(chk.err, "err"); return null; }
-      return { means: g("means"), by: g("by"), date: g("date"), ref: g("ref"), dep: g("dep"), arr_date: arr_date || "", arr: g("arr"), dur: chk.min ?? null, note: g("note") }; }, rtContract(["Transport"]));
+      return { means: g("means"), by: g("by"), date: g("date"), ref: t.ref || "", dep: g("dep"), arr_date: arr_date || "", arr: g("arr"), dur: chk.min ?? null, note: t.note || "" }; }, rtContract(["Transport"]));
 };
 async function mountTravel(el, b, c) {
   if (!el) return;
