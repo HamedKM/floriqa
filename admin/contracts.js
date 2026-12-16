@@ -1834,12 +1834,23 @@ const rtDur = (d1, t1, d2, t2, same) => {
   return { min };
 };
 const rtDurTxt = (m) => m == null ? "" : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`;
-const tripDialog = (t, ok, from, to, bnd, planeOk = true) => { t = t || {}; bnd = bnd || { min: "", max: "" };
+// durée minimale (minutes) selon le moyen : avion = distance à vitesse de croisière + décollage/atterrissage ; route = temps OSRM un peu raccourci ; sinon vitesse max prudente
+const rtMinTrip = (est, means) => { if (!est || est.km == null || !means) return null; const km = est.km, rd = km * 1.25, r5 = (m) => Math.max(5, Math.round(m / 5) * 5);
+  if (means === "plane") return km < 100 ? null : r5(km / 850 * 60 + 30);
+  if (["car", "taxi", "transfer"].includes(means)) return r5(est.drive != null ? est.drive * .85 : rd / 110 * 60);
+  if (means === "bus") return r5(est.drive != null ? est.drive : rd / 90 * 60);
+  if (means === "train") return r5(km * 1.15 / 220 * 60);
+  if (means === "boat") return r5(km * 1.1 / 45 * 60);
+  if (means === "walk") return r5(rd / 6 * 60);
+  return null; };
+const tripDialog = (t, ok, from, to, bnd, planeOk = true, geo = null) => { t = t || {}; bnd = bnd || { min: "", max: "" };
   // la fenêtre ouverte : case « même jour », jour d'arrivée au plus tôt le jour de départ, durée en direct
   setTimeout(() => { const w = document.querySelector("[name=same]")?.closest(".confirm-overlay"); if (!w) return;
     const q = (n) => w.querySelector(`[name=${n}]`), same = q("same"), ad = w.querySelector("[data-arrday]"), out = w.querySelector("[data-dur]");
     rtApply(w, "date", "dep", bnd);
     const updArr = rtApply(w, "arr_date", "arr", { min: "", max: bnd.max, by: bnd.by });
+    // durée minimale estimée entre les deux points (distance, route) : pour signaler un trajet trop serré
+    let est = null; if (geo) geo.then((x) => { est = x; upd(); }).catch(() => {});
     const upd = () => {
       // pas d'autre jour possible (l'étape suivante est le jour même du départ) : même jour d'office, la case n'apparaît pas
       const only = !!bnd.max && !!q("date").value && q("date").value >= bnd.max.slice(0, 10);
@@ -1850,8 +1861,10 @@ const tripDialog = (t, ok, from, to, bnd, planeOk = true) => { t = t || {}; bnd 
         if (bnd.by && bnd.max && q("date").value === bnd.max.slice(0, 10)) q("arr").dataset.mark = bnd.max.slice(11, 16); else delete q("arr").dataset.mark; }
       else { delete q("arr").dataset.min; updArr && updArr(); } const d1 = q("date").value; q("arr_date").min = d1 ? (() => { const x = new Date(d1 + "T12:00"); x.setDate(x.getDate() + 1); return x.toISOString().slice(0, 10); })() : "";
       const r = rtDur(d1, q("dep").value, q("arr_date").value, q("arr").value, same.checked);
-      out.className = `rt-dur ${r.err ? "bad" : r.min ? "ok" : ""}`; out.textContent = r.err || (r.min ? `⏱ Total trip: ${rtDurTxt(r.min)}` : "Fill in the departure and arrival to see the trip duration."); };
-    ["same", "date", "dep", "arr_date", "arr"].forEach((n) => { q(n).addEventListener("change", upd); q(n).addEventListener("input", upd); }); upd(); }, 0);
+      const mn = rtMinTrip(est, q("means").value), tight = !r.err && r.min && mn && r.min < mn;
+      out.className = `rt-dur ${r.err ? "bad" : tight ? "tight" : r.min ? "ok" : ""}`;
+      out.textContent = r.err || (r.min ? `⏱ Total trip: ${rtDurTxt(r.min)}${mn ? tight ? ` — ⚠️ tight: at least ${rtDurTxt(mn)} estimated between these two places` : ` · minimum estimated: ${rtDurTxt(mn)} ✓` : ""}` : mn ? `Minimum estimated between these two places: ${rtDurTxt(mn)}` : "Fill in the departure and arrival to see the trip duration."); };
+    ["means", "same", "date", "dep", "arr_date", "arr"].forEach((n) => { q(n).addEventListener("change", upd); q(n).addEventListener("input", upd); }); upd(); }, 0);
   const tiles = (name, opts, cur) => `<select name="${name}" hidden>${opts.map(([k, l]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${l}</option>`).join("")}</select>
     <div class="rt-kinds" data-tiles="${name}">${opts.filter(([k]) => k).map(([k, l, ic, warn, off]) => `<button type="button" data-v="${k}" class="${cur === k ? "on" : ""}" ${off ? `disabled title="${off}"` : warn ? `title="${warn}"` : ""}><span>${ic}</span>${l}${off ? `<small class="rt-tile-warn">airport → airport only</small>` : warn ? `<small class="rt-tile-warn">not in the contract</small>` : ""}</button>`).join("")}</div>`;
   const M = Object.entries(RT_MEANS).map(([k, l]) => { const [ic, ...rest] = l.split(" "); return [k, rest.join(" "), ic, ok.length && ["plane", "train", "car", "bus", "boat"].includes(k) && !ok.includes(k) ? "Not a means of transport accepted in the contract" : "", k === "plane" && !planeOk ? "A plane goes from one airport to another: add the airports as arrival points first" : ""]; });
@@ -2040,6 +2053,12 @@ async function mountTravel(el, b, c) {
       what = `${RT_MEANS[t.means] || "🧭 Transport"} · ${k === "start" ? endLabel("start") || "Departure" : nm(L[i - 1])} → ${nm(L[i])}`; when = `departs ${f(x.s, !x.sDay)}`; }
     else { const p = L.find((y) => `pt:${y.id}` === x.id); what = `${(RT_PT[p?.kind] || RT_PT.other)[0]} ${nm(p)}`; when = `arrival ${f(x.s, !x.sDay)}`; }
     return `<div class="rt-perfnote rt-perfnext"><span>⏭️</span><div><b>Next known step</b><div>${esc(what)}</div><div class="muted">${esc(when)}</div></div></div>`; };
+  // position d'un point : aéroport (liste), adresse exacte (OpenStreetMap), sinon la ville
+  const ptPos = async (p) => { if (!p) return null;
+    if (p.id === "event") return await Floriqa.geo.address([evInfo.venue, evInfo.city, evInfo.country].filter(Boolean).join(", "), evInfo.cc) || await Floriqa.geo.where(evInfo.cc, evInfo.city);
+    if (p.kind === "airport" && p.iata) { const a = (await Floriqa.geo.airports(p.cc)).find((x) => x[0] === p.iata); if (a) return { lat: a[3], lon: a[4] }; }
+    return (p.address && await Floriqa.geo.address([p.name, p.address, p.city].filter(Boolean).join(", "), p.cc)) || (p.address && await Floriqa.geo.address([p.address, p.city].filter(Boolean).join(", "), p.cc)) || await Floriqa.geo.where(p.cc, p.city); };
+  const endPos = async (k) => { const v = endOf(k); return v ? await Floriqa.geo.where(v.cc, v.city) : null; };
   el.querySelectorAll("[data-addpt]").forEach((bt) => bt.onclick = async () => {
     const list = pts(), after = bt.dataset.addpt, at = after === "start" ? 0 : list.findIndex((x) => x.id === after) + 1;
     window.rtAfterEv = at > rtEvIdx(list);
@@ -2072,7 +2091,8 @@ async function mountTravel(el, b, c) {
     const tl = rtTimeline(c.roadmap || {}, evDays).filter((x) => x.id !== `trip:${k}` && x.id !== skipNext), idx = k === "start" ? 0 : posAfter(tl, `pt:${k}`);
     window.rtNextKnown = window.rtAfterEv ? nextKnown(tl, idx) : "";
     const prv = k === "start" ? null : L[ni - 1], planeOk = prv?.kind === "airport" && nxt?.kind === "airport";
-    const v = await tripDialog(t[k], d.travel?.means || [], bt.dataset.from, bt.dataset.to, rtBounds(tl, idx), planeOk); if (!v) return;
+    const geo = Promise.all([prv ? ptPos(prv) : endPos("start"), nxt ? ptPos(nxt) : endPos("end")]).then(async ([a, z]) => a && z ? { km: Floriqa.geo.km(a, z), drive: await Floriqa.geo.drive(a, z) } : null);
+    const v = await tripDialog(t[k], d.travel?.means || [], bt.dataset.from, bt.dataset.to, rtBounds(tl, idx), planeOk, geo); if (!v) return;
     t[k] = v;
     if (skipNext && v.arr) { const list = L.map((x) => x.id === nxt.id ? { ...x, date: v.arr_date || v.date, time: v.arr, via: true } : x); saveR({ trips: t, points: list }); }
     else saveR({ trips: t });

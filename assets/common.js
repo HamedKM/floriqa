@@ -1455,6 +1455,18 @@ window.Floriqa.previewList = (items, index, getUrls) => {
     where: async (cc, city) => { if (!cc || !city) return null; const n = norm(city);
       const c = (await F.geo.cities(cc)).find((x) => norm(x[0]) === n); if (c) return { lat: c[1], lon: c[2] };
       const a = (await F.geo.airports(cc)).find((x) => norm(x[2]) === n); return a ? { lat: a[3], lon: a[4] } : null; },
+    // adresse exacte → position (OpenStreetMap, gratuit) ; gardée en mémoire pour ne pas redemander
+    address: async (q, cc) => { q = String(q || "").trim(); if (!q) return null; const k = `fq-geo:${cc || ""}:${norm(q)}`;
+      try { const v = localStorage.getItem(k); if (v) return JSON.parse(v); } catch {}
+      if (cache[k]) return cache[k];
+      return cache[k] = fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1${cc ? `&countrycodes=${cc.toLowerCase()}` : ""}&q=${encodeURIComponent(q)}`, { headers: { "Accept-Language": "en" } })
+        .then((r) => r.ok ? r.json() : []).then((j) => { const x = j && j[0]; const v = x ? { lat: +x.lat, lon: +x.lon } : null; if (v) try { localStorage.setItem(k, JSON.stringify(v)); } catch {} return v; }).catch(() => null); },
+    // durée en voiture par la route entre deux positions, en minutes (OSRM / OpenStreetMap, gratuit)
+    drive: async (a, b) => { if (!a || !b) return null; const k = `fq-drv:${a.lat.toFixed(3)},${a.lon.toFixed(3)};${b.lat.toFixed(3)},${b.lon.toFixed(3)}`;
+      try { const v = localStorage.getItem(k); if (v) return +v; } catch {}
+      if (cache[k]) return cache[k];
+      return cache[k] = fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`)
+        .then((r) => r.ok ? r.json() : null).then((j) => { const sec = j?.routes?.[0]?.duration; if (sec == null) return null; const m = Math.round(sec / 60); try { localStorage.setItem(k, String(m)); } catch {} return m; }).catch(() => null); },
     km: (a, b) => { const R = 6371, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lon - a.lon) * r;
       const h = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return Math.round(2 * R * Math.asin(Math.sqrt(h))); },
   };
