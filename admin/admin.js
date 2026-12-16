@@ -477,11 +477,12 @@ async function loadArtists() {
     <div class="list-item ${a.id === arSel ? "sel" : ""}" data-id="${a.id}">
       <div style="display:flex;gap:.7rem;align-items:center">
         ${(a.card_url || a.photo_url) ? `<img class="thumb" src="${esc(media(a.card_url || a.photo_url))}" alt="">` : `<div class="thumb"></div>`}
-        <div><b>${esc(a.name)}</b><div class="muted">${esc(a.tagline || "")}${a.floriqa_contacts?.length ? "" : " · no contact"}${managersOf(a.id).length ? "" : " · no Floriqa Agent"}</div></div>
+        <div><b>${esc(a.name)}</b> <span class="ac-mail hidden" data-mail="${a.id}" title="The artist replied: open “Contact the artist”"></span><div class="muted">${esc(a.tagline || "")}${a.floriqa_contacts?.length ? "" : " · no contact"}${managersOf(a.id).length ? "" : " · no Floriqa Agent"}</div></div>
       </div>
       ${a.published ? "" : `<span class="badge">Hidden</span>`}
     </div>`).join("");
   $$("#arList .list-item").forEach((el) => el.addEventListener("click", () => showArtist(el.dataset.id)));
+  if (typeof artistMailBadges === "function") artistMailBadges();
   $("#arSearch").dispatchEvent(new Event("input"));
   if (arSel) showArtist(arSel);
   if (me.is_super) renderManagers();
@@ -687,7 +688,7 @@ function renderPresskitList() {
     <div class="list-item ${a.id === pkSel ? "sel" : ""}" data-id="${a.id}">
       <div style="display:flex;gap:.7rem;align-items:center">
         ${(a.card_url || a.photo_url) ? `<img class="thumb" src="${esc(media(a.card_url || a.photo_url))}" alt="">` : `<div class="thumb"></div>`}
-        <div><b>${esc(a.name)}</b><div class="muted">${(a.floriqa_presskit_files || []).length} file(s)${a.floriqa_presskits ? (a.floriqa_presskits.enabled === false ? " · off" : "") : " · not activated"}</div></div></div>
+        <div><b>${esc(a.name)}</b> <span class="ac-mail hidden" data-mail="${a.id}" title="The artist replied: open “Contact the artist”"></span><div class="muted">${(a.floriqa_presskit_files || []).length} file(s)${a.floriqa_presskits ? (a.floriqa_presskits.enabled === false ? " · off" : "") : " · not activated"}</div></div></div>
       ${pkReqs.filter((r) => r.artist_id === a.id && r.status === "pending_admin").length ? `<span class="badge in_progress">${pkReqs.filter((r) => r.artist_id === a.id && r.status === "pending_admin").length}</span>` : ""}</div>`).join("") || `<p class="muted">No artist.</p>`;
   $$("#pkList .list-item").forEach((el) => el.onclick = () => openPresskit(el.dataset.id));
 }
@@ -969,7 +970,7 @@ function renderRequests() {
     <div class="list-item ${a.id === pgSel ? "sel" : ""}" data-id="${a.id}">
       <div style="display:flex;gap:.7rem;align-items:center">
         ${(a.card_url || a.photo_url) ? `<img class="thumb" src="${esc(media(a.card_url || a.photo_url))}" alt="">` : `<div class="thumb"></div>`}
-        <div><b>${esc(a.name)}</b><div class="muted">${n(a.id, "pending_admin") ? `${n(a.id, "pending_admin")} request(s) waiting for you` : n(a.id, "awaiting_artists") ? "Request waiting for the artists" : "No waiting request"}</div></div></div>
+        <div><b>${esc(a.name)}</b> <span class="ac-mail hidden" data-mail="${a.id}" title="The artist replied: open “Contact the artist”"></span><div class="muted">${n(a.id, "pending_admin") ? `${n(a.id, "pending_admin")} request(s) waiting for you` : n(a.id, "awaiting_artists") ? "Request waiting for the artists" : "No waiting request"}</div></div></div>
       ${n(a.id, "pending_admin") ? `<span class="badge in_progress">${n(a.id, "pending_admin")}</span>` : ""}</div>`).join("") : `<p class="muted">Nothing here.</p>`;
   $$("#rqList .list-item").forEach((el) => el.onclick = () => openPage(el.dataset.id));
 }

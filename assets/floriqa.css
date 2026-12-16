@@ -1138,3 +1138,5 @@ input.bad { outline: 2px solid #ff7a7a; outline-offset: 1px; }
 .ac-warn { background: #fff7d6; padding: .6rem .8rem; border-radius: 10px; }
 .ac-empty { text-align: center; padding: 3rem 1rem; }
 @media (max-width: 760px) { .ac-grid { grid-template-columns: 1fr; } .ac-side { border-right: 0; padding-right: 0; max-height: 30vh; } }
+.ac-mail { display: inline-block; font-size: .78rem; font-weight: 700; background: #c0392b; color: #fff; border-radius: 999px; padding: .05rem .45rem; margin-left: .2rem; vertical-align: middle; }
+.ac-mail.hidden { display: none; }

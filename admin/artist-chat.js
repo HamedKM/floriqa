@@ -4,7 +4,9 @@
 (() => {
   const { sb, esc, toast } = Floriqa;
   const when = (d) => new Date(d).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-  const unread = (t) => { const ms = (t.floriqa_artist_messages || []).slice().sort((a, b) => a.created_at.localeCompare(b.created_at)); return ms.at(-1)?.author_kind === "artist"; };
+  // non lue : le dernier message vient de l'artiste et la discussion n'a pas été ouverte depuis
+  const unread = (t) => { const ms = (t.floriqa_artist_messages || []).slice().sort((a, b) => a.created_at.localeCompare(b.created_at)); const l = ms.at(-1);
+    return l?.author_kind === "artist" && (!t.read_at || new Date(t.read_at) < new Date(l.created_at)); };
 
   window.openArtistChat = async (artist, openThread) => {
     const w = document.createElement("div");
@@ -72,6 +74,7 @@
       if (!t) { main.innerHTML = `<div class="ac-empty"><p class="muted">${threads.length ? "Choose a discussion on the left." : `No discussion with ${esc(artist.name)} yet.`}</p><button class="btn primary" data-new2>＋ New discussion</button></div>`;
         main.querySelector("[data-new2]").onclick = () => { sel = "new"; paintSide(); paintMain(); }; return; }
       const { data: ms } = await sb.from("floriqa_artist_messages").select("*").eq("thread_id", t.id).order("created_at");
+      if (unread(t)) { const now = new Date().toISOString(); t.read_at = now; await sb.from("floriqa_artist_threads").update({ read_at: now }).eq("id", t.id); paintSide(); artistChatBadge(artist.id); }
       main.innerHTML = `<div class="ac-head"><h3 class="grow">${esc(t.subject)}</h3>
           ${t.archived_at ? `<button class="btn small" data-arch="0" title="Moves it back to the open discussions">↩ Unarchive</button>` : `<button class="btn small" data-arch="1" title="The discussion is closed: it moves to Archived. If the artist replies, it reopens by itself.">🗄 Archive</button>`}</div>
         ${t.archived_at ? `<p class="muted">Archived on ${when(t.archived_at)}.</p>` : ""}
@@ -138,12 +141,18 @@
     load();
   };
 
-  // point sur le bouton de la fiche : une réponse de l'artiste attend
+  // ✉️ + nombre de discussions où l'artiste a répondu (liste des artistes et bouton de la fiche)
+  window.artistMailBadges = async () => {
+    const { data } = await sb.from("floriqa_artist_threads").select("artist_id, read_at, floriqa_artist_messages(author_kind, created_at)").is("archived_at", null);
+    const n = {}; (data || []).filter(unread).forEach((t) => { n[t.artist_id] = (n[t.artist_id] || 0) + 1; });
+    document.querySelectorAll("[data-mail]").forEach((el) => { const k = n[el.dataset.mail] || 0; el.textContent = k ? `✉️ ${k}` : ""; el.classList.toggle("hidden", !k); });
+    return n;
+  };
   window.artistChatBadge = async (artistId) => {
+    const n = await artistMailBadges();
     const b = document.querySelector("#arChat"); if (!b) return;
-    const { data } = await sb.from("floriqa_artist_threads").select("id, floriqa_artist_messages(author_kind, created_at)").eq("artist_id", artistId).is("archived_at", null);
-    const n = (data || []).filter(unread).length;
-    b.querySelector("[data-n]").textContent = n ? ` ● ${n}` : "";
+    const k = n[artistId] || 0;
+    b.querySelector("[data-n]").textContent = k ? ` ✉️ ${k}` : "";
   };
   // lien de l'e-mail d'alerte : /admin/?c=<discussion>
   window.openArtistChatFromLink = async (threadId) => {
