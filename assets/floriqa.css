@@ -1311,3 +1311,9 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-kinds button[disabled] { opacity: .45; cursor: not-allowed; background: #f3f4f6; }
 .rt-kinds button[disabled]:hover { border-color: rgba(127,127,127,.25); }
 @media (max-width: 520px) { .rt-kinds { grid-template-columns: repeat(2, 1fr); } }
+.rt-docs { margin-top: .9rem; border: 1px solid rgba(127,127,127,.2); border-radius: 12px; padding: .55rem .8rem; }
+.rt-docs summary { cursor: pointer; font-weight: 700; font-size: .92rem; }
+.rt-docs-l { display: flex; flex-direction: column; gap: .3rem; margin-top: .5rem; max-height: 200px; overflow: auto; }
+.rt-docs-l a { display: flex; justify-content: space-between; gap: .6rem; padding: .45rem .6rem; border-radius: 8px; background: rgba(127,127,127,.07); color: inherit; text-decoration: none; font-size: .88rem; }
+.rt-docs-l a:hover { background: #eef3fb; } .rt-docs-l a span { color: #8a909a; font-size: .78rem; white-space: nowrap; }
+.rt-docs-l a b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

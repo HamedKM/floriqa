@@ -1691,13 +1691,21 @@ function roadHtml(r, ev, ends) {
 }
 // rappel de ce que dit le contrat, en haut des fenêtres (transport ; hébergement et hospitalité)
 const rtContract = (keys) => { const R = (window.rtRights || []).filter(([, t]) => keys.includes(t)); return R.length ? `<div class="rt-contract"><div class="rt-contract-h">📜 The contract says</div>${R.map(([ic, t, v]) => `<div><b>${ic} ${t}</b> — ${esc(v)}</div>`).join("")}</div>` : ""; };
+// documents du booking (billets, réservations…) consultables depuis les fenêtres de la roadmap ; les billets d'abord
+const rtDocsHtml = () => { const D = window.rtDocs || []; if (!D.length) return "";
+  const order = ["travel", "accommodation"], cats = Object.fromEntries(Floriqa.DOC_CATS || []);
+  const list = D.slice().sort((a, b) => (order.indexOf(a.category) + 1 || 9) - (order.indexOf(b.category) + 1 || 9));
+  return `<details class="rt-docs" ${D.some((x) => order.includes(x.category)) ? "open" : ""}><summary>📁 Booking files <span class="muted">(${D.length}) — open a ticket to check its times</span></summary>
+    <div class="rt-docs-l">${list.map((x) => `<a href="#" data-rtdoc="${esc(x.path)}" title="Open"><b>${esc(x.title || x.name || "Document")}</b><span>${esc(cats[x.category] || "")}</span></a>`).join("")}</div></details>`; };
 const rtDialog = (title, body, read, top = "") => new Promise((resolve) => {
   const w = document.createElement("div"); w.className = "confirm-overlay";
   w.innerHTML = `<div class="card confirm-box rt-box"><div class="rt-box-h"><h3>${title}</h3><button type="button" class="rt-x" data-no title="Close">✕</button></div>${top}${window.rtPerfNote || ""}<div class="rt-dlg">${body}</div>
+    ${rtDocsHtml()}
     <div class="rt-box-f"><button class="btn" data-no>Cancel</button><button class="btn primary" data-ok>Save</button></div></div>`;
   document.body.appendChild(w);
   const close = (v) => { w.remove(); resolve(v); };
   w.querySelectorAll("[data-no]").forEach((x) => x.onclick = () => close(null));
+  w.querySelectorAll("[data-rtdoc]").forEach((x) => x.onclick = (e) => { e.preventDefault(); Floriqa.docOpen(x.dataset.rtdoc); });
   w.querySelector("[data-ok]").onclick = () => { const v = read(w); if (v) close(v); };
   // tuiles (choix en cases) : elles remplissent la liste cachée du même nom
   w.querySelectorAll("[data-tiles]").forEach((g) => g.querySelectorAll("[data-v]").forEach((bt) => bt.onclick = () => {
@@ -1897,7 +1905,7 @@ async function mountTravel(el, b, c) {
     ["🚪", "Dressing room", d.dressing?.mode === "private" ? `Private dressing room${d.dressing.details ? ` — ${d.dressing.details}` : ""}.` : d.dressing?.mode === "shared" ? `Shared dressing room${d.dressing.details ? ` — ${d.dressing.details}` : ""}.` : "No dressing room in the contract."],
     ["🍽️", "Hospitality", d.meal_mode === "provided" ? `The promoter provides ${nMeals || 1} meal${nMeals > 1 ? "s" : ""} on site.` : d.meal_mode === "budget" ? `Meal budget instead${d.meal_buyout || money(d.meal_value) ? `: ${d.meal_buyout || money(d.meal_value)}` : ""} (paid with the fee).` : d.meal_mode === "artist" ? "Not provided: meals are on the artist." : "Not set in the contract."],
   ];
-  window.rtRights = rights; window.rtDressing = ["private", "shared"].includes(d.dressing?.mode);
+  window.rtRights = rights; window.rtDocs = docs || []; window.rtDressing = ["private", "shared"].includes(d.dressing?.mode);
   Floriqa.calMarks = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort();
   const endDone = (v) => !!v && (v.home || (v.cc && v.city));
   const evCC = Floriqa.countryCode ? Floriqa.countryCode(b.country_code || b.country || "") : "";
