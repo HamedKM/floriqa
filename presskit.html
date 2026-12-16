@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Press kit – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797439338" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797439805" />
   <style>
     .pk-sec { margin-top: 1.5rem; padding: 1.2rem; }
     .pk-sec h2 { font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 1rem; }
@@ -36,8 +36,8 @@
 <body>
   <main class="page" id="content"><div class="glass soon">Loading…</div></main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797439338"></script>
-  <script src="assets/common.js?v=1797439338"></script>
+  <script src="assets/config.js?v=1797439805"></script>
+  <script src="assets/common.js?v=1797439805"></script>
   <script>
     const { esc, media, buildChrome, fmtSize, cfg } = Floriqa;
     buildChrome({});
@@ -218,12 +218,14 @@
         : `<span>${isAud(x) ? "🎵" : /\.pdf$/i.test(x.name || "") ? "📄" : "📎"}</span>`;
       const draw = () => {
         const fo = cur != null ? all[cur] : null;
-        box.innerHTML = Floriqa.pkCrumbs(fo ? `${Floriqa.pkFolderIcon(fo.name)} ${fo.name}` : "", fo ? `<span class="muted">${fo.items.length} file${fo.items.length > 1 ? "s" : ""}</span>` : "")
+        box.innerHTML = (fo ? `<button class="dl-btn pkv-back" data-back>‹ Back to all folders</button>` : "") + Floriqa.pkCrumbs(fo ? `${Floriqa.pkFolderIcon(fo.name)} ${fo.name}` : "", fo ? `<span class="muted">${fo.items.length} file${fo.items.length > 1 ? "s" : ""}</span>` : "")
           + (!fo ? `<div class="pks-grid">${all.map((f, n) => Floriqa.pkFolderTile({ id: String(n), name: f.name }, f.items.length)).join("") || `<p class="muted">Nothing here yet.</p>`}</div>`
             : `<div class="pks-grid">${fo.items.map((x, n) => `<div class="pks-item" data-n="${n}" title="${isImg(x) || isVid(x) || isAud(x) ? "Open" : "Download"}">
                 <div class="pks-prev">${prev(x)}</div><div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div>
                 <div class="muted pks-size">${x.size_bytes ? fmtSize(x.size_bytes) : ""}${isImg(x) ? " · ↓ HD" : ""}</div></div>`).join("")}</div>`);
-        box.querySelector("[data-crumb]").onclick = () => { cur = null; draw(); window.scrollTo({ top: box.offsetTop - 80, behavior: "smooth" }); };
+        const back = () => { cur = null; draw(); window.scrollTo({ top: box.offsetTop - 80, behavior: "smooth" }); };
+        box.querySelector("[data-crumb]").onclick = back;
+        if (box.querySelector("[data-back]")) box.querySelector("[data-back]").onclick = back;
         box.querySelectorAll(".pks-folder").forEach((t) => t.onclick = () => { cur = +t.dataset.folder; draw(); });
         box.querySelectorAll(".pks-item").forEach((t) => t.onclick = () => openItem(fo.items[+t.dataset.n]));
         // vignettes : photos (petite version) et première image des vidéos (version d'aperçu)
