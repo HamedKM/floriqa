@@ -1317,11 +1317,38 @@ window.Floriqa.previewList = (items, index, getUrls) => {
     // petit bouton de liste à droite du champ
     const b = document.createElement("button"); b.type = "button"; b.className = "fq-open"; b.title = country ? "Choose from the list" : "Choose a city from the list"; b.textContent = "▾"; b.onclick = show; inp.after(b);
   };
+  // 3) heures : grille d'heures puis de minutes (un clic chacune), ou saisie directe « 2230 » -> 22:30 ; la valeur reste « HH:MM »
+  const enhanceTime = (inp) => {
+    if (inp._fq) return; inp._fq = true;
+    inp.type = "text"; inp.inputMode = "numeric"; inp.placeholder = inp.placeholder || "--:--"; inp.setAttribute("autocomplete", "off"); inp.maxLength = 5; inp.classList.add("fq-time");
+    const fix = () => { const d = inp.value.replace(/\D/g, "").slice(0, 4); if (!d) { inp.value = ""; return; }
+      const h = d.length <= 2 ? +d : +d.slice(0, d.length - 2), m = d.length <= 2 ? 0 : +d.slice(-2);
+      inp.value = h < 24 && m < 60 ? `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}` : ""; };
+    inp.addEventListener("blur", () => { const v = inp.value; fix(); if (v !== inp.value) inp.dispatchEvent(new Event("change", { bubbles: true })); });
+    const open = () => { if (inp.disabled || inp.readOnly) return; closePop();
+      pop = document.createElement("div"); pop.className = "fq-pop fq-tpop"; document.body.appendChild(pop);
+      const r = inp.getBoundingClientRect(); pop.style.left = Math.min(r.left, window.innerWidth - 330) + "px";
+      const H = 300, below = window.innerHeight - r.bottom > H || r.top < H; pop.style.top = (below ? r.bottom + 4 : r.top - H - 4) + "px";
+      let [h, m] = (inp.value.match(/^(\d{2}):(\d{2})$/) || [, "", ""]).slice(1);
+      const draw = () => { pop.innerHTML = `<div class="fq-tl">Hour</div><div class="fq-tg fq-th">${[...Array(24).keys()].map((x) => { const v = String(x).padStart(2, "0"); return `<button type="button" data-h="${v}" class="${v === h ? "on" : ""}">${v}</button>`; }).join("")}</div>
+        <div class="fq-tl">Minutes</div><div class="fq-tg fq-tm">${[...Array(12).keys()].map((x) => { const v = String(x * 5).padStart(2, "0"); return `<button type="button" data-m="${v}" class="${v === m ? "on" : ""}">:${v}</button>`; }).join("")}</div>
+        <div class="fq-tf"><button type="button" data-clear>Clear</button><button type="button" data-ok class="ok">OK</button></div>`; };
+      const set = () => { if (!h) return; inp.value = `${h}:${m || "00"}`; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); };
+      draw();
+      pop.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
+        if (b.dataset.h) { h = b.dataset.h; set(); draw(); }
+        else if (b.dataset.m) { m = b.dataset.m; if (!h) h = "00"; set(); closePop(); }
+        else if (b.hasAttribute("data-clear")) { inp.value = ""; inp.dispatchEvent(new Event("change", { bubbles: true })); closePop(); }
+        else closePop(); });
+    };
+    inp.addEventListener("click", open);
+  };
   const scan = (root) => { if (!root.querySelectorAll) return;
     root.querySelectorAll("select").forEach(enhanceSelect);
-    root.querySelectorAll("input[list]").forEach(enhanceInput); };
+    root.querySelectorAll("input[list]").forEach(enhanceInput);
+    root.querySelectorAll('input[type="time"]').forEach(enhanceTime); };
   const start = () => { scan(document);
-    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === "SELECT") enhanceSelect(n); else if (n.tagName === "INPUT" && n.getAttribute("list")) enhanceInput(n); else scan(n); }
+    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === "SELECT") enhanceSelect(n); else if (n.tagName === "INPUT" && n.getAttribute("list")) enhanceInput(n); else if (n.tagName === "INPUT" && n.type === "time") enhanceTime(n); else scan(n); }
       // options ajoutées après coup à une <select> pas encore reconnue (ex. filtre de pays rempli par le code)
       for (const m of ms) if (m.target.tagName === "SELECT" && !m.target._fq) enhanceSelect(m.target); })
       .observe(document.body, { childList: true, subtree: true });

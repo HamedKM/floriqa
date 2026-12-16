@@ -1262,3 +1262,14 @@ input.fq-input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://
 .rt-contract { padding: .7rem .9rem; border-radius: 12px; background: #eef3fb; border: 1px solid #d6e1f2; font-size: .9rem; display: flex; flex-direction: column; gap: .25rem; margin-bottom: .2rem; }
 .rt-contract-h { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: #4a6a99; }
 .rt-contract { margin-bottom: .6rem; }
+/* choix de l'heure : grille d'heures puis de minutes */
+input.fq-time { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a909a' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .8rem center; padding-right: 2.2rem; cursor: pointer; }
+.fq-tpop { width: 320px; padding: .7rem; }
+.fq-tl { font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: #8a909a; margin: .2rem 0 .35rem; }
+.fq-tg { display: grid; gap: .3rem; margin-bottom: .5rem; }
+.fq-th { grid-template-columns: repeat(6, 1fr); } .fq-tm { grid-template-columns: repeat(6, 1fr); }
+.fq-tg button { border: 1px solid rgba(127,127,127,.22); background: #fff; border-radius: 8px; padding: .45rem 0; font: inherit; font-size: .9rem; font-weight: 600; color: #1a1f29; cursor: pointer; }
+.fq-tg button:hover { border-color: #223a5c; } .fq-tg button.on { background: #223a5c; border-color: #223a5c; color: #fff; }
+.fq-tf { display: flex; justify-content: space-between; gap: .5rem; padding-top: .4rem; border-top: 1px solid rgba(127,127,127,.15); }
+.fq-tf button { border: 0; background: none; font: inherit; font-weight: 700; color: #8a909a; cursor: pointer; padding: .35rem .6rem; border-radius: 8px; }
+.fq-tf button.ok { background: #223a5c; color: #fff; }
