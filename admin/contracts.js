@@ -1829,7 +1829,7 @@ const rtDur = (d1, t1, d2, t2, same) => {
   return { min };
 };
 const rtDurTxt = (m) => m == null ? "" : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`;
-const tripDialog = (t, ok, from, to, bnd) => { t = t || {}; bnd = bnd || { min: "", max: "" };
+const tripDialog = (t, ok, from, to, bnd, planeOk = true) => { t = t || {}; bnd = bnd || { min: "", max: "" };
   // la fenêtre ouverte : case « même jour », jour d'arrivée au plus tôt le jour de départ, durée en direct
   setTimeout(() => { const w = document.querySelector("[name=same]")?.closest(".confirm-overlay"); if (!w) return;
     const q = (n) => w.querySelector(`[name=${n}]`), same = q("same"), ad = w.querySelector("[data-arrday]"), out = w.querySelector("[data-dur]");
@@ -1848,12 +1848,12 @@ const tripDialog = (t, ok, from, to, bnd) => { t = t || {}; bnd = bnd || { min: 
       out.className = `rt-dur ${r.err ? "bad" : r.min ? "ok" : ""}`; out.textContent = r.err || (r.min ? `⏱ Total trip: ${rtDurTxt(r.min)}` : "Fill in the departure and arrival to see the trip duration."); };
     ["same", "date", "dep", "arr_date", "arr"].forEach((n) => { q(n).addEventListener("change", upd); q(n).addEventListener("input", upd); }); upd(); }, 0);
   const tiles = (name, opts, cur) => `<select name="${name}" hidden>${opts.map(([k, l]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${l}</option>`).join("")}</select>
-    <div class="rt-kinds" data-tiles="${name}">${opts.filter(([k]) => k).map(([k, l, ic, warn]) => `<button type="button" data-v="${k}" class="${cur === k ? "on" : ""}" ${warn ? `title="${warn}"` : ""}><span>${ic}</span>${l}${warn ? `<small class="rt-tile-warn">not in the contract</small>` : ""}</button>`).join("")}</div>`;
-  const M = Object.entries(RT_MEANS).map(([k, l]) => { const [ic, ...rest] = l.split(" "); return [k, rest.join(" "), ic, ok.length && ["plane", "train", "car", "bus", "boat"].includes(k) && !ok.includes(k) ? "Not a means of transport accepted in the contract" : ""]; });
+    <div class="rt-kinds" data-tiles="${name}">${opts.filter(([k]) => k).map(([k, l, ic, warn, off]) => `<button type="button" data-v="${k}" class="${cur === k ? "on" : ""}" ${off ? `disabled title="${off}"` : warn ? `title="${warn}"` : ""}><span>${ic}</span>${l}${off ? `<small class="rt-tile-warn">airport → airport only</small>` : warn ? `<small class="rt-tile-warn">not in the contract</small>` : ""}</button>`).join("")}</div>`;
+  const M = Object.entries(RT_MEANS).map(([k, l]) => { const [ic, ...rest] = l.split(" "); return [k, rest.join(" "), ic, ok.length && ["plane", "train", "car", "bus", "boat"].includes(k) && !ok.includes(k) ? "Not a means of transport accepted in the contract" : "", k === "plane" && !planeOk ? "A plane goes from one airport to another: add the airports as arrival points first" : ""]; });
   return rtDialog(t.means ? "✎ Transport" : "🧭 Add transport",
     `<div class="rt-route"><span>${esc(from || "Departure")}</span><b>→</b><span>${esc(to || "Arrival")}</span></div>
     <div class="rt-sec">Means of transport</div>
-    ${tiles("means", M, t.means || "plane")}
+    ${tiles("means", [["", "", ""], ...M], t.means || (planeOk ? "plane" : ""))}
     <div class="rt-sec">Booked and paid by</div>
     ${tiles("by", [["", "—"], ["promoter", "Promoter", "🤝"], ["artist", "Artist", "🎧"], ["floriqa", "Floriqa", "🌸"]], t.by || "")}
     <div class="rt-sec">When</div>${rtBoundsNote(bnd)}
@@ -1868,6 +1868,8 @@ const tripDialog = (t, ok, from, to, bnd) => { t = t || {}; bnd = bnd || { min: 
       const chk = rtDur(g("date"), g("dep"), arr_date, g("arr"), same);
       if (chk.err) { toast(chk.err, "err"); return null; }
       if (!rtInBounds(rtDT(g("date"), g("dep")), bnd) || !rtInBounds(rtDT(arr_date, g("arr")), bnd)) { toast("This transport doesn't fit the roadmap: it must leave after the previous step and arrive before the next one.", "err"); return null; }
+      if (!g("means")) { toast("Choose the means of transport.", "err"); return null; }
+      if (g("means") === "plane" && !planeOk) { toast("A plane only goes from one airport to another.", "err"); return null; }
       return { means: g("means"), by: g("by"), date: g("date"), ref: t.ref || "", dep: g("dep"), arr_date: arr_date || "", arr: g("arr"), dur: chk.min ?? null, note: t.note || "" }; }, rtContract(["Transport", "Arrival on site"]));
 };
 async function mountTravel(el, b, c) {
@@ -2053,7 +2055,8 @@ async function mountTravel(el, b, c) {
     const skipNext = nxt && nxt.id !== "event" && !nxt.event_here ? `pt:${nxt.id}` : "";
     const tl = rtTimeline(c.roadmap || {}, evDays).filter((x) => x.id !== `trip:${k}` && x.id !== skipNext), idx = k === "start" ? 0 : posAfter(tl, `pt:${k}`);
     window.rtNextKnown = window.rtAfterEv ? nextKnown(tl, idx) : "";
-    const v = await tripDialog(t[k], d.travel?.means || [], bt.dataset.from, bt.dataset.to, rtBounds(tl, idx)); if (!v) return;
+    const prv = k === "start" ? null : L[ni - 1], planeOk = prv?.kind === "airport" && nxt?.kind === "airport";
+    const v = await tripDialog(t[k], d.travel?.means || [], bt.dataset.from, bt.dataset.to, rtBounds(tl, idx), planeOk); if (!v) return;
     t[k] = v;
     if (skipNext && v.arr) { const list = L.map((x) => x.id === nxt.id ? { ...x, date: v.arr_date || v.date, time: v.arr, via: true } : x); saveR({ trips: t, points: list }); }
     else saveR({ trips: t });
