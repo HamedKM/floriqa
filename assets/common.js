@@ -1225,3 +1225,99 @@ window.Floriqa.previewList = (items, index, getUrls) => {
   document.addEventListener("keydown", key);
   document.body.appendChild(w); show();
 };
+
+// ---------- listes de pays et de villes : partout la même liste, avec zone de recherche et drapeaux ----------
+// Toute <select> de pays (codes ISO ou noms de pays) ou de ville, et tout champ avec une liste de suggestions (pays / ville),
+// est remplacé à l'écran par le même sélecteur ; la <select> d'origine reste la valeur (formulaires et code inchangés).
+(() => {
+  const F = window.Floriqa, esc = F.esc;
+  const ISO = "AF AX AL DZ AS AD AO AI AG AR AM AW AU AT AZ BS BH BD BB BY BE BZ BJ BM BT BO BA BW BR BN BG BF BI CV KH CM CA KY CF TD CL CN CO KM CG CD CK CR CI HR CU CW CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FO FJ FI FR GF PF GA GM GE DE GH GI GR GL GD GP GU GT GG GN GW GY HT HN HK HU IS IN ID IR IQ IE IM IL IT JM JP JE JO KZ KE KI XK KW KG LA LV LB LS LR LY LI LT LU MO MG MW MY MV ML MT MH MQ MR MU YT MX FM MD MC MN ME MS MA MZ MM NA NR NP NL NC NZ NI NE NG MK NO OM PK PW PS PA PG PY PE PH PL PT PR QA RE RO RU RW BL KN LC MF PM VC WS SM ST SA SN RS SC SL SG SX SK SI SB SO ZA KR SS ES LK SD SR SE CH SY TW TJ TZ TH TL TG TO TT TN TR TM TC TV UG UA AE GB US UY UZ VU VA VE VN VG VI YE ZM ZW".split(" ");
+  const norm = (x) => String(x || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  // nom de pays (anglais ou français) ou code -> code
+  const byName = new Map();
+  try { const en = new Intl.DisplayNames(["en"], { type: "region" }), fr = new Intl.DisplayNames(["fr"], { type: "region" });
+    ISO.forEach((c) => { byName.set(norm(c), c); byName.set(norm(en.of(c)), c); byName.set(norm(fr.of(c)), c); });
+    [["usa", "US"], ["uk", "GB"], ["england", "GB"], ["angleterre", "GB"], ["etats-unis", "US"], ["pays-bas", "NL"], ["holland", "NL"], ["emirats arabes unis", "AE"], ["uae", "AE"]].forEach(([k, c]) => byName.set(k, c));
+  } catch {}
+  const codeOf = (v) => { const s = String(v || "").trim(); return /^[A-Z]{2}$/.test(s) && ISO.includes(s) ? s : byName.get(norm(s)) || ""; };
+  F.countryCode = codeOf;
+  const isCountrySel = (sel) => { const o = [...sel.options].filter((x) => x.value); if (o.length < 5) return false;
+    return o.filter((x) => codeOf(x.value) || codeOf(x.textContent)).length / o.length > .8; };
+  const isCitySel = (sel) => /city|ville/i.test(`${sel.name} ${sel.id}`) || /all cities|toutes les villes/i.test(sel.options[0]?.textContent || "");
+  let pop = null;
+  const closePop = () => { if (pop) { pop.remove(); pop = null; } };
+  document.addEventListener("mousedown", (e) => { if (pop && !e.target.closest(".fq-pop, .fq-pick")) closePop(); }, true);
+  document.addEventListener("keydown", (e) => { if (pop && e.key === "Escape") { e.stopPropagation(); closePop(); } }, true);
+  window.addEventListener("resize", closePop);
+  // la liste (popup) : zone de recherche en haut, puis les choix (drapeau pour les pays)
+  const openList = (anchor, items, { country, current, onPick, placeholder, free }) => {
+    closePop();
+    pop = document.createElement("div"); pop.className = "fq-pop";
+    pop.innerHTML = `<input type="text" class="fq-q" placeholder="${esc(placeholder)}" autocomplete="off"><div class="fq-list"></div>`;
+    document.body.appendChild(pop);
+    const r = anchor.getBoundingClientRect(), H = Math.min(340, window.innerHeight - 24);
+    pop.style.minWidth = Math.max(240, r.width) + "px"; pop.style.left = Math.min(r.left, window.innerWidth - Math.max(240, r.width) - 8) + "px";
+    const below = window.innerHeight - r.bottom > H || r.top < H;
+    pop.style.top = (below ? r.bottom + 4 : Math.max(8, r.top - H - 4)) + "px";
+    const q = pop.querySelector(".fq-q"), box = pop.querySelector(".fq-list");
+    const render = () => { const t = norm(q.value);
+      const hits = items.filter((x) => !t || norm(x.label).includes(t) || (x.code && norm(x.code) === t) || (x.alt && norm(x.alt).includes(t)));
+      const extra = free && q.value.trim() && !items.some((x) => norm(x.label) === t) ? `<button type="button" data-free>＋ “${esc(q.value.trim())}”</button>` : "";
+      box.innerHTML = hits.slice(0, 400).map((x, i) => `<button type="button" data-i="${items.indexOf(x)}" class="${x.value === current ? "on" : ""}">${country ? `<span class="fq-flag">${x.code ? F.flag(x.code) : "🌍"}</span>` : ""}<span>${esc(x.label)}</span></button>`).join("") + extra
+        || `<p class="fq-none">${country ? "No country found" : "No city found"}</p>`; };
+    render();
+    q.addEventListener("input", render);
+    q.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); box.querySelector("button")?.click(); } });
+    box.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
+      const v = b.hasAttribute("data-free") ? { value: q.value.trim(), label: q.value.trim() } : items[+b.dataset.i]; closePop(); onPick(v); });
+    setTimeout(() => { q.focus(); box.querySelector(".on")?.scrollIntoView({ block: "center" }); }, 0);
+  };
+  // 1) <select> de pays ou de ville
+  const enhanceSelect = (sel) => {
+    if (sel._fq || sel.multiple) return; const country = isCountrySel(sel), city = !country && isCitySel(sel); if (!country && !city) return;
+    sel._fq = true; sel.classList.add("fq-native");
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "fq-pick"; sel.after(btn);
+    if (sel.style.maxWidth) btn.style.maxWidth = sel.style.maxWidth; if (sel.style.width) btn.style.width = sel.style.width;
+    const items = () => [...sel.options].map((o) => { const code = country ? codeOf(o.value) || codeOf(o.textContent) : ""; return { value: o.value, label: o.textContent.replace(/^\s*[\u{1F1E6}-\u{1F1FF}]{2}\s*/u, "").trim(), code }; });
+    const paint = () => { const o = sel.options[sel.selectedIndex], it = o ? items()[sel.selectedIndex] : null;
+      btn.disabled = sel.disabled; btn.title = sel.title || "";
+      btn.innerHTML = `${country && it?.code ? `<span class="fq-flag">${F.flag(it.code)}</span>` : country ? `<span class="fq-flag">🌍</span>` : ""}<span class="fq-lbl ${it && it.value ? "" : "fq-ph"}">${esc(it?.label || (country ? "Country" : "City"))}</span><span class="fq-caret">▾</span>`; sel._fqv = sel.value; };
+    paint(); sel._fqPaint = paint;
+    sel.addEventListener("change", paint);
+    new MutationObserver(paint).observe(sel, { childList: true, attributes: true, attributeFilter: ["disabled"] });
+    btn.onclick = () => openList(btn, items().filter((x) => x.value || !country || sel.options.length < 3 || true), { country, current: sel.value, placeholder: country ? "Search a country…" : "Search a city…",
+      onPick: (v) => { if (sel.value === v.value) return; sel.value = v.value; paint(); sel.dispatchEvent(new Event("input", { bubbles: true })); sel.dispatchEvent(new Event("change", { bubbles: true })); } });
+  };
+  // 2) champ texte avec une liste de suggestions (datalist) de pays ou de villes ; plusieurs pays séparés par des virgules possibles
+  const enhanceInput = (inp) => {
+    if (inp._fq) return; const dl = inp.list || document.getElementById(inp.getAttribute("list") || ""); if (!dl) return;
+    const opts = () => [...dl.options].map((o) => o.value).filter(Boolean);
+    const sample = opts(), country = sample.length >= 5 && sample.filter((v) => codeOf(v)).length / sample.length > .8;
+    const city = !country && (/city|ville|rtc-/i.test(`${inp.name} ${inp.id} ${dl.id} ${inp.dataset.endcity !== undefined ? "city" : ""}`) || inp.hasAttribute("data-endcity"));
+    if (!country && !city) return;
+    inp._fq = true; const listId = dl.id; inp.removeAttribute("list"); inp.classList.add("fq-input"); inp.setAttribute("autocomplete", "off");
+    const multi = country && /nat|,/i.test(`${inp.name} ${inp.placeholder} ${inp.closest("label")?.textContent || ""}`) && /comma|virgule|nationalit/i.test(inp.closest("label")?.textContent || inp.placeholder || "");
+    const show = (e) => { if (inp.disabled || inp.readOnly) return;
+      const src = document.getElementById(listId) || dl, list = [...src.options].map((o) => o.value).filter(Boolean);
+      const items = list.map((v) => ({ value: v, label: v, code: country ? codeOf(v) : "" }));
+      openList(inp, items, { country, current: multi ? "" : inp.value, free: !country, placeholder: country ? "Search a country…" : "Search a city…",
+        onPick: (v) => { if (multi) { const parts = inp.value.split(",").map((x) => x.trim()).filter(Boolean); if (!parts.includes(v.value)) parts.push(v.value); inp.value = parts.join(", "); }
+          else inp.value = v.value;
+          inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); } }); };
+    inp.addEventListener("click", show);
+    inp.addEventListener("keydown", (e) => { if (e.key === "ArrowDown") { e.preventDefault(); show(); } });
+    // petit bouton de liste à droite du champ
+    const b = document.createElement("button"); b.type = "button"; b.className = "fq-open"; b.title = country ? "Choose from the list" : "Choose a city from the list"; b.textContent = "▾"; b.onclick = show; inp.after(b);
+  };
+  const scan = (root) => { if (!root.querySelectorAll) return;
+    root.querySelectorAll("select").forEach(enhanceSelect);
+    root.querySelectorAll("input[list]").forEach(enhanceInput); };
+  const start = () => { scan(document);
+    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === "SELECT") enhanceSelect(n); else if (n.tagName === "INPUT" && n.getAttribute("list")) enhanceInput(n); else scan(n); }
+      // options ajoutées après coup à une <select> pas encore reconnue (ex. filtre de pays rempli par le code)
+      for (const m of ms) if (m.target.tagName === "SELECT" && !m.target._fq) enhanceSelect(m.target); })
+      .observe(document.body, { childList: true, subtree: true });
+    // valeur changée par le code sans événement : on remet le bouton à jour
+    setInterval(() => document.querySelectorAll("select.fq-native").forEach((s) => { if (s._fqv !== s.value && s._fqPaint) s._fqPaint(); }), 700); };
+  if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+})();

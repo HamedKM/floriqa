@@ -1682,12 +1682,12 @@ const rtDialog = (title, body, read) => new Promise((resolve) => {
 const pointDialog = (p) => { p = p || {};
   return rtDialog(p.id ? "✎ Arrival point" : "📍 Add an arrival point",
     `<label class="field"><span>Type</span><select name="kind">${Object.entries(RT_PT).map(([k, [i, l]]) => `<option value="${k}" ${p.kind === k ? "selected" : ""}>${i} ${l}</option>`).join("")}</select></label>
-    <label class="field"><span>Name</span><input name="name" value="${esc(p.name || "")}" placeholder="e.g. Hotel Lumière, Sunwaves festival, Tunis-Carthage airport"></label>
-    <label class="field"><span>Address / city</span><input name="address" value="${esc(p.address || "")}"></label>
+    <label class="field"><span>Name</span><input type="text" name="name" value="${esc(p.name || "")}" placeholder="e.g. Hotel Lumière, Sunwaves festival, Tunis-Carthage airport"></label>
+    <label class="field"><span>Address / city</span><input type="text" name="address" value="${esc(p.address || "")}"></label>
     <div class="row2"><label class="field"><span>Arrival day</span><input type="date" name="date" value="${esc(p.date || "")}"></label><label class="field"><span>Arrival time</span><input type="time" name="time" value="${esc(p.time || "")}"></label></div>
     <label class="field"><span>Until (for a hotel: check-out day)</span><input type="date" name="until" value="${esc(p.until || "")}"></label>
     <label class="lg-chk" data-evhere ${p.kind && p.kind !== "hotel" ? "hidden" : ""}><input type="checkbox" name="event_here" ${p.event_here ? "checked" : ""}> 🎧 The event takes place here too (hotel and venue are the same place)</label>
-    <label class="field"><span>Notes (booking n°, contact on site…)</span><input name="note" value="${esc(p.note || "")}"></label>`,
+    <label class="field"><span>Notes (booking n°, contact on site…)</span><input type="text" name="note" value="${esc(p.note || "")}"></label>`,
     (w) => { const g = (n) => w.querySelector(`[name=${n}]`).value.trim();
       const v = { kind: g("kind"), name: g("name"), address: g("address"), date: g("date"), time: g("time"), until: g("until"), note: g("note"), event_here: g("kind") === "hotel" && w.querySelector("[name=event_here]").checked };
       if (!v.name && !v.address) { toast("Give at least a name or an address.", "err"); return null; }
@@ -1698,9 +1698,9 @@ const tripDialog = (t, ok) => { t = t || {};
   return rtDialog(t.means ? "✎ Trajet" : "＋ Add a trajet",
     `<label class="field"><span>Means of transport</span><select name="means">${Object.entries(RT_MEANS).map(([k, l]) => `<option value="${k}" ${t.means === k ? "selected" : ""}>${l}${ok.length && ["plane", "train", "car", "bus", "boat"].includes(k) && !ok.includes(k) ? " — not in the contract" : ""}</option>`).join("")}</select></label>
     <label class="field"><span>Booked and paid by</span><select name="by"><option value="">— Choose —</option>${Object.entries(RT_BY).map(([k, l]) => `<option value="${k}" ${t.by === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-    <div class="row2"><label class="field"><span>Day</span><input type="date" name="date" value="${esc(t.date || "")}"></label><label class="field"><span>Flight / train n°, booking ref</span><input name="ref" value="${esc(t.ref || "")}"></label></div>
+    <div class="row2"><label class="field"><span>Day</span><input type="date" name="date" value="${esc(t.date || "")}"></label><label class="field"><span>Flight / train n°, booking ref</span><input type="text" name="ref" value="${esc(t.ref || "")}"></label></div>
     <div class="row2"><label class="field"><span>Departure time</span><input type="time" name="dep" value="${esc(t.dep || "")}"></label><label class="field"><span>Arrival time</span><input type="time" name="arr" value="${esc(t.arr || "")}"></label></div>
-    <label class="field"><span>Notes (driver, pick-up point, luggage…)</span><input name="note" value="${esc(t.note || "")}"></label>`,
+    <label class="field"><span>Notes (driver, pick-up point, luggage…)</span><input type="text" name="note" value="${esc(t.note || "")}"></label>`,
     (w) => { const g = (n) => w.querySelector(`[name=${n}]`).value.trim();
       return { means: g("means"), by: g("by"), date: g("date"), ref: g("ref"), dep: g("dep"), arr: g("arr"), note: g("note") }; });
 };

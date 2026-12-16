@@ -1192,3 +1192,19 @@ input.bad { outline: 2px solid #ff7a7a; outline-offset: 1px; }
 .rt-end.ok { background: #e9f6ee; border: 1px solid #bfe3cc; }
 .rt-final { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .rt-gapsbtn { border: 0; cursor: pointer; font: inherit; }
+/* sélecteur commun de pays / villes (recherche + drapeaux), le même partout */
+select.fq-native { position: absolute !important; opacity: 0 !important; width: 1px !important; height: 1px !important; pointer-events: none !important; }
+.fq-pick { display: flex; align-items: center; gap: .55rem; width: 100%; min-height: 44px; padding: .55rem .8rem; border: 1px solid rgba(127,127,127,.35); border-radius: 10px; background: #fff; color: #1a1f29; font: inherit; font-size: .95rem; text-align: left; cursor: pointer; }
+.fq-pick:hover { border-color: rgba(127,127,127,.6); }
+.fq-pick[disabled] { opacity: .55; cursor: not-allowed; }
+.fq-pick .fq-lbl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fq-pick .fq-ph { color: #8a909a; }
+.fq-pick .fq-caret, .fq-open { color: #8a909a; font-size: .8rem; }
+.fq-flag { width: 1.3rem; text-align: center; flex-shrink: 0; }
+.fq-open { border: 0; background: none; cursor: pointer; margin-left: -2rem; width: 2rem; align-self: center; }
+.fq-pop { position: fixed; z-index: 2000; background: #fff; color: #1a1f29; border-radius: 12px; box-shadow: 0 12px 36px rgba(0,0,0,.22); padding: .5rem; max-width: min(420px, calc(100vw - 16px)); }
+.fq-pop .fq-q { width: 100%; box-sizing: border-box; padding: .55rem .7rem; border: 1px solid rgba(127,127,127,.3); border-radius: 8px; background: #f3f5f8; color: #1a1f29; font: inherit; margin-bottom: .4rem; }
+.fq-pop .fq-list { max-height: 280px; overflow-y: auto; }
+.fq-pop .fq-list button { display: flex; gap: .55rem; align-items: center; width: 100%; border: 0; background: none; padding: .45rem .55rem; border-radius: 7px; font: inherit; font-size: .93rem; color: #1a1f29; text-align: left; cursor: pointer; }
+.fq-pop .fq-list button:hover, .fq-pop .fq-list button.on { background: rgba(34,58,92,.09); }
+.fq-pop .fq-none { margin: .5rem; color: #8a909a; font-size: .9rem; }
