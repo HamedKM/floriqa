@@ -1648,21 +1648,9 @@ function mountRoadmap(box, c, reload, b) {
   const r = c.roadmap || {}, pr = r.promoter || {}, mg = r.manager || {};
   box.innerHTML = `<details open class="rm-block"><summary style="cursor:pointer"><h3 style="display:inline;margin:0">Roadmap (day-of logistics)</h3> <span class="muted">— shown to the artist and their team in their panel</span></summary>
     <div id="rmTravel"></div>
-    ${Object.keys(pr).length ? `<p class="muted" style="margin:.5rem 0">From the promoter${r.promoter_at ? ` (${fmtDate(r.promoter_at)})` : ""}:</p>
-      <dl class="kv">${RM_FIELDS.filter(([k]) => pr[k]).map(([k, l]) => `<dt>${l}</dt><dd>${esc(pr[k])}</dd>`).join("")}</dl>` : `<p class="muted" style="margin:.5rem 0">The promoter hasn't filled in their part yet (on the contract page).</p>`}
-    <form id="rmForm" style="margin-top:.6rem"><p class="muted" style="margin-bottom:.4rem">Your part (overrides / additions):</p>
-      <div class="row2">${RM_FIELDS.map(([k, l]) => `<label class="field"><span>${l}</span><input type="text" name="${k}" value="${esc(mg[k] || "")}"></label>`).join("")}</div>
-      </form></details>`;
+    </details>`;
   if (b) mountTravel($("#rmTravel", box), b, c);
-  $("#rmForm", box).onsubmit = async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target), manager = Object.fromEntries(RM_FIELDS.map(([k]) => [k, String(fd.get(k) || "").trim()]).filter(([, v]) => v));
-    // on relit la roadmap telle qu'elle est maintenant (points et transports enregistrés entre-temps) et on ne change que « ta partie »
-    const { data: cur, error: e0 } = await sb.from("floriqa_contracts").select("roadmap").eq("id", c.id).single(); if (e0) return toast("Error: " + e0.message, "err");
-    const { error } = await sb.from("floriqa_contracts").update({ roadmap: { ...(cur?.roadmap || {}), manager, manager_at: new Date().toISOString() } }).eq("id", c.id);
-    if (error) return toast("Error: " + error.message, "err");
-    toast("Roadmap saved."); reload();
-  };
+  // (les champs « ta partie » / partie du promoteur ont été retirés : ces infos iront ailleurs)
 }
 
 // ---------- feuille de route : transport international (selon ce que dit le contrat) ----------
