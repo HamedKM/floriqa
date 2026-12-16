@@ -1749,6 +1749,11 @@ const rtDialog = (title, body, read, top = "") => new Promise((resolve) => {
 // point d'arrivée : type, puis le pays ; un aéroport se choisit dans la liste des aéroports du pays, les autres lieux : ville + nom + adresse
 // ref = où se trouve l'artiste juste avant ce point (départ ou point précédent) : les aéroports sont classés du plus proche au plus loin
 // retour à l'hôtel : le dernier hôtel avant l'endroit où l'on ajoute, tant qu'on n'a pas pris l'avion ni changé de pays depuis
+// aéroport, gare, port : par paire (départ → arrivée du même type) ; le point ajouté à « at » ferme-t-il une paire ouverte juste avant ?
+const RT_PAIR = ["airport", "station", "port"];
+const rtClosesPair = (list, at, kind) => { let open = null;
+  for (let i = 0; i < at; i++) { const p = list[i]; open = RT_PAIR.includes(p.kind) ? (open && open.kind === p.kind ? null : p) : null; }
+  return !!open && open.kind === kind && open === list[at - 1]; };
 // index du lieu de l'événement dans la liste des points
 const rtEvIdx = (list) => list.findIndex((x) => x.id === "event" || x.event_here);
 const rtBackHotel = (r, list, at, kind = "hotel") => { const tr = r.trips || {}, X = list[at - 1]; if (!X) return null;
@@ -1761,11 +1766,12 @@ const rtBackHotel = (r, list, at, kind = "hotel") => { const tr = r.trips || {},
   return null; };
 const pointDialog = (p, ref, bnd, back) => { p = p || {}; ref = ref || {}; bnd = bnd || { min: "", max: "" };
   const ccOpts = (v) => `<option value="">— Country —</option>${COUNTRIES.map((x) => `<option value="${x.c}" ${v === x.c ? "selected" : ""}>${Floriqa.flag(x.c)} ${esc(x.en)}</option>`).join("")}`;
-  const pr = rtDialog(p.id ? "✎ Arrival point" : "📍 Add an arrival point",
+  const pr = rtDialog(p.id ? "✎ Arrival point" : p._pair ? `${(RT_PT[p.kind] || RT_PT.other)[0]} The other end: where it arrives` : "📍 Add an arrival point",
     `${(back || []).map((x, i) => `<button type="button" class="rt-back" data-back="${i}"><span>${x.kind === "airport" ? "✈️" : "↩"}</span><span class="grow"><b>Back to ${esc(x.name || (RT_PT[x.kind] || RT_PT.other)[1])}</b><small>Shortcut — or choose another place below</small></span></button>`).join("")}
     <div class="rt-sec">Type of place</div>
     <select name="kind" hidden>${Object.entries(RT_PT).map(([k, [i, l]]) => `<option value="${k}" ${(p.kind || "hotel") === k ? "selected" : ""}>${i} ${l}</option>`).join("")}</select>
-    <div class="rt-kinds">${Object.entries(RT_PT).map(([k, [i, l]]) => { const off = k === "dressing" && !window.rtDressing && p.kind !== "dressing";
+    ${p._pair ? `<p class="rt-pairnote">${(RT_PT[p.kind] || RT_PT.other)[0]} ${p.kind === "airport" ? "An airport always goes in pairs: now choose the airport where the flight lands." : p.kind === "port" ? "A port always goes in pairs: now choose the port where the boat arrives." : "A station always goes in pairs: now choose the station where the train or bus arrives."}</p>` : ""}
+    <div class="rt-kinds">${Object.entries(RT_PT).map(([k, [i, l]]) => { const off = (p._pair && k !== p.kind) || (k === "dressing" && !window.rtDressing && p.kind !== "dressing");
       return `<button type="button" data-kind="${k}" class="${(p.kind || "hotel") === k ? "on" : ""}" ${off ? `disabled title="No dressing room in the contract"` : ""}><span>${i}</span>${l}${off ? `<small class="rt-tile-warn">not in the contract</small>` : ""}</button>`; }).join("")}</div>
     <div class="rt-sec">Where</div>
     <label class="field"><span>Country</span><select name="cc">${ccOpts(p.cc || ref.cc || "")}</select></label>
@@ -2099,7 +2105,13 @@ async function mountTravel(el, b, c) {
     const tl = rtTimeline(c.roadmap || {}, evDays), tk = `trip:${after}`, idx = tl.some((x) => x.id === tk) ? posAfter(tl, tk) : after === "start" ? 0 : posAfter(tl, `pt:${after}`);
     window.rtNextKnown = window.rtAfterEv ? nextKnown(tl, idx) : "";
     const v = await pointDialog(null, at === 0 ? endOf("start") : list[at - 1], rtBounds(tl, idx), [rtBackHotel(c.roadmap || {}, list, at), rtBackHotel(c.roadmap || {}, list, at, "airport")].filter(Boolean)); if (!v) return;
-    list.splice(at, 0, { id: crypto.randomUUID(), ...v }); saveR({ points: list });
+    const add = [{ id: crypto.randomUUID(), ...v }];
+    // aéroport, gare, port : ça va par paire (on part de l'un, on arrive à l'autre) — si c'est un départ, on demande tout de suite l'arrivée
+    if (RT_PAIR.includes(v.kind) && !rtClosesPair(list, at, v.kind)) {
+      const w2 = await pointDialog({ kind: v.kind, _pair: true }, v, rtBounds(tl, idx));
+      if (!w2) return toast(`${(RT_PT[v.kind] || RT_PT.other)[1]}s go in pairs: nothing was added.`, "err");
+      add.push({ id: crypto.randomUUID(), ...w2 }); }
+    list.splice(at, 0, ...add); saveR({ points: list });
   });
   el.querySelectorAll("[data-editpt]").forEach((bt) => bt.onclick = async () => {
     const list = pts(), k = list.findIndex((x) => x.id === bt.dataset.editpt); window.rtAfterEv = k > rtEvIdx(list);
