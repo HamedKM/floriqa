@@ -2109,7 +2109,7 @@ async function mountTravel(el, b, c) {
   el.querySelectorAll("[data-phase]").forEach((bt) => bt.onclick = () => saveR({ phase: bt.dataset.phase }));
   // un transport cliqué depuis les points d'arrivée : on passe sur l'onglet Transports et on l'ouvre
   el.querySelectorAll("[data-gototrip]").forEach((g) => g.onclick = async () => { const k = g.dataset.gototrip; await saveR({ phase: "transports" });
-    const bt = el.querySelector(`.rt-trip [data-trip="${k}"]`); if (bt) { bt.closest(".rt-mid")?.scrollIntoView({ behavior: "smooth", block: "center" }); bt.click(); } });
+    let bt = null; for (let n = 0; n < 40 && !bt; n++) { await new Promise((r) => setTimeout(r, 100)); bt = el.querySelector(`.rt-trip [data-trip="${k}"]`); } if (bt) { bt.closest(".rt-mid")?.scrollIntoView({ behavior: "smooth", block: "center" }); bt.click(); } });
   // télécharger la roadmap (PDF) : seulement quand tout est relié
   el.querySelectorAll("[data-rtpdf]").forEach((bt) => bt.onclick = async () => { bt.disabled = true; const old = bt.textContent; bt.textContent = "Preparing…";
     try { await rtPdf(); } catch (e) { toast("PDF failed: " + (e?.message || e), "err"); } bt.disabled = false; bt.textContent = old; });
