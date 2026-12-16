@@ -1394,3 +1394,6 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 /* paire aéroport / gare / port : rappel dans la 2e fenêtre */
 .rt-pairnote { margin: 0 0 .6rem; padding: .6rem .8rem; border-radius: 10px; background: #eef3fc; color: #26385f; font-weight: 600; font-size: .9rem; }
 .rt-back.on { border-style: solid; background: #fbecd2; }
+/* boutons d'étape de la roadmap : à droite */
+.rt-next { align-items: flex-end; }
+.rt-next-row { justify-content: flex-end; }
