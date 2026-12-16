@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Press kit – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797438773" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797438924" />
   <style>
     .pk-sec { margin-top: 1.5rem; padding: 1.2rem; }
     .pk-sec h2 { font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 1rem; }
@@ -36,8 +36,8 @@
 <body>
   <main class="page" id="content"><div class="glass soon">Loading…</div></main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797438773"></script>
-  <script src="assets/common.js?v=1797438773"></script>
+  <script src="assets/config.js?v=1797438924"></script>
+  <script src="assets/common.js?v=1797438924"></script>
   <script>
     const { esc, media, buildChrome, fmtSize, cfg } = Floriqa;
     buildChrome({});
@@ -74,17 +74,10 @@
       const files = (allFiles || []).filter((f) => !f.folder_id);
       const isImg = (f) => f.category === "photo" || /\.(jpe?g|png|webp|gif)$/i.test(f.name);
       const isVid = (f) => f.category === "video" || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
-      const folderHtml = (folders || []).map((fo) => {
-        const list = (allFiles || []).filter((f) => f.folder_id === fo.id).sort((x, y) => x.sort - y.sort);
-        if (!list.length) return "";
-        const im = list.filter(isImg), vi = list.filter(isVid), ot = list.filter((f) => !isImg(f) && !isVid(f));
-        return `<div class="glass pk-sec"><h2>${esc(fo.name)}</h2>
-          ${im.length ? `<div class="gallery">${im.map((f) => `<a href="#" data-photo="${esc(f.storage_path)}" data-thumb="${esc(f.thumb_path || f.storage_path)}" data-name="${esc(f.name)}"><img loading="lazy" alt="${esc(f.name)}"><span>↓ HD</span></a>`).join("")}</div>` : ""}
-          ${vi.map((f) => `<div class="dl-row" style="flex-wrap:wrap"><span>${esc(f.name)} <span class="muted">· ${fmtSize(f.size_bytes)}</span></span><button data-dl="${esc(f.storage_path)}" data-name="${esc(f.name)}">Download</button>
-            <video controls preload="none" playsinline style="width:100%;border-radius:10px" data-vsrc="${esc(f.preview_path || f.storage_path)}"></video></div>`).join("")}
-          ${ot.map((f) => `<div class="dl-row"><span>${esc(f.name)} <span class="muted">· ${fmtSize(f.size_bytes)}</span></span><button data-dl="${esc(f.storage_path)}" data-name="${esc(f.name)}">Download</button></div>`).join("")}
-        </div>`;
-      }).join("");
+      // dossiers dans l'ordre de l'admin (les dossiers vides et les documents juridiques ne sont pas montrés)
+      const kitFolders = (folders || []).filter((fo) => !fo.legal)
+        .map((fo) => ({ name: fo.name, items: (allFiles || []).filter((f) => f.folder_id === fo.id).sort((x, y) => x.sort - y.sort) }))
+        .filter((fo) => fo.items.length);
       const legal = pk.kind === "legal";
       document.title = `${a.name} – ${legal ? "Legal documents" : "Press kit"} – Floriqa`;
       // lien « documents juridiques » : seulement ces documents (hôtel, billets, visa, accès au lieu), avec leurs conditions
@@ -163,22 +156,16 @@
           </section>
         </div>
 
-        ${pubPhotos.length || privPhotos.length ? `<div class="glass pk-sec"><h2>Photos</h2><div class="gallery" id="gal">
-          ${pubPhotos.map((u) => `<a href="${esc(media(u))}" download target="_blank"><img loading="lazy" src="${esc(media(u))}"><span>↓</span></a>`).join("")}
-          ${privPhotos.map((f) => `<a href="#" data-photo="${esc(f.storage_path)}" data-thumb="${esc(f.thumb_path || f.storage_path)}" data-name="${esc(f.name)}"><img loading="lazy" alt="${esc(f.name)}"><span>↓ HD</span></a>`).join("")}
-        </div></div>` : ""}
-
-        ${tracks.length ? `<div class="glass pk-sec"><h2>Music</h2>${tracks.map((t) => `
-          <div class="dl-row" style="flex-wrap:wrap"><strong>${esc(t.title)}</strong><a class="dl-btn" href="${esc(media(t.audio_url))}" download>Download</a>
-          <audio controls preload="none" style="width:100%" src="${esc(media(t.audio_url))}"></audio></div>`).join("")}</div>` : ""}
-
-        ${vids.length ? `<div class="glass pk-sec"><h2>Videos</h2>${vids.map((v) => `
-          <div class="${v.vertical ? "video-v" : "video-h"}" style="${v.vertical ? "max-width:320px" : ""}"><video controls preload="metadata" playsinline src="${esc(media(v.video_url))}"></video></div>`).join("")}</div>` : ""}
-
-        ${folderHtml}
-        ${Object.entries(groups).map(([c, list]) => `<div class="glass pk-sec"><h2>${CAT[c]}</h2>${list.map((f) => `
-          <div class="dl-row"><span>${esc(f.name)} <span class="muted">· ${fmtSize(f.size_bytes)}</span></span><button data-dl="${esc(f.storage_path)}" data-name="${esc(f.name)}">Download</button></div>`).join("")}</div>`).join("")}
+        <div class="glass pk-sec pkv" id="pkv"></div>
       `;
+        // fichiers hors dossier : rangés comme avant par catégorie, en dossiers à la suite
+      const loose = {}; (files || []).forEach((f) => (loose[f.category] ||= []).push(f));
+      const all = [...kitFolders, ...Object.entries(loose).map(([c, items]) => ({ name: CAT[c] || "Other files", items }))];
+      // contenu de la page publique de l'artiste (photos, musique, vidéos), en dossiers aussi
+      if (pubPhotos.length) all.push({ name: "Photos — artist page", items: pubPhotos.map((u, n) => ({ pub: media(u), name: `${a.name} ${n + 1}.jpg`, category: "photo" })) });
+      if (tracks.length) all.push({ name: "Music", items: tracks.map((t) => ({ pub: media(t.audio_url), name: t.title, category: "audio" })) });
+      if (vids.length) all.push({ name: "Videos — artist page", items: vids.map((v) => ({ pub: media(v.video_url), name: v.title || "Video", category: "video" })) });
+      mountFolders(document.getElementById("pkv"), all);
       }
 
       // photos et vidéos privées : aperçu par liens temporaires (demandés en une fois), téléchargement HD
@@ -218,6 +205,43 @@
         if (error) return alert("The request could not be sent. Please contact Floriqa.");
         alert("Request sent to Floriqa. You will get the full version here if it is approved. · Demande envoyée à Floriqa."); legalDocs(a);
       });
+    }
+
+    // press kit en dossiers, comme dans l'admin : vignettes de dossiers, puis le contenu du dossier ouvert
+    function mountFolders(box, all) {
+      const isImg = (x) => x.category === "photo" || /\.(jpe?g|png|webp|gif|heic)$/i.test(x.name || "");
+      const isVid = (x) => x.category === "video" || /\.(mp4|mov|m4v|webm)$/i.test(x.name || "");
+      const isAud = (x) => x.category === "audio" || /\.(mp3|wav|aiff?|flac|m4a)$/i.test(x.name || "");
+      let cur = null;
+      const prev = (x) => isImg(x) ? (x.pub ? `<img loading="lazy" src="${esc(x.pub)}" alt="">` : `<img loading="lazy" data-sign="${esc(x.thumb_path || x.storage_path)}" alt="">`)
+        : `<span>${isVid(x) ? "▶" : isAud(x) ? "🎵" : /\.pdf$/i.test(x.name || "") ? "📄" : "📎"}</span>`;
+      const draw = () => {
+        const fo = cur != null ? all[cur] : null;
+        box.innerHTML = Floriqa.pkCrumbs(fo ? `${Floriqa.pkFolderIcon(fo.name)} ${fo.name}` : "", fo ? `<span class="muted">${fo.items.length} file${fo.items.length > 1 ? "s" : ""}</span>` : "")
+          + (!fo ? `<div class="pks-grid">${all.map((f, n) => Floriqa.pkFolderTile({ id: String(n), name: f.name }, f.items.length)).join("") || `<p class="muted">Nothing here yet.</p>`}</div>`
+            : `<div class="pks-grid">${fo.items.map((x, n) => `<div class="pks-item" data-n="${n}" title="${isImg(x) ? "Download in HD" : isVid(x) || isAud(x) ? "Play" : "Download"}">
+                <div class="pks-prev">${prev(x)}</div><div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div>
+                <div class="muted pks-size">${x.size_bytes ? fmtSize(x.size_bytes) : ""}${isImg(x) ? " · ↓ HD" : ""}</div></div>`).join("")}</div>`);
+        box.querySelector("[data-crumb]").onclick = () => { cur = null; draw(); window.scrollTo({ top: box.offsetTop - 80, behavior: "smooth" }); };
+        box.querySelectorAll(".pks-folder").forEach((t) => t.onclick = () => { cur = +t.dataset.folder; draw(); });
+        box.querySelectorAll(".pks-item").forEach((t) => t.onclick = () => openItem(fo.items[+t.dataset.n]));
+        const sig = [...box.querySelectorAll("[data-sign]")];
+        if (sig.length) Floriqa.pkStore(sb).createSignedUrls(sig.map((x) => x.dataset.sign), 3600).then(({ data }) => (data || []).forEach((d, n) => { if (d.signedUrl) sig[n].src = d.signedUrl; }));
+      };
+      const openItem = async (x) => {
+        if (!isVid(x) && !isAud(x)) return x.pub ? window.open(x.pub, "_blank", "noopener") : download(x.storage_path, x.name);
+        let src = x.pub;
+        if (!src) { const { data } = await Floriqa.pkStore(sb).createSignedUrls([x.preview_path || x.storage_path], 3600); src = data?.[0]?.signedUrl; }
+        if (!src) return alert("This file cannot be played right now.");
+        const w = document.createElement("div"); w.className = "pkv-player";
+        w.innerHTML = `<div class="pkv-in"><div class="pkv-top"><b>${esc(x.name)}</b><span class="grow"></span>${x.storage_path ? `<button class="dl-btn" data-d>Download</button>` : `<a class="dl-btn" href="${esc(src)}" download>Download</a>`}<button class="dl-btn ghost" data-x>✕</button></div>
+          ${isVid(x) ? `<video controls autoplay playsinline src="${esc(src)}"></video>` : `<audio controls autoplay src="${esc(src)}"></audio>`}</div>`;
+        document.body.appendChild(w);
+        const close = () => w.remove();
+        w.querySelector("[data-x]").onclick = close; w.onclick = (e) => { if (e.target === w) close(); };
+        if (w.querySelector("[data-d]")) w.querySelector("[data-d]").onclick = () => download(x.storage_path, x.name);
+      };
+      draw();
     }
 
     async function download(path, name) {
