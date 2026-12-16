@@ -1399,3 +1399,8 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-next-row { justify-content: flex-end; }
 .rt-auto { padding: .8rem 1rem; border-radius: 12px; background: #24365a; color: #fff; font-weight: 800; font-size: 1.05rem; }
 .rt-auto small { font-weight: 500; opacity: .75; font-size: .82rem; }
+/* bas de la roadmap : étape à gauche, téléchargement à droite */
+.rt-next { align-items: stretch; }
+.rt-next-row { justify-content: space-between; }
+.rt-dl[disabled] { opacity: .45; cursor: not-allowed; }
+.rt-dl-why { margin: 0; font-size: .82rem; text-align: right; }

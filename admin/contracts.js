@@ -2056,9 +2056,44 @@ async function mountTravel(el, b, c) {
       ${endHtml("end", "🛬 Arrival (end of the trip)")}
       <div class="rt-next">${phase === "points" ? `<p class="muted">When all the places are set (with the times you must be there), link them with transports.</p>` : ""}
         <div class="rt-next-row">${phase === "points" ? `<button type="button" class="btn primary" data-phase="transports">Next: transports →</button>` : `<button type="button" class="btn" data-phase="points">← Back to the arrival points</button>`}
-        ${document.getElementById("rmForm") ? `<button class="btn primary" type="submit" form="rmForm">💾 Save roadmap</button>` : ""}</div></div>
+        ${(() => { const ch = rtChains(r), all = ch.toEv && ch.toEnd && !!endOf("start")?.ok && !!endOf("end")?.ok, miss = [...Array(ch.list.length + 1).keys()].filter((i) => !(r.trips || {})[i ? ch.list[i - 1].id : "start"]).length;
+          return `<button type="button" class="btn primary rt-dl" data-rtpdf ${all ? "" : `disabled title="${esc(miss ? `Link every step with a transport first (${miss} missing)` : "Confirm the departure and the arrival first")}"`}>⬇️ Download the roadmap</button>`; })()}</div>
+        ${(() => { const ch = rtChains(r); return ch.toEv && ch.toEnd ? "" : `<p class="muted rt-dl-why">⬇️ The roadmap can be downloaded once every step is green (all linked by transports).</p>`; })()}</div>
   </div>`;
   el.querySelectorAll("[data-phase]").forEach((bt) => bt.onclick = () => saveR({ phase: bt.dataset.phase }));
+  // télécharger la roadmap (PDF) : seulement quand tout est relié
+  el.querySelectorAll("[data-rtpdf]").forEach((bt) => bt.onclick = async () => { bt.disabled = true; const old = bt.textContent; bt.textContent = "Preparing…";
+    try { await rtPdf(); } catch (e) { toast("PDF failed: " + (e?.message || e), "err"); } bt.disabled = false; bt.textContent = old; });
+  const rtPdf = async () => {
+    await FloriqaContract.preload(); if (!window.pdfMake) throw new Error("PDF tool not loaded");
+    const R = c.roadmap || {}, list = rtList(R), T = R.trips || {}, noE = (x) => String(x || "").replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}\u{2B00}-\u{2BFF}\u{1F1E6}-\u{1F1FF}]/gu, "").replace(/\s+/g, " ").trim();
+    const day = (x) => x ? new Date(x.slice(0, 10) + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "";
+    const nm = (p) => p.id === "event" ? (evInfo.venue || evInfo.name || "Event venue") : (p.name || p.city || (RT_PT[p.kind] || RT_PT.other)[1]);
+    const endTxt = (k) => { const v = endOf(k); return v ? `${v.home ? "Home — " : ""}${v.city || ""}${v.cc ? `, ${countryName(v.cc, "en")}` : ""}` : ""; };
+    const rows = [], head = (t) => ({ text: t, bold: true, fontSize: 11, color: "#24365a", margin: [0, 12, 0, 4] });
+    const pt = (title, sub, when, color) => rows.push([{ text: "", fillColor: color }, { stack: [{ text: title, bold: true, fontSize: 11 }, sub ? { text: sub, fontSize: 9, color: "#555" } : ""], margin: [4, 4, 0, 4] }, { text: when, fontSize: 10, bold: true, alignment: "right", margin: [0, 4, 4, 4] }]);
+    const tr = (t, a, z) => { const dm = t.dur ?? rtDur(t.date, t.dep, t.arr_date || t.date, t.arr, !t.arr_date || t.arr_date === t.date).min;
+      rows.push([{ text: "" }, { stack: [{ text: `${noE(RT_MEANS[t.means]) || "Transport"} — ${a} to ${z}`, fontSize: 10, color: "#24365a", bold: true }, { text: [t.by ? `Booked and paid by ${RT_BY[t.by] || t.by}` : "", dm ? `Duration ${rtDurTxt(dm)}` : ""].filter(Boolean).join(" · "), fontSize: 9, color: "#666" }], margin: [16, 2, 0, 2] },
+        { text: `${day(t.date)} ${t.dep || ""} to ${t.arr_date && t.arr_date !== t.date ? `${day(t.arr_date)} ` : ""}${t.arr || ""}`, fontSize: 9, alignment: "right", color: "#24365a", margin: [0, 2, 4, 2] }]); };
+    pt("Departure", endTxt("start"), "", "#4caf72");
+    let prev = endOf("start")?.city || "Departure";
+    if (T.start) tr(T.start, prev, list[0] ? nm(list[0]) : endOf("end")?.city || "Arrival");
+    list.forEach((p, i) => { const ev = p.id === "event", a = rtArrOf(R, list, i), K = RT_PT[p.kind] || RT_PT.other;
+      const sub = ev ? [evInfo.venue, evInfo.address, [evInfo.city, evInfo.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ")
+        : [K[1], p.address && p.address !== p.city ? p.address : "", [p.city, p.cc ? countryName(p.cc, "en") : ""].filter(Boolean).join(", "), p.until ? `until ${day(p.until)}` : ""].filter(Boolean).join(" · ");
+      const when = ev ? (window.rtArriveBy ? `Be there by ${day(window.rtArriveBy)} ${window.rtArriveBy.slice(11, 16)}` : day(evInfo.days ? "" : "")) : a.date ? `${day(a.date)}${a.time ? ` ${a.time}` : ""}` : "";
+      pt(ev ? `THE EVENT — ${evInfo.name || ""}` : nm(p), sub, when, ev ? "#e8912d" : "#24365a");
+      if (T[p.id]) tr(T[p.id], nm(p), list[i + 1] ? nm(list[i + 1]) : endOf("end")?.city || "Arrival"); });
+    pt("Arrival (end of the trip)", endTxt("end"), "", "#4caf72");
+    const perfsTxt = (d.performances || []).filter((_, i) => !(d.perf_off || []).includes(i)).map((x) => `${x.date || ""} · ${x.time || "time not set"}${x.type ? ` · ${x.type}` : ""}`);
+    const doc = { pageSize: "A4", pageMargins: [36, 40, 36, 40], defaultStyle: { fontSize: 10 },
+      content: [{ text: "ROADMAP", fontSize: 20, bold: true, color: "#24365a" }, { text: `${b.artist_name || ""} — ${evInfo.name || ""}`, fontSize: 13, bold: true, margin: [0, 2, 0, 0] },
+        { text: [evInfo.venue, evInfo.address, [evInfo.city, evInfo.country].filter(Boolean).join(", ")].filter(Boolean).join(" · "), color: "#555" }, { text: `Contract n° ${c.number || ""}`, color: "#888", fontSize: 9, margin: [0, 2, 0, 0] },
+        head("Performance"), ...perfsTxt.map((x) => ({ text: x })), window.rtArriveBy ? { text: `At the venue by ${day(window.rtArriveBy)} ${window.rtArriveBy.slice(11, 16)} (contract)`, bold: true, color: "#9a5b00" } : "",
+        head("What the contract gives us"), { table: { widths: [110, "*"], body: (window.rtRights || []).map(([, t, v]) => [{ text: t, bold: true }, { text: noE(v) }]) }, layout: "noBorders" },
+        head("Itinerary"), { table: { widths: [4, "*", 150], body: rows }, layout: { hLineWidth: () => 0.5, vLineWidth: () => 0, hLineColor: () => "#e5e7eb" } }],
+      footer: (cur, tot) => ({ text: `Floriqa — roadmap · ${cur}/${tot}`, alignment: "center", fontSize: 8, color: "#999", margin: [0, 10, 0, 0] }) };
+    window.pdfMake.createPdf(doc).download(`roadmap-${c.number || "floriqa"}.pdf`); };
   el.querySelectorAll(".rt-doc").forEach((a) => a.onclick = (e) => { e.preventDefault(); Floriqa.docOpen(a.dataset.path); });
   const q = (s) => el.querySelector(s);
   if (q("[data-tp-ok]")) q("[data-tp-ok]").onclick = () => saveR({ travel_paid: { doc: q("[data-tp-doc]").value, at: new Date().toISOString() } });
