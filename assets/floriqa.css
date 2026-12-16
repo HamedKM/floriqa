@@ -1344,4 +1344,4 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 /* phase transports : pointillé vert quand deux points sont reliés, orange sinon (même code que les points) */
 .rt-mid.linked { border-left-color: #4caf72; }
 .rt-mid.unlinked { border-left-color: #f0b35a; }
-.rt-mid.linked .rt-line-ico { border-color: #bfe3cc; background: #e9f6ee; }
+.rt-mid.linked .rt-line-ico { border-color: #4caf72; background: #e9f6ee; }
