@@ -1347,3 +1347,7 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-mid.linked .rt-line-ico { border-color: #4caf72; background: #e9f6ee; }
 /* durée du transport plus courte que le minimum estimé : on laisse enregistrer, mais c'est serré */
 .rt-dur.tight { background: #fff4e5; color: #9a5b00; font-size: .95rem; }
+/* roadmap : boutons de phase à gauche ; « Save roadmap » toujours en bas à droite tant que la roadmap est à l'écran */
+.rt-next { align-items: flex-start; }
+.rm-save { position: sticky; bottom: 1rem; display: flex; justify-content: flex-end; margin-top: .8rem; pointer-events: none; z-index: 5; }
+.rm-save .btn { pointer-events: auto; box-shadow: 0 6px 18px rgba(0,0,0,.18); }

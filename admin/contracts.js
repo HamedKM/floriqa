@@ -1634,7 +1634,7 @@ function mountRoadmap(box, c, reload, b) {
       <dl class="kv">${RM_FIELDS.filter(([k]) => pr[k]).map(([k, l]) => `<dt>${l}</dt><dd>${esc(pr[k])}</dd>`).join("")}</dl>` : `<p class="muted" style="margin:.5rem 0">The promoter hasn't filled in their part yet (on the contract page).</p>`}
     <form id="rmForm" style="margin-top:.6rem"><p class="muted" style="margin-bottom:.4rem">Your part (overrides / additions):</p>
       <div class="row2">${RM_FIELDS.map(([k, l]) => `<label class="field"><span>${l}</span><input type="text" name="${k}" value="${esc(mg[k] || "")}"></label>`).join("")}</div>
-      <button class="btn small primary" type="submit">Save roadmap</button></form></details>`;
+      </form><div class="rm-save"><button class="btn primary" type="submit" form="rmForm">💾 Save roadmap</button></div></details>`;
   if (b) mountTravel($("#rmTravel", box), b, c);
   $("#rmForm", box).onsubmit = async (e) => {
     e.preventDefault();
