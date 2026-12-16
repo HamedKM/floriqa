@@ -1429,3 +1429,4 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-print-ann span { color: #6b7280; }
 .rt-print-cov > .rt-trip { margin-bottom: 8px; border-left: 4px solid #4caf72; }
 .rt-annex-ref { margin-top: .3rem; font-size: .82rem; font-weight: 700; color: #24365a; }
+.rt-print .muted { color: #6b7280 !important; } .rt-print b, .rt-print .grow { color: #111827; }
