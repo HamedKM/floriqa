@@ -997,10 +997,12 @@ window.Floriqa.mountDocs = async (box, bookingId, { edit = false, onChange } = {
     <div class="toolbar" style="margin-bottom:.4rem"><h3 class="grow" style="margin:0">📁 Booking files</h3>
       ${edit ? `<label class="btn small">+ Add a document<input type="file" hidden data-up multiple></label>` : ""}</div>
     ${(docs || []).length ? window.Floriqa.DOC_CATS.filter(([k]) => by[k]).map(([k, l]) => `<div class="doc-cat"><div class="doc-cat-h">${l}</div>
-      ${by[k].map((d) => `<div class="doc-row" data-id="${d.id}">
-        <a href="#" class="doc-open" data-path="${esc(d.path)}">📄 <b>${esc(d.title)}</b></a>
-        <span class="muted doc-meta">${esc(d.name || "")}${d.size ? ` · ${fmtSize(d.size)}` : ""} · ${day(d.created_at)}</span>
-        ${edit ? `<span class="doc-act"><button class="btn small" data-ren title="Rename / move">✎</button><button class="btn small danger" data-del title="Remove from the files">×</button></span>` : ""}</div>`).join("")}</div>`).join("")
+      ${by[k].map((d) => { const ext = (String(d.name || d.path || "").match(/\.([a-z0-9]{2,4})$/i) || [, "file"])[1].toUpperCase();
+        return `<div class="doc-row" data-id="${d.id}">
+        <a href="#" class="doc-ico doc-open ${/PDF/.test(ext) ? "pdf" : /JPE?G|PNG|HEIC|WEBP|GIF/.test(ext) ? "img" : ""}" data-path="${esc(d.path)}" title="Open">${esc(ext.slice(0, 4))}</a>
+        <div class="doc-main"><a href="#" class="doc-open doc-title" data-path="${esc(d.path)}">${esc(d.title)}</a>
+          <div class="doc-meta" title="${esc(d.name || "")}">${[d.name ? esc(d.name) : "", d.size ? fmtSize(d.size) : "", day(d.created_at)].filter(Boolean).join(" · ")}</div></div>
+        ${edit ? `<span class="doc-act"><button class="doc-btn" data-ren title="Rename / move">✎</button><button class="doc-btn del" data-del title="Remove from the files">✕</button></span>` : ""}</div>`; }).join("")}</div>`).join("")
       : `<p class="muted" style="margin:.2rem 0">${edit ? "No document yet. Save the attachments received in the conversation (signed contract, payment proofs, tickets, hotel voucher…) or add one here." : "No document yet."}</p>`}
   </div>`;
   const reload = () => { window.Floriqa.mountDocs(box, bookingId, { edit, onChange }); onChange && onChange(); window.dispatchEvent(new CustomEvent("floriqa-docs", { detail: bookingId })); };
