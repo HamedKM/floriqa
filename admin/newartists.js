@@ -298,7 +298,7 @@
   };
   window.newArtistsBadge = async () => {
     const { data } = await sb.from("floriqa_join_requests").select("id, status, floriqa_join_messages(author_kind, created_at)");
-    const n = (data || []).filter((j) => j.status === "new" || unread(j)).length; const b = $("#nNa"); if (b) b.textContent = n ? String(n) : "";
+    const n = (data || []).filter((j) => !["signed", "declined"].includes(j.status) && (j.status === "new" || unread(j))).length; const b = $("#nNa"); if (b) b.textContent = n ? String(n) : "";
   };
 })();
 

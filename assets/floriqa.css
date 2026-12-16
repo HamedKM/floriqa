@@ -1115,3 +1115,26 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .na-dotx { flex: 0 0 1.3rem; height: 1.3rem; border-radius: 50%; border: 2px solid rgba(0,0,0,.2); display: grid; place-items: center; font-size: .75rem; font-weight: 700; color: #fff; }
 .na-st.done .na-dotx { background: #2e9e57; border-color: #2e9e57; }
 input.bad { outline: 2px solid #ff7a7a; outline-offset: 1px; }
+
+/* discussions avec un artiste signé (bouton « Contact the artist ») */
+.ac-box { width: min(1100px, 100%); max-height: calc(100vh - 2rem); display: flex; flex-direction: column; padding: 1rem 1.2rem; }
+.ac-top { display: flex; align-items: center; gap: .6rem; margin-bottom: .6rem; }
+.ac-top h3 { margin: 0; }
+.ac-grid { display: grid; grid-template-columns: 280px 1fr; gap: 1rem; min-height: 0; flex: 1; overflow: hidden; }
+.ac-side { display: flex; flex-direction: column; gap: .5rem; overflow: auto; border-right: 1px solid rgba(127,127,127,.2); padding-right: .8rem; }
+.ac-new { width: 100%; }
+.ac-tabs { display: flex; gap: .3rem; }
+.ac-tabs .btn.on { background: #1f3354; color: #fff; }
+.ac-item { padding: .55rem .65rem; border-radius: 10px; cursor: pointer; }
+.ac-item:hover { background: rgba(0,0,0,.04); }
+.ac-item.active { background: #e8eef7; }
+.ac-item .muted { font-size: .78rem; }
+.ac-main { overflow: auto; padding-right: .3rem; }
+.ac-head { display: flex; align-items: center; gap: .5rem; }
+.ac-head h3 { margin: 0; }
+.ac-msgs { max-height: 48vh; margin: .6rem 0; }
+.ac-main textarea { width: 100%; min-height: 120px; margin: .5rem 0 .4rem; }
+.ac-to { display: flex; flex-wrap: wrap; gap: .3rem .8rem; align-items: center; font-size: .88rem; }
+.ac-warn { background: #fff7d6; padding: .6rem .8rem; border-radius: 10px; }
+.ac-empty { text-align: center; padding: 3rem 1rem; }
+@media (max-width: 760px) { .ac-grid { grid-template-columns: 1fr; } .ac-side { border-right: 0; padding-right: 0; max-height: 30vh; } }

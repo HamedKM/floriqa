@@ -8,6 +8,7 @@
 //  - type "join_message" : message de l'agence à un nouvel artiste (onglet New Artists) ; ses réponses arrivent sur join+<jeton>
 //  - type "prospect" : e-mail de prospection envoyé depuis l'onglet Database (suivi d'ouverture + réponses prospect+…)
 //  - GET ?o=<jeton> : pixel d'ouverture des e-mails de prospection
+//  - type "artist_message" : message de l'agence à un artiste signé (bouton « Contact the artist ») ; ses réponses arrivent sur artist+<jeton>
 //  - type "email.received" : réponse du promoteur (fil booking+…), d'un nouvel artiste (join+…) ou e-mail reçu sur une adresse manager (renvoyé)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -267,6 +268,24 @@ async function joinReply(d: any, token: string) {
   return json({ ok: true, id: m?.id });
 }
 
+// discussion avec un artiste signé : réponse sur artist+<jeton>
+async function artistInboxes(artistId: string) {
+  const { data: am } = await db.from("floriqa_artist_managers").select("manager_email, floriqa_managers(forward_email)").eq("artist_id", artistId);
+  const list = (am || []).map((x: any) => String(x.floriqa_managers?.forward_email || "").toLowerCase()).filter(Boolean);
+  return [...new Set(list.concat(await superInboxes()))];
+}
+async function artistReply(d: any, token: string) {
+  const { data: t } = await db.from("floriqa_artist_threads").select("*, floriqa_artists(name)").eq("reply_token", token).maybeSingle();
+  if (!t) return json({ ok: true, ignored: "unknown artist thread" });
+  const { text, files, fetchErr } = await readInbound(d, `artist-msg/${t.artist_id}/${t.id}`);
+  const name = t.floriqa_artists?.name || "Artist";
+  const { data: m } = await db.from("floriqa_artist_messages").insert({ thread_id: t.id, author_kind: "artist", author_name: String(d.from || name).slice(0, 200), body: text, email_status: "none", email_error: fetchErr, attachments: files }).select().single();
+  // une réponse rouvre une discussion archivée
+  await db.from("floriqa_artist_threads").update({ updated_at: new Date().toISOString(), archived_at: null }).eq("id", t.id);
+  await alertAll(await artistInboxes(t.artist_id), `[Artist reply] ${name} — ${t.subject}`, `${name} replied (${d.from}):\n\n${text}${files.length ? `\n\n📎 ${files.length} attachment(s): ${files.map((x) => x.name).join(", ")}` : ""}\n\nAnswer from the admin (not from this e-mail): ${SITE}/admin/?c=${t.id}`);
+  return json({ ok: true, id: m?.id });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
@@ -337,6 +356,34 @@ Deno.serve(async (req) => {
     } else return json({ error: "kind" }, 400);
     await setStatus(m.id, r);
     return json({ ok: r.ok, error: r.error });
+  }
+
+  // ---------- message de l'agence à un artiste signé ----------
+  if (body.type === "artist_message") {
+    const jwt = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+    const { data: u } = await db.auth.getUser(jwt);
+    if (!u?.user) return json({ error: "auth" }, 401);
+    const { data: m } = await db.from("floriqa_artist_messages").select("*").eq("id", body.id).maybeSingle();
+    if (!m || m.author !== u.user.id || m.author_kind !== "agency") return json({ error: "not allowed" }, 403);
+    if (m.email_status === "sent") return json({ ok: true, skipped: true });
+    const { data: t } = await db.from("floriqa_artist_threads").select("*").eq("id", m.thread_id).maybeSingle();
+    // seulement des adresses enregistrées comme contacts de cet artiste
+    const { data: cs } = await db.from("floriqa_contacts").select("email").eq("artist_id", t?.artist_id);
+    const ok = new Set((cs || []).map((c: any) => String(c.email).toLowerCase()));
+    const to = (m.recipients || []).map((x: string) => x.toLowerCase()).filter((x: string) => ok.has(x));
+    if (!t || !to.length) { await db.from("floriqa_artist_messages").update({ email_status: "failed", email_error: "no recipient" }).eq("id", m.id); return json({ ok: false, error: "no recipient" }); }
+    const atts: any[] = [];
+    for (const a of (m.attachments || []).slice(0, 10)) {
+      const { data: su } = await db.storage.from("floriqa-contracts").createSignedUrl(a.path, 3600);
+      if (su?.signedUrl) atts.push({ filename: a.name || "attachment", path: su.signedUrl });
+    }
+    const sig = await signOf(u.user.id);
+    const rs = [];
+    for (const x of to) rs.push(await send(x, `Floriqa — ${t.subject}`, `${String(m.body || "").trim()}\n\n${sig.text}`, `artist+${t.reply_token}@${DOMAIN}`, sig.from, atts.length ? { attachments: atts } : {}));
+    const bad = rs.find((r) => !r.ok), allOk = !bad;
+    await db.from("floriqa_artist_messages").update({ email_status: allOk ? "sent" : bad!.error === "no_key" ? "pending" : "failed", email_error: allOk ? null : bad!.error }).eq("id", m.id);
+    await db.from("floriqa_artist_threads").update({ updated_at: new Date().toISOString() }).eq("id", t.id);
+    return json({ ok: allOk, error: bad?.error });
   }
 
   // ---------- message de l'agence à un nouvel artiste ----------
@@ -556,6 +603,8 @@ Deno.serve(async (req) => {
     if (pTok) return await prospectReply(d, pTok.toLowerCase());
     const jTok = toList.match(/join\+([a-f0-9]{32})@/i)?.[1];
     if (jTok) return await joinReply(d, jTok.toLowerCase());
+    const aTok = toList.match(/artist\+([a-f0-9]{32})@/i)?.[1];
+    if (aTok) return await artistReply(d, aTok.toLowerCase());
     const token = toList.match(/booking\+([a-f0-9]{32})@/i)?.[1];
     if (!token) return await forwardToManager(d, toList);
     const { data: b } = await db.from("floriqa_bookings").select("id,email").eq("reply_token", token.toLowerCase()).maybeSingle();

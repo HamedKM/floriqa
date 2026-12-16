@@ -148,6 +148,7 @@ async function boot() {
   if (qs.get("b")) showBooking(qs.get("b"));
   if (typeof newArtistsBadge === "function") newArtistsBadge();
   if (qs.get("n") && typeof mountNewArtists === "function") { $('.tab[data-tab="newartists"]').click(); mountNewArtists(qs.get("n")); }
+  if (qs.get("c") && typeof openArtistChatFromLink === "function") { $('.tab[data-tab="artists"]')?.click(); openArtistChatFromLink(qs.get("c")); }
   if (qs.get("p")) { $('.tab[data-tab="database"]').click(); pSel = qs.get("p"); }
 }
 
@@ -521,7 +522,8 @@ function artistForm(a) {
     <div class="toolbar"><h3 class="grow">${isNew ? "New artist" : esc(a.name)}</h3>
       ${isNew ? "" : `<a class="btn small" target="_blank" href="../artist.html?a=${esc(a.slug)}">View public page ↗</a>
         <a class="btn small" target="_blank" rel="noopener" href="${esc(Floriqa.bookingUrl(a.name, a.slug))}">Booking form ↗</a>
-        <button class="btn small" type="button" id="arBookCopy">Copy booking link</button>`}</div>
+        <button class="btn small" type="button" id="arBookCopy">Copy booking link</button>
+        <button class="btn small primary" type="button" id="arChat" title="Write to the artist by e-mail and see your past discussions">💬 Contact the artist<span data-n></span></button>`}</div>
     ${isNew ? "" : `<div class="ar-photo">
       <div class="ar-photo-img">${a.card_url ? `<img src="${esc(media(a.card_url))}" alt="">` : `<span>${esc((a.name || "?")[0])}</span>`}</div>
       <div class="ar-photo-txt"><b>Photo on the artists page</b><div class="ar-photo-btns"><label class="btn small">${a.card_url ? "Replace the photo" : "Upload a photo"}<input type="file" accept="image/*" data-up="card_url" hidden></label><button class="btn small" type="button" data-pkpick="card_url">From press kit…</button></div></div></div>`}
@@ -598,6 +600,7 @@ function artistForm(a) {
   if (isNew) return;
 
   $("#arBookCopy").onclick = () => Floriqa.copyText(Floriqa.bookingUrl(a.name, a.slug));
+  if ($("#arChat")) { $("#arChat").onclick = () => openArtistChat(a); artistChatBadge(a.id); }
 
   if ($("#mgSave")) $("#mgSave").onclick = async () => {
     // l'agence (adresse full access) gère toujours tous les artistes : elle n'est ni ajoutée ni retirée ici
