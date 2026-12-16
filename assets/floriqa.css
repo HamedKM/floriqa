@@ -1294,3 +1294,7 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-dur { padding: .6rem .8rem; border-radius: 10px; background: rgba(127,127,127,.08); font-size: .9rem; font-weight: 600; color: #6b7280; }
 .rt-dur.ok { background: #e9f6ee; color: #2f7a4a; font-size: 1rem; } .rt-dur.bad { background: #fdecea; color: #b3261e; }
 .rt-same { margin: 0 0 .55rem; }
+.fq-cg button.ev { box-shadow: inset 0 0 0 2px #e8912d; color: #9a5b00; font-weight: 800; }
+.fq-cg button.ev.on { background: #e8912d; color: #fff; }
+.fq-leg { display: flex; align-items: center; gap: .4rem; font-size: .78rem; font-weight: 700; color: #9a5b00; margin-top: .45rem; }
+.fq-evdot { width: 12px; height: 12px; border-radius: 4px; box-shadow: inset 0 0 0 2px #e8912d; display: inline-block; }

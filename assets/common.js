@@ -1365,7 +1365,9 @@ window.Floriqa.previewList = (items, index, getUrls) => {
       pop.innerHTML = `<div class="fq-ch"><button type="button" data-nav="-1">‹</button><button type="button" class="fq-ct" data-mode="months">${MO[m]} ${y}</button><button type="button" data-nav="1">›</button></div>
         <div class="fq-cw">${["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((x) => `<span>${x}</span>`).join("")}</div>
         <div class="fq-cg">${"<span></span>".repeat(first)}${[...Array(n).keys()].map((i) => { const v = iso(new Date(y, m, i + 1));
-          return `<button type="button" data-d="${v}" class="${v === sel ? "on" : ""} ${v === today ? "today" : ""}" ${ok(v) ? "" : "disabled"}>${i + 1}</button>`; }).join("")}</div>
+          const ev = (o.marks || []).includes(v);
+          return `<button type="button" data-d="${v}" class="${v === sel ? "on" : ""} ${v === today ? "today" : ""} ${ev ? "ev" : ""}" ${ev ? `title="${esc(o.markLabel || "Event day")}"` : ""} ${ok(v) ? "" : "disabled"}>${i + 1}</button>`; }).join("")}</div>
+        ${(o.marks || []).length ? `<div class="fq-leg"><span class="fq-evdot"></span>${esc(o.markLabel || "Event day")}${o.marks.some((x) => x.slice(0, 7) === iso(view).slice(0, 7)) ? "" : ` · ${esc(fmtLong(o.marks[0]))}`}</div>` : ""}
         <div class="fq-tf">${o.clear !== false ? `<button type="button" data-clear>Clear</button>` : "<span></span>"}${ok(today) ? `<button type="button" data-d="${today}">Today</button>` : ""}</div>`; };
     draw();
     pop.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || b.disabled) return; e.stopPropagation();
@@ -1389,7 +1391,9 @@ window.Floriqa.previewList = (items, index, getUrls) => {
       btn.innerHTML = `<span class="fq-flag">📅</span><span class="fq-lbl ${inp.value ? "" : "fq-ph"}">${inp.value ? esc(fmtLong(inp.value)) : esc(inp.getAttribute("aria-label") || inp.placeholder || "Choose a date")}</span><span class="fq-caret">▾</span>`; };
     paint(); inp._fqPaint = paint; inp.addEventListener("change", paint);
     btn.addEventListener("click", (e) => { if (e.target.closest(".del")) return; e.preventDefault(); e.stopPropagation(); if (inp.disabled) return;
-      openCal(btn, { value: inp.value, min: inp.min, max: inp.max, onPick: (v) => { inp.value = v; paint(); fire(inp); } }); });
+      // dans la roadmap d'un booking : le(s) jour(s) de l'événement entourés
+      const marks = inp.closest(".rt-box, .rt") ? (F.calMarks || []) : [];
+      openCal(btn, { value: inp.value, min: inp.min, max: inp.max, marks, markLabel: "Event day", onPick: (v) => { inp.value = v; paint(); fire(inp); } }); });
   };
   // date et heure (datetime-local) : calendrier puis grille des heures
   const enhanceDT = (inp) => {
