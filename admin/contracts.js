@@ -1683,7 +1683,7 @@ function roadHtml(r, ev, ends, phase = "points") { const P = phase === "points";
     const dm = t ? (t.dur ?? rtDur(t.date, t.dep, t.arr_date || t.date, t.arr, !t.arr_date || t.arr_date === t.date).min) : null;
     // 1re phase : on pose les points d'arrivée ; 2e phase : on les relie par des transports
     if (P) return `<div class="rt-mid"><button class="btn small" type="button" data-addpt="${key}">📍 Add arrival point</button></div>`;
-    return `<div class="rt-mid ${t ? "has-trip" : ""}">${ico ? `<span class="rt-line-ico" title="${esc(RT_MEANS[t.means] || "")}">${ico}${dm ? `<small class="rt-line-dur">${rtDurTxt(dm)}</small>` : ""}</span>` : ""}${trip}</div>`; };
+    return `<div class="rt-mid ${t ? "has-trip linked" : "unlinked"}">${ico ? `<span class="rt-line-ico" title="${esc(RT_MEANS[t.means] || "")}">${ico}${dm ? `<small class="rt-line-dur">${rtDurTxt(dm)}</small>` : ""}</span>` : ""}${trip}</div>`; };
   return gap("start") + points.map((p, i) => {
     if (p.id === "event") return `<div class="rt-pt rt-ev ${P ? "" : toEv && toEnd ? "ok" : "todo"}"><span class="rt-pt-ico">🎧</span><div class="grow"><b>${esc(ev.name || "Event")}</b> <span class="muted">· Event venue</span>
         <div class="muted">${ev.cc ? `${Floriqa.flag(ev.cc)} ` : ""}${[ev.venue, [ev.city, ev.country].filter(Boolean).join(", "), ev.days].filter(Boolean).map(esc).join(" · ")}</div>

@@ -1341,3 +1341,7 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-next { display: flex; flex-direction: column; align-items: flex-end; gap: .4rem; margin-top: .9rem; padding-top: .8rem; border-top: 1px solid rgba(127,127,127,.18); }
 .rt-next p { margin: 0; font-size: .85rem; }
 .rt-by { font-size: .88rem; margin-top: .2rem; color: #7a4a00; }
+/* phase transports : pointillé vert quand deux points sont reliés, orange sinon (même code que les points) */
+.rt-mid.linked { border-left-color: #4caf72; }
+.rt-mid.unlinked { border-left-color: #f0b35a; }
+.rt-mid.linked .rt-line-ico { border-color: #bfe3cc; background: #e9f6ee; }
