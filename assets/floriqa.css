@@ -1141,3 +1141,5 @@ input.bad { outline: 2px solid #ff7a7a; outline-offset: 1px; }
 .ac-mail { display: inline-block; font-size: .78rem; font-weight: 700; background: #c0392b; color: #fff; border-radius: 999px; padding: .05rem .45rem; margin-left: .2rem; vertical-align: middle; }
 .ac-mail.hidden { display: none; }
 .ar-vis { display: inline-flex; align-items: center; gap: .5rem; font-size: .88rem; font-weight: 600; margin-right: .4rem; cursor: pointer; }
+/* liens très longs (presse kit, contrat…) : retour à la ligne dans les messages */
+.comment, .comment .body, .na-msg, .na-body, .cl-txt, .iv-prev div, .confirm-preview, .rp-txt { overflow-wrap: anywhere; word-break: break-word; min-width: 0; }
