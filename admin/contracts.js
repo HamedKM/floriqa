@@ -1799,7 +1799,11 @@ const tripDialog = (t, ok, from, to, bnd) => { t = t || {}; bnd = bnd || { min: 
     const q = (n) => w.querySelector(`[name=${n}]`), same = q("same"), ad = w.querySelector("[data-arrday]"), out = w.querySelector("[data-dur]");
     rtApply(w, "date", "dep", bnd);
     const updArr = rtApply(w, "arr_date", "arr", { min: "", max: bnd.max });
-    const upd = () => { ad.hidden = same.checked;
+    const upd = () => {
+      // pas d'autre jour possible (l'étape suivante est le jour même du départ) : même jour d'office, la case n'apparaît pas
+      const only = !!bnd.max && !!q("date").value && q("date").value >= bnd.max.slice(0, 10);
+      if (only) same.checked = true; same.closest(".rt-opt").hidden = only;
+      ad.hidden = same.checked;
       // même jour : après le départ (et au plus tard avant l'étape suivante si c'est ce jour-là)
       if (same.checked) { q("arr").dataset.min = q("dep").value; delete q("arr").dataset.minIncl; if (bnd.max && q("date").value === bnd.max.slice(0, 10) && !bnd.max.endsWith("T23:59")) q("arr").dataset.max = bnd.max.slice(11, 16); else delete q("arr").dataset.max; }
       else { delete q("arr").dataset.min; updArr && updArr(); } const d1 = q("date").value; q("arr_date").min = d1 ? (() => { const x = new Date(d1 + "T12:00"); x.setDate(x.getDate() + 1); return x.toISOString().slice(0, 10); })() : "";
