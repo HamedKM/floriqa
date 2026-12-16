@@ -1704,10 +1704,13 @@ async function mountTravel(el, b, c) {
     <div class="muted rt-sub">${esc(T.startN.city || cn(T.home))} → ${esc(T.eventN.city || cn(T.dest))} · then ${esc(T.retN.gig ? T.retN.label.replace(/^\S+ /, "") : `back to ${T.retN.city || cn(T.ret)}`)} — door to door</div>
     <p class="rt-note">${who}${T.means.length && T.owner === "promoter" ? ` (${T.means.map((x) => L[x] || x).join(", ")})` : ""}${T.travelers > 1 ? ` — ${T.travelers} travellers` : ""}.</p>
     ${stepHtml}${budget}
-    ${T.paid ? `${Floriqa.legCards(T, { ctx, ask: true, siteEdit: true, stop: stopCard, doc: (x) => { const dd = (docs || []).find((y) => y.id === x.doc_id); return dd ? open(dd) : "📄 Ticket"; } })}
-    <div class="rt-tools"><span class="grow"></span>
-      ${T.step === "validate" ? `<button class="btn primary" type="button" data-tv-ok>✓ Validate the transport</button>` : T.step === "done" ? `<span class="rt-ok">Validated ${fmtDate(r.travel_ok.at)}</span> <button class="pg-x inline" type="button" data-tv-undo>Undo</button>` : ""}</div>
-` : ""}
+    <div class="rt-road">
+      <div class="rt-end"><span class="rt-lbl">🛫 Departure city</span><input type="text" data-rc="start_city" value="${esc(r.start_city || "")}" placeholder="Where the artist leaves from">
+        ${ctx.homeCity && r.start_city !== ctx.homeCity ? `<button type="button" class="pg-x inline" data-rcfill="start_city">🏠 ${esc(ctx.homeCity)}</button>` : ""}</div>
+      <div class="rt-mid"><button class="btn" type="button" data-addleg ${r.start_city && r.end_city ? "" : "disabled title=\"Choose the departure and arrival cities first\""}>＋ Add trajet</button></div>
+      <div class="rt-end"><span class="rt-lbl">🛬 Arrival city (end of the trip)</span><input type="text" data-rc="end_city" value="${esc(r.end_city || "")}" placeholder="Where the artist ends the trip">
+        ${ctx.homeCity && r.end_city !== ctx.homeCity ? `<button type="button" class="pg-x inline" data-rcfill="end_city">🏠 ${esc(ctx.homeCity)}</button>` : ""}</div>
+    </div>
   </div>`;
   el.querySelectorAll(".rt-doc").forEach((a) => a.onclick = (e) => { e.preventDefault(); Floriqa.docOpen(a.dataset.path); });
   const q = (s) => el.querySelector(s);
@@ -1716,6 +1719,10 @@ async function mountTravel(el, b, c) {
   if (q("[data-tv-ok]")) q("[data-tv-ok]").onclick = () => saveR({ travel_ok: { sig: T.sig, at: new Date().toISOString(), by: me.display_name || user.email } });
   if (q("[data-tv-undo]")) q("[data-tv-undo]").onclick = () => saveR({ travel_ok: null });
   if (q("[data-ret]")) q("[data-ret]").onchange = (e) => saveR({ return_to: e.target.value });
+  // feuille de route : ville de départ et ville d'arrivée choisies par Floriqa, puis les trajets entre les deux (à venir)
+  el.querySelectorAll("[data-rc]").forEach((f) => f.onchange = () => saveR({ [f.dataset.rc]: f.value.trim() || null }));
+  el.querySelectorAll("[data-rcfill]").forEach((bt) => bt.onclick = () => saveR({ [bt.dataset.rcfill]: ctx.homeCity }));
+  if (q("[data-addleg]")) q("[data-addleg]").onclick = () => toast("Adding a trajet: coming next.");
   el.querySelectorAll(".rt-stop [data-sf]").forEach((f) => f.onchange = () => {
     const k = f.closest(".rt-stop").dataset.sk, st = { ...((c.roadmap || {}).stops || {}) }, cur = { ...(st[k] || {}), [f.dataset.sf]: f.value.trim() };
     if (cur.layover !== "night") delete cur.stay;

@@ -1170,3 +1170,9 @@ input.bad { outline: 2px solid #ff7a7a; outline-offset: 1px; }
 .lgp-list { display: flex; flex-direction: column; gap: .45rem; max-height: 50vh; overflow: auto; }
 .lgp-row { display: flex; flex-wrap: wrap; gap: .2rem .5rem; align-items: baseline; padding: .45rem .6rem; border-radius: 8px; background: rgba(127,127,127,.08); }
 .lgp-row .muted { font-size: .8rem; width: 100%; padding-left: 1.6rem; }
+/* feuille de route : départ — trajets — arrivée */
+.rt-road { display: flex; flex-direction: column; gap: .6rem; margin-top: 1rem; }
+.rt-end { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .7rem .9rem; border-radius: 12px; background: rgba(127,127,127,.1); }
+.rt-end .rt-lbl { width: 100%; font-weight: 700; }
+.rt-end input { flex: 1; min-width: 200px; }
+.rt-mid { display: flex; justify-content: center; padding: .3rem 0; border-left: 2px dashed rgba(127,127,127,.35); margin-left: 1.4rem; }
