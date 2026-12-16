@@ -1686,6 +1686,8 @@ function roadHtml(r, ev, ends) {
       <span class="rt-pt-acts">${i ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:-1" title="Move up">↑</button>` : ""}${i < points.length - 1 ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:1" title="Move down">↓</button>` : ""}
         <button class="pg-x inline" type="button" data-editpt="${p.id}" title="Edit">✎</button><button class="pg-x inline" type="button" data-delpt="${p.id}" title="Remove">🗑</button></span></div>${gap(p.id)}`; }).join("");
 }
+// rappel de ce que dit le contrat, en haut des fenêtres (transport ; hébergement et hospitalité)
+const rtContract = (keys) => { const R = (window.rtRights || []).filter(([, t]) => keys.includes(t)); return R.length ? `<div class="rt-contract"><div class="rt-contract-h">📜 The contract says</div>${R.map(([ic, t, v]) => `<div><b>${ic} ${t}</b> — ${esc(v)}</div>`).join("")}</div>` : ""; };
 const rtDialog = (title, body, read) => new Promise((resolve) => {
   const w = document.createElement("div"); w.className = "confirm-overlay";
   w.innerHTML = `<div class="card confirm-box rt-box"><div class="rt-box-h"><h3>${title}</h3><button type="button" class="rt-x" data-no title="Close">✕</button></div>${window.rtPerfNote || ""}<div class="rt-dlg">${body}</div>
@@ -1704,7 +1706,7 @@ const rtDialog = (title, body, read) => new Promise((resolve) => {
 const pointDialog = (p, ref) => { p = p || {}; ref = ref || {};
   const ccOpts = (v) => `<option value="">— Country —</option>${COUNTRIES.map((x) => `<option value="${x.c}" ${v === x.c ? "selected" : ""}>${Floriqa.flag(x.c)} ${esc(x.en)}</option>`).join("")}`;
   const pr = rtDialog(p.id ? "✎ Arrival point" : "📍 Add an arrival point",
-    `<div class="rt-sec">Type of place</div>
+    `${rtContract(["Accommodation", "Hospitality"])}<div class="rt-sec">Type of place</div>
     <select name="kind" hidden>${Object.entries(RT_PT).map(([k, [i, l]]) => `<option value="${k}" ${(p.kind || "hotel") === k ? "selected" : ""}>${i} ${l}</option>`).join("")}</select>
     <div class="rt-kinds">${Object.entries(RT_PT).map(([k, [i, l]]) => `<button type="button" data-kind="${k}" class="${(p.kind || "hotel") === k ? "on" : ""}"><span>${i}</span>${l}</button>`).join("")}</div>
     <div class="rt-sec">Where</div>
@@ -1757,7 +1759,7 @@ const tripDialog = (t, ok, from, to) => { t = t || {};
     <div class="rt-kinds" data-tiles="${name}">${opts.filter(([k]) => k).map(([k, l, ic, warn]) => `<button type="button" data-v="${k}" class="${cur === k ? "on" : ""}" ${warn ? `title="${warn}"` : ""}><span>${ic}</span>${l}${warn ? `<small class="rt-tile-warn">not in the contract</small>` : ""}</button>`).join("")}</div>`;
   const M = Object.entries(RT_MEANS).map(([k, l]) => { const [ic, ...rest] = l.split(" "); return [k, rest.join(" "), ic, ok.length && ["plane", "train", "car", "bus", "boat"].includes(k) && !ok.includes(k) ? "Not a means of transport accepted in the contract" : ""]; });
   return rtDialog(t.means ? "✎ Transport" : "🧭 Add transport",
-    `<div class="rt-route"><span>${esc(from || "Departure")}</span><b>→</b><span>${esc(to || "Arrival")}</span></div>
+    `<div class="rt-route"><span>${esc(from || "Departure")}</span><b>→</b><span>${esc(to || "Arrival")}</span></div>${rtContract(["Transport"])}
     <div class="rt-sec">Means of transport</div>
     ${tiles("means", M, t.means || "plane")}
     <div class="rt-sec">Booked and paid by</div>
@@ -1834,6 +1836,7 @@ async function mountTravel(el, b, c) {
     ["🏨", "Accommodation", acc.by !== "promoter" ? "Paid by the artist (not provided by the promoter)." : acc.mode === "budget" ? `The promoter gives an accommodation budget${money(acc.details) ? ` of ${money(acc.details)}` : ""}; the artist books.` : `The promoter books and pays the hotel${acc.details ? ` — ${acc.details}` : ""}.`],
     ["🍽️", "Hospitality", d.meal_mode === "provided" ? `The promoter provides ${nMeals || 1} meal${nMeals > 1 ? "s" : ""} on site.` : d.meal_mode === "budget" ? `Meal budget instead${d.meal_buyout || money(d.meal_value) ? `: ${d.meal_buyout || money(d.meal_value)}` : ""} (paid with the fee).` : d.meal_mode === "artist" ? "Not provided: meals are on the artist." : "Not set in the contract."],
   ];
+  window.rtRights = rights;
   const endDone = (v) => !!v && (v.home || (v.cc && v.city));
   const evCC = Floriqa.countryCode ? Floriqa.countryCode(b.country_code || b.country || "") : "";
   const evInfo = { name: b.event, venue: b.venue, city: b.city, country: evCC ? countryName(evCC, "en") : b.country, cc: evCC,

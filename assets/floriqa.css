@@ -1259,3 +1259,5 @@ input.fq-input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://
 .rt-route { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .75rem .9rem; border-radius: 12px; background: #223a5c; color: #fff; font-weight: 700; margin-bottom: .3rem; }
 .rt-route b { opacity: .7; } .rt-link { font-weight: 700; font-size: .85rem; color: #223a5c; margin-bottom: .15rem; } .rt-link span { opacity: .6; }
 .rt-mid .btn .muted { font-weight: 500; }
+.rt-contract { padding: .7rem .9rem; border-radius: 12px; background: #eef3fb; border: 1px solid #d6e1f2; font-size: .9rem; display: flex; flex-direction: column; gap: .25rem; margin-bottom: .2rem; }
+.rt-contract-h { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: #4a6a99; }
