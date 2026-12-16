@@ -1663,7 +1663,7 @@ function roadHtml(r) {
       : `<button class="btn small" type="button" data-trip="${key}">＋ Add trajet</button>`;
     return `<div class="rt-mid">${trip}<button class="btn small" type="button" data-addpt="${key}">📍 Add arrival point</button></div>`; };
   return gap("start") + points.map((p, i) => { const T = RT_PT[p.kind] || RT_PT.other;
-    return `<div class="rt-pt"><span class="rt-pt-ico">${T[0]}</span><div class="grow"><b>${esc(p.name || T[1])}</b> <span class="muted">· ${T[1]}</span>
+    return `<div class="rt-pt"><span class="rt-pt-ico">${T[0]}</span><div class="grow"><b>${esc(p.name || T[1])}</b> <span class="muted">· ${T[1]}${p.event_here ? " + 🎧 venue (the event takes place here)" : ""}</span>
         <div class="muted">${[p.address, rtWhen(p), p.until ? `until ${rtWhen({ date: p.until })}` : ""].filter(Boolean).map(esc).join(" · ")}</div>${p.note ? `<div class="muted">${esc(p.note)}</div>` : ""}</div>
       <span class="rt-pt-acts">${i ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:-1" title="Move up">↑</button>` : ""}${i < points.length - 1 ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:1" title="Move down">↓</button>` : ""}
         <button class="pg-x inline" type="button" data-editpt="${p.id}" title="Edit">✎</button><button class="pg-x inline" type="button" data-delpt="${p.id}" title="Remove">🗑</button></span></div>${gap(p.id)}`; }).join("");
@@ -1676,6 +1676,7 @@ const rtDialog = (title, body, read) => new Promise((resolve) => {
   const close = (v) => { w.remove(); resolve(v); };
   w.querySelector("[data-no]").onclick = () => close(null);
   w.querySelector("[data-ok]").onclick = () => { const v = read(w); if (v) close(v); };
+  const kd = w.querySelector("[name=kind]"), ev = w.querySelector("[data-evhere]"); if (kd && ev) kd.onchange = () => { ev.hidden = kd.value !== "hotel"; };
   setTimeout(() => w.querySelector("input, select")?.focus(), 30);
 });
 const pointDialog = (p) => { p = p || {};
@@ -1685,9 +1686,10 @@ const pointDialog = (p) => { p = p || {};
     <label class="field"><span>Address / city</span><input name="address" value="${esc(p.address || "")}"></label>
     <div class="row2"><label class="field"><span>Arrival day</span><input type="date" name="date" value="${esc(p.date || "")}"></label><label class="field"><span>Arrival time</span><input type="time" name="time" value="${esc(p.time || "")}"></label></div>
     <label class="field"><span>Until (for a hotel: check-out day)</span><input type="date" name="until" value="${esc(p.until || "")}"></label>
+    <label class="lg-chk" data-evhere ${p.kind && p.kind !== "hotel" ? "hidden" : ""}><input type="checkbox" name="event_here" ${p.event_here ? "checked" : ""}> 🎧 The event takes place here too (hotel and venue are the same place)</label>
     <label class="field"><span>Notes (booking n°, contact on site…)</span><input name="note" value="${esc(p.note || "")}"></label>`,
     (w) => { const g = (n) => w.querySelector(`[name=${n}]`).value.trim();
-      const v = { kind: g("kind"), name: g("name"), address: g("address"), date: g("date"), time: g("time"), until: g("until"), note: g("note") };
+      const v = { kind: g("kind"), name: g("name"), address: g("address"), date: g("date"), time: g("time"), until: g("until"), note: g("note"), event_here: g("kind") === "hotel" && w.querySelector("[name=event_here]").checked };
       if (!v.name && !v.address) { toast("Give at least a name or an address.", "err"); return null; }
       if (v.until && v.date && v.until < v.date) { toast("The “until” day is before the arrival day.", "err"); return null; }
       return v; });
@@ -1767,7 +1769,7 @@ async function mountTravel(el, b, c) {
         <input type="text" data-endcity="${k}" list="rtc-${k}" value="${esc(v.city || "")}" placeholder="${v.cc ? "City" : "Choose the country first"}" ${v.cc ? "" : "disabled"}><datalist id="rtc-${k}"></datalist></div>` : ""}
       <div class="rt-confirm"><button type="button" class="btn small primary" data-endok="${k}" ${endDone(v) ? "" : "disabled title=\"Choose home, or a country and a city first\""}>✓ Confirm</button></div></div>`; };
   el.innerHTML = `<div class="rt ${T.step === "done" ? "ready" : ""}">
-    <div class="rt-head"><h4>🧳 Transport</h4><button type="button" class="badge rt-gapsbtn ${T.step === "done" ? "accepted" : "in_progress"}" data-gaps title="See what is missing">${esc(T.label)} ▾</button></div>
+    <div class="rt-head"><h4>🧳 Transport</h4></div>
     <div class="muted rt-sub">${esc(T.startN.city || cn(T.home))} → ${esc(T.eventN.city || cn(T.dest))} · then ${esc(T.retN.gig ? T.retN.label.replace(/^\S+ /, "") : `back to ${T.retN.city || cn(T.ret)}`)} — door to door</div>
     <p class="rt-note">${who}${T.means.length && T.owner === "promoter" ? ` (${T.means.map((x) => L[x] || x).join(", ")})` : ""}${T.travelers > 1 ? ` — ${T.travelers} travellers` : ""}.</p>
     ${stepHtml}${budget}
@@ -1783,23 +1785,6 @@ async function mountTravel(el, b, c) {
   if (q("[data-tv-ok]")) q("[data-tv-ok]").onclick = () => saveR({ travel_ok: { sig: T.sig, at: new Date().toISOString(), by: me.display_name || user.email } });
   if (q("[data-tv-undo]")) q("[data-tv-undo]").onclick = () => saveR({ travel_ok: null });
   if (q("[data-ret]")) q("[data-ret]").onchange = (e) => saveR({ return_to: e.target.value });
-  // ce que la plateforme a détecté comme manquant (trajets de porte à porte, sur place, nuits d'escale)
-  if (q("[data-gaps]")) q("[data-gaps]").onclick = () => {
-    const nm = (n) => !n ? "?" : n.any ? `the event (${b.city || cn(n.c)})` : [n.label && n.label !== n.city ? n.label : "", n.city || "", n.c ? cn(n.c) : ""].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", ") || "?";
-    const day = (x) => x ? ` · ${new Date(String(x).slice(0, 10) + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}` : "";
-    const rows = [
-      ...T.out.gaps.map((g) => ["🛫 Going to the event", `${nm(g.a)} → ${nm(g.b)}`]),
-      ...T.site.gaps.map((g) => ["📍 On site", `${g.step || `${nm(g.a)} → ${nm(g.b)}`}${day(g.day)}`]),
-      ...T.back.gaps.map((g) => ["🛬 Coming back", `${nm(g.a)} → ${nm(g.b)}`]),
-      ...[...T.sOut, ...T.sBack].flatMap((x) => x.needHotel ? [...(!x.toHotel ? [["🏨 Stopover", `${cn(x.x)}: to the hotel for the night`]] : []), ...(!x.fromHotel ? [["🏨 Stopover", `${cn(x.x)}: from the hotel back to the next departure`]] : [])] : []),
-      ...[...T.sOut, ...T.sBack].filter((x) => !x.done && !x.needHotel).map((x) => ["📍 Stopover to settle", `${cn(x.x)}${x.wait ? ` (${x.wait})` : ""}`]) ];
-    const w = document.createElement("div"); w.className = "confirm-overlay";
-    w.innerHTML = `<div class="card confirm-box"><h3>🧳 ${esc(T.label)}</h3>
-      <p class="muted" style="margin:.2rem 0 .7rem">Detected automatically from the contract (who travels, the event, the hotel) and the tickets already added. Door to door: ${esc(nm(T.startN))} → event → ${esc(nm(T.retN))}.</p>
-      ${rows.length ? `<div class="lgp-list">${rows.map(([k, t]) => `<div class="lgp-row"><b>${esc(k)}</b><span>${esc(t)}</span></div>`).join("")}</div>` : `<p>Nothing missing.</p>`}
-      <div class="toolbar" style="justify-content:flex-end;margin-top:.8rem"><button class="btn primary" data-x>OK</button></div></div>`;
-    document.body.appendChild(w); w.querySelector("[data-x]").onclick = () => w.remove(); w.onclick = (e) => { if (e.target === w) w.remove(); };
-  };
   // départ / arrivée : domicile ou pays + ville, puis confirmation
   el.querySelectorAll("[data-endhome]").forEach((bt) => bt.onclick = () => { const k = bt.dataset.endhome; saveR({ [k]: { home: true, cc: homeCC, city: home }, [`${k}_city`]: home }); });
   el.querySelectorAll("[data-endother]").forEach((bt) => bt.onclick = () => { const k = bt.dataset.endother, v = endOf(k); if (v && !v.home) return; saveR({ [k]: { cc: "", city: "" }, [`${k}_city`]: null }); });
