@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Press kit – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797439185" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797439338" />
   <style>
     .pk-sec { margin-top: 1.5rem; padding: 1.2rem; }
     .pk-sec h2 { font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 1rem; }
@@ -36,8 +36,8 @@
 <body>
   <main class="page" id="content"><div class="glass soon">Loading…</div></main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797439185"></script>
-  <script src="assets/common.js?v=1797439185"></script>
+  <script src="assets/config.js?v=1797439338"></script>
+  <script src="assets/common.js?v=1797439338"></script>
   <script>
     const { esc, media, buildChrome, fmtSize, cfg } = Floriqa;
     buildChrome({});
@@ -246,7 +246,7 @@
           const it = items[n];
           w.innerHTML = `<div class="pkv-in"><div class="pkv-top"><div class="pkv-title"><b>${esc(it.name)}</b><span class="pkv-q">Preview quality — download for high quality</span></div><span class="muted">${n + 1} / ${items.length}</span><span class="grow"></span>
               <button class="dl-btn" data-d>Download${isImg(it) ? " HD" : ""}</button><button class="dl-btn ghost" data-x title="Close (Esc)">✕</button></div>
-            <div class="pkv-stage">${items.length > 1 ? `<button class="pkv-arr l" data-p title="Previous (←)">‹</button><button class="pkv-arr r" data-n title="Next (→)">›</button>` : ""}<div class="pkv-media"><p class="muted">Loading…</p></div></div></div>`;
+            <div class="pkv-stage">${items.length > 1 ? `<button class="pkv-arr" data-p title="Previous (←)">‹</button>` : ""}<div class="pkv-media"><p class="muted">Loading…</p></div>${items.length > 1 ? `<button class="pkv-arr" data-n title="Next (→)">›</button>` : ""}</div></div>`;
           w.querySelector("[data-x]").onclick = close;
           w.querySelector("[data-d]").onclick = () => it.pub ? window.open(it.pub, "_blank", "noopener") : download(it.storage_path, it.name);
           if (w.querySelector("[data-p]")) { w.querySelector("[data-p]").onclick = () => go(-1); w.querySelector("[data-n]").onclick = () => go(1); }
