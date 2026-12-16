@@ -1162,3 +1162,5 @@ input.bad { outline: 2px solid #ff7a7a; outline-offset: 1px; }
 .pkv-arr.l { left: .4rem; } .pkv-arr.r { right: .4rem; }
 .pkv-top .muted { opacity: .7; }
 .pkv-in audio { width: 100%; }
+.pkv-title { display: flex; flex-direction: column; min-width: 0; }
+.pkv-q { font-size: .8rem; opacity: .75; }
