@@ -1417,3 +1417,15 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-dl-btns { display: inline-flex; gap: .5rem; flex-wrap: wrap; }
 .rt-prev-box { width: min(900px, 94vw); height: 90vh; display: flex; flex-direction: column; padding: 1rem; }
 .rt-prev-box iframe { flex: 1; width: 100%; border: 0; border-radius: 10px; background: #fff; }
+/* roadmap imprimée (PDF) : même rendu que la plateforme, sans boutons */
+.rt-print { font-family: inherit; color: #111827; }
+.rt-print button, .rt-print .rt-pt-acts, .rt-print .pg-x, .rt-print .rt-confirm, .rt-print .rt-choice { display: none !important; }
+.rt-print .rt-mid:not(.has-trip) { min-height: 1.4rem; }
+.rt-print-head { background: #24365a; color: #fff; border-radius: 16px; padding: 18px 22px; display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+.rt-print-head small { font-size: 11px; font-weight: 800; letter-spacing: .18em; color: #c9d4ea; }
+.rt-print-head b { font-size: 24px; } .rt-print-head span { font-size: 13px; color: #dbe3f3; line-height: 1.5; }
+.rt-print-h { margin: 18px 0 8px; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #6b7280; }
+.rt-print-ann > div { padding: 8px 12px; margin-bottom: 6px; border-radius: 10px; background: #eef3fc; color: #24365a; }
+.rt-print-ann span { color: #6b7280; }
+.rt-print-cov > .rt-trip { margin-bottom: 8px; border-left: 4px solid #4caf72; }
+.rt-annex-ref { margin-top: .3rem; font-size: .82rem; font-weight: 700; color: #24365a; }

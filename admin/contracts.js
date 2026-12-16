@@ -1726,10 +1726,12 @@ const rtPayKey = (kind) => kind === "trip" ? "transport" : kind === "hotel" ? "h
 const rtBy = (st, key) => st?.by || (["tickets", "budget", "provided"].includes((window.rtPay || {})[key]?.mode) ? "promoter" : "");
 const rtNeedsDoc = (st, key) => !!st && rtBy(st, key) === "promoter" && (window.rtPay || {})[key]?.mode === "tickets";
 const rtWait = (st, key) => rtNeedsDoc(st, key) && !st.doc;
+const rtDocSel = (doc, ph) => { const D = (window.rtDocs || []).slice().sort((a, b) => (["travel", "accommodation"].indexOf(a.category) + 1 || 9) - (["travel", "accommodation"].indexOf(b.category) + 1 || 9));
+  return `<select name="doc"><option value="">${ph}</option>${D.map((x) => `<option value="${esc(x.path)}" ${doc === x.path ? "selected" : ""}>${esc(x.title || x.name || x.path.split("/").pop())}</option>`).join("")}</select>`; };
 const rtPayHtml = (key, by, doc) => { const R = (window.rtPay || {})[key]; if (!R) return "";
   const what = key === "transport" ? "transport" : key === "hotel" ? "accommodation" : "meals";
   if (by === "promoter") {
-    if (R.mode === "budget") return `<div class="rt-pay ok">💰 <b>Covered by the promoter's budget</b> — the contract gives a ${what} budget${R.amount ? ` of ${esc(R.amount)}` : ""}: choosing Promoter means this step is paid from that budget, already granted.</div>`;
+    if (R.mode === "budget") return `<div class="rt-pay ok">💰 <b>Covered by the promoter's budget</b> — the contract gives a ${what} budget${R.amount ? ` of ${esc(R.amount)}` : ""}: choosing Promoter means this step is paid from that budget, already granted.<div class="rt-pay-att">📎 Ticket / booking for this step (optional — added in the roadmap annexes):${rtDocSel(doc, "— No document —")}</div></div>`;
     if (R.mode === "tickets") { const D = (window.rtDocs || []).slice().sort((a, b) => (["travel", "accommodation"].indexOf(a.category) + 1 || 9) - (["travel", "accommodation"].indexOf(b.category) + 1 || 9));
       return `<div class="rt-pay ${doc ? "ok" : "wait"}">🎫 <b>The promoter ${key === "transport" ? "sends the tickets" : "books it and sends the voucher"}</b> (contract). Attach the ${key === "transport" ? "ticket" : "voucher / booking"} from the booking files${doc ? "" : " — until then this step stays yellow"}:
         <select name="doc"><option value="">— Choose the document —</option>${D.map((x) => `<option value="${esc(x.path)}" ${doc === x.path ? "selected" : ""}>${esc(x.title || x.name || x.path.split("/").pop())}</option>`).join("")}</select>
@@ -1737,7 +1739,8 @@ const rtPayHtml = (key, by, doc) => { const R = (window.rtPay || {})[key]; if (!
     if (R.mode === "provided") return `<div class="rt-pay ok">🍽️ <b>Provided by the promoter</b> (contract).</div>`;
     return `<div class="rt-pay warn">⚠️ In the contract the promoter doesn't cover the ${what}. Choose Promoter only if it was agreed by e-mail.</div>`; }
   const c = R.mode === "budget" ? `the promoter gives a ${what} budget${R.amount ? ` of ${esc(R.amount)}` : ""}` : R.mode === "tickets" ? `the promoter ${key === "transport" ? "sends the tickets" : "books it"}` : R.mode === "provided" ? "the promoter provides the meals" : `the ${what} is not covered by the promoter`;
-  return by ? `<div class="rt-pay">📜 Contract: ${c}. Some steps can still be done by the artist or Floriqa — check your e-mails.</div>` : `<div class="rt-pay">📜 Contract: ${c}.</div>`; };
+  return by ? `<div class="rt-pay">📜 Contract: ${c}. Some steps can still be done by the artist or Floriqa — check your e-mails.
+      <div class="rt-pay-att">📎 Ticket / booking for this step (optional — added in the roadmap annexes):${rtDocSel(doc, "— No document —")}</div></div>` : `<div class="rt-pay">📜 Contract: ${c}.</div>`; };
 // la boîte « qui paie » se met à jour quand on change de choix
 const rtPayWire = (w, key, st) => { const sel = w.querySelector("select[name=by]"), box = w.querySelector("[data-paybox]"); if (!sel || !box) return;
   let doc = st?.doc || ""; const draw = () => { box.innerHTML = rtPayHtml(key, sel.value, doc); const ds = box.querySelector("[name=doc]"); if (ds) ds.onchange = () => { doc = ds.value; draw(); }; };
@@ -1821,7 +1824,7 @@ const pointDialog = (p, ref, bnd, back) => { p = p || {}; ref = ref || {}; bnd =
       if (kind !== "airport" && !v.name) { toast("Fill in the name.", "err"); return null; }
       if (kind !== "airport" && !v.address) { toast("Fill in the address.", "err"); return null; }
       v.by = g("by"); if (!v.by) { toast("Choose who books and pays: promoter, artist or Floriqa.", "err"); return null; }
-      v.doc = rtNeedsDoc(v, rtPayKey(kind)) ? g("doc") : "";
+      v.doc = g("doc");
       if (!v.date) { toast("Choose the arrival day.", "err"); return null; }
       if (!g("time")) { toast("Choose the time to be there.", "err"); return null; }
       if (kind === "hotel" && !v.until) { toast("Choose the check-out day.", "err"); return null; }
@@ -1966,7 +1969,7 @@ const tripDialog = (t, ok, from, to, bnd, allowed = null, geo = null) => { t = t
       if (!g("means")) { toast("Choose the means of transport.", "err"); return null; }
       if (!AL.includes(g("means"))) { toast("This means of transport isn't possible between these two places.", "err"); return null; }
       if (!g("by")) { toast("Choose who books and pays: promoter, artist or Floriqa.", "err"); return null; }
-      return { doc: rtNeedsDoc({ by: g("by") }, "transport") ? g("doc") : "", means: g("means"), by: g("by"), date: g("date"), ref: t.ref || "", dep: g("dep"), arr_date: arr_date || "", arr: g("arr"), dur: chk.min ?? null, note: t.note || "" }; }, rtContract());
+      return { doc: g("doc"), means: g("means"), by: g("by"), date: g("date"), ref: t.ref || "", dep: g("dep"), arr_date: arr_date || "", arr: g("arr"), dur: chk.min ?? null, note: t.note || "" }; }, rtContract());
 };
 async function mountTravel(el, b, c) {
   if (!el) return;
@@ -2116,54 +2119,56 @@ async function mountTravel(el, b, c) {
   el.querySelectorAll("[data-rtpreview]").forEach((bt) => bt.onclick = async () => { bt.disabled = true;
     try { await rtPdf(true); } catch (e) { toast("Preview failed: " + (e?.message || e), "err"); } bt.disabled = false; });
   const rtPdf = async (preview) => {
-    await FloriqaContract.preload(); if (!window.pdfMake) throw new Error("PDF tool not loaded");
-    const R = c.roadmap || {}, list = rtList(R), T = R.trips || {}, noE = (x) => String(x || "").replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}\u{2B00}-\u{2BFF}\u{1F1E6}-\u{1F1FF}]/gu, "").replace(/\s+/g, " ").trim();
+    // la roadmap telle qu'elle est à l'écran (mêmes cartes, pointillés, couleurs, drapeaux), photographiée page par page ; puis les annexes
+    const load = (src, ok) => ok() ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error("PDF tool not loaded")); document.head.appendChild(sc); });
+    await load("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js", () => !!window.html2canvas);
+    await load("https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js", () => !!window.PDFLib);
+    const { PDFDocument } = window.PDFLib, pdf = await PDFDocument.create();
+    const R = c.roadmap || {}, list = rtList(R), T = R.trips || {};
     const day = (x) => x ? new Date(x.slice(0, 10) + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "";
     const nm = (p) => p.id === "event" ? (evInfo.venue || evInfo.name || "Event venue") : (p.name || p.city || (RT_PT[p.kind] || RT_PT.other)[1]);
-    const endTxt = (k) => { const v = endOf(k); return v ? `${v.home ? "Home — " : ""}${v.city || ""}${v.cc ? `, ${countryName(v.cc, "en")}` : ""}` : ""; };
-    // couleurs de la plateforme : bleu nuit, vert (relié), jaune (billet / voucher attendu), orange (l'événement), bleu clair (transport)
-    const C = { navy: "#24365a", green: "#4caf72", greenBg: "#e9f6ee", yellow: "#e0b400", yellowBg: "#fff9db", orange: "#e8912d", orangeBg: "#fff1dc", blueBg: "#eef3fc", grey: "#6b7280", line: "#e5e7eb" };
-    const docName = (path) => { const x = (window.rtDocs || []).find((y) => y.path === path); return x ? (x.title || x.name || path.split("/").pop()) : ""; };
-    const rows = [], head = (t) => ({ text: t.toUpperCase(), bold: true, fontSize: 9, color: C.grey, characterSpacing: 1, margin: [0, 14, 0, 6] });
-    // un lieu : carte colorée selon son état
-    const pt = (title, sub, when, st, tag) => { const col = st === "event" ? [C.orange, C.orangeBg] : st === "wait" ? [C.yellow, C.yellowBg] : st === "ok" ? [C.green, C.greenBg] : [C.navy, "#ffffff"];
-      rows.push([{ text: "", fillColor: col[0] }, { fillColor: col[1], margin: [8, 7, 4, 7], stack: [tag ? { text: tag, fontSize: 7, bold: true, color: col[0], characterSpacing: 1 } : "", { text: title, bold: true, fontSize: 11.5, color: "#111827" }, sub ? { text: sub, fontSize: 9, color: C.grey, margin: [0, 2, 0, 0] } : "", st === "wait" ? { text: "Waiting for the promoter's voucher", fontSize: 8.5, bold: true, color: "#8a6a00", margin: [0, 2, 0, 0] } : ""] },
-        { fillColor: col[1], text: when, fontSize: 10, bold: true, alignment: "right", color: C.navy, margin: [0, 7, 8, 7] }]);
-      rows.push([{ text: "", colSpan: 3, border: [false, false, false, false], margin: [0, 1, 0, 1] }, "", ""]); };
-    // un transport : bandeau bleu clair avec tous les détails
-    const tr = (t, a, z) => { const dm = t.dur ?? rtDur(t.date, t.dep, t.arr_date || t.date, t.arr, !t.arr_date || t.arr_date === t.date).min, wt = rtWait(t, "transport"), by = rtBy(t, "transport"), R = (window.rtPay || {}).transport || {};
-      const pay = by === "promoter" ? (R.mode === "budget" ? `Paid by the promoter — within the transport budget${R.amount ? ` (${R.amount})` : ""}` : R.mode === "tickets" ? (t.doc ? `Ticket sent by the promoter — ${docName(t.doc)}` : "Ticket to be sent by the promoter") : "Paid by the promoter") : by ? `Booked and paid by ${RT_BY[by]}` : "";
-      rows.push([{ text: "", fillColor: wt ? C.yellow : C.green }, { fillColor: wt ? C.yellowBg : C.blueBg, margin: [22, 6, 4, 6], stack: [
-          { text: [{ text: `${noE(RT_MEANS[t.means]) || "Transport"}`, bold: true, color: C.navy }, { text: `   ${a}  >  ${z}`, color: "#111827" }], fontSize: 10 },
-          { text: [`Departs ${day(t.date)} ${t.dep || ""}`, `   ·   Arrives ${day(t.arr_date || t.date)} ${t.arr || ""}`].join(""), fontSize: 9, color: C.navy, margin: [0, 2, 0, 0] },
-          pay ? { text: pay, fontSize: 8.5, color: wt ? "#8a6a00" : C.grey, bold: wt, margin: [0, 2, 0, 0] } : "", t.ref ? { text: `Ref. ${t.ref}`, fontSize: 8.5, color: C.grey } : ""] },
-        { fillColor: wt ? C.yellowBg : C.blueBg, text: dm ? rtDurTxt(dm) : "", bold: true, fontSize: 10, alignment: "right", color: C.navy, margin: [0, 6, 8, 6] }]);
-      rows.push([{ text: "", colSpan: 3, border: [false, false, false, false], margin: [0, 1, 0, 1] }, "", ""]); };
-    pt("Departure", endTxt("start"), "", "ok", "START");
-    if (T.start) tr(T.start, endOf("start")?.city || "Departure", list[0] ? nm(list[0]) : endOf("end")?.city || "Arrival");
-    list.forEach((p, i) => { const ev = p.id === "event", a = rtArrOf(R, list, i), K = RT_PT[p.kind] || RT_PT.other, key = rtPayKey(p.kind), by = rtBy(p, key), Rk = (window.rtPay || {})[key] || {};
-      const pay = !by ? "" : by === "promoter" ? (Rk.mode === "budget" ? `Paid by the promoter — within the budget${Rk.amount ? ` (${Rk.amount})` : ""}` : Rk.mode === "tickets" ? (p.doc ? `Voucher from the promoter — ${docName(p.doc)}` : "") : "Paid by the promoter") : `Booked and paid by ${RT_BY[by]}`;
-      const sub = ev ? [evInfo.venue, evInfo.address, [evInfo.city, evInfo.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ")
-        : [K[1], p.address && p.address !== p.city ? p.address : "", [p.city, p.cc ? countryName(p.cc, "en") : ""].filter(Boolean).join(", "), p.until ? `until ${day(p.until)}` : "", pay].filter(Boolean).join(" · ");
-      const when = ev ? (window.rtArriveBy ? `By ${day(window.rtArriveBy)} ${window.rtArriveBy.slice(11, 16)}` : "") : a.date ? `${day(a.date)}${a.time ? ` ${a.time}` : ""}` : "";
-      pt(ev ? (evInfo.name || "The event") : nm(p), sub, when, ev ? "event" : rtWait(p, key) ? "wait" : "ok", ev ? "THE EVENT" : K[1].toUpperCase());
-      if (T[p.id]) tr(T[p.id], nm(p), list[i + 1] ? nm(list[i + 1]) : endOf("end")?.city || "Arrival"); });
-    pt("Arrival", endTxt("end"), "", "ok", "END OF THE TRIP");
-    const perfsTxt = (d.performances || []).filter((_, i) => !(d.perf_off || []).includes(i)).map((x) => `${x.date || ""} · ${x.time || "time not set"}${x.type ? ` · ${x.type}` : ""}`);
-    const box = (body, bg, col) => ({ table: { widths: ["*"], body: [[{ stack: body, fillColor: bg, margin: [10, 8, 10, 8] }]] }, layout: { hLineWidth: () => 0, vLineWidth: (i) => i === 0 ? 3 : 0, vLineColor: () => col } });
-    const doc = { pageSize: "A4", pageMargins: [36, 36, 36, 40], defaultStyle: { fontSize: 10, color: "#111827" },
-      content: [
-        { table: { widths: ["*"], body: [[{ fillColor: C.navy, margin: [14, 12, 14, 12], stack: [{ text: "ROADMAP", fontSize: 9, bold: true, color: "#c9d4ea", characterSpacing: 2 },
-          { text: `${b.artist_name || ""} — ${evInfo.name || ""}`, fontSize: 17, bold: true, color: "#ffffff", margin: [0, 3, 0, 2] },
-          { text: [evInfo.venue, evInfo.address, [evInfo.city, evInfo.country].filter(Boolean).join(", ")].filter(Boolean).join(" · "), fontSize: 9.5, color: "#dbe3f3" },
-          { text: `Contract n° ${c.number || ""}`, fontSize: 8, color: "#9fb0d0", margin: [0, 3, 0, 0] }] }]] }, layout: "noBorders" },
-        head("Performance"), box([...perfsTxt.map((x) => ({ text: x, bold: true, color: "#6b4300" })), window.rtArriveBy ? { text: `At the venue by ${day(window.rtArriveBy)} ${window.rtArriveBy.slice(11, 16)} (contract)`, fontSize: 9, color: "#9a6a26", margin: [0, 2, 0, 0] } : ""], C.orangeBg, C.orange),
-        head("What the contract gives us"), box([{ table: { widths: [105, "*"], body: (window.rtRights || []).map(([, t, v]) => [{ text: t, bold: true, color: C.navy }, { text: noE(v), color: "#26385f" }]) }, layout: "noBorders" }], C.blueBg, C.navy),
-        head("Itinerary"), { table: { widths: [3, "*", 120], body: rows }, layout: "noBorders" }],
-      footer: (cur, tot) => ({ text: `Floriqa — roadmap · ${cur}/${tot}`, alignment: "center", fontSize: 8, color: "#9ca3af", margin: [0, 12, 0, 0] }) };
-    const pdf = window.pdfMake.createPdf(doc);
-    if (!preview) return pdf.download(`roadmap-${c.number || "floriqa"}.pdf`);
-    const blob = await new Promise((res) => pdf.getBlob(res)), url = URL.createObjectURL(blob);
+    const docName = (path) => { const x = (window.rtDocs || []).find((y) => y.path === path); return x ? (x.title || x.name || path.split("/").pop()) : path.split("/").pop(); };
+    // annexes : chaque document une seule fois, avec les étapes qu'il couvre (même billet aller et retour → deux étapes)
+    const ann = [], annOf = (path, label, when) => { let a = ann.find((x) => x.path === path); if (!a) ann.push(a = { path, n: ann.length + 1, name: docName(path), covers: [] }); a.covers.push({ label, when }); return a; };
+    const tWhen = (t) => `Departs ${day(t.date)} ${t.dep || ""} · Arrives ${day(t.arr_date || t.date)} ${t.arr || ""}`;
+    const tTo = (k) => { const i = k === "start" ? 0 : list.findIndex((x) => x.id === k) + 1; return list[i] ? nm(list[i]) : endOf("end")?.city || "Arrival"; };
+    const tFrom = (k) => k === "start" ? endOf("start")?.city || "Departure" : nm(list.find((x) => x.id === k));
+    const refs = []; // [sélecteur de la carte, annexe]
+    ["start", ...list.map((x) => x.id)].forEach((k) => { const t = T[k]; if (t?.doc) refs.push([`.rt-trip [data-trip="${k}"]`, annOf(t.doc, `${RT_MEANS[t.means] || "🧭 Transport"} — ${tFrom(k)} → ${tTo(k)}`, tWhen(t))]); });
+    list.forEach((p, i) => { if (p.doc) { const a = rtArrOf(R, list, i), K = RT_PT[p.kind] || RT_PT.other; refs.push([`[data-editpt="${p.id}"]`, annOf(p.doc, `${K[0]} ${nm(p)}`, [a.date ? `${day(a.date)} ${a.time || ""}` : "", p.until ? `until ${day(p.until)}` : ""].filter(Boolean).join(" · "))]); } });
+    // reprend l'ordre de l'itinéraire pour numéroter les annexes
+    // page A4 : 794 px de large
+    const W = 794, H = Math.round(W * 297 / 210), PAD = 34;
+    const shoot = async (html) => { const box = document.createElement("div"); box.className = "rt-print"; box.style.cssText = `position:fixed;left:-10000px;top:0;width:${W}px;padding:${PAD}px;background:#fff;`;
+      box.innerHTML = html; document.body.appendChild(box);
+      refs.forEach(([sel, a]) => { const host = box.querySelector(sel)?.closest(".rt-trip, .rt-pt")?.querySelector(".grow"); if (host) host.insertAdjacentHTML("beforeend", `<div class="rt-annex-ref">📎 Annex ${a.n} — ${esc(a.name)}</div>`); });
+      // pas de carte coupée entre deux pages : on pousse à la page suivante ce qui déborde
+      const blocks = box.querySelectorAll(".rt-print-head, .rt-rights, .rt-print-h, .rt-road > *, .rt-print-ann > *, .rt-print-cov > *");
+      for (const el2 of blocks) { const top = el2.offsetTop + (el2.offsetParent === box ? 0 : 0), r0 = el2.getBoundingClientRect(), b0 = box.getBoundingClientRect(); const y = r0.top - b0.top, h = r0.height;
+        const pg = Math.floor(y / H), end = y + h; if (h < H - 2 * PAD && end > (pg + 1) * H - PAD) el2.style.marginTop = `${(pg + 1) * H - y + PAD + (parseFloat(getComputedStyle(el2).marginTop) || 0)}px`; }
+      const cv = await window.html2canvas(box, { scale: 2, backgroundColor: "#ffffff", useCORS: true, logging: false }); box.remove();
+      const pages = Math.max(1, Math.ceil(cv.height / (H * 2)));
+      for (let k = 0; k < pages; k++) { const sl = document.createElement("canvas"); sl.width = cv.width; sl.height = H * 2; const cx = sl.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, sl.width, sl.height); cx.drawImage(cv, 0, -k * H * 2);
+        const jpg = await pdf.embedJpg(sl.toDataURL("image/jpeg", 0.9)), pg = pdf.addPage([595.28, 841.89]); pg.drawImage(jpg, { x: 0, y: 0, width: 595.28, height: 841.89 }); } };
+    const banner = (small, big, sub) => `<div class="rt-print-head"><small>${small}</small><b>${big}</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
+    const evLine = [evInfo.venue, evInfo.address, [evInfo.city, evInfo.country].filter(Boolean).join(", ")].filter(Boolean).map(esc).join(" · ");
+    await shoot(`${banner("ROADMAP", `${esc(b.artist_name || "")} — ${esc(evInfo.name || "")}`, `${evLine}<br>Contract n° ${esc(c.number || "")}`)}
+      ${el.querySelector(".rt-rights")?.outerHTML || ""}
+      <div class="rt-print-h">Itinerary</div>
+      <div class="rt"><div class="rt-road">${endHtml("start", "🛫 Departure")}${roadHtml(R, evInfo, { start: endLabel("start"), end: endLabel("end") }, "transports")}${endHtml("end", "🛬 Arrival (end of the trip)")}</div></div>
+      ${ann.length ? `<div class="rt-print-h">Annexes</div><div class="rt-print-ann">${ann.map((a) => `<div>📎 <b>Annex ${a.n}</b> — ${esc(a.name)} <span>(${a.covers.length} step${a.covers.length > 1 ? "s" : ""})</span></div>`).join("")}</div>` : ""}`);
+    // annexes : une page de titre (« ce document couvre… », une carte par étape), puis le document
+    const st = sb.storage.from("floriqa-contracts");
+    for (const a of ann) {
+      await shoot(`${banner(`ANNEX ${a.n}`, esc(a.name), "")}<div class="rt-print-h">${a.covers.length > 1 ? `This document covers these ${a.covers.length} steps` : "This document covers this step"}</div>
+        <div class="rt-print-cov">${a.covers.map((v) => `<div class="rt-trip"><div class="grow"><b>${esc(v.label)}</b><div class="muted">${esc(v.when || "")}</div></div></div>`).join("")}</div>`);
+      const { data: su } = await st.createSignedUrl(a.path, 300); const raw = su?.signedUrl ? await fetch(su.signedUrl).then((r2) => r2.ok ? r2.arrayBuffer() : null).catch(() => null) : null; if (!raw) continue;
+      try { if (/\.pdf$/i.test(a.path)) { const dp = await PDFDocument.load(raw, { ignoreEncryption: true }); (await pdf.copyPages(dp, dp.getPageIndices())).forEach((pg) => pdf.addPage(pg)); }
+        else if (/\.(png|jpe?g)$/i.test(a.path)) { const im = /\.png$/i.test(a.path) ? await pdf.embedPng(raw) : await pdf.embedJpg(raw), pg = pdf.addPage([595.28, 841.89]), sc = Math.min(535 / im.width, 780 / im.height, 1);
+          pg.drawImage(im, { x: (595.28 - im.width * sc) / 2, y: 841.89 - 30 - im.height * sc, width: im.width * sc, height: im.height * sc }); } } catch (e) { console.warn("annex", e); } }
+    const blobAll = new Blob([await pdf.save()], { type: "application/pdf" });
+    if (!preview) { const a = document.createElement("a"); a.href = URL.createObjectURL(blobAll); a.download = `roadmap-${c.number || "floriqa"}.pdf`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return; }
+    const url = URL.createObjectURL(blobAll);
     const ov = document.createElement("div"); ov.className = "confirm-overlay rt-prev";
     ov.innerHTML = `<div class="card rt-prev-box"><div class="rt-box-h"><h3>👁 Roadmap preview</h3><button type="button" class="rt-x" title="Close">✕</button></div><iframe src="${url}#view=FitH"></iframe></div>`;
     document.body.appendChild(ov); const close = () => { ov.remove(); URL.revokeObjectURL(url); document.removeEventListener("keydown", esc2); };
