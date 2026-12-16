@@ -1661,14 +1661,19 @@ const rtChains = (r) => { const list = rtList(r), trips = r.trips || {}, E = lis
   const toEv = [...Array(E + 1).keys()].every((i) => !!trips[keyBefore(i)]);
   const toEnd = list.slice(E).every((x) => !!trips[x.id]);
   return { list, E, keyBefore, toEv, toEnd }; };
-function roadHtml(r, ev) {
+function roadHtml(r, ev, ends) {
   const { list: points, E, keyBefore, toEv, toEnd } = rtChains(r), trips = r.trips || {};
-  const gap = (key) => { const t = trips[key];
-    const trip = t ? `<div class="rt-trip"><div class="grow"><b>${RT_MEANS[t.means] || "🧭 Trajet"}</b>${t.ref ? ` · ${esc(t.ref)}` : ""}
+  // nom court d'un point (pour « A → B »)
+  const nm = (p) => !p ? "" : p.id === "event" ? (ev.venue || ev.name || "Event venue") : (p.name || p.city || (RT_PT[p.kind] || RT_PT.other)[1]);
+  const after = (key) => { const i = key === "start" ? 0 : points.findIndex((x) => x.id === key) + 1; return i < points.length ? nm(points[i]) : ends.end || "Arrival"; };
+  const before = (key) => key === "start" ? ends.start || "Departure" : nm(points.find((x) => x.id === key));
+  // transport = ce qui relie le point au-dessus au point en dessous
+  const gap = (key) => { const t = trips[key], A = before(key), B = after(key);
+    const trip = t ? `<div class="rt-trip"><div class="grow"><div class="rt-link">${esc(A)} <span>→</span> ${esc(B)}</div><b>${RT_MEANS[t.means] || "🧭 Transport"}</b>${t.ref ? ` · ${esc(t.ref)}` : ""}
         <div class="muted">${[t.date ? rtWhen({ date: t.date }) : "", t.dep ? `departs ${esc(t.dep)}` : "", t.arr ? `arrives ${esc(t.arr)}` : "", t.by ? `booked by ${RT_BY[t.by]}` : ""].filter(Boolean).join(" · ")}</div>
         ${t.note ? `<div class="muted">${esc(t.note)}</div>` : ""}</div>
-        <button class="pg-x inline" type="button" data-trip="${key}" title="Edit">✎</button><button class="pg-x inline" type="button" data-deltrip="${key}" title="Remove">🗑</button></div>`
-      : `<button class="btn small" type="button" data-trip="${key}">＋ Add trajet</button>`;
+        <button class="pg-x inline" type="button" data-trip="${key}" data-from="${esc(A)}" data-to="${esc(B)}" title="Edit">✎</button><button class="pg-x inline" type="button" data-deltrip="${key}" title="Remove">🗑</button></div>`
+      : `<button class="btn small" type="button" data-trip="${key}" data-from="${esc(A)}" data-to="${esc(B)}" title="${esc(`${A} → ${B}`)}">🧭 Add transport <span class="muted">· ${esc(A)} → ${esc(B)}</span></button>`;
     return `<div class="rt-mid">${trip}<button class="btn small" type="button" data-addpt="${key}">📍 Add arrival point</button></div>`; };
   return gap("start") + points.map((p, i) => {
     if (p.id === "event") return `<div class="rt-pt rt-ev ${toEv && toEnd ? "ok" : "todo"}"><span class="rt-pt-ico">🎧</span><div class="grow"><b>${esc(ev.name || "Event")}</b> <span class="muted">· Event venue</span>
@@ -1747,12 +1752,13 @@ const pointDialog = (p, ref) => { p = p || {}; ref = ref || {};
     kd.addEventListener("change", vis); cs.addEventListener("change", fill); vis(); fill(); }, 0);
   return pr;
 };
-const tripDialog = (t, ok) => { t = t || {};
+const tripDialog = (t, ok, from, to) => { t = t || {};
   const tiles = (name, opts, cur) => `<select name="${name}" hidden>${opts.map(([k, l]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${l}</option>`).join("")}</select>
     <div class="rt-kinds" data-tiles="${name}">${opts.filter(([k]) => k).map(([k, l, ic, warn]) => `<button type="button" data-v="${k}" class="${cur === k ? "on" : ""}" ${warn ? `title="${warn}"` : ""}><span>${ic}</span>${l}${warn ? `<small class="rt-tile-warn">not in the contract</small>` : ""}</button>`).join("")}</div>`;
   const M = Object.entries(RT_MEANS).map(([k, l]) => { const [ic, ...rest] = l.split(" "); return [k, rest.join(" "), ic, ok.length && ["plane", "train", "car", "bus", "boat"].includes(k) && !ok.includes(k) ? "Not a means of transport accepted in the contract" : ""]; });
-  return rtDialog(t.means ? "✎ Trajet" : "🧭 Add a trajet",
-    `<div class="rt-sec">Means of transport</div>
+  return rtDialog(t.means ? "✎ Transport" : "🧭 Add transport",
+    `<div class="rt-route"><span>${esc(from || "Departure")}</span><b>→</b><span>${esc(to || "Arrival")}</span></div>
+    <div class="rt-sec">Means of transport</div>
     ${tiles("means", M, t.means || "plane")}
     <div class="rt-sec">Booked and paid by</div>
     ${tiles("by", [["", "—"], ["promoter", "Promoter", "🤝"], ["artist", "Artist", "🎧"], ["floriqa", "Floriqa", "🌸"]], t.by || "")}
@@ -1833,6 +1839,7 @@ async function mountTravel(el, b, c) {
   const evInfo = { name: b.event, venue: b.venue, city: b.city, country: evCC ? countryName(evCC, "en") : b.country, cc: evCC,
     days: (b.event_days || []).map((x) => String(x).slice(0, 10)).sort().map((x) => new Date(x + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })).join(", ") };
   const chainsOk = rtChains(r);
+  const endLabel = (k) => { const v = endOf(k); return v ? `${v.home ? "🏠 " : ""}${v.city || ""}`.trim() : ""; };
   // rappel dans les fenêtres d'ajout : date et heure de la performance
   { const fd = (x) => /^\d{4}-\d{2}-\d{2}/.test(String(x || "")) ? new Date(String(x).slice(0, 10) + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : String(x || "");
     const off = (d.perf_off || []), perfs = (d.performances || []).filter((_, i) => !off.includes(i));
@@ -1854,7 +1861,7 @@ async function mountTravel(el, b, c) {
     ${budget}
     <div class="rt-road">
       ${endHtml("start", "🛫 Departure")}
-      ${roadHtml(r, evInfo)}
+      ${roadHtml(r, evInfo, { start: endLabel("start"), end: endLabel("end") })}
       ${endHtml("end", "🛬 Arrival (end of the trip)")}
   </div>`;
   el.querySelectorAll(".rt-doc").forEach((a) => a.onclick = (e) => { e.preventDefault(); Floriqa.docOpen(a.dataset.path); });
@@ -1904,7 +1911,7 @@ async function mountTravel(el, b, c) {
     if (j < 0 || j >= list.length) return; [list[k], list[j]] = [list[j], list[k]]; saveR({ points: list });
   });
   el.querySelectorAll("[data-trip]").forEach((bt) => bt.onclick = async () => {
-    const t = trips(), k = bt.dataset.trip, v = await tripDialog(t[k], d.travel?.means || []); if (!v) return;
+    const t = trips(), k = bt.dataset.trip, v = await tripDialog(t[k], d.travel?.means || [], bt.dataset.from, bt.dataset.to); if (!v) return;
     t[k] = v; saveR({ trips: t });
   });
   el.querySelectorAll("[data-deltrip]").forEach((bt) => bt.onclick = () => {

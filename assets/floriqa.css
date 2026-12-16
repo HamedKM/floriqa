@@ -1256,3 +1256,6 @@ input.fq-input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://
 .rt-tile-warn { font-size: .66rem; font-weight: 700; color: #b5651d; }
 .rt-kinds button.on .rt-tile-warn { color: #ffd49a; }
 @media (max-width: 520px) { .rt-kinds[data-tiles=means] { grid-template-columns: repeat(2, 1fr); } }
+.rt-route { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .75rem .9rem; border-radius: 12px; background: #223a5c; color: #fff; font-weight: 700; margin-bottom: .3rem; }
+.rt-route b { opacity: .7; } .rt-link { font-weight: 700; font-size: .85rem; color: #223a5c; margin-bottom: .15rem; } .rt-link span { opacity: .6; }
+.rt-mid .btn .muted { font-weight: 500; }
