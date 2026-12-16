@@ -1331,3 +1331,13 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 /* grille des heures : l'heure à laquelle il faut être arrivé (contrat), entourée comme le jour de l'événement */
 .fq-tg button.mk { box-shadow: inset 0 0 0 2px #e8912d; color: #9a5b00; font-weight: 800; }
 .fq-tg button.mk.on { background: #e8912d; color: #fff; }
+/* roadmap en deux phases : 1 points d'arrivée, 2 transports */
+.rt-phases { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: .4rem 0 .8rem; }
+.rt-phases button { display: flex; align-items: center; gap: .5rem; padding: .65rem .8rem; border-radius: 12px; border: 1px solid rgba(127,127,127,.25); background: #fff; font: inherit; font-weight: 700; color: inherit; cursor: pointer; text-align: left; }
+.rt-phases button span { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: rgba(127,127,127,.15); font-size: .85rem; flex: none; }
+.rt-phases button small { margin-left: auto; font-weight: 500; opacity: .65; font-size: .78rem; }
+.rt-phases button.on { background: #24365a; color: #fff; border-color: #24365a; }
+.rt-phases button.on span { background: rgba(255,255,255,.2); }
+.rt-next { display: flex; flex-direction: column; align-items: flex-end; gap: .4rem; margin-top: .9rem; padding-top: .8rem; border-top: 1px solid rgba(127,127,127,.18); }
+.rt-next p { margin: 0; font-size: .85rem; }
+.rt-by { font-size: .88rem; margin-top: .2rem; color: #7a4a00; }
