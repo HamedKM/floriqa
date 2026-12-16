@@ -2150,9 +2150,12 @@ async function mountTravel(el, b, c) {
       const pages = Math.max(1, Math.ceil(cv.height / (H * 2)));
       for (let k = 0; k < pages; k++) { const sl = document.createElement("canvas"); sl.width = cv.width; sl.height = H * 2; const cx = sl.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, sl.width, sl.height); cx.drawImage(cv, 0, -k * H * 2);
         const jpg = await pdf.embedJpg(sl.toDataURL("image/jpeg", 0.9)), pg = pdf.addPage([595.28, 841.89]); pg.drawImage(jpg, { x: 0, y: 0, width: 595.28, height: 841.89 }); } };
-    const banner = (small, big, sub) => `<div class="rt-print-head"><small>${small}</small><b>${big}</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
+    // photo de l'artiste (en image intégrée, pour qu'elle passe dans le PDF)
+    let photo = ""; try { const { data: ar } = await sb.from("floriqa_artists").select("photo_url").eq("id", b.artist_id).single();
+      if (ar?.photo_url) { const bl = await fetch(ar.photo_url).then((r2) => r2.ok ? r2.blob() : null); if (bl) photo = await new Promise((res) => { const f = new FileReader(); f.onload = () => res(String(f.result)); f.readAsDataURL(bl); }); } } catch {}
+    const banner = (small, big, sub, ph) => `<div class="rt-print-head ${ph ? "with-ph" : ""}">${ph ? `<img src="${ph}" alt="">` : ""}<div><small>${small}</small><b>${big}</b>${sub ? `<span>${sub}</span>` : ""}</div></div>`;
     const evLine = [evInfo.venue, evInfo.address, [evInfo.city, evInfo.country].filter(Boolean).join(", ")].filter(Boolean).map(esc).join(" · ");
-    await shoot(`${banner("ROADMAP", `${esc(b.artist_name || "")} — ${esc(evInfo.name || "")}`, `${evLine}<br>Contract n° ${esc(c.number || "")}`)}
+    await shoot(`${banner("ROADMAP", `${esc(b.artist_name || "")} — ${esc(evInfo.name || "")}`, `${evLine}<br>Contract n° ${esc(c.number || "")}`, photo)}
       ${el.querySelector(".rt-rights")?.outerHTML || ""}
       <div class="rt-print-h">Itinerary</div>
       <div class="rt"><div class="rt-road">${endHtml("start", "🛫 Departure")}${roadHtml(R, evInfo, { start: endLabel("start"), end: endLabel("end") }, "transports")}${endHtml("end", "🛬 Arrival (end of the trip)")}</div></div>
