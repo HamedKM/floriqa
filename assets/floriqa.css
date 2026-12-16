@@ -1301,3 +1301,7 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .fq-tg button[disabled] { opacity: .3; cursor: not-allowed; background: #f3f4f6; border-color: transparent; }
 .fq-tg button[disabled]:hover { border-color: transparent; }
 .fq-tmin { text-transform: none; letter-spacing: 0; font-weight: 700; color: #b5651d; margin-left: .3rem; }
+.rt-mid { position: relative; }
+.rt-mid.has-trip { border-left: 2px dashed #223a5c; }
+.rt-line-ico { position: absolute; left: -1px; top: 50%; transform: translate(-50%, -50%); width: 34px; height: 34px; border-radius: 50%; background: #fff; border: 2px solid #223a5c; display: grid; place-items: center; font-size: 1.05rem; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.rt-mid.has-trip { padding-left: 1.6rem; }

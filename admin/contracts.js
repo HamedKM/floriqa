@@ -1674,7 +1674,9 @@ function roadHtml(r, ev, ends) {
         ${t.note ? `<div class="muted">${esc(t.note)}</div>` : ""}</div>
         <button class="pg-x inline" type="button" data-trip="${key}" data-from="${esc(A)}" data-to="${esc(B)}" title="Edit">✎</button><button class="pg-x inline" type="button" data-deltrip="${key}" title="Remove">🗑</button></div>`
       : `<button class="btn small" type="button" data-trip="${key}" data-from="${esc(A)}" data-to="${esc(B)}" title="${esc(`${A} → ${B}`)}">🧭 Add transport <span class="muted">· ${esc(A)} → ${esc(B)}</span></button>`;
-    return `<div class="rt-mid">${trip}<button class="btn small" type="button" data-addpt="${key}">📍 Add arrival point</button></div>`; };
+    // le moyen de transport posé sur le pointillé
+    const ico = t ? (RT_MEANS[t.means] || "🧭").split(" ")[0] : "";
+    return `<div class="rt-mid ${t ? "has-trip" : ""}">${ico ? `<span class="rt-line-ico" title="${esc(RT_MEANS[t.means] || "")}">${ico}</span>` : ""}${trip}<button class="btn small" type="button" data-addpt="${key}">📍 Add arrival point</button></div>`; };
   return gap("start") + points.map((p, i) => {
     if (p.id === "event") return `<div class="rt-pt rt-ev ${toEv && toEnd ? "ok" : "todo"}"><span class="rt-pt-ico">🎧</span><div class="grow"><b>${esc(ev.name || "Event")}</b> <span class="muted">· Event venue</span>
         <div class="muted">${ev.cc ? `${Floriqa.flag(ev.cc)} ` : ""}${[ev.venue, [ev.city, ev.country].filter(Boolean).join(", "), ev.days].filter(Boolean).map(esc).join(" · ")}</div>
