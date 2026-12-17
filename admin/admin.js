@@ -1102,6 +1102,8 @@ function comparePages(r) {
 // =============== LABELS D'UN ARTISTE (un par un, avec le logo) ===============
 async function mountLabels(box, a) {
   const { data, error } = await sb.from("floriqa_artist_labels").select("*").eq("artist_id", a.id).order("sort").order("created_at");
+  // un même logo peut servir à plusieurs artistes : on ne supprime le fichier que s'il n'est plus utilisé
+  const dropLogo = async (url) => { if (!url) return; const { count } = await sb.from("floriqa_artist_labels").select("id", { count: "exact", head: true }).eq("logo_url", url); if (!count) await removePublic(url); };
   if (error) { box.innerHTML = `<p class="muted">Error: ${esc(error.message)}</p>`; return; }
   const rows = data || [];
   // la liste des noms sert aussi aux e-mails de prospection (« Signé chez … »)
@@ -1110,6 +1112,7 @@ async function mountLabels(box, a) {
   box.innerHTML = `<div class="lb-list">${rows.map((r) => `<div class="lb-row" data-id="${r.id}">
       <label class="lb-logo" title="${r.logo_url ? "Replace the logo" : "Add the logo (PNG)"}">${r.logo_url ? `<img src="${esc(media(r.logo_url))}" alt="">` : `<span>＋ Logo</span>`}<input type="file" accept="image/png,image/*" data-lbup hidden></label>
       <b class="grow">${esc(r.name)}</b>
+      <button class="btn small" type="button" data-lbpick title="Use a logo already uploaded">📚 Uploaded logos</button>
       <button class="btn small danger" type="button" data-lbdel title="Remove this label">×</button></div>`).join("") || `<p class="muted">No label yet.</p>`}</div>
     <form class="lb-add" data-lbadd>
       <label class="lb-logo lb-new" title="Logo (PNG)"><span>＋ Logo</span><input type="file" accept="image/png,image/*" name="logo" hidden></label>
@@ -1130,14 +1133,33 @@ async function mountLabels(box, a) {
     toast("Uploading the logo…"); const url = await uploadPublic(f, `${a.slug}/labels`); if (!url) return;
     const { error } = await sb.from("floriqa_artist_labels").update({ logo_url: url }).eq("id", id);
     if (error) return toast("Error: " + error.message, "err");
-    if (r?.logo_url) await removePublic(r.logo_url); toast("Logo updated."); mountLabels(box, a);
+    if (r?.logo_url) await dropLogo(r.logo_url); toast("Logo updated."); mountLabels(box, a);
+  });
+  // choisir parmi les logos déjà envoyés (tous les artistes)
+  box.querySelectorAll("[data-lbpick]").forEach((b) => b.onclick = async () => {
+    const id = b.closest("[data-id]").dataset.id, r = rows.find((x) => x.id === id);
+    const { data: all } = await sb.from("floriqa_artist_labels").select("name, logo_url").not("logo_url", "is", null);
+    const logos = [...new Map((all || []).map((x) => [x.logo_url, x])).values()].sort((x, y) => (y.name.toLowerCase() === r.name.toLowerCase()) - (x.name.toLowerCase() === r.name.toLowerCase()) || x.name.localeCompare(y.name));
+    if (!logos.length) return toast("No logo uploaded yet.", "err");
+    const w = document.createElement("div"); w.className = "confirm-overlay";
+    w.innerHTML = `<div class="card lb-pick"><div class="toolbar" style="margin:0 0 .8rem"><h3 class="grow">Logo for ${esc(r.name)}</h3><button class="btn small" data-x>Close</button></div>
+      <div class="lb-grid">${logos.map((l, i) => `<button type="button" class="lb-opt" data-i="${i}"><span class="lb-logo">${`<img src="${esc(media(l.logo_url))}" alt="">`}</span><span>${esc(l.name)}</span></button>`).join("")}</div></div>`;
+    document.body.appendChild(w);
+    const close = () => w.remove();
+    w.querySelector("[data-x]").onclick = close; w.addEventListener("mousedown", (e) => { if (e.target === w) close(); });
+    w.querySelectorAll("[data-i]").forEach((o) => o.onclick = async () => {
+      const url = logos[+o.dataset.i].logo_url, old = r.logo_url; close();
+      const { error } = await sb.from("floriqa_artist_labels").update({ logo_url: url }).eq("id", id);
+      if (error) return toast("Error: " + error.message, "err");
+      if (old && old !== url) await dropLogo(old); toast("Logo set."); mountLabels(box, a);
+    });
   });
   box.querySelectorAll("[data-lbdel]").forEach((b) => b.onclick = async () => {
     const id = b.closest("[data-id]").dataset.id, r = rows.find((x) => x.id === id);
     if (!(await Floriqa.confirmBox({ title: `Remove ${r.name}?`, text: "The label and its logo are removed from this artist.", ok: "Remove" }))) return;
     const { error } = await sb.from("floriqa_artist_labels").delete().eq("id", id);
     if (error) return toast("Error: " + error.message, "err");
-    if (r.logo_url) await removePublic(r.logo_url); await sync(); toast("Label removed."); mountLabels(box, a);
+    if (r.logo_url) await dropLogo(r.logo_url); await sync(); toast("Label removed."); mountLabels(box, a);
   });
 }
 

@@ -1742,3 +1742,8 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .lb-logo:hover { border-color: #24365a; }
 .lb-add { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .lb-add input[type=text] { flex: 1; min-width: 180px; }
+.lb-pick { max-width: 560px; width: 94vw; }
+.lb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: .6rem; max-height: 60vh; overflow: auto; }
+.lb-opt { display: flex; flex-direction: column; align-items: center; gap: .45rem; padding: .7rem .5rem; border-radius: 12px; border: 1px solid rgba(36,54,90,.12); background: #fff; cursor: pointer; font: inherit; font-size: .85rem; font-weight: 600; color: #1a1f29; }
+.lb-opt:hover { border-color: #24365a; }
+.lb-opt .lb-logo { width: 80px; height: 80px; cursor: pointer; }
