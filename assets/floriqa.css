@@ -1471,3 +1471,5 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-pt.rt-ev.ok .rt-time.ev { background: #4caf72; border-color: #4caf72; }
 .rt-pt.ok .rt-time:not(.ev) { border-color: rgba(76,175,114,.45); } .rt-pt.wait .rt-time, .rt-trip.wait .rt-time:not(.dep) { border-color: #f2d35b; }
 .rt-pt-acts { align-self: flex-start; }
+/* plus de flèches ↑ ↓ pour déplacer les points */
+.rt [data-mvpt] { display: none !important; }
