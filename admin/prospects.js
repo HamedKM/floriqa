@@ -707,7 +707,9 @@ function mountProspectsTab() {
     renderProspectStats(); renderProspects();
   });
   sb.rpc("floriqa_list_synced_at").then(({ data }) => { if (data) $("#psSynced").textContent = `Synced with the research documents: ${new Date(data).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`; });
-  ["#psSearch", "#psStatus", "#psTimes", "#psEff", "#psArtist", "#psKind", "#psCountry", "#psCity", "#psSort", "#psDemo"].forEach((s) => $(s).addEventListener("input", () => { pShown = 200; renderProspectStats(); renderProspects(); }));
+  ["#psSearch", "#psStatus", "#psTimes", "#psEff", "#psArtist", "#psKind", "#psCountry", "#psCity", "#psSort", "#psDemo"].forEach((s) => ["input", "change"].forEach((ev) => $(s).addEventListener(ev, () => { pShown = 200;
+    // en cas de panne, on affiche le message au lieu de ne rien faire
+    try { renderProspectStats(); renderProspects(); } catch (e) { console.error(e); toast("Filter error: " + e.message, "err"); } })));
   $("#psNew").onclick = () => editProspect(null);
   $("#psImport").onclick = importProspects;
   $("#psTpl").onclick = editTemplates;
