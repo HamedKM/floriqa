@@ -536,16 +536,20 @@ async function mountProspectConvo(p) {
   // artistes choisis, dans l'ordre des clics (1, 2, 3…)
   let pick = [];
   const ctx = () => ({ sel: pick.map((id) => artistById(id)).filter(Boolean), rest: !!$("[data-rest]", root)?.checked });
-  const fill = () => { const t = pTemplates.find((x) => x.id === tpl?.value); if (!t) return;
-    const r = fillTemplate(t, p, { artist_id: null }, ctx()); $("[data-sub]", root).value = r.subject; $("textarea[name=body]", root).value = r.body; };
+  // texte pas retouché : on remplit à nouveau le modèle ; retouché : on ne change que le lien vers la page Artists
+  let filled = null;
+  const fill = (onlyLink) => { const ta = $("textarea[name=body]", root), t = pTemplates.find((x) => x.id === tpl?.value);
+    if (onlyLink && ta && ta.value !== filled) { const c = ctx(); ta.value = ta.value.replace(/https?:\/\/(www\.)?floriqa\.xyz\/artists?\.html[^\s)]*/g, (u) => pArtistsLink(c.sel, c.rest) + (u.match(/[.,;:!?]+$/)?.[0] || "")); return; }
+    if (!t) return;
+    const r = fillTemplate(t, p, { artist_id: null }, ctx()); $("[data-sub]", root).value = r.subject; ta.value = filled = r.body; };
   const paintArts = () => {
     $$("[data-art]", root).forEach((b) => { const k = pick.indexOf(b.dataset.art); b.classList.toggle("on", k >= 0); b.querySelector("i").textContent = k >= 0 ? k + 1 : ""; });
     const c = ctx(), h = $("[data-arthint]", root);
     if (h) h.innerHTML = c.sel.length ? `Link in the e-mail: <a href="${esc(pArtistsLink(c.sel, c.rest))}" target="_blank" rel="noopener">${esc(pArtistsLink(c.sel, c.rest).replace(SITE, ""))}</a> — shows ${c.rest ? "these artists first, then the others" : "only these artists"}.` : "None chosen: the e-mail talks about Floriqa in general.";
   };
-  $$("[data-art]", root).forEach((b) => b.onclick = () => { const id = b.dataset.art; pick = pick.includes(id) ? pick.filter((x) => x !== id) : [...pick, id]; paintArts(); fill(); });
-  if ($("[data-rest]", root)) $("[data-rest]", root).onchange = () => { paintArts(); fill(); };
-  if (tpl) tpl.onchange = fill;
+  $$("[data-art]", root).forEach((b) => b.onclick = () => { const id = b.dataset.art; pick = pick.includes(id) ? pick.filter((x) => x !== id) : [...pick, id]; paintArts(); fill(true); });
+  if ($("[data-rest]", root)) $("[data-rest]", root).onchange = () => { paintArts(); fill(true); };
+  if (tpl) tpl.onchange = () => fill(false);
   const ps = $("[data-psend]", root);
   if (ps) ps.onclick = async () => {
     const to = $$("[data-to]:checked", root).map((x) => x.dataset.to), subject = $("[data-sub]", root).value.trim(), body = $("textarea[name=body]", root).value.trim();
