@@ -27,6 +27,34 @@ const pLinks = (t) => esc(t || "—").split(/\s*;\s*/).map((seg) => seg.replace(
   const u = url.replace(/[.,]+$/, ""), rest = url.slice(u.length);
   return `<a class="ps-chip" target="_blank" rel="noopener" href="${/^https?:/i.test(u) ? u : "https://" + u}">🔗 ${u.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}</a>${rest}`;
 })).join("<br>");
+// liste fixe des contacts, du plus utile au moins utile pour un booking
+const pMailRx = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, pUrlRx = /(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:\/[^\s<),;]*)?/gi;
+const pChip = (href, txt, cls = "") => `<a class="ps-chip ${cls}" target="_blank" rel="noopener" href="${esc(href)}">${txt}</a>`;
+const pMailChip = (m) => `<a class="ps-chip" href="mailto:${esc(m)}">✉️ ${esc(m)}</a>`;
+const pUrlChip = (u) => { u = u.replace(/[.,]+$/, ""); return pChip(/^https?:/i.test(u) ? u : "https://" + u, `🔗 ${esc(u.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, ""))}`); };
+function pContactList(p) {
+  const demo = p.category === "demo", no = pNoBook(p);
+  const segs = (no ? pLeads(p) : p.contact_method || "").split(/\s*;\s*/).filter(Boolean);
+  const isBook = (t) => !no && !/priv|location|hire|rental|location de salle|presse|press/i.test(t) && (demo || /book|program|artist|talent|d[ée]mo|submi|postul|candidat|formulaire|form\b/i.test(t) || POPEN_MAIL.test((t.match(pMailRx) || [""])[0]));
+  const bMails = [], bUrls = [], other = [];
+  segs.forEach((t) => { if (isBook(t)) { (t.match(pMailRx) || []).forEach((m) => bMails.push(m)); (t.replace(pMailRx, "").replace(/\([^)]*\)/g, "").match(pUrlRx) || []).forEach((u) => bUrls.push(u)); if (!/[@.]/.test(t)) other.push(t); } else if (!(p.email && t.trim().replace(/[.\s]+$/, "") === p.email)) other.push(t); });
+  if (!bMails.length && POPEN_MAIL.test(p.email || "")) bMails.push(p.email);
+  const ig = p.instagram ? pChip(p.instagram.startsWith("http") ? p.instagram : `https://instagram.com/${p.instagram.replace(/^@/, "")}`, `📷 ${esc(p.instagram.replace(/^https?:\/\/(www\.)?instagram\.com\//, "@").replace(/\/$/, "").replace(/^(?!@)/, "@"))}`, "ig") : "";
+  const misc = [p.website ? pChip(p.website.startsWith("http") ? p.website : "https://" + p.website, "🌐 Website") : "", p.resident_advisor ? pChip(p.resident_advisor, "🎧 Resident Advisor") : ""].join("");
+  const none = `<span class="muted">—</span>`;
+  const row = (lbl, v, lvl) => `<dt>${lbl}<span class="ps-eff" title="How well this channel leads to a booking">${"★".repeat(lvl)}<i>${"★".repeat(3 - lvl)}</i></span></dt><dd>${v || none}</dd>`;
+  const mails = (p.email || "").match(pMailRx) || [], phones = (p.phone || "").split(/\s*(?:[,;\/]|\bou\b|\bor\b)\s*/).filter((x) => /\d{6}/.test(x.replace(/\D/g, "")));
+  return `<dl class="kv ps-kv ps-contacts">
+    ${row(demo ? "Demo address" : "Booking address", [...new Set(bMails)].map(pMailChip).join(" ") || (no ? `<span class="muted">❌ None shared by the promoter</span>` : ""), 3)}
+    ${row(demo ? "Demo form link" : "Booking form link", [...new Set(bUrls)].map(pUrlChip).join(" "), 3)}
+    ${row("Other leads", [other.length ? pLinks(other.join(" ; ")) : "", p.contact_name ? esc(p.contact_name) : ""].filter(Boolean).join("<br>"), 2)}
+    ${row("E-mail", [...new Set(mails)].map(pMailChip).join(" "), 2)}
+    ${row("Phone", phones.map((t) => `<a class="ps-chip" href="tel:${esc(t.replace(/[^\d+]/g, ""))}">📞 ${esc(t)}</a>`).join(" "), 1)}
+    ${row("WhatsApp", phones.map((t) => pChip(`https://wa.me/${t.replace(/[^0-9]/g, "")}`, `💬 ${phones.length > 1 ? esc(t) : "WhatsApp"}`, "wa")).join(" "), 1)}
+    ${row("Instagram", ig, 1)}
+    ${row("Other", misc, 1)}
+  </dl>`;
+}
 const pOpen = (p) => POPEN_MAIL.test(p.email || "") || p.demo_status === "open" || (POPEN_TXT.test(`${p.contact_method || ""} ${p.list_notes || ""} ${p.notes || ""}`) && !/pas de contact booking/i.test(p.list_notes || ""));
 // une icône par type de lieu / contact
 const PICON = { club: "🪩", festival: "🎪", promoter: "🤝", event: "🎉", agency: "🏢", bar: "🍸", label: "💿", podcast: "🎙️", other: "📍" };
@@ -283,18 +311,10 @@ async function showProspect(id) {
     ${p.archived_at ? `<p class="ps-alert grey">📦 Archived on ${shortDay(p.archived_at)} — hidden from the database. Restore it to use it again.</p>` : ""}
     ${p.do_not_contact ? `<p class="ps-alert red">⛔ This prospect asked not to be contacted. No e-mail can be sent.</p>` : ""}
     ${p.removed_from_list_at ? `<p class="ps-alert orange">This prospect was removed from the research list on ${shortDay(p.removed_from_list_at)}, but kept here because there is an ongoing pitch. Delete it yourself if it's over.</p>` : ""}
-    <div class="ps-chips">
-      ${p.email ? `<a class="ps-chip" href="mailto:${esc(p.email)}">✉️ ${esc(p.email)}</a>` : ""}
-      ${p.phone ? `<a class="ps-chip" href="tel:${esc(p.phone)}">📞 ${esc(p.phone)}</a><a class="ps-chip wa" target="_blank" rel="noopener" href="https://wa.me/${esc(p.phone.replace(/[^0-9]/g, ""))}">💬 WhatsApp</a>` : ""}
-      ${p.instagram ? `<a class="ps-chip ig" target="_blank" rel="noopener" href="${esc(p.instagram.startsWith("http") ? p.instagram : `https://instagram.com/${p.instagram.replace(/^@/, "")}`)}">📷 ${esc(p.instagram.replace(/^https?:\/\/(www\.)?instagram\.com\//, "@").replace(/\/$/, ""))}</a>` : ""}
-      ${p.website ? `<a class="ps-chip" target="_blank" rel="noopener" href="${esc(p.website.startsWith("http") ? p.website : "https://" + p.website)}">🌐 Website</a>` : ""}
-      ${p.resident_advisor ? `<a class="ps-chip" target="_blank" rel="noopener" href="${esc(p.resident_advisor)}">🎧 Resident Advisor</a>` : ""}
-      ${!p.email && !p.phone && !p.instagram && !p.website && !p.resident_advisor ? `<span class="muted">No contact details yet — add them with ✎ Edit.</span>` : ""}
-    </div>
+    ${pContactList(p)}
     <dl class="kv ps-kv">
       ${p.capacity ? `<dt>Capacity</dt><dd>${esc(p.capacity)} people</dd>` : ""}
       ${p.category === "demo" ? `<dt>Demo policy</dt><dd><span class="badge ${PDEMO[p.demo_status || "unknown"][1]}">${PDEMO[p.demo_status || "unknown"][0]}</span></dd>` : ""}
-      ${pNoBook(p) ? `<dt>Booking address</dt><dd><span class="muted">❌ None shared by the promoter</span></dd>${pLeads(p) || p.contact_name ? `<dt>Other leads</dt><dd style="white-space:pre-wrap">${pLeads(p) ? pLinks(pLeads(p)) : ""}${pLeads(p) && p.contact_name ? "<br>" : ""}${p.contact_name ? esc(p.contact_name) : ""}</dd>` : ""}` : `<dt>${p.category === "demo" ? "How to send a demo" : "Booking address"}</dt><dd style="white-space:pre-wrap">${p.contact_method ? pLinks(p.contact_method) : esc(p.contact_name || "—")}${p.contact_method && p.contact_name ? "<br>" + esc(p.contact_name) : ""}</dd>`}
       ${pReco(p) ? `<dt>Recommendation</dt><dd style="white-space:pre-wrap">${esc(pReco(p)).replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')}</dd>` : ""}
       <dt>${p.category === "demo" ? "Reference artists released" : p.category === "podcasts" ? "Reference artists featured" : "Reference artists booked"}</dt><dd class="ps-refs">${(p.booked_refs || []).map((r) => `<span class="ps-ref ${refs.has(pNorm(r)) ? "ours" : ""}">${esc(r)}</span>`).join("") || `<span class="muted">— (add them: it raises the chances)</span>`}</dd>
       ${past.length ? `<dt>With Floriqa</dt><dd data-pwith>Loading the history…</dd>` : ""}

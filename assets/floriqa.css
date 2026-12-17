@@ -1572,3 +1572,8 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .ps-open { font-size: .85rem; }
 .ps-head-rate { flex-wrap: wrap; } .ps-conf.ps-times { margin-left: .35rem; }
 .ps-kv dd .ps-chip { margin: .2rem 0; line-height: 1.2; white-space: normal; }
+.ps-contacts { margin-bottom: .8rem; }
+.ps-contacts dt { display: flex; flex-direction: column; gap: .1rem; }
+.ps-eff { color: #e0a100; font-size: .8rem; letter-spacing: .05em; text-transform: none; }
+.ps-eff i { font-style: normal; color: #d6dae2; }
+.ps-contacts dd { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
