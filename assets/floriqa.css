@@ -1576,4 +1576,8 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .ps-contacts dt { display: flex; flex-direction: column; gap: .1rem; }
 .ps-eff { color: #e0a100; font-size: .8rem; letter-spacing: .05em; text-transform: none; }
 .ps-eff i { font-style: normal; color: #d6dae2; }
-.ps-contacts dd { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.ps-contacts { row-gap: 0 !important; }
+.ps-contacts dt, .ps-contacts dd { padding: .75rem 0; border-top: 1px solid rgba(36,54,90,.1); }
+.ps-contacts dt:first-of-type, .ps-contacts dd:first-of-type { border-top: 0; }
+.ps-contacts dd { line-height: 2.4; }
+.ps-contacts dd .ps-chip { margin: 0 .25rem .1rem 0; vertical-align: middle; }
