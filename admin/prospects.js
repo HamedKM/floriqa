@@ -247,26 +247,33 @@ async function showProspect(id) {
     .map((a) => ({ a, c: chance(p, null, a.id) })).sort((x, y) => y.c.score - x.c.score);
   const link = (v, href) => v ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(v)}</a>` : "—";
   box.innerHTML = `
-    <div class="toolbar"><h3 class="grow">${esc(p.name)} <span class="ps-stars" title="Your rating of this promoter">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" class="${(p.rating || 0) >= n ? "on" : ""}">★</button>`).join("")}</span> <span class="muted ps-conf" data-pconf></span></h3>
-      <span class="muted">${esc(PKIND[p.kind] || p.kind)}</span>
-      ${p.email ? `<button class="btn small" id="psFlag">Notes &amp; blacklist</button>` : ""}<button class="btn small" id="psEdit">Edit</button>
-      ${p.archived_at ? `<button class="btn small" id="psArch" title="Bring it back in the database, with its history">♻️ Restore</button>` : `<button class="btn small" id="psArch" title="Hide it from the database; restore it any time with its history">📦 Archive</button>`}<button class="btn small danger" id="psDel" title="Delete for good">🗑</button></div>
-    ${p.archived_at ? `<p style="color:#6b7280;margin-bottom:.6rem">📦 Archived on ${shortDay(p.archived_at)} — hidden from the database. Restore it to use it again.</p>` : ""}
-    ${p.do_not_contact ? `<p style="color:#c0392b;margin-bottom:.6rem">⛔ This prospect asked not to be contacted. No e-mail can be sent.</p>` : ""}
-    ${p.removed_from_list_at ? `<p style="color:#b5651d;margin-bottom:.6rem">This prospect was removed from the research list on ${shortDay(p.removed_from_list_at)}, but kept here because there is an ongoing pitch. Delete it yourself (Edit → Delete) if it's over.</p>` : ""}
-    <dl class="kv">
-      <dt>${p.category === "demo" || p.category === "podcasts" ? "Based in" : "Place"}</dt><dd>${esc([p.city, p.country].filter(Boolean).join(", ") || "—")}${p.capacity ? ` · capacity ${esc(p.capacity)}` : ""}</dd>
+    <div class="ps-head">
+      <span class="ps-head-ico">${PICON[p.kind] || "📍"}</span>
+      <div class="ps-head-main"><h3>${esc(p.name)}</h3>
+        <div class="ps-head-sub"><span class="ps-type">${esc(PKIND[p.kind] || p.kind)}</span>${p.country_code ? `<span>${Floriqa.flag(p.country_code)}</span>` : ""}<span class="muted">${esc([p.city, p.country].filter(Boolean).join(", "))}</span></div>
+        <div class="ps-head-rate"><span class="ps-stars" title="Your rating of this promoter">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" class="${(p.rating || 0) >= n ? "on" : ""}">★</button>`).join("")}</span><span class="ps-conf" data-pconf></span></div></div>
+      <div class="ps-head-acts">${p.email ? `<button class="btn small" id="psFlag">📝 Notes &amp; blacklist</button>` : ""}<button class="btn small" id="psEdit">✎ Edit</button>
+        ${p.archived_at ? `<button class="btn small" id="psArch" title="Bring it back in the database, with its history">♻️ Restore</button>` : `<button class="btn small" id="psArch" title="Hide it from the database; restore it any time with its history">📦 Archive</button>`}<button class="btn small danger" id="psDel" title="Delete for good">🗑</button></div></div>
+    ${p.archived_at ? `<p class="ps-alert grey">📦 Archived on ${shortDay(p.archived_at)} — hidden from the database. Restore it to use it again.</p>` : ""}
+    ${p.do_not_contact ? `<p class="ps-alert red">⛔ This prospect asked not to be contacted. No e-mail can be sent.</p>` : ""}
+    ${p.removed_from_list_at ? `<p class="ps-alert orange">This prospect was removed from the research list on ${shortDay(p.removed_from_list_at)}, but kept here because there is an ongoing pitch. Delete it yourself if it's over.</p>` : ""}
+    <div class="ps-chips">
+      ${p.email ? `<a class="ps-chip" href="mailto:${esc(p.email)}">✉️ ${esc(p.email)}</a>` : ""}
+      ${p.phone ? `<a class="ps-chip" href="tel:${esc(p.phone)}">📞 ${esc(p.phone)}</a><a class="ps-chip wa" target="_blank" rel="noopener" href="https://wa.me/${esc(p.phone.replace(/[^0-9]/g, ""))}">💬 WhatsApp</a>` : ""}
+      ${p.instagram ? `<a class="ps-chip ig" target="_blank" rel="noopener" href="${esc(p.instagram.startsWith("http") ? p.instagram : `https://instagram.com/${p.instagram.replace(/^@/, "")}`)}">📷 ${esc(p.instagram.replace(/^https?:\/\/(www\.)?instagram\.com\//, "@").replace(/\/$/, ""))}</a>` : ""}
+      ${p.website ? `<a class="ps-chip" target="_blank" rel="noopener" href="${esc(p.website.startsWith("http") ? p.website : "https://" + p.website)}">🌐 Website</a>` : ""}
+      ${p.resident_advisor ? `<a class="ps-chip" target="_blank" rel="noopener" href="${esc(p.resident_advisor)}">🎧 Resident Advisor</a>` : ""}
+      ${!p.email && !p.phone && !p.instagram && !p.website && !p.resident_advisor ? `<span class="muted">No contact details yet — add them with ✎ Edit.</span>` : ""}
+    </div>
+    <dl class="kv ps-kv">
+      ${p.capacity ? `<dt>Capacity</dt><dd>${esc(p.capacity)} people</dd>` : ""}
       ${p.category === "demo" ? `<dt>Demo policy</dt><dd><span class="badge ${PDEMO[p.demo_status || "unknown"][1]}">${PDEMO[p.demo_status || "unknown"][0]}</span></dd>` : ""}
       <dt>${p.category === "demo" ? "How to send a demo" : "Contact"}</dt><dd style="white-space:pre-wrap">${p.contact_method ? esc(p.contact_method).replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>') : esc(p.contact_name || "—")}${p.contact_method && p.contact_name ? "<br>" + esc(p.contact_name) : ""}</dd>
-      <dt>E-mail</dt><dd>${p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : "—"}</dd>
-      <dt>Phone / WhatsApp</dt><dd>${p.phone ? `${esc(p.phone)} · <a target="_blank" href="https://wa.me/${esc(p.phone.replace(/[^0-9]/g, ""))}">WhatsApp</a>` : "—"}</dd>
-      <dt>Instagram</dt><dd>${p.instagram ? link(p.instagram, p.instagram.startsWith("http") ? p.instagram : `https://instagram.com/${p.instagram.replace(/^@/, "")}`) : "—"}</dd>
-      <dt>Website / RA</dt><dd>${p.website ? link(p.website, p.website.startsWith("http") ? p.website : "https://" + p.website) : "—"}${p.resident_advisor ? " · " + link("Resident Advisor", p.resident_advisor) : ""}</dd>
-      <dt>${p.category === "demo" ? "Reference artists released" : p.category === "podcasts" ? "Reference artists featured" : "Reference artists booked"}</dt><dd>${(p.booked_refs || []).map((r) => `<span class="badge ${refs.has(pNorm(r)) ? "accepted" : ""}" style="margin:0 .2rem .2rem 0">${esc(r)}</span>`).join("") || `<span class="muted">— (add them: it raises the chances)</span>`}</dd>
-      ${(p.tags || []).length ? `<dt>Tags</dt><dd>${p.tags.map((t) => `<span class="badge" style="margin-right:.2rem">${esc(t)}</span>`).join("")}</dd>` : ""}
+      <dt>${p.category === "demo" ? "Reference artists released" : p.category === "podcasts" ? "Reference artists featured" : "Reference artists booked"}</dt><dd class="ps-refs">${(p.booked_refs || []).map((r) => `<span class="ps-ref ${refs.has(pNorm(r)) ? "ours" : ""}">${esc(r)}</span>`).join("") || `<span class="muted">— (add them: it raises the chances)</span>`}</dd>
+      ${(p.tags || []).length ? `<dt>Tags</dt><dd>${p.tags.map((t) => `<span class="ps-tag">${esc(t)}</span>`).join("")}</dd>` : ""}
       <dt>With Floriqa</dt><dd data-pwith>${past.length ? "Loading the history…" : "No booking yet"}</dd>
       ${p.notes ? `<dt>Your notes</dt><dd style="white-space:pre-wrap">${esc(p.notes)}</dd>` : ""}
-      ${p.list_notes ? `<dt>Research notes</dt><dd style="white-space:pre-wrap;font-size:.85rem;opacity:.85">${esc(p.list_notes)}</dd>` : ""}
+      ${p.list_notes ? `<dt>Research notes</dt><dd class="ps-research">${esc(p.list_notes)}</dd>` : ""}
     </dl>
     <hr class="sep">
     <h3 style="margin-bottom:.5rem">Pitches by artist</h3>
