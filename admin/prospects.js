@@ -529,7 +529,7 @@ async function mountProspectConvo(p) {
     style: (m) => m.author_kind === "manager" ? "border-left:3px solid #d3ecf7" : m.author_kind === "note" ? "border-left:3px solid #c9b6ff;background:rgba(201,182,255,.08)" : "",
     meta: (m) => `${Floriqa.fmtDate(m.created_at)}${m._meta ? " · " + esc(m._meta) : ""}`,
     extra: (m) => "", leftForm,
-    notePlaceholder: "Only for the Floriqa team — e.g. « Contacted them through their website form »…", noteButton: "Save note",
+    notePlaceholder: "", noteButton: "Save note",
   });
   Floriqa.convoWire(root, msgs);
   const tpl = $("[data-tpl]", root);

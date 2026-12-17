@@ -212,7 +212,7 @@ window.Floriqa.convo = (msgs, o) => {
       <div class="cv-notes">${roots.map((m) => note(m, 0)).join("") || `<p class="muted">No notes yet.</p>`}</div>
       <div class="cv-form">
         <div class="msg-about muted" id="noteAbout" hidden></div>
-        <textarea name="note" placeholder="${esc(o.notePlaceholder || "Artist, team and Floriqa Agents only…")}"></textarea>
+        <textarea name="note" placeholder="${esc(o.notePlaceholder ?? "Artist, team and Floriqa Agents only…")}"></textarea>
         <button class="btn" type="button" id="noteSend">${esc(o.noteButton || "Send note")}</button>
       </div>
       ${o.rightExtra || ""}
