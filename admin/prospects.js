@@ -21,7 +21,12 @@ const pReco = (p) => { const m = (p.list_notes || "").match(/(?:Conditions|Consi
 const pNoBook = (p) => /^\s*(pas de (contact )?booking|aucun)/i.test(p.contact_method || "") || /pas de contact booking/i.test(p.list_notes || "");
 // autres pistes, sans la phrase « Pas de booking public : » (déjà dite par la ligne du dessus)
 const pLeads = (p) => (p.contact_method || "").replace(/^\s*(pas de (contact )?booking|aucun)[^:;—]*[:;—]\s*/i, "").replace(/^\s*(pas de (contact )?booking( public)?|aucun( contact)?( public)?)\.?\s*$/i, "").trim();
-const pLinks = (t) => esc(t || "—").replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+// adresses e-mail et liens en pastilles cliquables (comme les contacts du haut), une piste par ligne
+const pLinks = (t) => esc(t || "—").split(/\s*;\s*/).map((seg) => seg.replace(/([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|((?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:\/[^\s<),;]*)?)/gi, (m, mail, url) => {
+  if (mail) return `<a class="ps-chip" href="mailto:${mail}">✉️ ${mail}</a>`;
+  const u = url.replace(/[.,]+$/, ""), rest = url.slice(u.length);
+  return `<a class="ps-chip" target="_blank" rel="noopener" href="${/^https?:/i.test(u) ? u : "https://" + u}">🔗 ${u.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}</a>${rest}`;
+})).join("<br>");
 const pOpen = (p) => POPEN_MAIL.test(p.email || "") || p.demo_status === "open" || (POPEN_TXT.test(`${p.contact_method || ""} ${p.list_notes || ""} ${p.notes || ""}`) && !/pas de contact booking/i.test(p.list_notes || ""));
 // une icône par type de lieu / contact
 const PICON = { club: "🪩", festival: "🎪", promoter: "🤝", event: "🎉", agency: "🏢", bar: "🍸", label: "💿", podcast: "🎙️", other: "📍" };
