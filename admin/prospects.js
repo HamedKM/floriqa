@@ -71,6 +71,9 @@ function pContactList(p) {
     ${row("Other", misc, 1, "misc")}
   </dl>`;
 }
+// le prospect a répondu et on ne lui a pas encore répondu depuis
+const pWaiting = (p) => !p.archived_at && (p.floriqa_outreach || []).some((o) => o.replied_at && (!o.last_contact_at || new Date(o.replied_at) > new Date(o.last_contact_at)));
+let pRepOnly = false;
 const pOpen = (p) => POPEN_MAIL.test(p.email || "") || p.demo_status === "open" || (POPEN_TXT.test(`${p.contact_method || ""} ${p.list_notes || ""} ${p.notes || ""}`) && !/pas de contact booking/i.test(p.list_notes || ""));
 // une icône par type de lieu / contact
 const PICON = { club: "🪩", festival: "🎪", promoter: "🤝", event: "🎉", agency: "🏢", bar: "🍸", label: "💿", podcast: "🎙️", other: "📍" };
@@ -244,7 +247,9 @@ function prospectRow(p) {
 function renderProspects() {
   if (!pLoaded) return;
   const q = pNorm($("#psSearch").value), st = $("#psStatus").value, art = $("#psArtist").value, kind = $("#psKind").value, city = $("#psCity").value, country = $("#psCountry").value, sort = $("#psSort").value, demo = $("#psDemo").value, times = $("#psTimes").value, eff = $("#psEff").value, chan = $$("#psChan input:checked").map((x) => x.value);
+  { const n = prospects.filter(pWaiting).length, b = $("#psReplies"); if (b) { $("#psRepN").textContent = n; b.classList.toggle("has", n > 0); b.classList.toggle("on", pRepOnly); } }
   let list = prospects.filter((p) => {
+    if (pRepOnly && !pWaiting(p)) return false;
     // archivés : cachés, sauf avec le filtre « Archived »
     if (st === "archived") { if (!p.archived_at) return false; } else if (p.archived_at) return false;
     if (st === "open" && !pOpen(p)) return false;
@@ -890,6 +895,7 @@ function mountProspectsTab() {
     document.addEventListener("mousedown", (e) => { if (!box.contains(e.target)) pop.hidden = true; });
     $$("input", box).forEach((x) => x.onchange = run);
     $(".ps-multi-clear", box).onclick = () => { $$("input", box).forEach((x) => x.checked = false); run(); }; }
+  $("#psReplies").onclick = () => { pRepOnly = !pRepOnly; pShown = 200; renderProspects(); };
   $("#psNew").onclick = () => editProspect(null);
   $("#psImport").onclick = importProspects;
   $("#psTpl").onclick = editTemplates;
