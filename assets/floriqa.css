@@ -1778,4 +1778,12 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 /* Garden : dégradé des mots (couleurs de la vidéo, 20 %) */
 .gd { --gd-stops: rgb(108,114,113) 0%, rgb(102,108,110) 17%, rgb(94,102,108) 33%, rgb(84,92,100) 50%, rgb(94,98,106) 67%, rgb(94,95,103) 83%, rgb(96,96,104) 100%; }
 .gd-title { color: transparent; }
-.gd-title span, .gd-item:not(.gd-logo), .gd-logo small { color: transparent; background-image: linear-gradient(var(--ga, 100deg), var(--gd-stops)); -webkit-background-clip: text; background-clip: text; }
+.gd-title span, .gd-t, .gd-logo small { color: transparent; background-image: linear-gradient(var(--ga, 100deg), var(--gd-stops)); -webkit-background-clip: text; background-clip: text; }
+/* Garden : halo givré flou derrière titres, noms et logos (bords fondus, sans contour) */
+.gd-title, .gd-item { isolation: isolate; }
+.gd-title { position: relative; }
+.gd-title::before, .gd-item::before { content: ""; position: absolute; inset: -38% -16%; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255,255,255,.42), rgba(255,255,255,.18) 60%, rgba(255,255,255,0));
+  -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
+  -webkit-mask: radial-gradient(closest-side, #000 45%, transparent); mask: radial-gradient(closest-side, #000 45%, transparent); }
+.gd-title::before { inset: -30% -10%; }
