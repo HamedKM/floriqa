@@ -9,6 +9,10 @@ const PS = {
   no_response: ["No response", "archived"],
   booked: ["Booked", "accepted"],
 };
+// ouvert aux bookings : une adresse dédiée (booking@, artists@, talent@, programmation@…) ou une mention qu'ils acceptent les candidatures / démos
+const POPEN_MAIL = /^(booking|bookings|book|artists?|talent|programming|programmation|program|music|events?|agent|agency|demos?)[@._-]/i;
+const POPEN_TXT = /(booking (email|e-mail|contact|form|inquir|request)|bookings? ?@|submit|submission|postuler|candidature|application|open to (demo|booking)|demos? (open|accepted|welcome)|formulaire de booking|booking form)/i;
+const pOpen = (p) => POPEN_MAIL.test(p.email || "") || p.demo_status === "open" || (POPEN_TXT.test(`${p.contact_method || ""} ${p.list_notes || ""} ${p.notes || ""}`) && !/pas de contact booking/i.test(p.list_notes || ""));
 // une icône par type de lieu / contact
 const PICON = { club: "🪩", festival: "🎪", promoter: "🤝", event: "🎉", agency: "🏢", bar: "🍸", label: "💿", podcast: "🎙️", other: "📍" };
 const PKIND = { club: "Club", festival: "Festival", promoter: "Promoter", event: "Event / party", agency: "Agency", bar: "Bar / rooftop", label: "Label", podcast: "Podcast / mix series", other: "Other" };
@@ -184,6 +188,7 @@ function renderProspects() {
   let list = prospects.filter((p) => {
     // archivés : cachés, sauf avec le filtre « Archived »
     if (st === "archived") { if (!p.archived_at) return false; } else if (p.archived_at) return false;
+    if (st === "open" && !pOpen(p)) return false;
     if (pCat && (p.category || "venues") !== pCat) return false;
     if (pCat === "demo" && demo && (p.demo_status || "unknown") !== demo) return false;
     if (kind && p.kind !== kind) return false;
@@ -194,6 +199,7 @@ function renderProspects() {
     const os = (p.floriqa_outreach || []).filter((o) => !art || (art === "agency" ? !o.artist_id : o.artist_id === art));
     if (st === "todo") return !p.do_not_contact && os.some((o) => isDue(nextAction(o, p)) && o.status !== "booked");
     if (st === "never") return !os.length || os.every((o) => o.status === "to_contact");
+    if (st === "open" || st === "archived") return true;
     if (st) return os.some((o) => o.status === st);
     return true;
   });
@@ -212,7 +218,7 @@ function renderProspects() {
   $("#psList").innerHTML = rows.slice(0, pShown).map(({ p, first, best, top }) => `
     <div class="list-item ps-item ${p.id === pSel ? "sel" : ""}" data-pid="${p.id}">
       <span class="ps-ico" title="${esc(PKIND[p.kind] || p.kind)}">${PICON[p.kind] || "📍"}</span>
-      <div style="min-width:0" class="grow"><b>${esc(p.name)}</b>${p.rating ? ` <span class="ps-mini-stars">${"★".repeat(p.rating)}</span>` : ""}
+      <div style="min-width:0" class="grow"><b>${esc(p.name)}</b>${pOpen(p) ? ` <span class="ps-open" title="Open to bookings: booking address or accepts applications">📬</span>` : ""}${p.rating ? ` <span class="ps-mini-stars">${"★".repeat(p.rating)}</span>` : ""}
         <div class="muted" style="font-size:.85rem"><span class="ps-type">${esc(PKIND[p.kind] || p.kind)}</span>${p.city ? " " + esc(p.city) : ""}${p.country ? ", " + esc(p.country) : ""}${p.do_not_contact ? " · ⛔ do not contact" : ""}${p.removed_from_list_at ? " · <b style='color:#b5651d'>removed from the list</b>" : ""}</div>
         ${p.category === "demo" && p.demo_status ? `<span class="badge ${PDEMO[p.demo_status][1]}" style="font-size:.7rem;margin-top:.2rem">${PDEMO[p.demo_status][0]}</span>` : ""}
         ${first ? `<div style="font-size:.8rem;margin-top:.15rem;${isDue(first.a) ? "color:#c0392b;font-weight:600" : "opacity:.75"}">${isDue(first.a) ? "⏰ " : ""}${esc(first.a.label)} · ${shortDay(first.a.date)}</div>` : ""}

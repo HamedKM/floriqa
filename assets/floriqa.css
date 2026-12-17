@@ -1569,3 +1569,4 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .ps-tag { display: inline-block; padding: .15rem .55rem; margin-right: .25rem; border-radius: 999px; background: #fff4e5; color: #9a5b00; font-size: .8rem; font-weight: 700; }
 .ps-research { white-space: pre-wrap; font-size: .85rem; color: #4b5563; line-height: 1.5; }
 @media (max-width: 760px) { .ps-head { flex-wrap: wrap; } .ps-head-acts { width: 100%; justify-content: flex-start; } .ps-kv { grid-template-columns: 1fr; } }
+.ps-open { font-size: .85rem; }
