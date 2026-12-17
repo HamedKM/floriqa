@@ -679,8 +679,8 @@ function fillTemplate(t, p, o, ctx) {
     city: p.city || $("#psCity")?.value || "",
   };
   const f = (s) => s.replace(/\{(\w+)\}/g, (m0, k) => (k in map ? map[k] : m0));
-  // objet : à partir de 3 artistes, le premier + « et N autres artistes » pour rester court
-  const subjArtist = !sel.length ? "Floriqa" : sel.length < 3 ? names(sel) : `${sel[0].name} ${fr ? `et ${sel.length - 1} autres artistes` : `and ${sel.length - 1} more artists`}`;
+  // objet : 1 ou 2 artistes = leurs noms ; 3 et plus = « Floriqa's Artists »
+  const subjArtist = !sel.length ? "Floriqa" : sel.length < 3 ? names(sel) : "Floriqa's Artists";
   const fs = (s) => { const r = s.replace(/\{(\w+)\}/g, (m0, k) => (k === "artist" ? subjArtist : k in map ? map[k] : m0)); return r.charAt(0).toUpperCase() + r.slice(1); };
   // signature : juste le prénom
   if (!credits) t = { ...t, body: t.body.replace(/\n*[ \t]*\{credits\}[ \t]*/g, "") };
