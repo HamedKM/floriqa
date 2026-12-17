@@ -11,12 +11,12 @@
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797534205" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797534231" />
 </head>
 <body class="home">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797534205"></script>
-  <script src="assets/common.js?v=1797534205"></script>
+  <script src="assets/config.js?v=1797534231"></script>
+  <script src="assets/common.js?v=1797534231"></script>
   <script>Floriqa.buildChrome({ active: "Garden" });</script>
   <main class="gd" aria-live="polite">
     <h1 class="gd-title"></h1>
@@ -71,7 +71,7 @@
     const run = async (ph) => {
       field.innerHTML = "";
       const small = /^(our|are|by|on|the|of)$/i;
-      title.innerHTML = ph.t.split(" ").map((w, i, a) => `<span class="${small.test(w) ? "w-s" : "w-l"}">${w}</span>${/^are$/i.test(w) && i < a.length - 1 ? "<br>" : ""}`).join(" ");
+      title.innerHTML = ph.t.split(" ").map((w, i, a) => `<span class="${small.test(w) ? "w-s" : "w-l"}">${w}</span>${/^artists$/i.test(w) && i < a.length - 1 ? "<br>" : ""}`).join(" ");
       title.classList.add("on");
       const els = await Promise.all(shuffle(ph.items.slice()).map(async (it) => {
         const el = document.createElement("div");
