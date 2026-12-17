@@ -524,7 +524,7 @@ async function mountProspectConvo(p) {
       _meta: `to ${g.to.join(", ")}${g.artist ? ` · about ${g.artist}` : ""} · ${g.failed ? "not sent" : g.opened ? "opened ✓" : "sent"}` })),
     ...(ev.data || []).filter((e) => e.kind === "reply").map((e) => ({ id: e.id, author_kind: "promoter", created_at: e.at, author_name: e.by_name || p.name, body: e.detail || "", _meta: artistOf(e.outreach_id) ? `about ${artistOf(e.outreach_id)}` : "" })),
     ...(ev.data || []).filter((e) => e.kind !== "reply").map((e) => ({ id: e.id, author_kind: "note", created_at: e.at, author_name: e.by_name || "", body: e.kind === "contact" ? `Contact logged: ${e.detail || ""}` : e.detail || "", _src: "event" })),
-    ...(nt.data || []).map((n) => ({ id: n.id, author_kind: "note", created_at: n.created_at, author_name: n.author_name || "", body: n.body, about: n.about })),
+    ...(nt.data || []).map((n) => ({ id: n.id, author_kind: "note", created_at: n.created_at, author_name: n.author_name || "", body: n.body, about: n.about, _del: true })),
   ].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
   // compteurs des canaux : chaque e-mail envoyé compte +1 sur la ligne de son adresse (la plus haute), plus les contacts notés à la main
   { const c0 = pParse(p), low = (l) => l.map((x) => String(x).toLowerCase());
@@ -559,6 +559,7 @@ async function mountProspectConvo(p) {
     meta: (m) => `${Floriqa.fmtDate(m.created_at)}${m._meta ? " · " + esc(m._meta) : ""}`,
     extra: (m) => "", leftForm,
     notePlaceholder: "", noteButton: "Save note",
+    noteExtra: (m) => m._del && me.is_super ? `<button type="button" class="cv-del" data-ndel="${m.id}" title="Delete this note">🗑 Delete</button>` : "",
   });
   Floriqa.convoWire(root, msgs);
   const tpl = $("[data-tpl]", root);
@@ -596,6 +597,13 @@ async function mountProspectConvo(p) {
     if (bad.length) toast("Not sent — " + bad.join(" · "), "err"); else toast(`Sent to ${to.join(", ")}.`);
     await loadProspects(); showProspect(p.id);
   };
+  // suppression d'une note (administrateur) : ses +1 de contact partent avec elle
+  $$("[data-ndel]", root).forEach((b) => b.onclick = async (e) => { e.stopPropagation();
+    if (!(await Floriqa.confirmBox({ title: "Delete this note?", text: "It is removed for good, with the +1 contacts it added (if any).", ok: "Delete", danger: true }))) return;
+    await sb.from("floriqa_prospect_contacts").delete().eq("note_id", b.dataset.ndel);
+    const { error } = await sb.from("floriqa_prospect_notes").delete().eq("id", b.dataset.ndel);
+    if (error) return toast("Error: " + error.message, "err");
+    toast("Note deleted."); await loadProspects(); showProspect(p.id); });
   const ns = $("#noteSend", root);
   ns.onclick = async () => {
     const ta = $(".cv-int textarea[name=note]", root), t = ta.value.trim(); if (!t) return toast("Write a note first.", "err");

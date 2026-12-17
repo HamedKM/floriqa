@@ -1718,3 +1718,5 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .pc-ask-ch input { width: 17px; height: 17px; margin: 0; accent-color: #24365a; }
 .pc-ask-ch b { font-size: .8rem; color: #9aa1ad; }
 .pc-ask-ch:has(input:checked) b { color: #1d6b3a; }
+.cv-del { margin-top: .4rem; border: 0; background: none; color: #b0485a; font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; padding: .15rem 0; opacity: .75; }
+.cv-del:hover { opacity: 1; text-decoration: underline; }

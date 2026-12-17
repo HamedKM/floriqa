@@ -197,7 +197,7 @@ window.Floriqa.convo = (msgs, o) => {
   const note = (m, depth) => `<div class="cv-note cv-pick ${depth ? "cv-reply" : ""}" data-mid="${m.id}" data-t="${esc(m.created_at || "")}" tabindex="0" style="${o.style ? o.style(m) : ""}">
       ${!depth && byId[m.about] ? `<a href="#" class="cv-on" data-go="${m.about}">↳ on “${esc(cut(byId[m.about].body, 60))}”</a>` : ""}
       <div class="meta"><span><b>${esc(m.author_name || "")}</b> · ${o.label(m)}</span><span>${fmt(m.created_at)}</span></div>
-      <div class="body">${esc(m.body)}</div>${att(m)}
+      <div class="body">${esc(m.body)}</div>${att(m)}${o.noteExtra ? o.noteExtra(m) : ""}
       ${(kids[m.id] || []).map((k) => note(k, depth + 1)).join("")}
     </div>`;
   return `<div class="cv-split">
