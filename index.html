@@ -11,12 +11,12 @@
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797534414" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797534424" />
 </head>
 <body class="home">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797534414"></script>
-  <script src="assets/common.js?v=1797534414"></script>
+  <script src="assets/config.js?v=1797534424"></script>
+  <script src="assets/common.js?v=1797534424"></script>
   <script>Floriqa.buildChrome({ active: "Garden" });</script>
   <main class="gd" aria-live="polite">
     <h1 class="gd-title"></h1>
@@ -86,7 +86,7 @@
           m.style.setProperty("--src", `url("${new URL(it.logo, location.href).href}")`); m.style.setProperty("--ratio", (img.naturalWidth / img.naturalHeight) || 1);
           const cap = document.createElement("small"); cap.textContent = it.text; el.append(m, cap);
         }
-        else { el.textContent = it.text; el.style.fontSize = (2.8 + Math.random() * 1.6).toFixed(2) + "rem"; }
+        else { el.textContent = it.text; el.style.fontSize = (2.1 + Math.random() * 1.2).toFixed(2) + "rem"; }
         return el;
       }));
       try { await document.fonts.load('1em "Satans Minions"'); await document.fonts.ready; } catch (e) {}
