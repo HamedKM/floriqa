@@ -15,6 +15,8 @@ const POPEN_TXT = /(booking (email|e-mail|contact|form|inquir|request)|bookings?
 // nombre de fois contacté (tous artistes confondus)
 const pTimes = (p) => (p.floriqa_outreach || []).reduce((t, o) => t + (o.attempts || 0), 0);
 const pTimesTxt = (p) => { const n = pTimes(p); return n ? `contacted ${n} time${n > 1 ? "s" : ""}` : "never contacted"; };
+// consignes publiées par le promoteur / label lui-même (ex. « Conditions : … » dans les notes de recherche)
+const pReco = (p) => { const m = (p.list_notes || "").match(/(?:Conditions|Consignes?[^:;]{0,30})\s*:\s*(.+?)(?=\s*;\s*[A-ZÉ][^;:]{2,30}\s*:|$)/i); const t = m && m[1].trim(); return t && !/^aucune/i.test(t) ? t : ""; };
 const pOpen = (p) => POPEN_MAIL.test(p.email || "") || p.demo_status === "open" || (POPEN_TXT.test(`${p.contact_method || ""} ${p.list_notes || ""} ${p.notes || ""}`) && !/pas de contact booking/i.test(p.list_notes || ""));
 // une icône par type de lieu / contact
 const PICON = { club: "🪩", festival: "🎪", promoter: "🤝", event: "🎉", agency: "🏢", bar: "🍸", label: "💿", podcast: "🎙️", other: "📍" };
@@ -282,7 +284,8 @@ async function showProspect(id) {
     <dl class="kv ps-kv">
       ${p.capacity ? `<dt>Capacity</dt><dd>${esc(p.capacity)} people</dd>` : ""}
       ${p.category === "demo" ? `<dt>Demo policy</dt><dd><span class="badge ${PDEMO[p.demo_status || "unknown"][1]}">${PDEMO[p.demo_status || "unknown"][0]}</span></dd>` : ""}
-      <dt>${p.category === "demo" ? "How to send a demo" : "Contact"}</dt><dd style="white-space:pre-wrap">${p.contact_method ? esc(p.contact_method).replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>') : esc(p.contact_name || "—")}${p.contact_method && p.contact_name ? "<br>" + esc(p.contact_name) : ""}</dd>
+      <dt>${p.category === "demo" ? "How to send a demo" : "Recommended contact for bookings"}</dt><dd style="white-space:pre-wrap">${p.contact_method ? esc(p.contact_method).replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>') : esc(p.contact_name || "—")}${p.contact_method && p.contact_name ? "<br>" + esc(p.contact_name) : ""}</dd>
+      ${pReco(p) ? `<dt>Recommendation</dt><dd style="white-space:pre-wrap">${esc(pReco(p)).replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')}</dd>` : ""}
       <dt>${p.category === "demo" ? "Reference artists released" : p.category === "podcasts" ? "Reference artists featured" : "Reference artists booked"}</dt><dd class="ps-refs">${(p.booked_refs || []).map((r) => `<span class="ps-ref ${refs.has(pNorm(r)) ? "ours" : ""}">${esc(r)}</span>`).join("") || `<span class="muted">— (add them: it raises the chances)</span>`}</dd>
       ${(p.tags || []).length ? `<dt>Tags</dt><dd>${p.tags.map((t) => `<span class="ps-tag">${esc(t)}</span>`).join("")}</dd>` : ""}
       ${past.length ? `<dt>With Floriqa</dt><dd data-pwith>Loading the history…</dd>` : ""}
