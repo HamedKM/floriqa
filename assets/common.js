@@ -285,7 +285,7 @@ window.Floriqa.convoLayout = (root) => {
 
 // ---------- liste déroulante avec recherche : remplace l'affichage d'un <select> (le select reste la source de la valeur) ----------
 window.Floriqa.searchSelect = (sel) => {
-  if (!sel || sel._ss) return; sel._ss = true;
+  if (!sel || sel._ss || sel._fq) return; sel._ss = true;
   const esc = window.Floriqa.esc, norm = (s) => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const w = document.createElement("div"); w.className = "ss";
   w.style.cssText = sel.getAttribute("style") || "";
@@ -1278,6 +1278,8 @@ window.Floriqa.previewList = (items, index, getUrls) => {
   const enhanceSelect = (sel) => {
     if (sel._fq || sel.multiple) return; const generic = sel.dataset.fq === "list";
     const country = !generic && isCountrySel(sel), city = !country && !generic && isCitySel(sel); if (!country && !city && !generic) return;
+    // déjà habillée par l'ancienne liste (searchSelect) : on la retire pour ne garder qu'un seul champ, celui de la plateforme
+    if (sel._ss && sel.parentNode?.classList.contains("ss")) { const w = sel.parentNode; w.parentNode.insertBefore(sel, w); w.remove(); sel.classList.remove("ss-native"); sel.removeAttribute("aria-hidden"); sel.tabIndex = 0; }
     sel._fq = true; sel.classList.add("fq-native");
     const btn = document.createElement("button"); btn.type = "button"; btn.className = "fq-pick"; sel.after(btn);
     if (sel.style.maxWidth) btn.style.maxWidth = sel.style.maxWidth; if (sel.style.width) btn.style.width = sel.style.width;
