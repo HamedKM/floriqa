@@ -1771,7 +1771,7 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .gd-item.on { opacity: 1; transform: none; }
 .gd-logo { display: grid; justify-items: center; gap: 6px; }
 .gd-mask { display: block; height: clamp(40px, 6vw, 66px); width: min(190px, calc(clamp(40px, 6vw, 66px) * var(--ratio))); background: rgba(17,17,20,.9); -webkit-mask: var(--src) center / contain no-repeat; mask: var(--src) center / contain no-repeat; }
-@media (max-width: 767px) { .gd { padding-top: 18vh; } .gd-title { font-size: 1.25rem; } .gd-item:not(.gd-logo) { font-size: 1.7rem !important; } .gd-mask { height: 34px; width: min(120px, calc(34px * var(--ratio))); } }
+@media (max-width: 767px) { .gd { padding-top: 18vh; } .gd-title { font-size: 1.25rem; } .gd-item:not(.gd-logo) { font-size: 1.2rem !important; } .gd-mask { height: 34px; width: min(120px, calc(34px * var(--ratio))); } }
 .gd-logo small { color: rgba(105,105,115,.6); font-size: .78rem; font-weight: 600; }
 .gd-title .w-l { font-size: 1.55em; }
 .gd-title .w-s { font-size: .8em; vertical-align: .15em; }
