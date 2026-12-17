@@ -45,6 +45,11 @@ function pParse(p) {
 // meilleur niveau de contact disponible : 3, 2, 1 ou 0 étoile
 const pBest = (p) => { if (p._best != null) return p._best; const c = pParse(p);
   return (p._best = c.bMails.length || c.bUrls.length ? 3 : c.other.length || p.contact_name || (p.email || "").match(pMailRx) ? 2 : p.phone || p.instagram || p.website || p.resident_advisor ? 1 : 0); };
+// le prospect a-t-il ce canal de contact ?
+const pHas = (p, ch) => { const c = pParse(p);
+  return ch === "book" ? c.bMails.length > 0 : ch === "form" ? c.bUrls.length > 0 : ch === "other" ? c.other.length > 0 || !!p.contact_name
+    : ch === "email" ? !!(p.email || "").match(pMailRx) : ch === "phone" || ch === "whatsapp" ? /\d{6}/.test((p.phone || "").replace(/\D/g, ""))
+    : ch === "instagram" ? !!p.instagram : !!(p.website || p.resident_advisor); };
 function pContactList(p) {
   const { demo, no, bMails, bUrls, other } = pParse(p);
   const ig = p.instagram ? pChip(p.instagram.startsWith("http") ? p.instagram : `https://instagram.com/${p.instagram.replace(/^@/, "")}`, `📷 ${esc(p.instagram.replace(/^https?:\/\/(www\.)?instagram\.com\//, "@").replace(/\/$/, "").replace(/^(?!@)/, "@"))}`, "ig") : "";
@@ -235,7 +240,7 @@ function prospectRow(p) {
 
 function renderProspects() {
   if (!pLoaded) return;
-  const q = pNorm($("#psSearch").value), st = $("#psStatus").value, art = $("#psArtist").value, kind = $("#psKind").value, city = $("#psCity").value, country = $("#psCountry").value, sort = $("#psSort").value, demo = $("#psDemo").value, times = $("#psTimes").value, eff = $("#psEff").value;
+  const q = pNorm($("#psSearch").value), st = $("#psStatus").value, art = $("#psArtist").value, kind = $("#psKind").value, city = $("#psCity").value, country = $("#psCountry").value, sort = $("#psSort").value, demo = $("#psDemo").value, times = $("#psTimes").value, eff = $("#psEff").value, chan = $("#psChan").value;
   let list = prospects.filter((p) => {
     // archivés : cachés, sauf avec le filtre « Archived »
     if (st === "archived") { if (!p.archived_at) return false; } else if (p.archived_at) return false;
@@ -250,6 +255,7 @@ function renderProspects() {
     const os = (p.floriqa_outreach || []).filter((o) => !art || (art === "agency" ? !o.artist_id : o.artist_id === art));
     // nombre de fois contacté (somme des contacts, pour l'artiste choisi)
     if (eff !== "" && pBest(p) !== +eff) return false;
+    if (chan && !pHas(p, chan)) return false;
     if (times !== "") {
       const n = os.reduce((t, o) => t + (o.attempts || 0), 0), T = +times;
       if (T <= 3 ? n !== T : T === 5 ? (n < 4 || n > 5) : T === 8 ? (n < 6 || n > 9) : n < 10) return false;
@@ -707,7 +713,7 @@ function mountProspectsTab() {
     renderProspectStats(); renderProspects();
   });
   sb.rpc("floriqa_list_synced_at").then(({ data }) => { if (data) $("#psSynced").textContent = `Synced with the research documents: ${new Date(data).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`; });
-  ["#psSearch", "#psStatus", "#psTimes", "#psEff", "#psArtist", "#psKind", "#psCountry", "#psCity", "#psSort", "#psDemo"].forEach((s) => ["input", "change"].forEach((ev) => $(s).addEventListener(ev, () => { pShown = 200;
+  ["#psSearch", "#psStatus", "#psTimes", "#psChan", "#psEff", "#psArtist", "#psKind", "#psCountry", "#psCity", "#psSort", "#psDemo"].forEach((s) => ["input", "change"].forEach((ev) => $(s).addEventListener(ev, () => { pShown = 200;
     // en cas de panne, on affiche le message au lieu de ne rien faire
     try { renderProspectStats(); renderProspects(); } catch (e) { console.error(e); toast("Filter error: " + e.message, "err"); } })));
   $("#psNew").onclick = () => editProspect(null);
