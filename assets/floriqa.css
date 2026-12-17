@@ -1473,3 +1473,6 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-pt-acts { align-self: flex-start; }
 /* plus de flèches ↑ ↓ pour déplacer les points */
 .rt [data-mvpt] { display: none !important; }
+/* ✎ et 🗑 l'un sur l'autre, centrés verticalement (même marge en haut et en bas), même marge à droite */
+.rt-trip-acts, .rt-pt-acts { display: flex; flex-direction: column; align-self: center !important; justify-content: center; gap: .4rem; margin: 0; }
+.rt-trip-acts .pg-x, .rt-pt-acts .pg-x { margin: 0 !important; width: 2.4rem; height: 2.1rem; display: grid; place-items: center; padding: 0; }
