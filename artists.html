@@ -2,33 +2,126 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Artists – Floriqa</title>
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797483070" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797523636" />
 </head>
 <body>
-  <main class="page">
-    <div class="artist-grid" id="grid"></div>
+  <main class="page ax-page">
+    <div class="ax">
+      <!-- partie 1 : les profils (bandeau sur téléphone, colonne sur ordinateur) -->
+      <nav class="ax-roster" id="roster" aria-label="Artists"></nav>
+      <!-- partie 2 : la page de l'artiste choisi -->
+      <section class="ax-stage" id="stage"><div class="glass soon">Loading the artists…</div></section>
+    </div>
   </main>
+  <div class="ax-bookbar" id="bookbar" hidden></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797483070"></script>
-  <script src="assets/common.js?v=1797483070"></script>
+  <script src="assets/config.js?v=1797523636"></script>
+  <script src="assets/common.js?v=1797523636"></script>
   <script>
     const { sb, esc, media, buildChrome } = Floriqa;
     buildChrome({ active: "Artists" });
+    const SEL = "id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links,sort, floriqa_tracks(title,audio_url,sort), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort)";
+    const roster = document.getElementById("roster"), stage = document.getElementById("stage"), bookbar = document.getElementById("bookbar");
+    let list = [], cur = -1;
+
+    // hauteur de la barre du haut : le bandeau des profils se colle juste dessous
+    const navH = () => document.querySelector(".navbar")?.offsetHeight || 64;
+    const setNav = () => document.documentElement.style.setProperty("--ax-top", navH() + "px");
+    addEventListener("resize", setNav);
+
+    const by = (x, y) => (x.sort ?? 0) - (y.sort ?? 0);
+    const pic = (a) => a.card_url || a.photo_url;
+
+    function renderRoster() {
+      roster.innerHTML = list.map((a, i) => `
+        <button type="button" class="ax-who ${i === cur ? "on" : ""}" data-i="${i}" aria-label="${esc(a.name)}">
+          <span class="ax-av">${pic(a) ? `<img src="${esc(media(pic(a)))}" alt="" loading="${i < 6 ? "eager" : "lazy"}">` : `<b>${esc(a.name[0] || "?")}</b>`}</span>
+          <span class="ax-who-t"><span class="ax-who-n">${esc(a.name)}</span><span class="ax-who-g">${esc(a.tagline || "")}</span></span>
+        </button>`).join("");
+      roster.querySelectorAll("[data-i]").forEach((b) => b.onclick = () => show(+b.dataset.i, true));
+    }
+
+    function pageHtml(a) {
+      const tracks = (a.floriqa_tracks || []).slice().sort(by);
+      const vids = (a.floriqa_videos || []).slice().sort(by);
+      const gallery = (a.floriqa_artist_photos || []).slice().sort(by);
+      const links = [["Instagram", a.instagram], ["Spotify", a.spotify], ["SoundCloud", a.soundcloud], ["YouTube", a.youtube], ["Website", a.website], ...(a.extra_links || []).map((x) => [x.label, x.url])].filter((l) => l[1] && /^https?:\/\//i.test(l[1]));
+      const photo = a.photo_url || a.card_url;
+      const book = `affair.html?artist=${encodeURIComponent(a.name)}`;
+      const prev = list[(cur - 1 + list.length) % list.length], next = list[(cur + 1) % list.length];
+      return `
+        <article class="ax-page-in">
+          <header class="ax-hero">
+            ${photo ? `<img src="${esc(media(photo))}" alt="${esc(a.name)}">` : ""}
+            <div class="ax-hero-t"><h1>${esc(a.name)}</h1>${a.tagline ? `<p>${esc(a.tagline)}</p>` : ""}</div>
+          </header>
+          <div class="ax-actions">
+            <a class="btn-glass ax-book" href="${book}">Book ${esc(a.name)}</a>
+            ${links.length ? `<div class="ax-links">${links.map(([l, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`).join("")}</div>` : ""}
+          </div>
+          ${tracks.length ? `<div class="ax-block"><h2>Listen</h2><div class="tracks glass">${tracks.map((t) => `<div class="t"><strong>${esc(t.title)}</strong><audio controls preload="none" src="${esc(media(t.audio_url))}"></audio></div>`).join("")}</div></div>` : ""}
+          ${vids.length ? `<div class="ax-block"><h2>Watch</h2><div class="ax-vids">${vids.map((v) => `<div class="${v.vertical ? "video-v" : "video-h"}"><video controls preload="metadata" playsinline src="${esc(media(v.video_url))}"></video></div>`).join("")}</div></div>` : ""}
+          ${a.bio ? `<div class="ax-block"><h2>About</h2><div class="artist-bio glass ax-bio">${esc(a.bio)}</div>${a.bio.length > 420 ? `<button type="button" class="ax-more">Read more</button>` : ""}</div>` : ""}
+          ${gallery.length ? `<div class="ax-block"><h2>Photos</h2><div class="ax-gal">${gallery.map((p) => `<a href="${esc(media(p.url))}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(media(p.url))}" alt=""></a>`).join("")}</div></div>` : ""}
+          ${!tracks.length && !vids.length && !a.bio && !gallery.length ? `<div class="glass soon">Music and videos coming soon.</div>` : ""}
+          ${list.length > 1 ? `<div class="ax-nav">
+            <button type="button" data-go="-1">‹ ${esc(prev.name)}</button>
+            <button type="button" data-go="1">${esc(next.name)} ›</button>
+          </div>` : ""}
+        </article>`;
+    }
+
+    function show(i, user, dir = 0) {
+      if (!list.length) return;
+      i = (i + list.length) % list.length;
+      stage.querySelectorAll("audio,video").forEach((m) => m.pause());
+      cur = i; const a = list[i];
+      roster.querySelectorAll(".ax-who").forEach((b, k) => b.classList.toggle("on", k === i));
+      roster.querySelector(".ax-who.on")?.scrollIntoView({ behavior: user ? "smooth" : "auto", block: "nearest", inline: "center" });
+      stage.innerHTML = pageHtml(a);
+      if (dir) { stage.classList.remove("ax-in-l", "ax-in-r"); void stage.offsetWidth; stage.classList.add(dir > 0 ? "ax-in-r" : "ax-in-l"); }
+      stage.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => show(cur + +b.dataset.go, true, +b.dataset.go));
+      const more = stage.querySelector(".ax-more");
+      if (more) more.onclick = () => { stage.querySelector(".ax-bio").classList.toggle("open"); more.textContent = more.textContent === "Read more" ? "Show less" : "Read more"; };
+      bookbar.hidden = false;
+      bookbar.innerHTML = `<a class="btn-glass" href="affair.html?artist=${encodeURIComponent(a.name)}">Book ${esc(a.name)}</a>`;
+      document.title = `${a.name} – Floriqa`;
+      history.replaceState(null, "", `artists.html?a=${encodeURIComponent(a.slug)}`);
+      // si on était descendu dans la page précédente, on remonte au début de la nouvelle
+      if (user) { const top = stage.getBoundingClientRect().top + scrollY - (innerWidth <= 900 ? roster.offsetHeight + navH() + 8 : navH() + 16);
+        if (scrollY > top) scrollTo({ top, behavior: "smooth" }); }
+    }
+
+    // glisser à gauche / à droite sur la page = artiste suivant / précédent
+    let sx = 0, sy = 0, st = 0;
+    stage.addEventListener("touchstart", (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); }, { passive: true });
+    stage.addEventListener("touchend", (e) => {
+      if (e.target.closest("audio,video,.ax-gal")) return;
+      const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+      if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8 && Date.now() - st < 700) show(cur + (dx < 0 ? 1 : -1), true, dx < 0 ? 1 : -1);
+    }, { passive: true });
+    // une seule lecture à la fois
+    stage.addEventListener("play", (e) => stage.querySelectorAll("audio,video").forEach((m) => m !== e.target && m.pause()), true);
+    // flèches du clavier (ordinateur)
+    addEventListener("keydown", (e) => { if (e.target.closest("input,textarea") || !list.length) return;
+      if (e.key === "ArrowRight") show(cur + 1, true, 1); else if (e.key === "ArrowLeft") show(cur - 1, true, -1); });
+
     (async () => {
-      const grid = document.getElementById("grid");
-      const { data, error } = await sb.from("floriqa_artists").select("slug,name,tagline,card_url,photo_url").eq("published", true).order("sort").order("name");
-      if (error) { grid.innerHTML = `<div class="glass soon">Artists are loading slowly… please refresh.</div>`; return; }
-      grid.innerHTML = data.map(a => `
-        <a class="artist-card glass" href="artist.html?a=${encodeURIComponent(a.slug)}">
-          <div class="img">${(a.card_url || a.photo_url) ? `<img loading="lazy" src="${esc(media(a.card_url || a.photo_url))}" alt="${esc(a.name)}">` : ""}</div>
-          <div class="name">${esc(a.name)}</div>
-          <div class="tag">${esc(a.tagline || "")}</div>
-        </a>`).join("");
+      setNav(); setTimeout(setNav, 300);
+      const { data, error } = await sb.from("floriqa_artists").select(SEL).eq("published", true).order("sort").order("name");
+      if (error) { stage.innerHTML = `<div class="glass soon">Artists are loading slowly… please refresh.</div>`; return; }
+      list = data || [];
+      const want = new URLSearchParams(location.search).get("a");
+      let i = want ? list.findIndex((a) => a.slug === want) : 0;
+      // page pas encore publiée (aperçu depuis l'admin) : on l'ajoute si on a le droit de la voir
+      if (want && i < 0) { const { data: one } = await sb.from("floriqa_artists").select(SEL).eq("slug", want).maybeSingle(); if (one) { list.push(one); i = list.length - 1; } }
+      if (!list.length) { stage.innerHTML = `<div class="glass soon">Artists coming soon.</div>`; return; }
+      renderRoster(); show(Math.max(0, i), false);
     })();
   </script>
 </body>
