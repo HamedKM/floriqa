@@ -7,7 +7,7 @@
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797523636" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797523755" />
 </head>
 <body>
   <main class="page ax-page">
@@ -20,8 +20,8 @@
   </main>
   <div class="ax-bookbar" id="bookbar" hidden></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797523636"></script>
-  <script src="assets/common.js?v=1797523636"></script>
+  <script src="assets/config.js?v=1797523755"></script>
+  <script src="assets/common.js?v=1797523755"></script>
   <script>
     const { sb, esc, media, buildChrome } = Floriqa;
     buildChrome({ active: "Artists" });
@@ -70,7 +70,7 @@
           ${gallery.length ? `<div class="ax-block"><h2>Photos</h2><div class="ax-gal">${gallery.map((p) => `<a href="${esc(media(p.url))}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(media(p.url))}" alt=""></a>`).join("")}</div></div>` : ""}
           ${!tracks.length && !vids.length && !a.bio && !gallery.length ? `<div class="glass soon">Music and videos coming soon.</div>` : ""}
           ${list.length > 1 ? `<div class="ax-nav">
-            <button type="button" data-go="-1">‹ ${esc(prev.name)}</button>
+            ${list.length > 2 ? `<button type="button" data-go="-1">‹ ${esc(prev.name)}</button>` : "<span></span>"}
             <button type="button" data-go="1">${esc(next.name)} ›</button>
           </div>` : ""}
         </article>`;

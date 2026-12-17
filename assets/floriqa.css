@@ -1643,6 +1643,7 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .ax-nav { display: flex; justify-content: space-between; gap: .8rem; margin-top: 2rem; }
 .ax-nav button { flex: 1; padding: .9rem 1rem; border: 0; border-radius: 14px; background: rgba(255,255,255,.16); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #fff; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ax-nav button:last-child { text-align: right; }
+.ax-nav > span { flex: 1; }
 .ax-bookbar { display: none; }
 
 /* téléphone : bandeau de profils collé en haut, page en dessous, bouton Book toujours à portée de pouce */
@@ -1658,7 +1659,8 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
   .ax-who.on .ax-who-n { opacity: 1; font-weight: 800; }
   .ax-who-g { display: none; }
   .ax-stage { padding: .9rem .9rem 0; }
-  .ax-hero { aspect-ratio: 4/5; max-height: 64vh; border-radius: 20px; }
+  .ax-hero { aspect-ratio: 4/5; max-height: 52vh; border-radius: 20px; }
+  body:has(.ax-page) .navbar { background: rgba(20,24,32,.35); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
   .ax-actions .ax-book { display: none; }
   .ax-vids { grid-template-columns: 1fr; }
   .ax-vids .video-v { width: 100%; max-height: 80vh; margin: 0 auto; }
