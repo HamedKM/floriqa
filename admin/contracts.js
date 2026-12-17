@@ -311,13 +311,28 @@ async function mountAlerts(box, b) {
         const { data } = await sb.from("floriqa_prospects").select("id, name").or(ors).limit(1); return data?.[0] || null; };
       const mark = (p) => { ab.textContent = `✓ In the promoters database${p?.name && p.name !== nm ? ` (${p.name})` : ""}`; ab.disabled = true; ab.style.opacity = ".75"; };
       const ex = await found(); if (ex) mark(ex);
-      else ab.onclick = async () => { ab.disabled = true;
+      else ab.onclick = async () => {
         const soc = b.social_link || "", ig = /instagram\.com|^@/i.test(soc) ? soc : "";
-        const { data: np, error } = await sb.from("floriqa_prospects").insert({ name: nm || b.email, kind: "promoter", category: "venues", contact_name: b.promoter || null, email: em || null, phone: b.phone || null,
-          city: b.city || null, country: b.country || null, country_code: b.country_code || null, instagram: ig || null, website: !ig && soc ? soc : null, capacity: parseInt(String(b.capacity || "").replace(/[^0-9]/g, ""), 10) || null,
-          notes: `Added from the booking request « ${b.event || ""} » (${b.artist_name || ""}).` }).select("id, name").single();
-        if (error) { ab.disabled = false; return toast("Error: " + error.message, "err"); }
-        mark(np); toast("Added to the promoters database."); }; } }
+        const row = { name: nm || b.email || "", kind: "promoter", contact_name: b.promoter || "", email: em, phone: b.phone || "", city: b.city || "", country: b.country || "",
+          capacity: parseInt(String(b.capacity || "").replace(/[^0-9]/g, ""), 10) || "", instagram: ig, website: !ig && soc ? soc : "",
+          notes: `Added from the booking request « ${b.event || ""} » (${b.artist_name || ""}).` };
+        // fenêtre de vérification : ce qu'on a récolté, modifiable, puis confirmation
+        const F = [["name", "Name (organisation)"], ["contact_name", "Contact name"], ["email", "E-mail"], ["phone", "Phone"], ["city", "City"], ["country", "Country"], ["capacity", "Capacity"], ["instagram", "Instagram"], ["website", "Website"], ["notes", "Notes"]];
+        const ov = document.createElement("div"); ov.className = "confirm-overlay";
+        ov.innerHTML = `<div class="card confirm-box pdb-box"><h3>➕ Add to the promoters database</h3><p class="muted">Here is what was collected from this booking. Check or complete it, then confirm.</p>
+          <form class="pdb-form">${F.map(([k, l]) => `<label class="field ${k === "notes" ? "full" : ""}"><span>${l}</span>${k === "notes" ? `<textarea name="${k}" rows="2">${esc(row[k])}</textarea>` : `<input name="${k}" type="${k === "capacity" ? "number" : "text"}" value="${esc(String(row[k] ?? ""))}">`}</label>`).join("")}
+          <label class="field"><span>Type</span><select name="kind">${Object.entries({ promoter: "Promoter", club: "Club", festival: "Festival", event: "Event / party", bar: "Bar / rooftop", agency: "Agency", other: "Other" }).map(([k, l]) => `<option value="${k}" ${k === "promoter" ? "selected" : ""}>${l}</option>`).join("")}</select></label></form>
+          <div class="toolbar" style="justify-content:flex-end;gap:.5rem;margin-top:1rem"><button class="btn" data-no>Cancel</button><button class="btn primary" data-yes>✓ Confirm and add</button></div></div>`;
+        document.body.appendChild(ov); const close = () => ov.remove();
+        ov.querySelector("[data-no]").onclick = close; ov.onclick = (e) => { if (e.target === ov) close(); };
+        ov.querySelector("[data-yes]").onclick = async () => { const fd = new FormData(ov.querySelector("form")), g = (k) => String(fd.get(k) || "").trim();
+          if (!g("name")) return toast("The name is required.", "err");
+          const cc = Floriqa.countryCode ? Floriqa.countryCode(g("country")) : "";
+          const btn = ov.querySelector("[data-yes]"); btn.disabled = true;
+          const { data: np, error } = await sb.from("floriqa_prospects").insert({ name: g("name"), kind: g("kind") || "promoter", category: "venues", contact_name: g("contact_name") || null, email: g("email").toLowerCase() || null, phone: g("phone") || null,
+            city: g("city") || null, country: g("country") || null, country_code: cc || b.country_code || null, capacity: parseInt(g("capacity"), 10) || null, instagram: g("instagram") || null, website: g("website") || null, notes: g("notes") || null }).select("id, name").single();
+          if (error) { btn.disabled = false; return toast("Error: " + error.message, "err"); }
+          close(); mark(np); toast("Added to the promoters database."); }; }; } }
   const { data: hist } = await sb.rpc("floriqa_promoter_history", { p_email: b.email });
   const fb = $("#prFlag");
   if (fb) {

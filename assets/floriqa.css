@@ -1495,3 +1495,8 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-att-opts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .rt-att-opt, .rt-doc-pick, .rt-doc-pick .fq-pick { min-width: 0; max-width: 100%; }
 .rt-doc-pick .fq-pick .fq-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+/* ajout d'un promoteur à la base : fenêtre de vérification */
+.pdb-box { width: min(640px, 94vw); margin: 4vh auto; }
+.pdb-form { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem .8rem; margin-top: .6rem; }
+.pdb-form .full { grid-column: 1 / -1; } .pdb-form textarea { width: 100%; box-sizing: border-box; }
+@media (max-width: 560px) { .pdb-form { grid-template-columns: 1fr; } }
