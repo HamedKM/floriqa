@@ -656,7 +656,10 @@ function fillTemplate(t, p, o, ctx) {
   // « {artist}: {tagline} » n'a de sens qu'avec un seul artiste
   if (!a) t = { ...t, subject: t.subject.replace(/\{artist\}\s*:\s*\{tagline\}/g, "{artist}"), body: t.body.replace(/\{artist\}\s*:\s*\{tagline\}/g, "{artist}") };
   // labels et grands noms derrière l'artiste (une ligne par artiste ; rien si les champs sont vides)
-  const list = (v) => { const l = String(v || "").split(/\s*[,;\n]\s*/).filter(Boolean); return l.length < 2 ? l[0] || "" : `${l.slice(0, -1).join(", ")} ${fr ? "et" : "and"} ${l.at(-1)}`; };
+  const list = (v) => { const l = String(v || "").split(/\s*[,;\n]\s*/).filter(Boolean);
+    // « and many more » à la fin : « et bien d'autres » / « and many more »
+    if (l.length > 1 && /^((and|et) )?(many more|bien d'autres|d'autres)\.?$/i.test(l.at(-1))) return `${l.slice(0, -1).join(", ")} ${fr ? "et bien d'autres" : "and many more"}`;
+    return l.length < 2 ? l[0] || "" : `${l.slice(0, -1).join(", ")} ${fr ? "et" : "and"} ${l.at(-1)}`; };
   const cred = (x) => { const L = list(x.labels), S = list(x.supported_by); if (!L && !S) return "";
     const parts = fr ? [L && `signé chez ${L}`, S && `soutenu par ${S}`] : [L && `signed to ${L}`, S && `supported by ${S}`];
     const t = parts.filter(Boolean).join(fr ? ", " : ", "); return sel.length > 1 ? `${x.name} — ${t}.` : `${t.charAt(0).toUpperCase() + t.slice(1)}.`; };
