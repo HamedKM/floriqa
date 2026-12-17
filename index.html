@@ -11,12 +11,12 @@
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797533797" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797533867" />
 </head>
 <body class="home">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797533797"></script>
-  <script src="assets/common.js?v=1797533797"></script>
+  <script src="assets/config.js?v=1797533867"></script>
+  <script src="assets/common.js?v=1797533867"></script>
   <script>Floriqa.buildChrome({ active: "Garden" });</script>
   <main class="gd" aria-live="polite">
     <h1 class="gd-title"></h1>
@@ -73,7 +73,12 @@
       const els = await Promise.all(shuffle(ph.items.slice()).map(async (it) => {
         const el = document.createElement("div");
         el.className = "gd-item" + (it.logo ? " gd-logo" : "");
-        if (it.logo) { const img = new Image(); img.src = it.logo; img.alt = it.text; const cap = document.createElement("small"); cap.textContent = it.text; el.append(img, cap); await img.decode().catch(() => {}); }
+        if (it.logo) {
+          const img = new Image(); img.crossOrigin = "anonymous"; img.src = it.logo; await img.decode().catch(() => {});
+          const m = document.createElement("span"); m.className = "gd-mask"; m.setAttribute("role", "img"); m.setAttribute("aria-label", it.text);
+          m.style.setProperty("--src", `url("${new URL(it.logo, location.href).href}")`); m.style.setProperty("--ratio", (img.naturalWidth / img.naturalHeight) || 1);
+          const cap = document.createElement("small"); cap.textContent = it.text; el.append(m, cap);
+        }
         else { el.textContent = it.text; el.style.fontSize = (1.05 + Math.random() * 0.6).toFixed(2) + "rem"; }
         return el;
       }));
