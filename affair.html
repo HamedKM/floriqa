@@ -49,7 +49,7 @@
     .form .seg input { display: none; }
     .form .seg label:has(input:checked) { background: #fff; color: var(--navy); }
   </style>
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797526256" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797526553" />
 </head>
 <body>
   <main class="page">
@@ -122,8 +122,8 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797526256"></script>
-  <script src="assets/common.js?v=1797526256"></script>
+  <script src="assets/config.js?v=1797526553"></script>
+  <script src="assets/common.js?v=1797526553"></script>
   <script>
     const { sb, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Affair" });
@@ -141,6 +141,7 @@
     }
     form.querySelectorAll("[name=kind]").forEach((r) => r.addEventListener("change", setKind));
     const select = document.getElementById("artist");
+    const prevBooked = [];
     const wanted = new URLSearchParams(location.search).get("artist");
 
     (async () => {
@@ -393,7 +394,7 @@
         // le reste des infos légales (adresse, matricule, signataire, pièce d'identité) se règle dans la configuration du contrat
         promoter_info: isPerson() ? { kind: "person", full_name: v("full_name") } : { kind: "company", company: v("organization") },
         event: v("event"), capacity: v("capacity"), venue: v("venue"), dates: v("dates"), lineup: v("lineup"), country: v("country"), country_code: form.country.dataset.code || null, event_days: eventDays, city: v("city"),
-        social_link: v("social_link"), description: v("description"), b2b: v("b2b"), perf_type: v("perf_type"), duration: v("duration"), perf_time: v("perf_time"), fee: v("fee") ? `${v("fee").replace(/\s+/g, " ")} ${CUR}` : null, fee_currency: CUR,
+        social_link: v("social_link"), description: [prevBooked.length ? `Also booked for the same event: ${prevBooked.join(", ")} — multi-artist rate requested.` : "", v("description")].filter(Boolean).join("\n\n") || null, b2b: v("b2b"), perf_type: v("perf_type"), duration: v("duration"), perf_time: v("perf_time"), fee: v("fee") ? `${v("fee").replace(/\s+/g, " ")} ${CUR}` : null, fee_currency: CUR,
         transport: t("transport"), transport_details: null,
         accommodation: t("accommodation"), accommodation_details: null,
         hospitality: t("hospitality"), hospitality_details: null,
@@ -409,9 +410,24 @@
       }
       // e-mail de confirmation au promoteur + alerte au manager de l'artiste
       Floriqa.mail({ type: "booking", id: row.id });
-      form.classList.add("hidden");
-      document.getElementById("done").classList.remove("hidden");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      // fin de la demande : proposer un autre artiste (tarif préférentiel) ou de voir les artistes
+      const booked = select.value; prevBooked.push(booked);
+      btn.disabled = false; btn.textContent = "Send Booking Request";
+      const w = document.createElement("div"); w.className = "af-next";
+      w.innerHTML = `<div class="af-next-box glass"><h2>THANK YOU</h2>
+        <p>Your request for <b>${Floriqa.esc(booked)}</b> has been received. A confirmation has been sent to your e-mail address — simply reply to it to continue the conversation with our team.</p>
+        <div class="af-next-perk">✦ Booking another artist for the same event? You get a <b>preferential rate</b> on the next one.</div>
+        <button type="button" class="btn-white" data-again>Book another artist</button>
+        <a class="af-next-link" href="artists.html">See the other artists</a></div>`;
+      document.body.appendChild(w);
+      w.querySelector("[data-again]").onclick = () => {
+        // même événement : on garde tout, on choisit juste l'artiste suivant
+        w.remove();
+        [...select.options].forEach((o) => { if (prevBooked.includes(o.value)) o.disabled = true; });
+        select.value = ""; select.dispatchEvent(new Event("change", { bubbles: true }));
+        window.scrollTo({ top: 0, behavior: "smooth" }); select.focus();
+        toast("Same event details kept: choose the next artist.");
+      };
     });
   </script>
 </body>

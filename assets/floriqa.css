@@ -1723,3 +1723,12 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .ps-rep-btn b { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; padding: 0 .35rem; margin-left: .35rem; border-radius: 999px; background: #d6dae2; color: #1a1f29; font-size: .78rem; }
 .ps-rep-btn.has b { background: #c0392b; color: #fff; }
 .ps-rep-btn.on { background: #24365a !important; color: #fff !important; border-color: #24365a !important; }
+/* fin du formulaire de booking : un autre artiste ou voir les artistes */
+.af-next { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 1rem; background: rgba(10,14,22,.45); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); animation: afIn .25s ease-out; }
+@keyframes afIn { from { opacity: 0; } to { opacity: 1; } }
+.af-next-box { max-width: 460px; width: 100%; padding: 2rem 1.6rem 1.5rem; text-align: center; border-radius: 22px; background: rgba(40,46,58,.55); }
+.af-next-box h2 { letter-spacing: 3px; margin: 0 0 .8rem; }
+.af-next-box p { opacity: .92; line-height: 1.55; margin: 0 0 1.1rem; }
+.af-next-perk { padding: .8rem 1rem; border-radius: 14px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); font-size: .95rem; line-height: 1.45; margin-bottom: 1.2rem; }
+.af-next-box .btn-white { width: 100%; margin: 0 0 .7rem; }
+.af-next-link { display: inline-block; color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; padding: .4rem; opacity: .9; }
