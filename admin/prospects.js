@@ -492,17 +492,23 @@ function pAskChannels(text) {
   return new Promise((res) => {
     const w = document.createElement("div"); w.className = "confirm-overlay"; w.style.zIndex = "460";
     const guess = (k) => ({ phone: /appel|call|t[ée]l[ée]phon|phone/i, whatsapp: /whats ?app/i, instagram: /insta|dm\b/i, form: /formulaire|form/i, email: /e-?mail|mail/i })[k]?.test(text);
-    w.innerHTML = `<div class="card pc-ask"><h3>Was this a contact?</h3><p class="muted">Tick the channel(s) you used: each one gets +1.</p>
+    w.innerHTML = `<div class="card pc-ask"><h3>Was this a contact?</h3><p class="muted">Tick the channel(s) you used: each one gets +1. Nothing ticked: just a note.</p>
       <div class="pc-ask-list">${PCH.map(([k, l, n]) => `<label class="pc-ask-ch"><input type="checkbox" value="${k}" ${guess(k) ? "checked" : ""}><span>${esc(l)}</span><span class="ps-eff">${"★".repeat(n)}<i>${"★".repeat(3 - n)}</i></span><b>+1</b></label>`).join("")}</div>
-      <div class="toolbar"><button class="btn" data-no>No, just a note</button><span class="grow"></span><button class="btn primary" data-ok>Add +1</button></div></div>`;
+      <div class="toolbar"><span class="grow"></span><button class="btn primary" data-ok>Save</button></div></div>`;
     document.body.appendChild(w);
     const done = (v) => { w.remove(); res(v); };
-    w.querySelector("[data-no]").onclick = () => done([]);
     w.querySelector("[data-ok]").onclick = () => done([...w.querySelectorAll("input:checked")].map((x) => x.value));
   });
 }
 
 // ---------- conversation avec le prospect (à gauche) + notes pour soi (à droite), comme dans un booking ----------
+// recharge les contacts notés du prospect puis la conversation, les compteurs et le total, sans bouger la page
+async function pRefreshConvo(p) {
+  const { data } = await sb.from("floriqa_prospect_contacts").select("channel").eq("prospect_id", p.id);
+  p.floriqa_prospect_contacts = data || [];
+  const t = $("#psDetail .ps-times"); if (t) t.textContent = `· 📨 ${pTimesTxt(p)}`;
+  await mountProspectConvo(p);
+}
 async function mountProspectConvo(p) {
   const root = $("#psConvo"); if (!root) return;
   const os = p.floriqa_outreach || [], ids = os.map((o) => o.id);
@@ -519,12 +525,13 @@ async function mountProspectConvo(p) {
     const t = m.sent_at || m.created_at, g = groups.find((x) => x.subject === m.subject && x.body === m.body && Math.abs(new Date(x.t) - new Date(t)) < 5 * 60e3);
     if (g) { g.to.push(m.to_email); g.opened ||= !!m.opened_at; g.failed ||= m.status === "failed"; } else groups.push({ id: m.id, t, subject: m.subject, body: m.body, to: [m.to_email], opened: !!m.opened_at, failed: m.status === "failed", err: m.error, artist: artistOf(m.outreach_id) });
   });
+  const extIds = new Set([...groups.map((g) => g.id), ...(ev.data || []).filter((e) => e.kind === "reply").map((e) => e.id)]);
   const msgs = [
     ...groups.map((g) => ({ id: g.id, author_kind: "manager", created_at: g.t, author_name: "Floriqa", body: `${g.subject ? `« ${g.subject} »\n\n` : ""}${g.body || ""}`,
       _meta: `to ${g.to.join(", ")}${g.artist ? ` · about ${g.artist}` : ""} · ${g.failed ? "not sent" : g.opened ? "opened ✓" : "sent"}` })),
     ...(ev.data || []).filter((e) => e.kind === "reply").map((e) => ({ id: e.id, author_kind: "promoter", created_at: e.at, author_name: e.by_name || p.name, body: e.detail || "", _meta: artistOf(e.outreach_id) ? `about ${artistOf(e.outreach_id)}` : "" })),
     ...(ev.data || []).filter((e) => e.kind !== "reply").map((e) => ({ id: e.id, author_kind: "note", created_at: e.at, author_name: e.by_name || "", body: e.kind === "contact" ? `Contact logged: ${e.detail || ""}` : e.detail || "", _src: "event" })),
-    ...(nt.data || []).map((n) => ({ id: n.id, author_kind: "note", created_at: n.created_at, author_name: n.author_name || "", body: n.body, about: n.about, _del: true })),
+    ...(nt.data || []).map((n) => ({ id: n.id, author_kind: "note", created_at: n.created_at, author_name: n.author_name || "", body: n.body, about: extIds.has(n.about) ? n.about : null, _del: true })),
   ].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
   // compteurs des canaux : chaque e-mail envoyé compte +1 sur la ligne de son adresse (la plus haute), plus les contacts notés à la main
   { const c0 = pParse(p), low = (l) => l.map((x) => String(x).toLowerCase());
@@ -562,6 +569,8 @@ async function mountProspectConvo(p) {
     noteExtra: (m) => m._del && me.is_super ? `<button type="button" class="cv-del" data-ndel="${m.id}" title="Delete this note">🗑 Delete</button>` : "",
   });
   Floriqa.convoWire(root, msgs);
+  // une note se pose sur un e-mail, jamais sur une autre note
+  $$(".cv-notes .cv-pick", root).forEach((el) => { el.onclick = null; el.classList.remove("cv-pick"); el.removeAttribute("tabindex"); });
   const tpl = $("[data-tpl]", root);
   // artistes choisis, dans l'ordre des clics (1, 2, 3…)
   let pick = [];
@@ -603,7 +612,7 @@ async function mountProspectConvo(p) {
     await sb.from("floriqa_prospect_contacts").delete().eq("note_id", b.dataset.ndel);
     const { error } = await sb.from("floriqa_prospect_notes").delete().eq("id", b.dataset.ndel);
     if (error) return toast("Error: " + error.message, "err");
-    toast("Note deleted."); await loadProspects(); showProspect(p.id); });
+    toast("Note deleted."); pRefreshConvo(p); });
   const ns = $("#noteSend", root);
   ns.onclick = async () => {
     const ta = $(".cv-int textarea[name=note]", root), t = ta.value.trim(); if (!t) return toast("Write a note first.", "err");
@@ -613,7 +622,7 @@ async function mountProspectConvo(p) {
     // la note parle-t-elle d'une prise de contact ? +1 sur le ou les canaux utilisés
     const ch = await pAskChannels(t);
     if (ch.length) { const r = await sb.from("floriqa_prospect_contacts").insert(ch.map((c) => ({ prospect_id: p.id, channel: c, note_id: note.id, by_name: me.display_name || "Floriqa" })));
-      if (r.error) toast("Error: " + r.error.message, "err"); else { toast(`Note saved · +1 on ${ch.length} channel${ch.length > 1 ? "s" : ""}.`); await loadProspects(); return showProspect(p.id); } }
+      if (r.error) toast("Error: " + r.error.message, "err"); else { toast(`Note saved · +1 on ${ch.length} channel${ch.length > 1 ? "s" : ""}.`); return pRefreshConvo(p); } }
     toast("Note saved (only the Floriqa team sees it)."); mountProspectConvo(p);
   };
 }
