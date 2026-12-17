@@ -9,6 +9,8 @@ const PS = {
   no_response: ["No response", "archived"],
   booked: ["Booked", "accepted"],
 };
+// une icône par type de lieu / contact
+const PICON = { club: "🪩", festival: "🎪", promoter: "🤝", event: "🎉", agency: "🏢", bar: "🍸", label: "💿", podcast: "🎙️", other: "📍" };
 const PKIND = { club: "Club", festival: "Festival", promoter: "Promoter", event: "Event / party", agency: "Agency", bar: "Bar / rooftop", label: "Label", podcast: "Podcast / mix series", other: "Other" };
 const PDEMO = { open: ["Demos open", "accepted"], closed: ["Demos closed", "declined"], unknown: ["Demos unknown", ""] };
 let pCat = "";
@@ -204,9 +206,10 @@ function renderProspects() {
   const more = rows.length - pShown;
   $("#psCount").textContent = `${rows.length} prospect${rows.length > 1 ? "s" : ""}`;
   $("#psList").innerHTML = rows.slice(0, pShown).map(({ p, first, best, top }) => `
-    <div class="list-item ${p.id === pSel ? "sel" : ""}" data-pid="${p.id}">
-      <div style="min-width:0"><b>${esc(p.name)}</b>
-        <div class="muted" style="font-size:.85rem">${esc(PKIND[p.kind] || p.kind)}${p.city ? " · " + esc(p.city) : ""}${p.country ? ", " + esc(p.country) : ""}${p.do_not_contact ? " · ⛔ do not contact" : ""}${p.removed_from_list_at ? " · <b style='color:#b5651d'>removed from the list</b>" : ""}</div>
+    <div class="list-item ps-item ${p.id === pSel ? "sel" : ""}" data-pid="${p.id}">
+      <span class="ps-ico" title="${esc(PKIND[p.kind] || p.kind)}">${PICON[p.kind] || "📍"}</span>
+      <div style="min-width:0" class="grow"><b>${esc(p.name)}</b>${p.rating ? ` <span class="ps-mini-stars">${"★".repeat(p.rating)}</span>` : ""}
+        <div class="muted" style="font-size:.85rem"><span class="ps-type">${esc(PKIND[p.kind] || p.kind)}</span>${p.city ? " " + esc(p.city) : ""}${p.country ? ", " + esc(p.country) : ""}${p.do_not_contact ? " · ⛔ do not contact" : ""}${p.removed_from_list_at ? " · <b style='color:#b5651d'>removed from the list</b>" : ""}</div>
         ${p.category === "demo" && p.demo_status ? `<span class="badge ${PDEMO[p.demo_status][1]}" style="font-size:.7rem;margin-top:.2rem">${PDEMO[p.demo_status][0]}</span>` : ""}
         ${first ? `<div style="font-size:.8rem;margin-top:.15rem;${isDue(first.a) ? "color:#c0392b;font-weight:600" : "opacity:.75"}">${isDue(first.a) ? "⏰ " : ""}${esc(first.a.label)} · ${shortDay(first.a.date)}</div>` : ""}
       </div>

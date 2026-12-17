@@ -1517,3 +1517,19 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .srch-wrap > input { padding-right: 2.2rem !important; }
 .srch-x { position: absolute; right: .45rem; top: 50%; transform: translateY(-50%); width: 1.6rem; height: 1.6rem; border-radius: 50%; border: 0; background: rgba(127,127,127,.18); color: inherit; font-size: 1.05rem; line-height: 1; cursor: pointer; display: none; place-items: center; padding: 0; }
 .srch-wrap.has .srch-x { display: grid; } .srch-x:hover { background: rgba(127,127,127,.32); }
+/* liste de la Database : icône du type, type en pastille */
+.ps-item { display: flex; align-items: center; gap: .75rem; }
+.ps-ico { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; flex: none; border-radius: 12px; background: #eef3fc; font-size: 1.35rem; line-height: 1; }
+.ps-type { display: inline-block; padding: .05rem .5rem; margin-right: .3rem; border-radius: 999px; background: rgba(36,54,90,.08); color: #24365a; font-size: .74rem; font-weight: 700; }
+.ps-mini-stars { color: #f2b01e; font-size: .8rem; letter-spacing: -1px; }
+
+/* barre de filtres de la Database : tous les champs à la même hauteur, même style */
+.toolbar:has(#psSearch) { padding: .7rem; border-radius: 16px; background: rgba(255,255,255,.55); border: 1px solid rgba(36,54,90,.1); backdrop-filter: blur(6px); }
+.toolbar:has(#psSearch) > select, .toolbar:has(#psSearch) .fq-pick, .toolbar:has(#psSearch) input[type=text] {
+  height: 44px !important; min-height: 44px; box-sizing: border-box; border-radius: 12px !important; border: 1px solid rgba(36,54,90,.16) !important; background-color: #fff !important;
+  font-size: .93rem !important; padding: 0 .9rem !important; color: #1a1f29; box-shadow: none; margin: 0 !important; }
+.toolbar:has(#psSearch) > select { -webkit-appearance: none; appearance: none; padding-right: 2.2rem !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b7280' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right .9rem center !important; cursor: pointer; }
+.toolbar:has(#psSearch) .fq-pick { display: inline-flex; align-items: center; width: auto; min-width: 11rem; }
+.toolbar:has(#psSearch) .srch-wrap > input { padding-left: 2.3rem !important; }
+.toolbar:has(#psSearch) .srch-wrap::before { content: "🔍"; position: absolute; left: .8rem; font-size: .9rem; opacity: .55; pointer-events: none; }
+.toolbar:has(#psSearch) > select:hover, .toolbar:has(#psSearch) .fq-pick:hover { border-color: rgba(36,54,90,.4) !important; }
