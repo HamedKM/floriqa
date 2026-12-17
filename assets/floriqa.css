@@ -1453,3 +1453,21 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-doc-pick { display: flex; gap: .5rem; align-items: center; margin-top: .45rem; flex-wrap: wrap; }
 .rt-doc-pick select { flex: 1; min-width: 220px; margin-top: 0 !important; }
 .rt-doc-up { cursor: pointer; white-space: nowrap; }
+/* cartes de la roadmap : plus aérées, ombre douce, horaire bien visible à droite */
+.rt-pt, .rt-trip { border-radius: 16px; box-shadow: 0 2px 10px rgba(17,24,39,.05); transition: box-shadow .15s; }
+.rt-pt:hover, .rt-trip:hover { box-shadow: 0 6px 18px rgba(17,24,39,.09); }
+.rt-pt { padding: .95rem 1.1rem; align-items: center; }
+.rt-pt .grow > b { font-size: 1.08rem; }
+.rt-trip { display: flex; align-items: center; gap: .8rem; padding: .85rem 1rem; }
+.rt-trip .rt-link { font-size: .86rem; font-weight: 700; color: #24365a; opacity: .85; margin-bottom: .1rem; }
+.rt-trip-acts { display: flex; gap: .35rem; align-self: flex-start; }
+.rt-time { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 92px; padding: .45rem .7rem; border-radius: 12px; background: #fff; border: 1px solid rgba(36,54,90,.14); text-align: center; line-height: 1.15; flex: none; }
+.rt-time small { font-size: .62rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #6b7280; }
+.rt-time b { font-size: 1.35rem; font-weight: 800; color: #24365a; font-variant-numeric: tabular-nums; }
+.rt-time span { font-size: .72rem; color: #6b7280; margin-top: .1rem; }
+.rt-time em { font-style: normal; font-size: .72rem; font-weight: 700; color: #24365a; margin-top: .15rem; }
+.rt-time.dep { background: #24365a; border-color: #24365a; } .rt-time.dep small, .rt-time.dep span { color: #c9d4ea; } .rt-time.dep b, .rt-time.dep em { color: #fff; }
+.rt-time.ev { background: #e8912d; border-color: #e8912d; } .rt-time.ev small, .rt-time.ev span { color: #fff4e5; } .rt-time.ev b { color: #fff; }
+.rt-pt.rt-ev.ok .rt-time.ev { background: #4caf72; border-color: #4caf72; }
+.rt-pt.ok .rt-time:not(.ev) { border-color: rgba(76,175,114,.45); } .rt-pt.wait .rt-time, .rt-trip.wait .rt-time:not(.dep) { border-color: #f2d35b; }
+.rt-pt-acts { align-self: flex-start; }

@@ -1673,6 +1673,8 @@ const rtChains = (r) => { const list = rtList(r), trips = r.trips || {}, E = lis
 const rtArrOf = (r, list, i) => { const t = (r.trips || {})[i ? list[i - 1].id : "start"], p = list[i];
   if (p.time && !p.via) return { date: p.date || "", time: p.time, via: false };
   return t && t.arr ? { date: t.arr_date || t.date, time: t.arr, via: true } : { date: p.date || "", time: "", via: false }; };
+// pastille d'horaire à droite des cartes : grande heure, petit jour, étiquette
+const rtTimeBadge = (lbl, time, date, sub, cls = "") => time || date ? `<div class="rt-time ${cls}"><small>${lbl}</small><b>${esc(time || "—")}</b>${date ? `<span>${esc(rtWhen({ date }))}</span>` : ""}${sub ? `<em>${sub}</em>` : ""}</div>` : "";
 function roadHtml(r, ev, ends, phase = "points") { const P = phase === "points";
   const { list: points, E, keyBefore, toEv, toEnd } = rtChains(r), trips = r.trips || {};
   // nom court d'un point (pour « A → B »)
@@ -1683,10 +1685,11 @@ function roadHtml(r, ev, ends, phase = "points") { const P = phase === "points";
   const gap = (key) => { const t = trips[key], A = before(key), B = after(key);
     const tw = t && rtWait(t, "transport"), tv = t && rtNeedsDoc(t, "transport") && t.doc;
     const trip = t ? `<div class="rt-trip ${tw ? "wait" : ""}"><div class="grow"><div class="rt-link">${esc(A)} <span>→</span> ${esc(B)}</div><b>${RT_MEANS[t.means] || "🧭 Transport"}</b>${t.ref ? ` · ${esc(t.ref)}` : ""}
-        <div class="muted">${[t.date ? rtWhen({ date: t.date }) : "", t.dep ? `departs ${esc(t.dep)}` : "", t.arr ? `arrives ${t.arr_date && t.arr_date !== t.date ? `${rtWhen({ date: t.arr_date })} ` : ""}${esc(t.arr)}` : "", t.by ? `booked by ${RT_BY[t.by]}` : ""].filter(Boolean).join(" · ")}</div>
+        <div class="muted">${[t.arr ? `arrives ${t.arr_date && t.arr_date !== t.date ? `${rtWhen({ date: t.arr_date })} ` : ""}${esc(t.arr)}` : "", t.by ? `booked by ${RT_BY[t.by]}` : ""].filter(Boolean).join(" · ")}</div>
         ${tw ? `<div class="rt-wait-txt">🎫 Waiting for the promoter's ticket — attach it from the booking files (✎)</div>` : tv ? `<div class="rt-ok-txt">🎫 Ticket attached</div>` : ""}
         ${t.note ? `<div class="muted">${esc(t.note)}</div>` : ""}</div>
-        <button class="pg-x inline" type="button" data-trip="${key}" data-from="${esc(A)}" data-to="${esc(B)}" title="Edit">✎</button><button class="pg-x inline" type="button" data-deltrip="${key}" title="Remove">🗑</button></div>`
+        ${rtTimeBadge("Departs", t.dep, t.date, t.arr ? `→ ${esc(t.arr)}` : "", "dep")}
+        <span class="rt-trip-acts"><button class="pg-x inline" type="button" data-trip="${key}" data-from="${esc(A)}" data-to="${esc(B)}" title="Edit">✎</button><button class="pg-x inline" type="button" data-deltrip="${key}" title="Remove">🗑</button></span></div>`
       : `<button class="btn small" type="button" data-trip="${key}" data-from="${esc(A)}" data-to="${esc(B)}" title="${esc(`${A} → ${B}`)}">🧭 Add transport <span class="muted">· ${esc(A)} → ${esc(B)}</span></button>`;
     // le moyen de transport posé sur le pointillé
     const ico = t ? (RT_MEANS[t.means] || "🧭").split(" ")[0] : "";
@@ -1703,12 +1706,14 @@ function roadHtml(r, ev, ends, phase = "points") { const P = phase === "points";
         <div class="muted">${[ev.venue, ev.address, [ev.city, ev.country].filter(Boolean).join(", "), ev.days].filter(Boolean).map(esc).join(" · ")}</div>
         ${window.rtArriveBy ? `<div class="rt-by">⏱️ At the venue by <b>${esc(rtWhen({ date: window.rtArriveBy.slice(0, 10) }))} ${esc(window.rtArriveBy.slice(11, 16))}</b> <span class="muted">(contract)</span></div>` : ""}
         ${P ? "" : `<div class="rt-why">${inE && outE ? "✓ Linked: a transport arrives here and another one leaves" : !inE && !outE ? "Not linked yet: add the transport that brings the artist here and the one that leaves" : !inE ? "Missing: the transport that brings the artist here" : "Missing: the transport that leaves after the set"}</div>`}</div>
+      ${window.rtArriveBy ? rtTimeBadge("At the venue by", window.rtArriveBy.slice(11, 16), window.rtArriveBy.slice(0, 10), "", "ev") : ""}
       <span class="rt-pt-acts">${!P ? "" : i ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:-1" title="Move up">↑</button>` : ""}${i < points.length - 1 ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:1" title="Move down">↓</button>` : ""}</span></div>${gap(p.id)}`;
     // vert seulement quand un transport y arrive ET qu'un autre en repart
     const T = RT_PT[p.kind] || RT_PT.other, ok = !!trips[keyBefore(i)] && !!trips[p.id];
     const pwt = rtWait(p, rtPayKey(p.kind));
     return `<div class="rt-pt ${pwt ? "wait" : P ? (ok ? "ok" : "") : ok ? "ok" : "todo"} ${p.event_here ? "rt-ev" : ""}"><span class="rt-pt-ico">${T[0]}${p.cc ? `<span class="rt-pt-flag" title="${esc(countryName(p.cc, "en"))}">${Floriqa.flag(p.cc)}</span>` : ""}</span><div class="grow"><b>${esc(p.name || T[1])}</b> <span class="muted">· ${T[1]}${p.event_here ? " + 🎧 venue (the event takes place here)" : ""}</span>
-        <div class="muted">${[p.address || p.city, (() => { const a = rtArrOf(r, points, i); return a.date ? `${rtWhen(a)}${a.via ? " (via the transport)" : a.time ? " (be there)" : ""}` : ""; })(), p.until ? `until ${rtWhen({ date: p.until })}` : "", rtBy(p, rtPayKey(p.kind)) ? `paid by ${RT_BY[rtBy(p, rtPayKey(p.kind))]}${p.by ? "" : " (contract)"}` : ""].filter(Boolean).map(esc).join(" · ")}${pwt ? `<div class="rt-wait-txt">🎫 Waiting for the promoter's voucher — attach it from the booking files (✎)</div>` : rtNeedsDoc(p, rtPayKey(p.kind)) ? `<div class="rt-ok-txt">🎫 Voucher attached</div>` : ""}</div>${p.note ? `<div class="muted">${esc(p.note)}</div>` : ""}</div>
+        <div class="muted">${[p.address || p.city, rtBy(p, rtPayKey(p.kind)) ? `paid by ${RT_BY[rtBy(p, rtPayKey(p.kind))]}${p.by ? "" : " (contract)"}` : ""].filter(Boolean).map(esc).join(" · ")}${pwt ? `<div class="rt-wait-txt">🎫 Waiting for the promoter's voucher — attach it from the booking files (✎)</div>` : rtNeedsDoc(p, rtPayKey(p.kind)) ? `<div class="rt-ok-txt">🎫 Voucher attached</div>` : ""}</div>${p.note ? `<div class="muted">${esc(p.note)}</div>` : ""}</div>
+      ${(() => { const a = rtArrOf(r, points, i); return rtTimeBadge(a.via ? "Arrives" : "Be there", a.time, a.date, p.until ? `until ${esc(rtWhen({ date: p.until }))}` : ""); })()}
       <span class="rt-pt-acts">${P && i ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:-1" title="Move up">↑</button>` : ""}${P && i < points.length - 1 ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:1" title="Move down">↓</button>` : ""}
         <button class="pg-x inline" type="button" data-editpt="${p.id}" title="Edit">✎</button>${P ? `<button class="pg-x inline" type="button" data-delpt="${p.id}" title="Remove">🗑</button>` : ""}</span></div>${gap(p.id)}`; }).join("");
 }
