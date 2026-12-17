@@ -19,6 +19,8 @@ const pTimesTxt = (p) => { const n = pTimes(p); return n ? `contacted ${n} time$
 const pReco = (p) => { const m = (p.list_notes || "").match(/(?:Conditions|Consignes?[^:;]{0,30})\s*:\s*(.+?)(?=\s*;\s*[A-ZÉ][^;:]{2,30}\s*:|$)/i); const t = m && m[1].trim(); return t && !/^aucune/i.test(t) ? t : ""; };
 // le promoteur n'a publié aucune adresse pour le booking
 const pNoBook = (p) => /^\s*(pas de (contact )?booking|aucun)/i.test(p.contact_method || "") || /pas de contact booking/i.test(p.list_notes || "");
+// autres pistes, sans la phrase « Pas de booking public : » (déjà dite par la ligne du dessus)
+const pLeads = (p) => (p.contact_method || "").replace(/^\s*(pas de (contact )?booking|aucun)[^:;—]*[:;—]\s*/i, "").replace(/^\s*(pas de (contact )?booking( public)?|aucun( contact)?( public)?)\.?\s*$/i, "").trim();
 const pLinks = (t) => esc(t || "—").replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
 const pOpen = (p) => POPEN_MAIL.test(p.email || "") || p.demo_status === "open" || (POPEN_TXT.test(`${p.contact_method || ""} ${p.list_notes || ""} ${p.notes || ""}`) && !/pas de contact booking/i.test(p.list_notes || ""));
 // une icône par type de lieu / contact
@@ -287,7 +289,7 @@ async function showProspect(id) {
     <dl class="kv ps-kv">
       ${p.capacity ? `<dt>Capacity</dt><dd>${esc(p.capacity)} people</dd>` : ""}
       ${p.category === "demo" ? `<dt>Demo policy</dt><dd><span class="badge ${PDEMO[p.demo_status || "unknown"][1]}">${PDEMO[p.demo_status || "unknown"][0]}</span></dd>` : ""}
-      ${pNoBook(p) ? `<dt>Booking address</dt><dd><span class="muted">❌ None shared by the promoter</span></dd><dt>Other leads</dt><dd style="white-space:pre-wrap">${pLinks(p.contact_method)}${p.contact_name ? "<br>" + esc(p.contact_name) : ""}</dd>` : `<dt>${p.category === "demo" ? "How to send a demo" : "Booking address"}</dt><dd style="white-space:pre-wrap">${p.contact_method ? pLinks(p.contact_method) : esc(p.contact_name || "—")}${p.contact_method && p.contact_name ? "<br>" + esc(p.contact_name) : ""}</dd>`}
+      ${pNoBook(p) ? `<dt>Booking address</dt><dd><span class="muted">❌ None shared by the promoter</span></dd>${pLeads(p) || p.contact_name ? `<dt>Other leads</dt><dd style="white-space:pre-wrap">${pLeads(p) ? pLinks(pLeads(p)) : ""}${pLeads(p) && p.contact_name ? "<br>" : ""}${p.contact_name ? esc(p.contact_name) : ""}</dd>` : ""}` : `<dt>${p.category === "demo" ? "How to send a demo" : "Booking address"}</dt><dd style="white-space:pre-wrap">${p.contact_method ? pLinks(p.contact_method) : esc(p.contact_name || "—")}${p.contact_method && p.contact_name ? "<br>" + esc(p.contact_name) : ""}</dd>`}
       ${pReco(p) ? `<dt>Recommendation</dt><dd style="white-space:pre-wrap">${esc(pReco(p)).replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')}</dd>` : ""}
       <dt>${p.category === "demo" ? "Reference artists released" : p.category === "podcasts" ? "Reference artists featured" : "Reference artists booked"}</dt><dd class="ps-refs">${(p.booked_refs || []).map((r) => `<span class="ps-ref ${refs.has(pNorm(r)) ? "ours" : ""}">${esc(r)}</span>`).join("") || `<span class="muted">— (add them: it raises the chances)</span>`}</dd>
       ${past.length ? `<dt>With Floriqa</dt><dd data-pwith>Loading the history…</dd>` : ""}
