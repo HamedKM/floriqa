@@ -677,7 +677,9 @@ function fillTemplate(t, p, o, ctx) {
   const fs = (s) => { const r = s.replace(/\{(\w+)\}/g, (m0, k) => (k === "artist" && !sel.length ? "Floriqa" : k in map ? map[k] : m0)); return r.charAt(0).toUpperCase() + r.slice(1); };
   // signature : juste le prénom
   if (!credits) t = { ...t, body: t.body.replace(/\n*[ \t]*\{credits\}[ \t]*/g, "") };
-  return { subject: fs(t.subject), body: pLinkGap(f(t.body)).replace(new RegExp(`^(${map.me})\\s*[—-]\\s*Floriqa\\s*$`, "m"), "$1") };
+  // plusieurs artistes : « Vulum et Saray. » collé à la phrase suivante (pas de ligne vide)
+  const tight = (b) => !a && sel.length > 1 ? b.replace(`${several}.\n\n`, `${several}.\n`) : b;
+  return { subject: fs(t.subject), body: tight(pLinkGap(f(t.body))).replace(new RegExp(`^(${map.me})\\s*[—-]\\s*Floriqa\\s*$`, "m"), "$1") };
 }
 async function composeProspectMail(p, o) {
   if (!p.email) return toast("Add the prospect's e-mail first (Edit).", "err");
