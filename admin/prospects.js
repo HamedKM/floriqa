@@ -50,7 +50,7 @@ const isDue = (a) => a.date && a.date.getTime() <= Date.now() + DAY / 2;
 // ---------- chances de travailler ensemble (indication, 0–100 %) ----------
 // historique clair avec Floriqa : chaque demande, son artiste, son événement, où elle en est (contrat signé, en négociation, annulée, supprimée…)
 async function fillWithFloriqa(box, past) {
-  const dd = box.querySelector("[data-pwith]"); if (!dd || !past.length) return;
+  const dd = box.querySelector("[data-pwith]"); if (!past.length) { const pc = box.querySelector("[data-pconf]"); if (pc) pc.textContent = "(0 confirmed bookings)"; } if (!dd || !past.length) return;
   const { data: cs } = await sb.from("floriqa_contracts").select("booking_id, number, status").in("booking_id", past.map((b) => b.id));
   const C = Object.fromEntries((cs || []).map((c) => [c.booking_id, c]));
   const st = (b) => { const c = C[b.id];
@@ -60,6 +60,7 @@ async function fillWithFloriqa(box, past) {
     if (c && c.status === "sent") return [`Contract n° ${c.number} sent — not signed yet`, "in_progress"];
     return [STATUS[b.status] || b.status, SCLASS[b.status] || ""]; };
   const live = past.filter((b) => !b.deleted_at), ok = live.filter((b) => st(b)[1] === "accepted").length, del = past.length - live.length;
+  const pc = box.querySelector("[data-pconf]"); if (pc) pc.textContent = `(${ok} confirmed booking${ok > 1 ? "s" : ""})`;
   const sorted = past.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   dd.innerHTML = `<b>${live.length} booking request${live.length > 1 ? "s" : ""}</b> · ${ok ? `<b style="color:#2f7a4a">${ok} confirmed / signed</b>` : "none confirmed yet"}${del ? ` · <span class="muted">${del} deleted</span>` : ""}
     <div class="pw-list">${sorted.map((b) => { const [lbl, cls] = st(b); return `<div class="pw-row ${b.deleted_at ? "del" : ""}"><span class="muted">${esc(new Date(b.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }))}</span>
@@ -179,6 +180,8 @@ function renderProspects() {
   if (!pLoaded) return;
   const q = pNorm($("#psSearch").value), st = $("#psStatus").value, art = $("#psArtist").value, kind = $("#psKind").value, city = $("#psCity").value, country = $("#psCountry").value, sort = $("#psSort").value, demo = $("#psDemo").value;
   let list = prospects.filter((p) => {
+    // archivés : cachés, sauf avec le filtre « Archived »
+    if (st === "archived") { if (!p.archived_at) return false; } else if (p.archived_at) return false;
     if (pCat && (p.category || "venues") !== pCat) return false;
     if (pCat === "demo" && demo && (p.demo_status || "unknown") !== demo) return false;
     if (kind && p.kind !== kind) return false;
@@ -237,9 +240,11 @@ async function showProspect(id) {
     .map((a) => ({ a, c: chance(p, null, a.id) })).sort((x, y) => y.c.score - x.c.score);
   const link = (v, href) => v ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(v)}</a>` : "—";
   box.innerHTML = `
-    <div class="toolbar"><h3 class="grow">${esc(p.name)}</h3>
+    <div class="toolbar"><h3 class="grow">${esc(p.name)} <span class="ps-stars" title="Your rating of this promoter">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" class="${(p.rating || 0) >= n ? "on" : ""}">★</button>`).join("")}</span> <span class="muted ps-conf" data-pconf></span></h3>
       <span class="muted">${esc(PKIND[p.kind] || p.kind)}</span>
-      ${p.email ? `<button class="btn small" id="psFlag">Notes &amp; blacklist</button>` : ""}<button class="btn small" id="psEdit">Edit</button><button class="btn small danger" id="psDel" title="Remove from the database">🗑</button></div>
+      ${p.email ? `<button class="btn small" id="psFlag">Notes &amp; blacklist</button>` : ""}<button class="btn small" id="psEdit">Edit</button>
+      ${p.archived_at ? `<button class="btn small" id="psArch" title="Bring it back in the database, with its history">♻️ Restore</button>` : `<button class="btn small" id="psArch" title="Hide it from the database; restore it any time with its history">📦 Archive</button>`}<button class="btn small danger" id="psDel" title="Delete for good">🗑</button></div>
+    ${p.archived_at ? `<p style="color:#6b7280;margin-bottom:.6rem">📦 Archived on ${shortDay(p.archived_at)} — hidden from the database. Restore it to use it again.</p>` : ""}
     ${p.do_not_contact ? `<p style="color:#c0392b;margin-bottom:.6rem">⛔ This prospect asked not to be contacted. No e-mail can be sent.</p>` : ""}
     ${p.removed_from_list_at ? `<p style="color:#b5651d;margin-bottom:.6rem">This prospect was removed from the research list on ${shortDay(p.removed_from_list_at)}, but kept here because there is an ongoing pitch. Delete it yourself (Edit → Delete) if it's over.</p>` : ""}
     <dl class="kv">
@@ -300,6 +305,14 @@ async function showProspect(id) {
 
   fillWithFloriqa(box, past);
   $("#psEdit").onclick = () => editProspect(p);
+  // note sur 5 (étoiles) : un clic enregistre ; recliquer sur la même étoile l'enlève
+  box.querySelectorAll("[data-star]").forEach((st) => st.onclick = async () => { const n = +st.dataset.star, v = (p.rating || 0) === n ? null : n;
+    const { error } = await sb.from("floriqa_prospects").update({ rating: v }).eq("id", p.id); if (error) return toast("Error: " + error.message, "err");
+    p.rating = v; box.querySelectorAll("[data-star]").forEach((x) => x.classList.toggle("on", (v || 0) >= +x.dataset.star)); });
+  // archiver (caché, récupérable avec son historique) / restaurer
+  $("#psArch").onclick = async () => { const v = p.archived_at ? null : new Date().toISOString();
+    const { error } = await sb.from("floriqa_prospects").update({ archived_at: v }).eq("id", p.id); if (error) return toast("Error: " + error.message, "err");
+    p.archived_at = v; toast(v ? "Archived: hidden from the database, history kept." : "Restored in the database."); loadProspects(); if (v) { pSel = null; $("#psDetail").innerHTML = `<p class="muted">Select a prospect.</p>`; } else showProspect(p.id); };
   // retirer de la base (définitif, avec confirmation)
   $("#psDel").onclick = async () => { if (!(await Floriqa.confirmBox({ title: "Remove this promoter from the database?", text: `Only the Database card of ${p.name} is removed, with its pitches and prospecting e-mails. Its bookings, contracts, booking files, notes and blacklist stay on the platform. This cannot be undone.`, ok: "Remove from the database" }))) return;
     const { error } = await sb.from("floriqa_prospects").delete().eq("id", p.id); if (error) return toast("Error: " + error.message, "err");

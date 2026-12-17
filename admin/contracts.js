@@ -311,13 +311,17 @@ async function mountAlerts(box, b) {
       const dg = (x) => String(x || "").replace(/[^0-9]/g, "").replace(/^00/, ""), bp = dg(b.phone), N = (x) => String(x || "").trim().toLowerCase();
       let similar = [];
       const found = async () => { const ors = [em ? `email.ilike.${em}` : "", nm ? `name.ilike.${nm.replace(/[,()]/g, " ")}` : "", bp.length >= 8 ? `phone.ilike.%${bp.slice(-8)}%` : ""].filter(Boolean).join(","); if (!ors) return null;
-        const { data } = await sb.from("floriqa_prospects").select("id, name, email, phone, city, country, country_code").or(ors).limit(20);
+        const { data } = await sb.from("floriqa_prospects").select("id, name, email, phone, city, country, country_code, archived_at").or(ors).limit(20);
         const strong = (data || []).find((x) => (em && N(x.email) === em) || (bp.length >= 8 && dg(x.phone).endsWith(bp.slice(-8))));
         const sameNameCountry = (data || []).find((x) => N(x.name) === N(nm) && ((x.country_code && b.country_code && x.country_code.toUpperCase() === String(b.country_code).toUpperCase()) || (x.country && N(x.country) === N(b.country))) && !(x.email && em && N(x.email) !== em));
         similar = (data || []).filter((x) => x !== strong && x !== sameNameCountry && N(x.name) === N(nm));
         return strong || sameNameCountry || null; };
       const mark = (p) => { ab.textContent = `✓ In the promoters database${p?.name && p.name !== nm ? ` (${p.name})` : ""}`; ab.disabled = true; ab.style.opacity = ".75"; };
-      const ex = await found(); if (ex) mark(ex);
+      const ex = await found();
+      // archivé : on le restaure (il retrouve tout son historique)
+      if (ex?.archived_at) { ab.textContent = "♻️ Restore in the promoters database (archived)"; ab.onclick = async () => { const { error } = await sb.from("floriqa_prospects").update({ archived_at: null }).eq("id", ex.id);
+        if (error) return toast("Error: " + error.message, "err"); mark(ex); toast("Restored in the promoters database, with its history."); }; }
+      else if (ex) mark(ex);
       else ab.onclick = async () => {
         const soc = b.social_link || "", ig = /instagram\.com|^@/i.test(soc) ? soc : "";
         const row = { name: nm || b.email || "", kind: "promoter", contact_name: b.promoter || "", email: em, phone: b.phone || "", city: b.city || "", country: b.country || "",

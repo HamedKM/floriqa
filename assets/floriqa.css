@@ -1506,3 +1506,8 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .pw-row.del { opacity: .6; } .pw-row a { white-space: nowrap; font-weight: 700; }
 .pdb-warn { margin: .6rem 0; padding: .65rem .8rem; border-radius: 10px; background: #fff4e5; color: #8a5200; font-size: .88rem; line-height: 1.45; }
 .pdb-warn small { display: block; margin-top: .3rem; opacity: .85; }
+/* fiche promoteur : note sur 5 et bookings confirmés */
+.ps-stars { display: inline-flex; gap: 1px; vertical-align: middle; margin-left: .4rem; }
+.ps-stars button { border: 0; background: none; padding: 0 1px; font-size: 1.25rem; line-height: 1; color: #d1d5db; cursor: pointer; }
+.ps-stars button.on { color: #f2b01e; } .ps-stars:hover button { color: #f2b01e; } .ps-stars button:hover ~ button { color: #d1d5db; }
+.ps-conf { font-size: .85rem; font-weight: 500; }
