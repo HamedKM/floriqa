@@ -11,12 +11,12 @@
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797534991" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797535069" />
 </head>
 <body class="home">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797534991"></script>
-  <script src="assets/common.js?v=1797534991"></script>
+  <script src="assets/config.js?v=1797535069"></script>
+  <script src="assets/common.js?v=1797535069"></script>
   <script>Floriqa.buildChrome({ active: "Garden" });</script>
   <main class="gd" aria-live="polite">
     <h1 class="gd-title"></h1>
@@ -89,7 +89,7 @@
         else { const t = document.createElement("span"); t.className = "gd-t"; t.textContent = it.text; el.append(t); el.style.fontSize = (1.47 + Math.random() * 0.84).toFixed(2) + "rem"; }
         return el;
       }));
-      try { await document.fonts.load('1em "Satans Minions"'); await document.fonts.ready; } catch (e) {}
+      try { await document.fonts.load('1em "Benjamin Franklin"'); await document.fonts.ready; } catch (e) {}
       field.append(...els); layout(els);
       await wait(900);
       const step = Math.max(350, Math.min(900, 9000 / els.length));

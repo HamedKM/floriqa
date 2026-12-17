@@ -1761,8 +1761,8 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .ax-label small { color: #1a1f29; font-size: .68rem; font-weight: 600; letter-spacing: .02em; line-height: 1; }
 
 /* ---- Garden : supports & labels ---- */
-@font-face { font-family: "Satans Minions"; src: url("../fonts/satans-minions.woff") format("woff"); font-display: swap; }
-.gd-title, .gd-item:not(.gd-logo) { font-family: "Satans Minions", Georgia, serif; font-weight: 400; letter-spacing: .02em; }
+@font-face { font-family: "Benjamin Franklin"; src: url("../fonts/benjamin-franklin.woff") format("woff"); font-display: swap; }
+.gd-title, .gd-item:not(.gd-logo) { font-family: "Benjamin Franklin", Georgia, serif; font-weight: 400; letter-spacing: .02em; }
 .gd { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; padding: 22vh 6vw 6vh; pointer-events: none; }
 .gd-title { font-size: clamp(1.6rem, 4vw, 3.2rem); line-height: .95; font-weight: 700; text-align: center; letter-spacing: .01em; color: rgba(105,105,115,.6); opacity: 0; transform: translateY(8px); transition: opacity 1s ease, transform 1s ease; }
 .gd-title.on { opacity: 1; transform: none; }
