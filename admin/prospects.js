@@ -12,6 +12,9 @@ const PS = {
 // ouvert aux bookings : une adresse dédiée (booking@, artists@, talent@, programmation@…) ou une mention qu'ils acceptent les candidatures / démos
 const POPEN_MAIL = /^(booking|bookings|book|artists?|talent|programming|programmation|program|music|events?|agent|agency|demos?)[@._-]/i;
 const POPEN_TXT = /(booking (email|e-mail|contact|form|inquir|request)|bookings? ?@|submit|submission|postuler|candidature|application|open to (demo|booking)|demos? (open|accepted|welcome)|formulaire de booking|booking form)/i;
+// nombre de fois contacté (tous artistes confondus)
+const pTimes = (p) => (p.floriqa_outreach || []).reduce((t, o) => t + (o.attempts || 0), 0);
+const pTimesTxt = (p) => { const n = pTimes(p); return n ? `contacted ${n} time${n > 1 ? "s" : ""}` : "never contacted"; };
 const pOpen = (p) => POPEN_MAIL.test(p.email || "") || p.demo_status === "open" || (POPEN_TXT.test(`${p.contact_method || ""} ${p.list_notes || ""} ${p.notes || ""}`) && !/pas de contact booking/i.test(p.list_notes || ""));
 // une icône par type de lieu / contact
 const PICON = { club: "🪩", festival: "🎪", promoter: "🤝", event: "🎉", agency: "🏢", bar: "🍸", label: "💿", podcast: "🎙️", other: "📍" };
@@ -262,7 +265,7 @@ async function showProspect(id) {
       <span class="ps-head-ico">${PICON[p.kind] || "📍"}</span>
       <div class="ps-head-main"><h3>${esc(p.name)}</h3>
         <div class="ps-head-sub"><span class="ps-type">${esc(PKIND[p.kind] || p.kind)}</span>${p.country_code ? `<span>${Floriqa.flag(p.country_code)}</span>` : ""}<span class="muted">${esc([p.city, p.country].filter(Boolean).join(", "))}</span></div>
-        <div class="ps-head-rate"><span class="ps-stars" title="Your rating of this promoter">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" class="${(p.rating || 0) >= n ? "on" : ""}">★</button>`).join("")}</span><span class="ps-conf" data-pconf></span></div></div>
+        <div class="ps-head-rate"><span class="ps-stars" title="Your rating of this promoter">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" class="${(p.rating || 0) >= n ? "on" : ""}">★</button>`).join("")}</span><span class="ps-conf" data-pconf></span><span class="ps-conf ps-times">· 📨 ${pTimesTxt(p)}</span></div></div>
       <div class="ps-head-acts">${p.email ? `<button class="btn small" id="psFlag">📝 Notes &amp; blacklist</button>` : ""}<button class="btn small" id="psEdit">✎ Edit</button>
         ${p.archived_at ? `<button class="btn small" id="psArch" title="Bring it back in the database, with its history">♻️ Restore</button>` : `<button class="btn small" id="psArch" title="Hide it from the database; restore it any time with its history">📦 Archive</button>`}<button class="btn small danger" id="psDel" title="Delete for good">🗑</button></div></div>
     ${p.archived_at ? `<p class="ps-alert grey">📦 Archived on ${shortDay(p.archived_at)} — hidden from the database. Restore it to use it again.</p>` : ""}

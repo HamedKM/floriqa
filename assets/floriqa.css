@@ -1570,3 +1570,4 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .ps-research { white-space: pre-wrap; font-size: .85rem; color: #4b5563; line-height: 1.5; }
 @media (max-width: 760px) { .ps-head { flex-wrap: wrap; } .ps-head-acts { width: 100%; justify-content: flex-start; } .ps-kv { grid-template-columns: 1fr; } }
 .ps-open { font-size: .85rem; }
+.ps-head-rate { flex-wrap: wrap; } .ps-conf.ps-times { margin-left: .35rem; }
