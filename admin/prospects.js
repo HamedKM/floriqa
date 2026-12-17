@@ -653,6 +653,11 @@ function fillTemplate(t, p, o, ctx) {
   const fr = t.lang === "fr";
   const names = (l) => l.length < 2 ? (l[0]?.name || "") : `${l.slice(0, -1).map((x) => x.name).join(", ")} ${fr ? "et" : "and"} ${l.at(-1).name}`;
   const several = sel.length ? names(sel) : (fr ? "nos artistes" : "our artists");
+  // accords singulier / pluriel écrits dans le modèle : {l'artiste|les artistes} (pluriel aussi quand aucun artiste n'est choisi)
+  const pick = (x) => x.replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (m0, one, many) => (sel.length === 1 ? one : many));
+  t = { ...t, subject: pick(t.subject), body: pick(t.body) };
+  // aucun artiste choisi : la ligne « {artist} : {tagline}. » n'a pas lieu d'être
+  if (!sel.length) t = { ...t, body: t.body.replace(/\n*[ \t]*\{artist\}\s*:\s*\{tagline\}\.?[ \t]*(?=\n|$)/g, "") };
   // « {artist}: {tagline} » n'a de sens qu'avec un seul artiste
   if (!a) t = { ...t, subject: t.subject.replace(/\{artist\}\s*:\s*\{tagline\}/g, "{artist}"), body: t.body.replace(/\{artist\}\s*:\s*\{tagline\}/g, "{artist}") };
   // labels et grands noms derrière l'artiste (une ligne par artiste ; rien si les champs sont vides)
@@ -807,7 +812,7 @@ function editTemplates() {
   const draw = () => {
     m.innerHTML = `
       <div class="toolbar" style="margin:0 0 .6rem"><h3 class="grow">E-mail templates</h3><button class="btn" data-cancel>Close</button></div>
-      <p class="muted" style="margin-bottom:.8rem">Words in braces are filled automatically: {contact} {venue} {artist} {tagline} {credits} {artist_link} {booking_link} {me} {city} {dates} ({dates} = the « In town on… » box of the Database tab)</p>
+      <p class="muted" style="margin-bottom:.8rem">Words in braces are filled automatically: {contact} {venue} {artist} {tagline} {credits} {artist_link} — singular|plural: {l'artiste|les artistes} {booking_link} {me} {city} {dates} ({dates} = the « In town on… » box of the Database tab)</p>
       ${pTemplates.map((t) => `<form class="card" data-tid="${t.id}" style="padding:.8rem;margin-bottom:.8rem">
         <div class="row2"><label class="field"><span>Name</span><input name="name" value="${esc(t.name)}"></label>
           <label class="field"><span>Language</span><select name="lang"><option value="fr" ${t.lang === "fr" ? "selected" : ""}>Français</option><option value="en" ${t.lang === "en" ? "selected" : ""}>English</option></select></label></div>
