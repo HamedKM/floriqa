@@ -11,12 +11,12 @@
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797536589" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797536685" />
 </head>
 <body class="home">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797536589"></script>
-  <script src="assets/common.js?v=1797536589"></script>
+  <script src="assets/config.js?v=1797536685"></script>
+  <script src="assets/common.js?v=1797536685"></script>
   <script>Floriqa.buildChrome({ active: "Garden" });</script>
   <main class="gd" aria-live="polite">
     <h1 class="gd-title"></h1>
@@ -50,14 +50,6 @@
       for (let i = 0; i < n; i++) pick.splice(Math.floor(Math.random() * (pick.length + 1)), 0, GD_PHOTO);
       let p = 0; const stops = pick.map((c, i) => { p = i === 0 ? 0 : i === pick.length - 1 ? 100 : Math.min(100, p + 8 + Math.random() * (90 / pick.length)); return `rgb(${c}) ${Math.round(p)}%`; });
       el.style.setProperty("--ga", Math.round(Math.random() * 360) + "deg");
-    };
-    // scan laser : une ligne balaie tout le texte en 1 s, chaque mot passe en fil de fer au passage
-    const scan = (targets) => {
-      const main = document.querySelector(".gd"), box = main.getBoundingClientRect();
-      const tops = targets.map((t) => t.getBoundingClientRect()), y0 = Math.min(...tops.map((r) => r.top)) - 20, y1 = Math.max(...tops.map((r) => r.bottom)) + 20, D = 1000;
-      const line = document.createElement("div"); line.className = "gd-laser"; line.style.top = y0 - box.top + "px"; main.append(line);
-      line.animate([{ top: y0 - box.top + "px", opacity: 0 }, { opacity: 1, offset: .08 }, { opacity: 1, offset: .92 }, { top: y1 - box.top + "px", opacity: 0 }], { duration: D, easing: "linear" }).onfinish = () => line.remove();
-      targets.forEach((t, i) => { const r = tops[i], at = ((r.top - y0) / (y1 - y0)) * D; setTimeout(() => { t.classList.add("wire"); setTimeout(() => t.classList.remove("wire"), 380 + (r.height / (y1 - y0)) * D); }, at); });
     };
     const layout = (els) => {
       const W = field.clientWidth, H = field.clientHeight, gapMin = W < 600 ? 16 : 34;
@@ -112,9 +104,7 @@
       await wait(900);
       const step = Math.max(350, Math.min(900, 9000 / els.length));
       for (const el of shuffle(els.slice())) { el.classList.add("on"); await wait(step); }
-      await wait(2800);
-      scan([...title.querySelectorAll("span"), ...els]);
-      await wait(1700 + 2800);
+      await wait(4500);
       title.classList.remove("on"); els.forEach((e) => e.classList.remove("on"));
       await wait(1400);
     };
