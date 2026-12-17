@@ -543,10 +543,7 @@ function artistForm(a) {
         <label class="field"><span>Order on the artists page</span><input type="number" name="sort" value="${a.sort}"></label>
         <input type="hidden" name="published" value="${a.published ? "1" : "0"}">
       </div>
-      <div class="row2">
-        <label class="field"><span>Labels the artist is signed with</span><input type="text" name="labels" value="${esc(a.labels || "")}" placeholder="e.g. Steyoyoke, Sanctuary"></label>
-        <label class="field"><span>Supported by (well-known artists)</span><input type="text" name="supported_by" value="${esc(a.supported_by || "")}" placeholder="e.g. Solomun, Âme, Tale Of Us"></label>
-      </div>
+      <label class="field"><span>Supported by (well-known artists)</span><input type="text" name="supported_by" value="${esc(a.supported_by || "")}" placeholder="e.g. Solomun, Âme, Tale Of Us"></label>
       <div class="field"><span>Types of performance the artist offers</span>
         <div class="pt-chk">${PERF_TYPES.map((t) => `<label class="pt-opt"><input type="checkbox" name="perf_types" value="${esc(t)}" ${(a.perf_types?.length ? a.perf_types : ["DJ Set"]).includes(t) ? "checked" : ""}> ${esc(t)}</label>`).join("")}</div>
 </div>
@@ -554,6 +551,10 @@ function artistForm(a) {
         <span class="grow"></span>${isNew || !me.is_super ? "" : `<button class="btn danger" type="button" id="arDel">Delete artist</button>`}</div>
     </form>
     ${isNew ? "" : `
+    <hr class="sep">
+    <h3>Labels</h3>
+    <p class="muted" style="margin:.3rem 0 .8rem">The labels the artist is signed with, one by one, with their logo (PNG).</p>
+    <div id="lbBox"></div>
     <hr class="sep">
     <h3>Floriqa Agents</h3>
     <p class="muted" style="margin:.3rem 0 .8rem">They see this artist's bookings, answer the promoter, edit this page, approve page requests and get the e-mail alerts.</p>
@@ -588,13 +589,14 @@ function artistForm(a) {
     `}`;
 
   if (!isNew) mountBilling($("#blBox"), a);
+  if (!isNew) mountLabels($("#lbBox"), a);
   const form = $("#arForm");
   form.name.addEventListener("input", () => { if (isNew) form.slug.value = slugify(form.name.value); });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(form);
     const g = (k) => (fd.get(k) || "").toString().trim() || null;
-    const row = { name: g("name"), slug: slugify(g("slug") || ""), sort: +fd.get("sort") || 0, published: fd.get("published") === "1", residence_code: fd.get("residence_code") || "TN", residence_city: g("residence_city") || null, labels: g("labels"), supported_by: g("supported_by"), perf_types: PERF_TYPES.filter((t) => fd.getAll("perf_types").includes(t)) };
+    const row = { name: g("name"), slug: slugify(g("slug") || ""), sort: +fd.get("sort") || 0, published: fd.get("published") === "1", residence_code: fd.get("residence_code") || "TN", residence_city: g("residence_city") || null, supported_by: g("supported_by"), perf_types: PERF_TYPES.filter((t) => fd.getAll("perf_types").includes(t)) };
     if (!row.perf_types.length) return toast("Choose at least one type of performance.", "err");
     const q = isNew ? sb.from("floriqa_artists").insert(row).select().single() : sb.from("floriqa_artists").update(row).eq("id", a.id).select().single();
     const { data, error } = await q;
@@ -1095,6 +1097,48 @@ function comparePages(r) {
     $("#pvOk", box).onclick = async () => { await rqDecide(true, $("#pvNote", box).value); close(); };
     $("#pvNo", box).onclick = async () => { if (!confirm("Reject this request?")) return; await rqDecide(false, $("#pvNote", box).value); close(); };
   }
+}
+
+// =============== LABELS D'UN ARTISTE (un par un, avec le logo) ===============
+async function mountLabels(box, a) {
+  const { data, error } = await sb.from("floriqa_artist_labels").select("*").eq("artist_id", a.id).order("sort").order("created_at");
+  if (error) { box.innerHTML = `<p class="muted">Error: ${esc(error.message)}</p>`; return; }
+  const rows = data || [];
+  // la liste des noms sert aussi aux e-mails de prospection (« Signé chez … »)
+  const sync = async () => { const { data: l } = await sb.from("floriqa_artist_labels").select("name").eq("artist_id", a.id).order("sort").order("created_at");
+    const names = (l || []).map((x) => x.name).join(", ") || null; a.labels = names; await sb.from("floriqa_artists").update({ labels: names }).eq("id", a.id); };
+  box.innerHTML = `<div class="lb-list">${rows.map((r) => `<div class="lb-row" data-id="${r.id}">
+      <label class="lb-logo" title="${r.logo_url ? "Replace the logo" : "Add the logo (PNG)"}">${r.logo_url ? `<img src="${esc(media(r.logo_url))}" alt="">` : `<span>＋ Logo</span>`}<input type="file" accept="image/png,image/*" data-lbup hidden></label>
+      <b class="grow">${esc(r.name)}</b>
+      <button class="btn small danger" type="button" data-lbdel title="Remove this label">×</button></div>`).join("") || `<p class="muted">No label yet.</p>`}</div>
+    <form class="lb-add" data-lbadd>
+      <label class="lb-logo lb-new" title="Logo (PNG)"><span>＋ Logo</span><input type="file" accept="image/png,image/*" name="logo" hidden></label>
+      <input type="text" name="name" required maxlength="80" placeholder="Label name, e.g. Steyoyoke">
+      <button class="btn primary" type="submit">Add the label</button></form>`;
+  const addLogo = box.querySelector(".lb-new input");
+  addLogo.onchange = () => { const f = addLogo.files[0]; const l = addLogo.parentNode; l.querySelector("span, img")?.remove();
+    l.insertAdjacentHTML("afterbegin", f ? `<img src="${URL.createObjectURL(f)}" alt="">` : `<span>＋ Logo</span>`); };
+  box.querySelector("[data-lbadd]").onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target, name = f.name.value.trim(); if (!name) return;
+    let logo = null; if (addLogo.files[0]) { toast("Uploading the logo…"); logo = await uploadPublic(addLogo.files[0], `${a.slug}/labels`); if (!logo) return; }
+    const { error } = await sb.from("floriqa_artist_labels").insert({ artist_id: a.id, name, logo_url: logo, sort: rows.length + 1 });
+    if (error) return toast("Error: " + error.message, "err");
+    await sync(); toast("Label added."); mountLabels(box, a);
+  };
+  box.querySelectorAll("[data-lbup]").forEach((inp) => inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return; const id = inp.closest("[data-id]").dataset.id, r = rows.find((x) => x.id === id);
+    toast("Uploading the logo…"); const url = await uploadPublic(f, `${a.slug}/labels`); if (!url) return;
+    const { error } = await sb.from("floriqa_artist_labels").update({ logo_url: url }).eq("id", id);
+    if (error) return toast("Error: " + error.message, "err");
+    if (r?.logo_url) await removePublic(r.logo_url); toast("Logo updated."); mountLabels(box, a);
+  });
+  box.querySelectorAll("[data-lbdel]").forEach((b) => b.onclick = async () => {
+    const id = b.closest("[data-id]").dataset.id, r = rows.find((x) => x.id === id);
+    if (!(await Floriqa.confirmBox({ title: `Remove ${r.name}?`, text: "The label and its logo are removed from this artist.", ok: "Remove" }))) return;
+    const { error } = await sb.from("floriqa_artist_labels").delete().eq("id", id);
+    if (error) return toast("Error: " + error.message, "err");
+    if (r.logo_url) await removePublic(r.logo_url); await sync(); toast("Label removed."); mountLabels(box, a);
+  });
 }
 
 // =============== MANAGER ADDRESSES ===============
