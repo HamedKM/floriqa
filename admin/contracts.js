@@ -2142,6 +2142,21 @@ async function mountTravel(el, b, c) {
     const shoot = async (html) => { const box = document.createElement("div"); box.className = "rt-print"; box.style.cssText = `position:fixed;left:-10000px;top:0;width:${W}px;padding:${PAD}px;background:#fff;`;
       box.innerHTML = html; document.body.appendChild(box);
       refs.forEach(([sel, a]) => { const host = box.querySelector(sel)?.closest(".rt-trip, .rt-pt")?.querySelector(".grow"); if (host) host.insertAdjacentHTML("beforeend", `<div class="rt-annex-ref">📎 Annex ${a.n} — ${esc(a.name)}</div>`); });
+      // les emojis des bulles (drapeau, moyen de transport, type de lieu) : html2canvas les décale ; on les dessine nous-mêmes, centrés, en image
+      box.querySelectorAll(".rt-pt-flag, .rt-line-ico, .rt-pt-ico").forEach((bub) => { [...bub.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim()).forEach((n) => {
+        const fs = parseFloat(getComputedStyle(bub).fontSize) || 20, sz = Math.round(fs * 1.25), k = 3, cv0 = document.createElement("canvas"); cv0.width = cv0.height = sz * k;
+        const cx0 = cv0.getContext("2d"); cx0.font = `${fs * k}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; cx0.textAlign = "center"; cx0.textBaseline = "alphabetic";
+        const tx = n.textContent.trim(), m = cx0.measureText(tx), asc = m.actualBoundingBoxAscent || fs * k * .8, desc = m.actualBoundingBoxDescent || fs * k * .2;
+        cx0.fillText(tx, sz * k / 2, sz * k / 2 + (asc - desc) / 2); // centre exact de l'emoji dans la bulle
+        const im = document.createElement("img"); im.src = cv0.toDataURL(); im.style.cssText = `width:${sz}px;height:${sz}px;display:block;flex:none;`; n.replaceWith(im); }); });
+      // la pastille de durée (« 2 h 20 ») : dessinée elle aussi, texte bien centré
+      box.querySelectorAll(".rt-line-dur").forEach((pl) => { const tx = pl.textContent.trim(); if (!tx) return; const k = 3, fs = 11, h = 18, cv1 = document.createElement("canvas"), c1 = cv1.getContext("2d");
+        c1.font = `800 ${fs * k}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`; const w = Math.ceil(c1.measureText(tx).width / k) + 16; cv1.width = w * k; cv1.height = h * k;
+        c1.fillStyle = "#24365a"; c1.beginPath(); c1.roundRect ? c1.roundRect(0, 0, w * k, h * k, h * k / 2) : c1.rect(0, 0, w * k, h * k); c1.fill();
+        c1.fillStyle = "#fff"; c1.font = `800 ${fs * k}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`; c1.textAlign = "center"; c1.textBaseline = "alphabetic";
+        const m = c1.measureText(tx); c1.fillText(tx, w * k / 2, h * k / 2 + ((m.actualBoundingBoxAscent || fs * k * .72) - (m.actualBoundingBoxDescent || 0)) / 2);
+        const im = document.createElement("img"); im.src = cv1.toDataURL(); im.className = "rt-line-dur-img"; im.style.cssText = `width:${w}px;height:${h}px;`; pl.replaceWith(im); });
+      await new Promise((r2) => setTimeout(r2, 50));
       // pas de carte coupée entre deux pages : on pousse à la page suivante ce qui déborde
       const blocks = box.querySelectorAll(".rt-print-head, .rt-rights, .rt-print-h, .rt-road > *, .rt-print-ann > *, .rt-print-cov > *");
       for (const el2 of blocks) { const top = el2.offsetTop + (el2.offsetParent === box ? 0 : 0), r0 = el2.getBoundingClientRect(), b0 = box.getBoundingClientRect(); const y = r0.top - b0.top, h = r0.height;

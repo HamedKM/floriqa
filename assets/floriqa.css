@@ -1446,3 +1446,6 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-mid-ro .rt-add-mid { margin-left: 1.4rem; }
 .rt-how button { text-align: center; } .rt-how button small { display: block; font-weight: 500; opacity: .7; font-size: .75rem; margin-top: .2rem; }
 .rt-kinds.rt-how { grid-template-columns: 1fr 1fr; }
+/* pastille de durée : texte centré (écran) ; version image dans le PDF */
+.rt-line-ico > small.rt-line-dur { display: flex; align-items: center; justify-content: center; height: 1.15rem; line-height: 1; padding: 0 .5rem; }
+.rt-line-dur-img { position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); display: block; }
