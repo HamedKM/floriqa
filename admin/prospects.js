@@ -290,7 +290,6 @@ async function showProspect(id) {
       ${pNoBook(p) ? `<dt>Booking address</dt><dd><span class="muted">❌ None shared by the promoter</span></dd><dt>Other leads</dt><dd style="white-space:pre-wrap">${pLinks(p.contact_method)}${p.contact_name ? "<br>" + esc(p.contact_name) : ""}</dd>` : `<dt>${p.category === "demo" ? "How to send a demo" : "Booking address"}</dt><dd style="white-space:pre-wrap">${p.contact_method ? pLinks(p.contact_method) : esc(p.contact_name || "—")}${p.contact_method && p.contact_name ? "<br>" + esc(p.contact_name) : ""}</dd>`}
       ${pReco(p) ? `<dt>Recommendation</dt><dd style="white-space:pre-wrap">${esc(pReco(p)).replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')}</dd>` : ""}
       <dt>${p.category === "demo" ? "Reference artists released" : p.category === "podcasts" ? "Reference artists featured" : "Reference artists booked"}</dt><dd class="ps-refs">${(p.booked_refs || []).map((r) => `<span class="ps-ref ${refs.has(pNorm(r)) ? "ours" : ""}">${esc(r)}</span>`).join("") || `<span class="muted">— (add them: it raises the chances)</span>`}</dd>
-      ${(p.tags || []).length ? `<dt>Tags</dt><dd>${p.tags.map((t) => `<span class="ps-tag">${esc(t)}</span>`).join("")}</dd>` : ""}
       ${past.length ? `<dt>With Floriqa</dt><dd data-pwith>Loading the history…</dd>` : ""}
       ${p.notes ? `<dt>Your notes</dt><dd style="white-space:pre-wrap">${esc(p.notes)}</dd>` : ""}
     </dl>
