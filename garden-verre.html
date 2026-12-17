@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Floriqa — test verre</title>
+  <meta name="robots" content="noindex" />
+  <meta name="description" content="Floriqa — artists, live experiences and bookings. Every flower is our logo." />
+  <meta property="og:title" content="Floriqa" />
+  <meta property="og:description" content="Every flower is our logo." />
+  <meta property="og:image" content="https://floriqa.xyz/images/android-chrome-512x512.png" />
+  <link rel="icon" href="images/favicon.ico" />
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797536023" />
+</head>
+<body class="home">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/config.js?v=1797536023"></script>
+  <script src="assets/common.js?v=1797536023"></script>
+  <script>Floriqa.buildChrome({ active: "Garden" });</script>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="refract" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="34" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+  <style>
+    .gx { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; padding: 22vh 6vw 6vh; pointer-events: none; }
+    .gx-title { position: relative; width: 100%; height: 60px; }
+    .gx-field { position: relative; flex: 1; width: min(1100px, 100%); margin-top: 4vh; }
+    .gw { position: absolute; }
+    .gl { position: absolute; transform-origin: 50% 62%; animation: gx-rock var(--d, 5s) ease-in-out var(--dl, 0s) infinite alternate; }
+    .gl > * { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+    .gl .gs, .gl .gb { opacity: 0; filter: blur(10px); transition: opacity 1.8s ease var(--rd, 0s), filter 2.2s cubic-bezier(.2,.7,.2,1) var(--rd, 0s); }
+    .gl .gg { opacity: 0; transition: opacity 2.2s ease var(--rd, 0s); background: rgba(255,255,255,.07);
+      -webkit-backdrop-filter: url(#refract) blur(1.2px) brightness(1.22) saturate(1.7) contrast(1.08); backdrop-filter: url(#refract) blur(1.2px) brightness(1.22) saturate(1.7) contrast(1.08);
+      -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
+    .gw.on .gs, .gw.on .gb { opacity: 1; filter: blur(0); }
+    .gw.on .gg { opacity: 1; }
+    @keyframes gx-rock { from { rotate: -1.6deg; } to { rotate: 1.6deg; } }
+  </style>
+  <main class="gx" aria-live="polite"><div class="gx-title"></div><div class="gx-field"></div></main>
+  <script>
+  (async () => {
+    const sb = Floriqa.sb, tbox = document.querySelector(".gx-title"), field = document.querySelector(".gx-field");
+    const NORMAL = /[?&]normal\b/.test(location.search);
+    const FONT = (s) => `700 ${s}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+    const { data } = await sb.from("floriqa_artists").select("supported_by, floriqa_artist_labels(name,logo_url,shown,sort)").eq("published", true).order("sort");
+    if (!data || !data.length) return;
+    const key = (t) => t.trim().toLowerCase().replace(/\s+/g, " ");
+    const sup = new Map(), lab = new Map();
+    data.forEach((a) => {
+      (a.supported_by || "").split(/,|\band\b|&|\n/i).map((t) => t.trim().replace(/[.;]+$/, ""))
+        .filter((t) => t && !/^(and\s+)?(many|lots|more|others?)\b|bien d'autres/i.test(t))
+        .forEach((t) => { if (!sup.has(key(t))) sup.set(key(t), t); });
+      (a.floriqa_artist_labels || []).filter((l) => l.shown !== false).sort((x, y) => (x.sort || 0) - (y.sort || 0))
+        .forEach((l) => { const k = key(l.name || ""); if (!k) return; const o = lab.get(k); if (!o) lab.set(k, { name: l.name.trim(), logo: l.logo_url || "" }); else if (!o.logo && l.logo_url) o.logo = l.logo_url; });
+    });
+    const phases = [];
+    if (sup.size) phases.push({ t: "Our artists are supported by", items: [...sup.values()] });
+    if (lab.size) phases.push({ t: "Our artists are signed on", items: [...lab.values()].map((l) => l.name) });
+    if (!phases.length) return;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const cache = new Map();
+    // une lettre en verre : masque de la forme, ombre portée, biseau lumineux
+    const letter = (ch, size) => {
+      const k = ch + size; if (cache.has(k)) return cache.get(k);
+      const dpr = Math.min(2, devicePixelRatio || 1), font = FONT(size);
+      const c0 = document.createElement("canvas").getContext("2d"); c0.font = font;
+      const w = c0.measureText(ch).width, pad = Math.round(size * .35), W = Math.ceil(w + pad * 2), H = Math.ceil(size * 1.25 + pad * 2), bx = pad, by = pad + size * .95;
+      const mk = () => { const c = document.createElement("canvas"); c.width = W * dpr; c.height = H * dpr; const g = c.getContext("2d"); g.scale(dpr, dpr); g.font = font; return [c, g]; };
+      const [mc, mg] = mk(); mg.fillText(ch, bx, by);
+      const [sc, sg] = mk(); sg.filter = "blur(6px)"; sg.fillStyle = "rgba(18,26,40,.42)"; sg.fillText(ch, bx, by + 4); sg.filter = "blur(2px)"; sg.fillStyle = "rgba(18,26,40,.35)"; sg.fillText(ch, bx, by + 1.5);
+      const band = (dx, dy, col, bl) => { const [c, g] = mk(); g.fillStyle = col; g.fillRect(0, 0, W, H); g.globalCompositeOperation = "destination-out"; g.fillText(ch, bx + dx, by + dy); g.globalCompositeOperation = "destination-in"; g.fillText(ch, bx, by); const [o, og] = mk(); og.setTransform(1, 0, 0, 1, 0, 0); og.filter = `blur(${bl}px)`; og.drawImage(c, 0, 0); og.filter = "none"; og.globalCompositeOperation = "destination-in"; og.drawImage(mc, 0, 0); return o; };
+      const [bc, bg] = mk(); bg.setTransform(1, 0, 0, 1, 0, 0);
+      bg.drawImage(band(1.2, 2.4, "rgba(255,255,255,.95)", 1.1), 0, 0);
+      bg.drawImage(band(-1.2, -2.4, "rgba(30,40,60,.55)", 1.1), 0, 0);
+      bg.drawImage(band(0, size * .08, "rgba(255,255,255,.35)", 2.5), 0, 0);
+      bg.scale(dpr, dpr); bg.globalCompositeOperation = "source-atop";
+      const gr = bg.createLinearGradient(bx, by - size, bx + w, by + size * .2); [[0, 0], [.42, 0], [.5, .45], [.58, 0], [1, 0]].forEach(([p, a]) => gr.addColorStop(p, `rgba(255,255,255,${a})`));
+      bg.fillStyle = gr; bg.fillRect(0, 0, W, H); bg.globalCompositeOperation = "source-over"; bg.lineWidth = .8; bg.strokeStyle = "rgba(255,255,255,.55)"; bg.strokeText(ch, bx, by);
+      const r = { w, W, H, pad, mask: mc.toDataURL(), shadow: sc.toDataURL(), bevel: bc.toDataURL() }; cache.set(k, r); return r;
+    };
+    // un mot = lettres indépendantes posées sur la même ligne de base
+    const word = (text, size) => {
+      if (!NORMAL) text = text.toUpperCase(); const sp = size * .08, el = document.createElement("div"); el.className = "gw";
+      let x = 0, H = 0; const parts = [];
+      [...text].forEach((ch) => { const L = letter(ch, size); parts.push([ch, L, x]); x += L.w + sp; H = Math.max(H, L.H); });
+      const pad = parts.length ? parts[0][1].pad : 0;
+      parts.forEach(([ch, L, lx], i) => {
+        if (ch === " ") return;
+        const g = document.createElement("div"); g.className = "gl"; g.dataset.i = i;
+        g.style.cssText = `left:${lx - pad}px;top:0;width:${L.W}px;height:${L.H}px;--d:${(3.5 + Math.random() * 3).toFixed(1)}s;--dl:${(-Math.random() * 6).toFixed(1)}s`;
+        const s = new Image(); s.className = "gs"; s.src = L.shadow; s.alt = "";
+        const gg = document.createElement("div"); gg.className = "gg"; gg.style.webkitMaskImage = gg.style.maskImage = `url(${L.mask})`;
+        const b = new Image(); b.className = "gb"; b.src = L.bevel; b.alt = "";
+        g.append(s, gg, b); el.append(g);
+      });
+      el.style.width = Math.max(0, x - sp) + "px"; el.style.height = H - pad * 2 + "px"; el.setAttribute("aria-label", text);
+      el.querySelectorAll(".gl").forEach((g) => (g.style.top = -pad + "px"));
+      // brouillard : sens tiré au hasard pour chaque mot
+      const n = parts.length, mode = ["l", "r", "c", "c", "o"][Math.floor(Math.random() * 5)];
+      el.querySelectorAll(".gl").forEach((g) => { const i = +g.dataset.i, t = mode === "l" ? i / n : mode === "r" ? 1 - i / n : mode === "c" ? Math.abs(i - (n - 1) / 2) / (n / 2) : 1 - Math.abs(i - (n - 1) / 2) / (n / 2); g.style.setProperty("--rd", (t * 1.1 + Math.random() * .25).toFixed(2) + "s"); });
+      return el;
+    };
+    const layout = (els) => {
+      const W = field.clientWidth, H = field.clientHeight, gapMin = W < 600 ? 18 : 44;
+      const sz = els.map((e) => [e.offsetWidth, e.offsetHeight]);
+      const total = sz.reduce((t, [w]) => t + w + gapMin, 0), target = Math.max(1, Math.ceil(total / (W * 0.8))), maxW = Math.min(W * 0.94, Math.max(W * 0.5, total / target));
+      const rows = []; let cur = [], cw = 0;
+      els.forEach((e, i) => { const w = sz[i][0]; if (cur.length && cw + gapMin + w > maxW) { rows.push(cur); cur = []; cw = 0; } cur.push(i); cw += (cw ? gapMin : 0) + w; });
+      if (cur.length) rows.push(cur);
+      const rw = (r) => r.reduce((t, i) => t + sz[i][0], 0) + gapMin * (r.length - 1);
+      rows.sort((a, b) => rw(a) - rw(b)); const ordered = []; rows.forEach((r, i) => (i % 2 ? ordered.push(r) : ordered.unshift(r)));
+      const rowH = ordered.map((r) => Math.max(...r.map((i) => sz[i][1]))), gapY = Math.max(10, (H - rowH.reduce((t, h) => t + h, 0)) / (ordered.length + 1));
+      let y = gapY;
+      ordered.forEach((r, ri) => { const ws = r.reduce((t, i) => t + sz[i][0], 0), gx = Math.max(gapMin, Math.min(gapMin * 2.2, (W - ws) / (r.length + 1))); let x = (W - ws - gx * (r.length - 1)) / 2;
+        r.forEach((i) => { els[i].style.left = Math.max(0, x + (Math.random() - .5) * (gx - gapMin) * .8) + "px"; els[i].style.top = Math.max(0, y + (rowH[ri] - sz[i][1]) / 2 + (Math.random() - .5) * gapY * .5) + "px"; x += sz[i][0] + gx; });
+        y += rowH[ri] + gapY; });
+    };
+    const small = innerWidth < 600;
+    const run = async (ph) => {
+      tbox.innerHTML = ""; field.innerHTML = "";
+      const tw = word(ph.t, small ? 18 : 34); tbox.append(tw);
+      if (tw.offsetWidth > tbox.clientWidth * .96) tw.style.transform = `scale(${(tbox.clientWidth * .96 / tw.offsetWidth).toFixed(3)})`, tw.style.transformOrigin = "left top";
+      tw.style.left = Math.max(0, (tbox.clientWidth - tw.getBoundingClientRect().width) / 2) + "px"; tw.style.top = "0";
+      requestAnimationFrame(() => tw.classList.add("on"));
+      await wait(1200);
+      const els = shuffle(ph.items.slice()).map((t) => word(t, Math.round((small ? 18 : 26) + Math.random() * (small ? 8 : 12))));
+      field.append(...els); layout(els);
+      const step = Math.max(400, Math.min(1000, 9000 / els.length));
+      for (const el of shuffle(els.slice())) { el.classList.add("on"); await wait(step); }
+      await wait(5000);
+      tw.classList.remove("on"); els.forEach((e) => e.classList.remove("on"));
+      await wait(2200);
+    };
+    for (;;) for (const ph of phases) await run(ph);
+  })();
+  </script>
+</body>
+</html>

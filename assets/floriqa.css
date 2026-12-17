@@ -1797,3 +1797,13 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .gd-item.on .gd-mask, .gd-item.on small { filter: blur(0); opacity: 1; transform: none; }
 .gd-item::before { opacity: 0; transition: opacity 2.4s ease .3s; }
 .gd-item.on::before { opacity: 1; }
+/* brouillard : chaque mot se dévoile dans un sens tiré au hasard (gauche, droite, milieu, haut, bas) */
+.gd-t { transition: filter 2.6s cubic-bezier(.2,.7,.2,1), opacity 2s ease, transform 2.8s ease, -webkit-mask-position 2.6s ease, mask-position 2.6s ease, -webkit-mask-size 2.6s ease, mask-size 2.6s ease; }
+.fog-r .gd-t { -webkit-mask: linear-gradient(270deg, #000 30%, transparent 70%) 0 0 / 320% 100% no-repeat; mask: linear-gradient(270deg, #000 30%, transparent 70%) 0 0 / 320% 100% no-repeat; }
+.gd-item.on.fog-r .gd-t { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+.fog-c .gd-t { -webkit-mask: radial-gradient(closest-side, #000 55%, transparent) 50% 50% / 0% 120% no-repeat; mask: radial-gradient(closest-side, #000 55%, transparent) 50% 50% / 0% 120% no-repeat; }
+.gd-item.on.fog-c .gd-t { -webkit-mask-size: 260% 300%; mask-size: 260% 300%; -webkit-mask-position: 50% 50%; mask-position: 50% 50%; }
+.fog-u .gd-t { -webkit-mask: linear-gradient(0deg, #000 30%, transparent 70%) 0 0 / 100% 320% no-repeat; mask: linear-gradient(0deg, #000 30%, transparent 70%) 0 0 / 100% 320% no-repeat; }
+.gd-item.on.fog-u .gd-t { -webkit-mask-position: 0 100%; mask-position: 0 100%; }
+.fog-d .gd-t { -webkit-mask: linear-gradient(180deg, #000 30%, transparent 70%) 0 100% / 100% 320% no-repeat; mask: linear-gradient(180deg, #000 30%, transparent 70%) 0 100% / 100% 320% no-repeat; }
+.gd-item.on.fog-d .gd-t { -webkit-mask-position: 0 0; mask-position: 0 0; }

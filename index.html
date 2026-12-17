@@ -11,12 +11,12 @@
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797535381" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797536023" />
 </head>
 <body class="home">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797535381"></script>
-  <script src="assets/common.js?v=1797535381"></script>
+  <script src="assets/config.js?v=1797536023"></script>
+  <script src="assets/common.js?v=1797536023"></script>
   <script>Floriqa.buildChrome({ active: "Garden" });</script>
   <main class="gd" aria-live="polite">
     <h1 class="gd-title"></h1>
@@ -89,7 +89,7 @@
       title.classList.add("on");
       const els = await Promise.all(shuffle(ph.items.slice()).map(async (it) => {
         const el = document.createElement("div");
-        el.className = "gd-item" + (it.logo ? " gd-logo" : ""); gdMix(el);
+        el.className = "gd-item " + ["fog-l", "fog-r", "fog-c", "fog-c", "fog-u", "fog-d"][Math.floor(Math.random() * 6)] + (it.logo ? " gd-logo" : ""); gdMix(el);
         if (it.logo) {
           const img = new Image(); img.crossOrigin = "anonymous"; img.src = it.logo; await img.decode().catch(() => {});
           const m = document.createElement("span"); m.className = "gd-mask"; m.setAttribute("role", "img"); m.setAttribute("aria-label", it.text);
