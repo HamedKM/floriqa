@@ -1764,10 +1764,10 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 @font-face { font-family: "Satans Minions"; src: url("../fonts/satans-minions.woff") format("woff"); font-display: swap; }
 .gd-title, .gd-item:not(.gd-logo) { font-family: "Satans Minions", Georgia, serif; font-weight: 400; letter-spacing: .02em; }
 .gd { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; padding: 22vh 6vw 6vh; pointer-events: none; }
-.gd-title { font-size: clamp(1.4rem, 3.4vw, 2.6rem); font-weight: 700; text-align: center; letter-spacing: .01em; color: #111; opacity: 0; transform: translateY(8px); transition: opacity 1s ease, transform 1s ease; }
+.gd-title { font-size: clamp(1.4rem, 3.4vw, 2.6rem); font-weight: 700; text-align: center; letter-spacing: .01em; color: rgba(105,105,115,.6); opacity: 0; transform: translateY(8px); transition: opacity 1s ease, transform 1s ease; }
 .gd-title.on { opacity: 1; transform: none; }
 .gd-field { position: relative; flex: 1; width: min(1100px, 100%); margin-top: 4vh; }
-.gd-item { position: absolute; white-space: nowrap; font-weight: 600; color: #111; opacity: 0; transform: scale(.96); transition: opacity 1.4s ease, transform 1.4s ease; }
+.gd-item { position: absolute; white-space: nowrap; font-weight: 600; color: rgba(105,105,115,.6); opacity: 0; transform: scale(.96); transition: opacity 1.4s ease, transform 1.4s ease; }
 .gd-item.on { opacity: 1; transform: none; }
 .gd-logo { display: grid; justify-items: center; gap: 5px; background: rgba(255,255,255,.82); border-radius: 12px; padding: 10px 14px 8px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
 .gd-logo img { height: clamp(38px, 6vw, 62px); width: auto; max-width: 180px; object-fit: contain; }
