@@ -1775,3 +1775,6 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .gd-logo small { color: rgba(105,105,115,.6); font-size: .78rem; font-weight: 600; }
 .gd-title .w-l { font-size: 1.55em; }
 .gd-title .w-s { font-size: .8em; vertical-align: .15em; }
+/* Garden : dégradé des mots (couleurs de la vidéo, 20 %) */
+.gd { --gd-grad: linear-gradient(100deg, rgba(137,146,156,.2), rgba(180,198,209,.2) 18%, rgba(132,120,137,.2) 36%, rgba(163,134,135,.2) 54%, rgba(230,177,124,.2) 74%, rgba(234,185,110,.2)); }
+.gd-title, .gd-item:not(.gd-logo), .gd-logo small { color: transparent; background-image: var(--gd-grad); -webkit-background-clip: text; background-clip: text; }
