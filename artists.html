@@ -7,7 +7,7 @@
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797531633" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797531676" />
 </head>
 <body>
   <main class="page ax-page">
@@ -20,12 +20,12 @@
   </main>
   <div class="ax-bookbar" id="bookbar" hidden></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797531633"></script>
-  <script src="assets/common.js?v=1797531633"></script>
+  <script src="assets/config.js?v=1797531676"></script>
+  <script src="assets/common.js?v=1797531676"></script>
   <script>
     const { sb, esc, media, buildChrome } = Floriqa;
     buildChrome({ active: "Artists" });
-    const SEL = "id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links,sort, floriqa_tracks(title,audio_url,sort), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort)";
+    const SEL = "id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links,sort, floriqa_tracks(title,audio_url,sort), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort), floriqa_artist_labels(name,logo_url,sort,shown)";
     const roster = document.getElementById("roster"), stage = document.getElementById("stage"), bookbar = document.getElementById("bookbar");
     let list = [], cur = -1;
 
@@ -50,6 +50,7 @@
       const tracks = (a.floriqa_tracks || []).slice().sort(by);
       const vids = (a.floriqa_videos || []).slice().sort(by);
       const gallery = (a.floriqa_artist_photos || []).slice().sort(by);
+      const labels = (a.floriqa_artist_labels || []).filter((l) => l.shown !== false).sort(by);
       const links = [["Instagram", a.instagram], ["Spotify", a.spotify], ["SoundCloud", a.soundcloud], ["YouTube", a.youtube], ["Website", a.website], ...(a.extra_links || []).map((x) => [x.label, x.url])].filter((l) => l[1] && /^https?:\/\//i.test(l[1]));
       const photo = a.photo_url || a.card_url;
       const book = `affair.html?artist=${encodeURIComponent(a.name)}`;
@@ -64,6 +65,7 @@
             <a class="btn-glass ax-book" href="${book}">Book ${esc(a.name)}</a>
             ${links.length ? `<div class="ax-links">${links.map(([l, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`).join("")}</div>` : ""}
           </div>
+          ${labels.length ? `<div class="ax-block"><h2>Labels</h2><div class="ax-labels">${labels.map((l) => `<span class="ax-label" title="${esc(l.name)}">${l.logo_url ? `<img src="${esc(media(l.logo_url))}" alt="${esc(l.name)}" loading="lazy">` : `<b>${esc(l.name)}</b>`}</span>`).join("")}</div></div>` : ""}
           ${tracks.length ? `<div class="ax-block"><h2>Listen</h2><div class="tracks glass">${tracks.map((t) => `<div class="t"><strong>${esc(t.title)}</strong><audio controls preload="none" src="${esc(media(t.audio_url))}"></audio></div>`).join("")}</div></div>` : ""}
           ${vids.length ? `<div class="ax-block"><h2>Watch</h2><div class="ax-vids">${vids.map((v) => `<div class="${v.vertical ? "video-v" : "video-h"}"><video controls preload="metadata" playsinline src="${esc(media(v.video_url))}"></video></div>`).join("")}</div></div>` : ""}
           ${a.bio ? `<div class="ax-block"><h2>About</h2><div class="artist-bio glass ax-bio">${esc(a.bio)}</div>${a.bio.length > 420 ? `<button type="button" class="ax-more">Read more</button>` : ""}</div>` : ""}

@@ -1109,9 +1109,11 @@ async function mountLabels(box, a) {
   // la liste des noms sert aussi aux e-mails de prospection (« Signé chez … »)
   const sync = async () => { const { data: l } = await sb.from("floriqa_artist_labels").select("name").eq("artist_id", a.id).order("sort").order("created_at");
     const names = (l || []).map((x) => x.name).join(", ") || null; a.labels = names; await sb.from("floriqa_artists").update({ labels: names }).eq("id", a.id); };
-  box.innerHTML = `<div class="lb-list">${rows.map((r) => `<div class="lb-row" data-id="${r.id}">
+  box.innerHTML = `<div class="lb-list">${rows.map((r, i) => `<div class="lb-row ${r.shown === false ? "off" : ""}" data-id="${r.id}">
+      <span class="lb-ord"><button type="button" data-lbmv="-1" ${i ? "" : "disabled"} title="Move up">▲</button><button type="button" data-lbmv="1" ${i < rows.length - 1 ? "" : "disabled"} title="Move down">▼</button></span>
       <label class="lb-logo" title="${r.logo_url ? "Replace the logo" : "Add the logo (PNG)"}">${r.logo_url ? `<img src="${esc(media(r.logo_url))}" alt="">` : `<span>＋ Logo</span>`}<input type="file" accept="image/png,image/*" data-lbup hidden></label>
       <b class="grow">${esc(r.name)}</b>
+      <label class="pc-switch lb-show" title="Show this label on the artist's profile"><input type="checkbox" data-lbshow ${r.shown === false ? "" : "checked"}><span class="pc-sw"></span>Profile</label>
       <button class="btn small" type="button" data-lbpick title="Use a logo already uploaded">📚 Uploaded logos</button>
       <button class="btn small danger" type="button" data-lbdel title="Remove this label">×</button></div>`).join("") || `<p class="muted">No label yet.</p>`}</div>
     <form class="lb-add" data-lbadd>
@@ -1134,6 +1136,22 @@ async function mountLabels(box, a) {
     const { error } = await sb.from("floriqa_artist_labels").update({ logo_url: url }).eq("id", id);
     if (error) return toast("Error: " + error.message, "err");
     if (r?.logo_url) await dropLogo(r.logo_url); toast("Logo updated."); mountLabels(box, a);
+  });
+  // ordre : ▲ / ▼ échangent avec le voisin, puis on renumérote 1, 2, 3…
+  box.querySelectorAll("[data-lbmv]").forEach((b) => b.onclick = async () => {
+    const id = b.closest("[data-id]").dataset.id, i = rows.findIndex((x) => x.id === id), j = i + +b.dataset.lbmv;
+    if (j < 0 || j >= rows.length) return;
+    const list = rows.slice(); [list[i], list[j]] = [list[j], list[i]];
+    const res = await Promise.all(list.map((x, k) => sb.from("floriqa_artist_labels").update({ sort: k + 1 }).eq("id", x.id)));
+    if (res.some((x) => x.error)) return toast("Error while reordering.", "err");
+    await sync(); mountLabels(box, a);
+  });
+  // affiché ou non sur le profil de l'artiste
+  box.querySelectorAll("[data-lbshow]").forEach((c) => c.onchange = async () => {
+    const id = c.closest("[data-id]").dataset.id;
+    const { error } = await sb.from("floriqa_artist_labels").update({ shown: c.checked }).eq("id", id);
+    if (error) { c.checked = !c.checked; return toast("Error: " + error.message, "err"); }
+    c.closest(".lb-row").classList.toggle("off", !c.checked); toast(c.checked ? "Shown on the profile." : "Hidden from the profile.");
   });
   // choisir parmi les logos déjà envoyés (tous les artistes)
   box.querySelectorAll("[data-lbpick]").forEach((b) => b.onclick = async () => {

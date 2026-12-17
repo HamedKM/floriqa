@@ -1747,3 +1747,14 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .lb-opt { display: flex; flex-direction: column; align-items: center; gap: .45rem; padding: .7rem .5rem; border-radius: 12px; border: 1px solid rgba(36,54,90,.12); background: #fff; cursor: pointer; font: inherit; font-size: .85rem; font-weight: 600; color: #1a1f29; }
 .lb-opt:hover { border-color: #24365a; }
 .lb-opt .lb-logo { width: 80px; height: 80px; cursor: pointer; }
+.lb-ord { display: flex; flex-direction: column; gap: 2px; }
+.lb-ord button { border: 0; background: rgba(36,54,90,.06); color: #24365a; width: 26px; height: 22px; border-radius: 6px; font-size: .65rem; cursor: pointer; }
+.lb-ord button:hover:not(:disabled) { background: rgba(36,54,90,.16); }
+.lb-ord button:disabled { opacity: .3; cursor: default; }
+.lb-show { font-size: .8rem; color: #6b7280; }
+.lb-row.off { opacity: .55; }
+/* page Artists : logos des labels */
+.ax-labels { display: flex; flex-wrap: wrap; gap: .6rem; }
+.ax-label { display: grid; place-items: center; height: 64px; min-width: 64px; padding: .5rem .9rem; border-radius: 14px; background: rgba(255,255,255,.85); }
+.ax-label img { max-height: 48px; max-width: 140px; object-fit: contain; display: block; }
+.ax-label b { color: #1a1f29; font-size: .9rem; }
