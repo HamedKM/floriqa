@@ -543,6 +543,11 @@ function artistForm(a) {
         <label class="field"><span>Order on the artists page</span><input type="number" name="sort" value="${a.sort}"></label>
         <input type="hidden" name="published" value="${a.published ? "1" : "0"}">
       </div>
+      <div class="row2">
+        <label class="field"><span>Labels the artist is signed with</span><input type="text" name="labels" value="${esc(a.labels || "")}" placeholder="e.g. Steyoyoke, Sanctuary"></label>
+        <label class="field"><span>Supported by (well-known artists)</span><input type="text" name="supported_by" value="${esc(a.supported_by || "")}" placeholder="e.g. Solomun, Âme, Tale Of Us"></label>
+      </div>
+      <p class="muted" style="margin:-.3rem 0 .9rem;font-size:.82rem">Used in the prospecting e-mails ({credits}): « Signed to … — supported by … ». Leave empty if none.</p>
       <div class="field"><span>Types of performance the artist offers</span>
         <div class="pt-chk">${PERF_TYPES.map((t) => `<label class="pt-opt"><input type="checkbox" name="perf_types" value="${esc(t)}" ${(a.perf_types?.length ? a.perf_types : ["DJ Set"]).includes(t) ? "checked" : ""}> ${esc(t)}</label>`).join("")}</div>
 </div>
@@ -590,7 +595,7 @@ function artistForm(a) {
     e.preventDefault();
     const fd = new FormData(form);
     const g = (k) => (fd.get(k) || "").toString().trim() || null;
-    const row = { name: g("name"), slug: slugify(g("slug") || ""), sort: +fd.get("sort") || 0, published: fd.get("published") === "1", residence_code: fd.get("residence_code") || "TN", residence_city: g("residence_city") || null, perf_types: PERF_TYPES.filter((t) => fd.getAll("perf_types").includes(t)) };
+    const row = { name: g("name"), slug: slugify(g("slug") || ""), sort: +fd.get("sort") || 0, published: fd.get("published") === "1", residence_code: fd.get("residence_code") || "TN", residence_city: g("residence_city") || null, labels: g("labels"), supported_by: g("supported_by"), perf_types: PERF_TYPES.filter((t) => fd.getAll("perf_types").includes(t)) };
     if (!row.perf_types.length) return toast("Choose at least one type of performance.", "err");
     const q = isNew ? sb.from("floriqa_artists").insert(row).select().single() : sb.from("floriqa_artists").update(row).eq("id", a.id).select().single();
     const { data, error } = await q;

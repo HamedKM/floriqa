@@ -655,9 +655,15 @@ function fillTemplate(t, p, o, ctx) {
   const several = sel.length ? names(sel) : (fr ? "nos artistes" : "our artists");
   // « {artist}: {tagline} » n'a de sens qu'avec un seul artiste
   if (!a) t = { ...t, subject: t.subject.replace(/\{artist\}\s*:\s*\{tagline\}/g, "{artist}"), body: t.body.replace(/\{artist\}\s*:\s*\{tagline\}/g, "{artist}") };
+  // labels et grands noms derrière l'artiste (une ligne par artiste ; rien si les champs sont vides)
+  const list = (v) => { const l = String(v || "").split(/\s*[,;\n]\s*/).filter(Boolean); return l.length < 2 ? l[0] || "" : `${l.slice(0, -1).join(", ")} ${fr ? "et" : "and"} ${l.at(-1)}`; };
+  const cred = (x) => { const L = list(x.labels), S = list(x.supported_by); if (!L && !S) return "";
+    const parts = fr ? [L && `signé chez ${L}`, S && `soutenu par ${S}`] : [L && `signed to ${L}`, S && `supported by ${S}`];
+    const t = parts.filter(Boolean).join(fr ? ", " : ", "); return sel.length > 1 ? `${x.name} — ${t}.` : `${t.charAt(0).toUpperCase() + t.slice(1)}.`; };
+  const credits = sel.map(cred).filter(Boolean).join("\n");
   const map = {
     contact: p.contact_name || (fr ? "l'équipe de " + p.name : p.name + " team"),
-    venue: p.name, me: pMe(),
+    venue: p.name, me: pMe(), credits,
     artist: a ? a.name : several, tagline: a?.tagline || (fr ? "un(e) artiste de notre agence" : "one of our artists"),
     artist_link: ctx ? pArtistsLink(sel, ctx.rest) : a ? `${SITE}artists.html?a=${encodeURIComponent(a.slug)}` : `${SITE}artists.html`,
     booking_link: a ? `${SITE}book/${encodeURIComponent(a.slug)}/` : `${SITE}affair.html`,
@@ -667,6 +673,7 @@ function fillTemplate(t, p, o, ctx) {
   const f = (s) => s.replace(/\{(\w+)\}/g, (m0, k) => (k in map ? map[k] : m0));
   const fs = (s) => { const r = s.replace(/\{(\w+)\}/g, (m0, k) => (k === "artist" && !sel.length ? "Floriqa" : k in map ? map[k] : m0)); return r.charAt(0).toUpperCase() + r.slice(1); };
   // signature : juste le prénom
+  if (!credits) t = { ...t, body: t.body.replace(/\n*[ \t]*\{credits\}[ \t]*/g, "") };
   return { subject: fs(t.subject), body: pLinkGap(f(t.body)).replace(new RegExp(`^(${map.me})\\s*[—-]\\s*Floriqa\\s*$`, "m"), "$1") };
 }
 async function composeProspectMail(p, o) {
@@ -795,7 +802,7 @@ function editTemplates() {
   const draw = () => {
     m.innerHTML = `
       <div class="toolbar" style="margin:0 0 .6rem"><h3 class="grow">E-mail templates</h3><button class="btn" data-cancel>Close</button></div>
-      <p class="muted" style="margin-bottom:.8rem">Words in braces are filled automatically: {contact} {venue} {artist} {tagline} {artist_link} {booking_link} {me} {city} {dates} ({dates} = the « In town on… » box of the Database tab)</p>
+      <p class="muted" style="margin-bottom:.8rem">Words in braces are filled automatically: {contact} {venue} {artist} {tagline} {credits} {artist_link} {booking_link} {me} {city} {dates} ({dates} = the « In town on… » box of the Database tab)</p>
       ${pTemplates.map((t) => `<form class="card" data-tid="${t.id}" style="padding:.8rem;margin-bottom:.8rem">
         <div class="row2"><label class="field"><span>Name</span><input name="name" value="${esc(t.name)}"></label>
           <label class="field"><span>Language</span><select name="lang"><option value="fr" ${t.lang === "fr" ? "selected" : ""}>Français</option><option value="en" ${t.lang === "en" ? "selected" : ""}>English</option></select></label></div>
