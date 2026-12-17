@@ -1787,3 +1787,13 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
   -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
   -webkit-mask: radial-gradient(closest-side, #000 45%, transparent); mask: radial-gradient(closest-side, #000 45%, transparent); }
 .gd-title::before { inset: -30% -10%; }
+/* Garden : apparition « dans le brouillard » — les lettres émergent d'une brume floue qui se dissipe */
+.gd-item { transition: opacity 1.6s ease; transform: none; }
+.gd-t { display: inline-block; filter: blur(16px); opacity: 0; transform: scale(1.12);
+  -webkit-mask: linear-gradient(100deg, #000 30%, transparent 70%) 100% 0 / 320% 100% no-repeat; mask: linear-gradient(100deg, #000 30%, transparent 70%) 100% 0 / 320% 100% no-repeat;
+  transition: filter 2.6s cubic-bezier(.2,.7,.2,1), opacity 2s ease, transform 2.8s ease, -webkit-mask-position 2.6s ease, mask-position 2.6s ease; }
+.gd-item.on .gd-t { filter: blur(0); opacity: 1; transform: none; -webkit-mask-position: 0 0; mask-position: 0 0; }
+.gd-logo .gd-mask, .gd-logo small { filter: blur(14px); opacity: 0; transform: scale(1.06); transition: filter 2.6s cubic-bezier(.2,.7,.2,1), opacity 2s ease, transform 2.8s ease; }
+.gd-item.on .gd-mask, .gd-item.on small { filter: blur(0); opacity: 1; transform: none; }
+.gd-item::before { opacity: 0; transition: opacity 2.4s ease .3s; }
+.gd-item.on::before { opacity: 1; }
