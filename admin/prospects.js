@@ -600,7 +600,7 @@ async function mountProspectConvo(p) {
   if (tpl) tpl.onchange = () => fill(false);
   const ps = $("[data-psend]", root);
   if (ps) ps.onclick = async () => {
-    const to = $$("[data-to]:checked", root).map((x) => x.dataset.to), subject = $("[data-sub]", root).value.trim(), body = $("textarea[name=body]", root).value.trim();
+    const to = $$("[data-to]:checked", root).map((x) => x.dataset.to), subject = $("[data-sub]", root).value.trim(), body = pLinkGap($("textarea[name=body]", root).value.trim()).trim();
     if (!to.length) return toast("Tick at least one address.", "err");
     if (!subject || !body) return toast("Write a subject and a message.", "err");
     if (/\{\w+\}/.test(subject + body)) return toast("A {placeholder} is still in the text. Replace it first.", "err");
@@ -638,6 +638,11 @@ async function mountProspectConvo(p) {
 }
 
 // ---------- e-mail de prospection ----------
+// un lien est toujours seul sur sa ligne, séparé par une ligne vide du texte avant et après
+const pLinkGap = (t) => { const out = [];
+  t.split("\n").forEach((line) => { const m = line.match(/^(.*?)[ \t]*(https?:\/\/\S+?)[.,;!?]*[ \t]*$/);
+    if (!m) return out.push(line); if (m[1].trim()) out.push(m[1].trimEnd()); out.push("", m[2], ""); });
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").replace(/^\n+/, ""); };
 // nom de celui qui écrit : le compte « Floriqa Agency » signe Hamed
 const pMe = () => { const n = (me && me.display_name) || ""; return !n || /floriqa/i.test(n) ? "Hamed" : n; };
 // lien vers la page Artists avec les artistes choisis, dans l'ordre choisi (+ les autres après si « rest »)
@@ -662,7 +667,7 @@ function fillTemplate(t, p, o, ctx) {
   const f = (s) => s.replace(/\{(\w+)\}/g, (m0, k) => (k in map ? map[k] : m0));
   const fs = (s) => { const r = s.replace(/\{(\w+)\}/g, (m0, k) => (k === "artist" && !sel.length ? "Floriqa" : k in map ? map[k] : m0)); return r.charAt(0).toUpperCase() + r.slice(1); };
   // signature : juste le prénom
-  return { subject: fs(t.subject), body: f(t.body).replace(new RegExp(`^(${map.me})\\s*[—-]\\s*Floriqa\\s*$`, "m"), "$1") };
+  return { subject: fs(t.subject), body: pLinkGap(f(t.body)).replace(new RegExp(`^(${map.me})\\s*[—-]\\s*Floriqa\\s*$`, "m"), "$1") };
 }
 async function composeProspectMail(p, o) {
   if (!p.email) return toast("Add the prospect's e-mail first (Edit).", "err");
