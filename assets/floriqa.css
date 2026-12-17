@@ -1483,3 +1483,11 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-doc-up { min-height: 44px; display: inline-flex; align-items: center; gap: .4rem; padding: 0 1rem; border-radius: 10px; border: 1px solid rgba(127,127,127,.35); background: #fff; color: #1a1f29; font-weight: 700; font-size: .92rem; }
 .rt-doc-up:hover { border-color: #223a5c; }
 .rt-pay small { margin-top: .45rem; }
+/* fenêtre 📎 : deux choix côte à côte */
+.rt-att-opts { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.rt-att-opt { display: flex; flex-direction: column; gap: .35rem; padding: .9rem; border-radius: 14px; border: 1px solid rgba(36,54,90,.16); background: #f7f9fd; }
+.rt-att-opt b { font-size: 1rem; color: #24365a; } .rt-att-opt small { color: #6b7280; font-size: .8rem; }
+.rt-att-opt .rt-doc-up { display: none !important; } .rt-att-opt .rt-doc-pick { margin-top: .3rem; } .rt-att-opt .fq-pick { min-width: 0; }
+.rt-att-opt.up { cursor: pointer; align-items: flex-start; } .rt-att-opt.up:hover { border-color: #223a5c; background: #eef3fc; }
+.rt-att-opt.up .btn { margin-top: auto; }
+@media (max-width: 640px) { .rt-att-opts { grid-template-columns: 1fr; } }

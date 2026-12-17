@@ -2121,16 +2121,23 @@ async function mountTravel(el, b, c) {
   </div>`;
   el.querySelectorAll("[data-phase]").forEach((bt) => bt.onclick = () => saveR({ phase: bt.dataset.phase }));
   // 📎 raccourci : téléverser le billet / voucher depuis l'ordinateur → rangé dans les booking files et joint à l'étape
-  el.querySelectorAll("[data-attach]").forEach((bt) => bt.onclick = (e) => { e.stopPropagation(); const [kind, id] = bt.dataset.attach.split(":");
-    const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".pdf,.png,.jpg,.jpeg,.heic,.webp";
-    inp.onchange = async () => { const f = [...inp.files]; if (!f.length) return;
-      const cat = kind === "trip" ? "travel" : (pts().find((x) => x.id === id)?.kind === "hotel" ? "accommodation" : undefined);
-      await Floriqa.uploadDocs(b.id, f, { category: cat }); const nd = (Floriqa.uploadDocs.last || []).at(-1); if (!nd) return;
-      (window.rtDocs ||= []).unshift(nd);
-      if (kind === "trip") { const tt = trips(); if (tt[id]) { tt[id] = { ...tt[id], doc: nd.path }; saveR({ trips: tt }); } }
-      else { const L = pts().map((x) => x.id === id ? { ...x, doc: nd.path } : x); saveR({ points: L }); }
-      toast("Attached to this step."); };
-    inp.click(); });
+  el.querySelectorAll("[data-attach]").forEach((bt) => bt.onclick = async (e) => { e.stopPropagation(); const [kind, id] = bt.dataset.attach.split(":");
+    const cur = kind === "trip" ? trips()[id]?.doc : pts().find((x) => x.id === id)?.doc, cat = kind === "trip" ? "travel" : (pts().find((x) => x.id === id)?.kind === "hotel" ? "accommodation" : undefined);
+    // fenêtre : choisir dans les booking files, ou téléverser depuis l'ordinateur (rangé aussi dans les booking files)
+    const pr = rtDialog("📎 Attach a document", `<p class="rt-hint">${kind === "trip" ? "The ticket for this transport." : "The voucher / booking for this place."} It goes in the roadmap annexes.</p>
+      <div class="rt-att-opts"><div class="rt-att-opt"><b>📁 From the booking files</b><small>Received by e-mail and already saved</small><div data-attsel>${rtDocSel(cur || "", "Choose from the booking files")}</div></div>
+        <label class="rt-att-opt up"><b>💻 From my computer</b><small>PDF or photo — it's saved in the booking files too</small><span class="btn small">⬆️ Choose a file</span><input type="file" data-docup2 hidden accept=".pdf,.png,.jpg,.jpeg,.heic,.webp"></label></div>`,
+      (w) => { const v = w.querySelector("[name=doc]")?.value; if (!v) { toast("Choose a document or upload one.", "err"); return null; } return v; });
+    setTimeout(() => { const w = [...document.querySelectorAll(".confirm-overlay")].at(-1); if (!w) return;
+      const wire = () => { const up = w.querySelector("[data-docup2]"); if (!up) return;
+        up.onchange = async (ev) => { const f = [...ev.target.files]; if (!f.length) return; await Floriqa.uploadDocs(b.id, f, { category: cat });
+          const nd = (Floriqa.uploadDocs.last || []).at(-1); if (!nd) return; (window.rtDocs ||= []).unshift(nd);
+          w.querySelector("[data-attsel]").innerHTML = rtDocSel(nd.path, "Choose from the booking files"); w.querySelector("[data-ok]")?.click(); }; };
+      wire(); }, 0);
+    const path = await pr; if (!path) return;
+    if (kind === "trip") { const tt = trips(); if (tt[id]) { tt[id] = { ...tt[id], doc: path }; saveR({ trips: tt }); } }
+    else saveR({ points: pts().map((x) => x.id === id ? { ...x, doc: path } : x) });
+    toast("Attached to this step."); });
   // un transport cliqué depuis les points d'arrivée : on passe sur l'onglet Transports et on l'ouvre
   el.querySelectorAll("[data-gototrip]").forEach((g) => g.onclick = async () => { const k = g.dataset.gototrip; await saveR({ phase: "transports" });
     let bt = null; for (let n = 0; n < 40 && !bt; n++) { await new Promise((r) => setTimeout(r, 100)); bt = el.querySelector(`.rt-trip [data-trip="${k}"]`); } if (bt) { bt.closest(".rt-mid")?.scrollIntoView({ behavior: "smooth", block: "center" }); bt.click(); } });
