@@ -32,13 +32,21 @@ const pMailRx = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, pUrlRx = /(?:https?:\/\/)?(?:ww
 const pChip = (href, txt, cls = "") => `<a class="ps-chip ${cls}" target="_blank" rel="noopener" href="${esc(href)}">${txt}</a>`;
 const pMailChip = (m) => `<a class="ps-chip" href="mailto:${esc(m)}">✉️ ${esc(m)}</a>`;
 const pUrlChip = (u) => { u = u.replace(/[.,]+$/, ""); return pChip(/^https?:/i.test(u) ? u : "https://" + u, `🔗 ${esc(u.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, ""))}`); };
-function pContactList(p) {
+// tri des pistes : adresses et formulaires pour le booking (★★★) / autres pistes
+function pParse(p) {
   const demo = p.category === "demo", no = pNoBook(p);
   const segs = (no ? pLeads(p) : p.contact_method || "").split(/\s*;\s*/).filter(Boolean);
   const isBook = (t) => !no && !/priv|location|hire|rental|location de salle|presse|press/i.test(t) && (demo || /book|program|artist|talent|d[ée]mo|submi|postul|candidat|formulaire|form\b/i.test(t) || POPEN_MAIL.test((t.match(pMailRx) || [""])[0]));
   const bMails = [], bUrls = [], other = [];
   segs.forEach((t) => { if (isBook(t)) { (t.match(pMailRx) || []).forEach((m) => bMails.push(m)); (t.replace(pMailRx, "").replace(/\([^)]*\)/g, "").match(pUrlRx) || []).forEach((u) => bUrls.push(u)); if (!/[@.]/.test(t)) other.push(t); } else if (!(p.email && t.trim().replace(/[.\s]+$/, "") === p.email)) other.push(t); });
   if (!bMails.length && POPEN_MAIL.test(p.email || "")) bMails.push(p.email);
+  return { demo, no, bMails, bUrls, other };
+}
+// meilleur niveau de contact disponible : 3, 2, 1 ou 0 étoile
+const pBest = (p) => { if (p._best != null) return p._best; const c = pParse(p);
+  return (p._best = c.bMails.length || c.bUrls.length ? 3 : c.other.length || p.contact_name || (p.email || "").match(pMailRx) ? 2 : p.phone || p.instagram || p.website || p.resident_advisor ? 1 : 0); };
+function pContactList(p) {
+  const { demo, no, bMails, bUrls, other } = pParse(p);
   const ig = p.instagram ? pChip(p.instagram.startsWith("http") ? p.instagram : `https://instagram.com/${p.instagram.replace(/^@/, "")}`, `📷 ${esc(p.instagram.replace(/^https?:\/\/(www\.)?instagram\.com\//, "@").replace(/\/$/, "").replace(/^(?!@)/, "@"))}`, "ig") : "";
   const misc = [p.website ? pChip(p.website.startsWith("http") ? p.website : "https://" + p.website, "🌐 Website") : "", p.resident_advisor ? pChip(p.resident_advisor, "🎧 Resident Advisor") : ""].join("");
   const none = `<span class="muted">—</span>`;
@@ -227,7 +235,7 @@ function prospectRow(p) {
 
 function renderProspects() {
   if (!pLoaded) return;
-  const q = pNorm($("#psSearch").value), st = $("#psStatus").value, art = $("#psArtist").value, kind = $("#psKind").value, city = $("#psCity").value, country = $("#psCountry").value, sort = $("#psSort").value, demo = $("#psDemo").value, times = $("#psTimes").value;
+  const q = pNorm($("#psSearch").value), st = $("#psStatus").value, art = $("#psArtist").value, kind = $("#psKind").value, city = $("#psCity").value, country = $("#psCountry").value, sort = $("#psSort").value, demo = $("#psDemo").value, times = $("#psTimes").value, eff = $("#psEff").value;
   let list = prospects.filter((p) => {
     // archivés : cachés, sauf avec le filtre « Archived »
     if (st === "archived") { if (!p.archived_at) return false; } else if (p.archived_at) return false;
@@ -241,6 +249,7 @@ function renderProspects() {
     if (st === "removed") return !!p.removed_from_list_at;
     const os = (p.floriqa_outreach || []).filter((o) => !art || (art === "agency" ? !o.artist_id : o.artist_id === art));
     // nombre de fois contacté (somme des contacts, pour l'artiste choisi)
+    if (eff !== "" && pBest(p) !== +eff) return false;
     if (times !== "") {
       const n = os.reduce((t, o) => t + (o.attempts || 0), 0), T = +times;
       if (T <= 3 ? n !== T : T === 5 ? (n < 4 || n > 5) : T === 8 ? (n < 6 || n > 9) : n < 10) return false;
@@ -698,7 +707,7 @@ function mountProspectsTab() {
     renderProspectStats(); renderProspects();
   });
   sb.rpc("floriqa_list_synced_at").then(({ data }) => { if (data) $("#psSynced").textContent = `Synced with the research documents: ${new Date(data).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`; });
-  ["#psSearch", "#psStatus", "#psTimes", "#psArtist", "#psKind", "#psCountry", "#psCity", "#psSort", "#psDemo"].forEach((s) => $(s).addEventListener("input", () => { pShown = 200; renderProspectStats(); renderProspects(); }));
+  ["#psSearch", "#psStatus", "#psTimes", "#psEff", "#psArtist", "#psKind", "#psCountry", "#psCity", "#psSort", "#psDemo"].forEach((s) => $(s).addEventListener("input", () => { pShown = 200; renderProspectStats(); renderProspects(); }));
   $("#psNew").onclick = () => editProspect(null);
   $("#psImport").onclick = importProspects;
   $("#psTpl").onclick = editTemplates;
