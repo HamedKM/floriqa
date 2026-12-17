@@ -67,10 +67,15 @@ async function fillWithFloriqa(box, past) {
       ${b.deleted_at ? "" : `<a href="#" data-openbk="${b.id}">Open ›</a>`}</div>`; }).join("")}</div>`;
   dd.querySelectorAll("[data-openbk]").forEach((a) => a.onclick = (e) => { e.preventDefault(); document.querySelector('.tab[data-tab="bookings"]')?.click(); showBooking(a.dataset.openbk); });
 }
-function pastBookings(p) {
-  const em = pNorm(p.email), nm = pNorm(p.name);
-  return (bookings || []).filter((b) => (em && pNorm(b.email) === em) || (nm && (pNorm(b.organization) === nm || pNorm(b.venue) === nm)));
-}
+// même promoteur ? l'e-mail ou le téléphone suffisent ; le nom seul ne suffit pas (homonymes) : il faut aussi le même pays, et pas un autre e-mail
+const pDigits = (x) => String(x || "").replace(/[^0-9]/g, "").replace(/^00/, "");
+const pSame = (p, b) => { const em = pNorm(p.email), be = pNorm(b.email), ph = pDigits(p.phone), bp = pDigits(b.phone), nm = pNorm(p.name);
+  if (em && be && em === be) return true;
+  if (ph.length >= 8 && bp.length >= 8 && (ph.endsWith(bp.slice(-8)) || bp.endsWith(ph.slice(-8)))) return true;
+  const sameName = nm && (pNorm(b.organization) === nm || pNorm(b.venue) === nm || pNorm(b.promoter) === nm);
+  const sameCountry = (p.country_code && b.country_code && p.country_code.toUpperCase() === String(b.country_code).toUpperCase()) || (p.country && b.country && pNorm(p.country) === pNorm(b.country));
+  return !!(sameName && sameCountry && !(em && be && em !== be)); };
+function pastBookings(p) { return (bookings || []).filter((b) => pSame(p, b)); }
 function artistRate(artistId) {
   if (artistId in _rates) return _rates[artistId];
   let sent = 0, pos = 0;

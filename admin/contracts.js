@@ -307,8 +307,15 @@ async function mountAlerts(box, b) {
   // ➕ ajouter le promoteur à la base (onglet Database) ; s'il y est déjà (même e-mail ou même nom), on l'indique
   { const ab = $("#prAddDb");
     if (ab) { const nm = (b.organization || b.promoter || "").trim(), em = (b.email || "").trim().toLowerCase();
-      const found = async () => { const ors = [em ? `email.ilike.${em}` : "", nm ? `name.ilike.${nm.replace(/[,()]/g, " ")}` : ""].filter(Boolean).join(","); if (!ors) return null;
-        const { data } = await sb.from("floriqa_prospects").select("id, name").or(ors).limit(1); return data?.[0] || null; };
+      // même promoteur = même e-mail ou même téléphone ; un nom identique seul peut être un homonyme (on le signale dans la fenêtre)
+      const dg = (x) => String(x || "").replace(/[^0-9]/g, "").replace(/^00/, ""), bp = dg(b.phone), N = (x) => String(x || "").trim().toLowerCase();
+      let similar = [];
+      const found = async () => { const ors = [em ? `email.ilike.${em}` : "", nm ? `name.ilike.${nm.replace(/[,()]/g, " ")}` : "", bp.length >= 8 ? `phone.ilike.%${bp.slice(-8)}%` : ""].filter(Boolean).join(","); if (!ors) return null;
+        const { data } = await sb.from("floriqa_prospects").select("id, name, email, phone, city, country, country_code").or(ors).limit(20);
+        const strong = (data || []).find((x) => (em && N(x.email) === em) || (bp.length >= 8 && dg(x.phone).endsWith(bp.slice(-8))));
+        const sameNameCountry = (data || []).find((x) => N(x.name) === N(nm) && ((x.country_code && b.country_code && x.country_code.toUpperCase() === String(b.country_code).toUpperCase()) || (x.country && N(x.country) === N(b.country))) && !(x.email && em && N(x.email) !== em));
+        similar = (data || []).filter((x) => x !== strong && x !== sameNameCountry && N(x.name) === N(nm));
+        return strong || sameNameCountry || null; };
       const mark = (p) => { ab.textContent = `✓ In the promoters database${p?.name && p.name !== nm ? ` (${p.name})` : ""}`; ab.disabled = true; ab.style.opacity = ".75"; };
       const ex = await found(); if (ex) mark(ex);
       else ab.onclick = async () => {
@@ -320,6 +327,7 @@ async function mountAlerts(box, b) {
         const F = [["name", "Name (organisation)"], ["contact_name", "Contact name"], ["email", "E-mail"], ["phone", "Phone"], ["city", "City"], ["country", "Country"], ["capacity", "Capacity"], ["instagram", "Instagram"], ["website", "Website"], ["notes", "Notes"]];
         const ov = document.createElement("div"); ov.className = "confirm-overlay";
         ov.innerHTML = `<div class="card confirm-box pdb-box"><h3>➕ Add to the promoters database</h3><p class="muted">Here is what was collected from this booking. Check or complete it, then confirm.</p>
+          ${similar.length ? `<div class="pdb-warn">⚠️ <b>Same name already in the database — probably someone else</b> (different e-mail, phone or country):${similar.map((x) => `<div>• ${esc(x.name)} — ${esc([x.city, x.country].filter(Boolean).join(", ") || "no place")} · ${esc(x.email || "no e-mail")} · ${esc(x.phone || "no phone")}</div>`).join("")}<small>If it's in fact the same promoter, cancel and update that card in the Database instead.</small></div>` : ""}
           <form class="pdb-form">${F.map(([k, l]) => `<label class="field ${k === "notes" ? "full" : ""}"><span>${l}</span>${k === "notes" ? `<textarea name="${k}" rows="2">${esc(row[k])}</textarea>` : `<input name="${k}" type="${k === "capacity" ? "number" : "text"}" value="${esc(String(row[k] ?? ""))}">`}</label>`).join("")}
           <label class="field"><span>Type</span><select name="kind">${Object.entries({ promoter: "Promoter", club: "Club", festival: "Festival", event: "Event / party", bar: "Bar / rooftop", agency: "Agency", other: "Other" }).map(([k, l]) => `<option value="${k}" ${k === "promoter" ? "selected" : ""}>${l}</option>`).join("")}</select></label></form>
           <div class="toolbar" style="justify-content:flex-end;gap:.5rem;margin-top:1rem"><button class="btn" data-no>Cancel</button><button class="btn primary" data-yes>✓ Confirm and add</button></div></div>`;
