@@ -279,7 +279,6 @@ async function showProspect(id) {
       ${(p.tags || []).length ? `<dt>Tags</dt><dd>${p.tags.map((t) => `<span class="ps-tag">${esc(t)}</span>`).join("")}</dd>` : ""}
       <dt>With Floriqa</dt><dd data-pwith>${past.length ? "Loading the history…" : "No booking yet"}</dd>
       ${p.notes ? `<dt>Your notes</dt><dd style="white-space:pre-wrap">${esc(p.notes)}</dd>` : ""}
-      ${p.list_notes ? `<dt>Research notes</dt><dd class="ps-research">${esc(p.list_notes)}</dd>` : ""}
     </dl>
     <hr class="sep">
     <h3 style="margin-bottom:.5rem">Pitches by artist</h3>
