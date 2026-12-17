@@ -11,12 +11,12 @@
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797535302" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797535381" />
 </head>
 <body class="home">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797535302"></script>
-  <script src="assets/common.js?v=1797535302"></script>
+  <script src="assets/config.js?v=1797535381"></script>
+  <script src="assets/common.js?v=1797535381"></script>
   <script>Floriqa.buildChrome({ active: "Garden" });</script>
   <main class="gd" aria-live="polite">
     <h1 class="gd-title"></h1>
@@ -49,7 +49,6 @@
       const n = 1 + Math.floor(Math.random() * 2);
       for (let i = 0; i < n; i++) pick.splice(Math.floor(Math.random() * (pick.length + 1)), 0, GD_PHOTO);
       let p = 0; const stops = pick.map((c, i) => { p = i === 0 ? 0 : i === pick.length - 1 ? 100 : Math.min(100, p + 8 + Math.random() * (90 / pick.length)); return `rgb(${c}) ${Math.round(p)}%`; });
-      el.style.setProperty("--gd-stops", stops.join(", "));
       el.style.setProperty("--ga", Math.round(Math.random() * 360) + "deg");
     };
     const layout = (els) => {
