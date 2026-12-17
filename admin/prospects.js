@@ -496,7 +496,11 @@ function pAskChannels(text) {
       <div class="pc-ask-list">${PCH.map(([k, l, n]) => `<label class="pc-ask-ch"><input type="checkbox" value="${k}" ${guess(k) ? "checked" : ""}><span>${esc(l)}</span><span class="ps-eff">${"★".repeat(n)}<i>${"★".repeat(3 - n)}</i></span><b>+1</b></label>`).join("")}</div>
       <div class="toolbar"><span class="grow"></span><button class="btn primary" data-ok>Save</button></div></div>`;
     document.body.appendChild(w);
-    const done = (v) => { w.remove(); res(v); };
+    const done = (v) => { w.remove(); document.removeEventListener("keydown", esc_); res(v); };
+    // clic à côté ou Échap : on revient à la note, rien n'est enregistré
+    const esc_ = (e) => { if (e.key === "Escape") done(null); };
+    document.addEventListener("keydown", esc_);
+    w.addEventListener("mousedown", (e) => { if (e.target === w) done(null); });
     w.querySelector("[data-ok]").onclick = () => done([...w.querySelectorAll("input:checked")].map((x) => x.value));
   });
 }
@@ -616,11 +620,12 @@ async function mountProspectConvo(p) {
   const ns = $("#noteSend", root);
   ns.onclick = async () => {
     const ta = $(".cv-int textarea[name=note]", root), t = ta.value.trim(); if (!t) return toast("Write a note first.", "err");
+    // la note parle-t-elle d'une prise de contact ? +1 sur le ou les canaux utilisés (clic à côté : retour à la note)
+    const ch = await pAskChannels(t);
+    if (!ch) { ta.focus(); return; }
     ns.disabled = true;
     const { data: note, error } = await sb.from("floriqa_prospect_notes").insert({ prospect_id: p.id, author_name: me.display_name || "Floriqa", body: t, about: root.dataset.about || null }).select().single();
     if (error) { ns.disabled = false; return toast("Error: " + error.message, "err"); }
-    // la note parle-t-elle d'une prise de contact ? +1 sur le ou les canaux utilisés
-    const ch = await pAskChannels(t);
     if (ch.length) { const r = await sb.from("floriqa_prospect_contacts").insert(ch.map((c) => ({ prospect_id: p.id, channel: c, note_id: note.id, by_name: me.display_name || "Floriqa" })));
       if (r.error) toast("Error: " + r.error.message, "err"); else { toast(`Note saved · +1 on ${ch.length} channel${ch.length > 1 ? "s" : ""}.`); return pRefreshConvo(p); } }
     toast("Note saved (only the Floriqa team sees it)."); mountProspectConvo(p);
