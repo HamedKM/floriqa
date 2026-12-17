@@ -239,7 +239,7 @@ async function showProspect(id) {
   box.innerHTML = `
     <div class="toolbar"><h3 class="grow">${esc(p.name)}</h3>
       <span class="muted">${esc(PKIND[p.kind] || p.kind)}</span>
-      <button class="btn small" id="psEdit">Edit</button></div>
+      ${p.email ? `<button class="btn small" id="psFlag">Notes &amp; blacklist</button>` : ""}<button class="btn small" id="psEdit">Edit</button><button class="btn small danger" id="psDel" title="Remove from the database">🗑</button></div>
     ${p.do_not_contact ? `<p style="color:#c0392b;margin-bottom:.6rem">⛔ This prospect asked not to be contacted. No e-mail can be sent.</p>` : ""}
     ${p.removed_from_list_at ? `<p style="color:#b5651d;margin-bottom:.6rem">This prospect was removed from the research list on ${shortDay(p.removed_from_list_at)}, but kept here because there is an ongoing pitch. Delete it yourself (Edit → Delete) if it's over.</p>` : ""}
     <dl class="kv">
@@ -300,6 +300,14 @@ async function showProspect(id) {
 
   fillWithFloriqa(box, past);
   $("#psEdit").onclick = () => editProspect(p);
+  // retirer de la base (définitif, avec confirmation)
+  $("#psDel").onclick = async () => { if (!(await Floriqa.confirmBox({ title: "Remove this promoter from the database?", text: `${p.name} and its whole history (pitches, notes, e-mails) will be deleted. This cannot be undone.`, ok: "Delete" }))) return;
+    const { error } = await sb.from("floriqa_prospects").delete().eq("id", p.id); if (error) return toast("Error: " + error.message, "err");
+    pSel = null; toast("Removed from the database."); loadProspects(); $("#psDetail").innerHTML = `<p class="muted">Select a prospect.</p>`; };
+  // notes et blacklist : les mêmes que depuis les détails du contrat (liées à l'e-mail du promoteur)
+  if ($("#psFlag")) { const { data: fl } = await sb.from("floriqa_promoter_flags").select("*").eq("email", String(p.email).toLowerCase()).maybeSingle();
+    const fb = $("#psFlag"); if (fl?.blacklisted) { fb.innerHTML = "⛔ Blacklisted · Notes"; fb.style.cssText = "background:rgba(220,60,80,.15);border-color:rgba(220,60,80,.6);color:#c0283c"; }
+    fb.onclick = () => promoterBox({ email: p.email, promoter: p.contact_name || p.name }, fl, () => showProspect(p.id)); }
   $("#psPitch").onchange = async (e) => {
     const v = e.target.value; if (!v) return;
     const { error } = await sb.from("floriqa_outreach").insert({ prospect_id: p.id, artist_id: v === "agency" ? null : v });
