@@ -11,12 +11,12 @@
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797534231" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797534414" />
 </head>
 <body class="home">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797534231"></script>
-  <script src="assets/common.js?v=1797534231"></script>
+  <script src="assets/config.js?v=1797534414"></script>
+  <script src="assets/common.js?v=1797534414"></script>
   <script>Floriqa.buildChrome({ active: "Garden" });</script>
   <main class="gd" aria-live="polite">
     <h1 class="gd-title"></h1>
@@ -43,26 +43,30 @@
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const layout = (els) => {
-      const W = field.clientWidth, H = field.clientHeight, gapX = W < 600 ? 18 : 42;
+      const W = field.clientWidth, H = field.clientHeight, gapMin = W < 600 ? 16 : 34;
+      // un nom trop large pour l'écran est réduit pour tenir
+      els.forEach((e) => { if (!e.classList.contains("gd-logo") && e.offsetWidth > W * 0.94) e.style.fontSize = (parseFloat(getComputedStyle(e).fontSize) * W * 0.94 / e.offsetWidth).toFixed(1) + "px"; });
       const sz = els.map((e) => [e.offsetWidth, e.offsetHeight]);
-      const total = sz.reduce((t, [w]) => t + w + gapX, 0);
-      let nRows = Math.max(1, Math.ceil(total / (W * 0.82)));
-      if (nRows > 1 && nRows % 2 === 0 && els.length > nRows) nRows++;
-      const per = els.length / nRows, rows = [];
-      for (let r = 0; r < nRows; r++) rows.push(els.slice(Math.round(r * per), Math.round((r + 1) * per)).map((e) => els.indexOf(e)));
-      // rangées plus courtes en haut et en bas, plus longues au centre (losange)
-      rows.sort((x, y) => x.length - y.length);
+      const total = sz.reduce((t, [w]) => t + w + gapMin, 0);
+      const target = Math.max(1, Math.ceil(total / (W * 0.8)));
+      const maxW = Math.min(W * 0.94, Math.max(W * 0.5, total / target));
+      const rows = []; let cur = [], cw = 0;
+      els.forEach((e, i) => { const w = sz[i][0]; if (cur.length && cw + gapMin + w > maxW) { rows.push(cur); cur = []; cw = 0; } cur.push(i); cw += (cw ? gapMin : 0) + w; });
+      if (cur.length) rows.push(cur);
+      const rw = (r) => r.reduce((t, i) => t + sz[i][0], 0) + gapMin * (r.length - 1);
+      rows.sort((x, y) => rw(x) - rw(y));
       const ordered = []; rows.forEach((r, i) => (i % 2 ? ordered.push(r) : ordered.unshift(r)));
       const rowH = ordered.map((r) => Math.max(...r.map((i) => sz[i][1])));
-      const gapY = Math.max(10, (H - rowH.reduce((t, h) => t + h, 0)) / (ordered.length + 1));
+      const gapY = Math.max(8, (H - rowH.reduce((t, h) => t + h, 0)) / (ordered.length + 1));
       let y = gapY;
       ordered.forEach((r, ri) => {
-        const rw = r.reduce((t, i) => t + sz[i][0], 0), gx = Math.min(gapX * 2.2, (W - rw) / (r.length + 1));
-        let x = (W - rw - gx * (r.length - 1)) / 2;
+        const wsum = r.reduce((t, i) => t + sz[i][0], 0);
+        const gx = Math.max(gapMin, Math.min(gapMin * 2.4, (W - wsum) / (r.length + 1)));
+        let x = (W - wsum - gx * (r.length - 1)) / 2;
         r.forEach((i) => {
-          const j = (n) => (Math.random() - 0.5) * n;
-          els[i].style.left = Math.max(0, x + j(gx * 0.35)) + "px";
-          els[i].style.top = Math.max(0, y + (rowH[ri] - sz[i][1]) / 2 + j(gapY * 0.45)) + "px";
+          const jx = (Math.random() - 0.5) * (gx - gapMin) * 0.8, jy = (Math.random() - 0.5) * gapY * 0.5;
+          els[i].style.left = Math.max(0, x + jx) + "px";
+          els[i].style.top = Math.max(0, y + (rowH[ri] - sz[i][1]) / 2 + jy) + "px";
           x += sz[i][0] + gx;
         });
         y += rowH[ri] + gapY;
@@ -82,9 +86,10 @@
           m.style.setProperty("--src", `url("${new URL(it.logo, location.href).href}")`); m.style.setProperty("--ratio", (img.naturalWidth / img.naturalHeight) || 1);
           const cap = document.createElement("small"); cap.textContent = it.text; el.append(m, cap);
         }
-        else { el.textContent = it.text; el.style.fontSize = (1.4 + Math.random() * 0.8).toFixed(2) + "rem"; }
+        else { el.textContent = it.text; el.style.fontSize = (2.8 + Math.random() * 1.6).toFixed(2) + "rem"; }
         return el;
       }));
+      try { await document.fonts.load('1em "Satans Minions"'); await document.fonts.ready; } catch (e) {}
       field.append(...els); layout(els);
       await wait(900);
       const step = Math.max(350, Math.min(900, 9000 / els.length));
