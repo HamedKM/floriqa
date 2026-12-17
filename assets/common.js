@@ -1475,3 +1475,20 @@ window.Floriqa.previewList = (items, index, getUrls) => {
       const h = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return Math.round(2 * R * Math.asin(Math.sqrt(h))); },
   };
 })();
+
+// ---------- barres de recherche : un × pour vider (dès qu'il y a du texte) ----------
+(() => {
+  const SEL = 'input[type=search], input[id$="Search"], input[placeholder^="Search"]';
+  const add = (inp) => { if (inp._clr || inp.closest(".fq-pop") || inp.type === "hidden") return; inp._clr = true;
+    const w = document.createElement("span"); w.className = "srch-wrap"; const cs = inp.getAttribute("style") || "";
+    if (inp.classList.contains("grow")) w.classList.add("grow"); w.style.cssText = cs.replace(/(^|;)\s*(display\s*:[^;]+)/g, ""); inp.style.maxWidth = "none"; inp.style.width = "100%";
+    inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+    const x = document.createElement("button"); x.type = "button"; x.className = "srch-x"; x.title = "Clear"; x.textContent = "×"; w.appendChild(x);
+    const sync = () => w.classList.toggle("has", !!inp.value); sync();
+    inp.addEventListener("input", sync); inp.addEventListener("change", sync);
+    x.onclick = () => { inp.value = ""; sync(); inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); inp.focus(); };
+    setInterval(sync, 800); };
+  const scan = (root) => root.querySelectorAll?.(SEL).forEach(add);
+  const go = () => { scan(document); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1) { if (n.matches?.(SEL)) add(n); scan(n); } }))).observe(document.body, { childList: true, subtree: true }); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go();
+})();
