@@ -1807,3 +1807,9 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .gd-item.on.fog-u .gd-t { -webkit-mask-position: 0 100%; mask-position: 0 100%; }
 .fog-d .gd-t { -webkit-mask: linear-gradient(180deg, #000 30%, transparent 70%) 0 100% / 100% 320% no-repeat; mask: linear-gradient(180deg, #000 30%, transparent 70%) 0 100% / 100% 320% no-repeat; }
 .gd-item.on.fog-d .gd-t { -webkit-mask-position: 0 0; mask-position: 0 0; }
+/* Garden : couleur des mots et logos = inverse exact de la vidéo derrière (sans opacité, sans halo) */
+.gd { mix-blend-mode: difference; }
+.gd-title, .gd-item { isolation: auto; }
+.gd-title::before, .gd-item::before { display: none; }
+.gd-title, .gd-title span, .gd-t, .gd-logo small { color: #fff !important; background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; }
+.gd-mask { background: #fff !important; }
