@@ -1733,7 +1733,7 @@ const rtBy = (st, key) => st?.by || (["tickets", "budget", "provided"].includes(
 const rtNeedsDoc = (st, key) => !!st && rtBy(st, key) === "promoter" && (window.rtPay || {})[key]?.mode === "tickets";
 const rtWait = (st, key) => rtNeedsDoc(st, key) && !st.doc;
 const rtDocSel = (doc, ph) => { const D = (window.rtDocs || []).slice().sort((a, b) => (["travel", "accommodation"].indexOf(a.category) + 1 || 9) - (["travel", "accommodation"].indexOf(b.category) + 1 || 9));
-  return `<div class="rt-doc-pick"><select name="doc"><option value="">${ph}</option>${D.map((x) => `<option value="${esc(x.path)}" ${doc === x.path ? "selected" : ""}>${esc(x.title || x.name || x.path.split("/").pop())}</option>`).join("")}</select>
+  return `<div class="rt-doc-pick"><select name="doc" data-fq="list" data-fq-ph="📁 ${esc(ph.replace(/[—-]/g, "").trim())}" data-fq-search="Search a document…"><option value=""></option>${D.map((x) => `<option value="${esc(x.path)}" ${doc === x.path ? "selected" : ""}>${esc(x.title || x.name || x.path.split("/").pop())}</option>`).join("")}</select>
     <label class="btn small rt-doc-up" title="The file is also saved in the booking files">⬆️ Upload from my computer<input type="file" data-docup hidden accept=".pdf,.png,.jpg,.jpeg,.heic,.webp"></label></div>`; };
 const rtPayHtml = (key, by, doc) => { const R = (window.rtPay || {})[key]; if (!R) return "";
   const what = key === "transport" ? "transport" : key === "hotel" ? "accommodation" : "meals";

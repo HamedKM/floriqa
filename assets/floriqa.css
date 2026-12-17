@@ -1478,3 +1478,8 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-trip-acts .pg-x, .rt-pt-acts .pg-x { margin: 0 !important; width: 2.4rem; height: 2.1rem; display: grid; place-items: center; padding: 0; }
 /* 📎 raccourci d'upload : mis en avant quand le document est attendu */
 .pg-x.rt-att-need { background: #f2c94c; color: #5a4300; box-shadow: 0 0 0 3px rgba(242,201,76,.35); }
+/* choix du document : même liste que le reste de la plateforme, bouton d'upload à la même hauteur */
+.rt-doc-pick .fq-pick { flex: 1; min-width: 220px; }
+.rt-doc-up { min-height: 44px; display: inline-flex; align-items: center; gap: .4rem; padding: 0 1rem; border-radius: 10px; border: 1px solid rgba(127,127,127,.35); background: #fff; color: #1a1f29; font-weight: 700; font-size: .92rem; }
+.rt-doc-up:hover { border-color: #223a5c; }
+.rt-pay small { margin-top: .45rem; }
