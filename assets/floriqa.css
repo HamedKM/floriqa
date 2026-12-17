@@ -1500,3 +1500,7 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .pdb-form { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem .8rem; margin-top: .6rem; }
 .pdb-form .full { grid-column: 1 / -1; } .pdb-form textarea { width: 100%; box-sizing: border-box; }
 @media (max-width: 560px) { .pdb-form { grid-template-columns: 1fr; } }
+/* base des promoteurs : historique clair avec Floriqa */
+.pw-list { display: flex; flex-direction: column; gap: .35rem; margin-top: .5rem; }
+.pw-row { display: grid; grid-template-columns: 6.5rem 1fr auto auto; gap: .6rem; align-items: center; padding: .45rem .6rem; border-radius: 10px; background: rgba(127,127,127,.07); font-size: .9rem; }
+.pw-row.del { opacity: .6; } .pw-row a { white-space: nowrap; font-weight: 700; }

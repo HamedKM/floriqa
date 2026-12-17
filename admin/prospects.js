@@ -48,6 +48,25 @@ function nextAction(o, p) {
 const isDue = (a) => a.date && a.date.getTime() <= Date.now() + DAY / 2;
 
 // ---------- chances de travailler ensemble (indication, 0–100 %) ----------
+// historique clair avec Floriqa : chaque demande, son artiste, son événement, où elle en est (contrat signé, en négociation, annulée, supprimée…)
+async function fillWithFloriqa(box, past) {
+  const dd = box.querySelector("[data-pwith]"); if (!dd || !past.length) return;
+  const { data: cs } = await sb.from("floriqa_contracts").select("booking_id, number, status").in("booking_id", past.map((b) => b.id));
+  const C = Object.fromEntries((cs || []).map((c) => [c.booking_id, c]));
+  const st = (b) => { const c = C[b.id];
+    if (b.deleted_at) return ["Deleted", "declined"];
+    if (c && ["signed", "completed"].includes(c.status)) return [`Signed contract n° ${c.number}`, "accepted"];
+    if (["confirmed", "completed", "awaiting_docs"].includes(b.status)) return [STATUS[b.status] || b.status, "accepted"];
+    if (c && c.status === "sent") return [`Contract n° ${c.number} sent — not signed yet`, "in_progress"];
+    return [STATUS[b.status] || b.status, SCLASS[b.status] || ""]; };
+  const live = past.filter((b) => !b.deleted_at), ok = live.filter((b) => st(b)[1] === "accepted").length, del = past.length - live.length;
+  const sorted = past.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  dd.innerHTML = `<b>${live.length} booking request${live.length > 1 ? "s" : ""}</b> · ${ok ? `<b style="color:#2f7a4a">${ok} confirmed / signed</b>` : "none confirmed yet"}${del ? ` · <span class="muted">${del} deleted</span>` : ""}
+    <div class="pw-list">${sorted.map((b) => { const [lbl, cls] = st(b); return `<div class="pw-row ${b.deleted_at ? "del" : ""}"><span class="muted">${esc(new Date(b.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }))}</span>
+      <span><b>${esc(b.artist_name || "")}</b> — ${esc(b.event || "")}${b.dates ? ` <span class="muted">(${esc(b.dates)})</span>` : ""}</span><span class="badge ${cls}">${esc(lbl)}</span>
+      ${b.deleted_at ? "" : `<a href="#" data-openbk="${b.id}">Open ›</a>`}</div>`; }).join("")}</div>`;
+  dd.querySelectorAll("[data-openbk]").forEach((a) => a.onclick = (e) => { e.preventDefault(); document.querySelector('.tab[data-tab="bookings"]')?.click(); showBooking(a.dataset.openbk); });
+}
 function pastBookings(p) {
   const em = pNorm(p.email), nm = pNorm(p.name);
   return (bookings || []).filter((b) => (em && pNorm(b.email) === em) || (nm && (pNorm(b.organization) === nm || pNorm(b.venue) === nm)));
@@ -228,7 +247,7 @@ async function showProspect(id) {
       <dt>Website / RA</dt><dd>${p.website ? link(p.website, p.website.startsWith("http") ? p.website : "https://" + p.website) : "—"}${p.resident_advisor ? " · " + link("Resident Advisor", p.resident_advisor) : ""}</dd>
       <dt>${p.category === "demo" ? "Reference artists released" : p.category === "podcasts" ? "Reference artists featured" : "Reference artists booked"}</dt><dd>${(p.booked_refs || []).map((r) => `<span class="badge ${refs.has(pNorm(r)) ? "accepted" : ""}" style="margin:0 .2rem .2rem 0">${esc(r)}</span>`).join("") || `<span class="muted">— (add them: it raises the chances)</span>`}</dd>
       ${(p.tags || []).length ? `<dt>Tags</dt><dd>${p.tags.map((t) => `<span class="badge" style="margin-right:.2rem">${esc(t)}</span>`).join("")}</dd>` : ""}
-      <dt>With Floriqa</dt><dd>${past.length ? `${past.length} booking request(s) — ${past.filter((b) => ["awaiting_docs", "confirmed", "completed"].includes(b.status)).length} confirmed` : "No booking yet"}</dd>
+      <dt>With Floriqa</dt><dd data-pwith>${past.length ? "Loading the history…" : "No booking yet"}</dd>
       ${p.notes ? `<dt>Your notes</dt><dd style="white-space:pre-wrap">${esc(p.notes)}</dd>` : ""}
       ${p.list_notes ? `<dt>Research notes</dt><dd style="white-space:pre-wrap;font-size:.85rem;opacity:.85">${esc(p.list_notes)}</dd>` : ""}
     </dl>
@@ -274,6 +293,7 @@ async function showProspect(id) {
         ${e.detail ? `<div style="white-space:pre-wrap;margin-top:.2rem;opacity:.85">${esc(e.detail.slice(0, 1500))}</div>` : ""}</div>`;
     }).join("") || `<p class="muted">Nothing yet.</p>`}`;
 
+  fillWithFloriqa(box, past);
   $("#psEdit").onclick = () => editProspect(p);
   $("#psPitch").onchange = async (e) => {
     const v = e.target.value; if (!v) return;
