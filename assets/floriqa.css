@@ -1476,3 +1476,5 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 /* ✎ et 🗑 l'un sur l'autre, centrés verticalement (même marge en haut et en bas), même marge à droite */
 .rt-trip-acts, .rt-pt-acts { display: flex; flex-direction: column; align-self: center !important; justify-content: center; gap: .4rem; margin: 0; }
 .rt-trip-acts .pg-x, .rt-pt-acts .pg-x { margin: 0 !important; width: 2.4rem; height: 2.1rem; display: grid; place-items: center; padding: 0; }
+/* 📎 raccourci d'upload : mis en avant quand le document est attendu */
+.pg-x.rt-att-need { background: #f2c94c; color: #5a4300; box-shadow: 0 0 0 3px rgba(242,201,76,.35); }

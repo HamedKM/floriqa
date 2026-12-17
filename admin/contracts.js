@@ -1689,7 +1689,7 @@ function roadHtml(r, ev, ends, phase = "points") { const P = phase === "points";
         ${tw ? `<div class="rt-wait-txt">🎫 Waiting for the promoter's ticket — attach it from the booking files (✎)</div>` : tv ? `<div class="rt-ok-txt">🎫 Ticket attached</div>` : ""}
         ${t.note ? `<div class="muted">${esc(t.note)}</div>` : ""}</div>
         ${rtTimeBadge("Departs", t.dep, t.date, t.arr ? `→ ${esc(t.arr)}` : "", "dep")}
-        <span class="rt-trip-acts"><button class="pg-x inline" type="button" data-trip="${key}" data-from="${esc(A)}" data-to="${esc(B)}" title="Edit">✎</button><button class="pg-x inline" type="button" data-deltrip="${key}" title="Remove">🗑</button></span></div>`
+        <span class="rt-trip-acts"><button class="pg-x inline ${tw ? "rt-att-need" : ""}" type="button" data-attach="trip:${key}" title="${t.doc ? "Replace the ticket (upload from the computer)" : "Upload the ticket from the computer"}">📎</button><button class="pg-x inline" type="button" data-trip="${key}" data-from="${esc(A)}" data-to="${esc(B)}" title="Edit">✎</button><button class="pg-x inline" type="button" data-deltrip="${key}" title="Remove">🗑</button></span></div>`
       : `<button class="btn small" type="button" data-trip="${key}" data-from="${esc(A)}" data-to="${esc(B)}" title="${esc(`${A} → ${B}`)}">🧭 Add transport <span class="muted">· ${esc(A)} → ${esc(B)}</span></button>`;
     // le moyen de transport posé sur le pointillé
     const ico = t ? (RT_MEANS[t.means] || "🧭").split(" ")[0] : "";
@@ -1715,7 +1715,7 @@ function roadHtml(r, ev, ends, phase = "points") { const P = phase === "points";
         <div class="muted">${[p.address || p.city, rtBy(p, rtPayKey(p.kind)) ? `paid by ${RT_BY[rtBy(p, rtPayKey(p.kind))]}${p.by ? "" : " (contract)"}` : ""].filter(Boolean).map(esc).join(" · ")}${pwt ? `<div class="rt-wait-txt">🎫 Waiting for the promoter's voucher — attach it from the booking files (✎)</div>` : rtNeedsDoc(p, rtPayKey(p.kind)) ? `<div class="rt-ok-txt">🎫 Voucher attached</div>` : ""}</div>${p.note ? `<div class="muted">${esc(p.note)}</div>` : ""}</div>
       ${(() => { const a = rtArrOf(r, points, i); return rtTimeBadge(a.via ? "Arrives" : "Be there", a.time, a.date, p.until ? `until ${esc(rtWhen({ date: p.until }))}` : ""); })()}
       <span class="rt-pt-acts">${P && i ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:-1" title="Move up">↑</button>` : ""}${P && i < points.length - 1 ? `<button class="pg-x inline" type="button" data-mvpt="${p.id}:1" title="Move down">↓</button>` : ""}
-        <button class="pg-x inline" type="button" data-editpt="${p.id}" title="Edit">✎</button>${P ? `<button class="pg-x inline" type="button" data-delpt="${p.id}" title="Remove">🗑</button>` : ""}</span></div>${gap(p.id)}`; }).join("");
+        ${rtPayKey(p.kind) ? `<button class="pg-x inline ${pwt ? "rt-att-need" : ""}" type="button" data-attach="pt:${p.id}" title="${p.doc ? "Replace the voucher (upload from the computer)" : "Upload the voucher from the computer"}">📎</button>` : ""}<button class="pg-x inline" type="button" data-editpt="${p.id}" title="Edit">✎</button>${P ? `<button class="pg-x inline" type="button" data-delpt="${p.id}" title="Remove">🗑</button>` : ""}</span></div>${gap(p.id)}`; }).join("");
 }
 // rappel de ce que dit le contrat, en haut des fenêtres (transport ; hébergement et hospitalité)
 const rtContract = (keys) => { const R = (window.rtRights || []).filter(([, t]) => !keys || keys.includes(t)); return R.length ? `<div class="rt-contract"><div class="rt-contract-h">📜 The contract says</div>${R.map(([ic, t, v]) => `<div><b>${ic} ${t}</b> — ${esc(v)}</div>`).join("")}</div>` : ""; };
@@ -2120,6 +2120,17 @@ async function mountTravel(el, b, c) {
 </div>
   </div>`;
   el.querySelectorAll("[data-phase]").forEach((bt) => bt.onclick = () => saveR({ phase: bt.dataset.phase }));
+  // 📎 raccourci : téléverser le billet / voucher depuis l'ordinateur → rangé dans les booking files et joint à l'étape
+  el.querySelectorAll("[data-attach]").forEach((bt) => bt.onclick = (e) => { e.stopPropagation(); const [kind, id] = bt.dataset.attach.split(":");
+    const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".pdf,.png,.jpg,.jpeg,.heic,.webp";
+    inp.onchange = async () => { const f = [...inp.files]; if (!f.length) return;
+      const cat = kind === "trip" ? "travel" : (pts().find((x) => x.id === id)?.kind === "hotel" ? "accommodation" : undefined);
+      await Floriqa.uploadDocs(b.id, f, { category: cat }); const nd = (Floriqa.uploadDocs.last || []).at(-1); if (!nd) return;
+      (window.rtDocs ||= []).unshift(nd);
+      if (kind === "trip") { const tt = trips(); if (tt[id]) { tt[id] = { ...tt[id], doc: nd.path }; saveR({ trips: tt }); } }
+      else { const L = pts().map((x) => x.id === id ? { ...x, doc: nd.path } : x); saveR({ points: L }); }
+      toast("Attached to this step."); };
+    inp.click(); });
   // un transport cliqué depuis les points d'arrivée : on passe sur l'onglet Transports et on l'ouvre
   el.querySelectorAll("[data-gototrip]").forEach((g) => g.onclick = async () => { const k = g.dataset.gototrip; await saveR({ phase: "transports" });
     let bt = null; for (let n = 0; n < 40 && !bt; n++) { await new Promise((r) => setTimeout(r, 100)); bt = el.querySelector(`.rt-trip [data-trip="${k}"]`); } if (bt) { bt.closest(".rt-mid")?.scrollIntoView({ behavior: "smooth", block: "center" }); bt.click(); } });
