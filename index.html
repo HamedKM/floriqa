@@ -11,12 +11,82 @@
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797531676" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797532453" />
 </head>
 <body class="home">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797531676"></script>
-  <script src="assets/common.js?v=1797531676"></script>
+  <script src="assets/config.js?v=1797532453"></script>
+  <script src="assets/common.js?v=1797532453"></script>
   <script>Floriqa.buildChrome({ active: "Garden" });</script>
+  <main class="gd" aria-live="polite">
+    <h1 class="gd-title"></h1>
+    <div class="gd-field"></div>
+  </main>
+  <script>
+  (async () => {
+    const sb = Floriqa.sb, title = document.querySelector(".gd-title"), field = document.querySelector(".gd-field");
+    const { data } = await sb.from("floriqa_artists").select("supported_by, floriqa_artist_labels(name,logo_url,shown,sort)").eq("published", true).order("sort");
+    if (!data || !data.length) return;
+    const key = (t) => t.trim().toLowerCase().replace(/\s+/g, " ");
+    const sup = new Map(), lab = new Map();
+    data.forEach((a) => {
+      (a.supported_by || "").split(/,|\band\b|&|\n/i).map((t) => t.trim().replace(/[.;]+$/, ""))
+        .filter((t) => t && !/^(and\s+)?(many|lots|more|others?)\b|bien d'autres/i.test(t))
+        .forEach((t) => { if (!sup.has(key(t))) sup.set(key(t), t); });
+      (a.floriqa_artist_labels || []).filter((l) => l.shown !== false).sort((x, y) => (x.sort || 0) - (y.sort || 0))
+        .forEach((l) => { const k = key(l.name || ""); if (!k) return; const o = lab.get(k); if (!o) lab.set(k, { name: l.name.trim(), logo: l.logo_url || "" }); else if (!o.logo && l.logo_url) o.logo = l.logo_url; });
+    });
+    const phases = [];
+    if (sup.size) phases.push({ t: "Our artists are supported by", items: [...sup.values()].map((n) => ({ text: n })) });
+    if (lab.size) phases.push({ t: "Our artists are signed on", items: [...lab.values()].map((l) => (l.logo ? { logo: l.logo, text: l.name } : { text: l.name })) });
+    if (!phases.length) return;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const layout = (els) => {
+      const W = field.clientWidth, H = field.clientHeight, gapX = W < 600 ? 18 : 42;
+      const sz = els.map((e) => [e.offsetWidth, e.offsetHeight]);
+      const total = sz.reduce((t, [w]) => t + w + gapX, 0);
+      let nRows = Math.max(1, Math.ceil(total / (W * 0.82)));
+      if (nRows > 1 && nRows % 2 === 0 && els.length > nRows) nRows++;
+      const per = els.length / nRows, rows = [];
+      for (let r = 0; r < nRows; r++) rows.push(els.slice(Math.round(r * per), Math.round((r + 1) * per)).map((e) => els.indexOf(e)));
+      // rangées plus courtes en haut et en bas, plus longues au centre (losange)
+      rows.sort((x, y) => x.length - y.length);
+      const ordered = []; rows.forEach((r, i) => (i % 2 ? ordered.push(r) : ordered.unshift(r)));
+      const rowH = ordered.map((r) => Math.max(...r.map((i) => sz[i][1])));
+      const gapY = Math.max(10, (H - rowH.reduce((t, h) => t + h, 0)) / (ordered.length + 1));
+      let y = gapY;
+      ordered.forEach((r, ri) => {
+        const rw = r.reduce((t, i) => t + sz[i][0], 0), gx = Math.min(gapX * 2.2, (W - rw) / (r.length + 1));
+        let x = (W - rw - gx * (r.length - 1)) / 2;
+        r.forEach((i) => {
+          const j = (n) => (Math.random() - 0.5) * n;
+          els[i].style.left = Math.max(0, x + j(gx * 0.35)) + "px";
+          els[i].style.top = Math.max(0, y + (rowH[ri] - sz[i][1]) / 2 + j(gapY * 0.45)) + "px";
+          x += sz[i][0] + gx;
+        });
+        y += rowH[ri] + gapY;
+      });
+    };
+    const run = async (ph) => {
+      field.innerHTML = ""; title.textContent = ph.t; title.classList.add("on");
+      const els = await Promise.all(shuffle(ph.items.slice()).map(async (it) => {
+        const el = document.createElement("div");
+        el.className = "gd-item" + (it.logo ? " gd-logo" : "");
+        if (it.logo) { const img = new Image(); img.src = it.logo; img.alt = it.text; const cap = document.createElement("small"); cap.textContent = it.text; el.append(img, cap); await img.decode().catch(() => {}); }
+        else { el.textContent = it.text; el.style.fontSize = (1.05 + Math.random() * 0.6).toFixed(2) + "rem"; }
+        return el;
+      }));
+      field.append(...els); layout(els);
+      await wait(900);
+      const step = Math.max(350, Math.min(900, 9000 / els.length));
+      for (const el of shuffle(els.slice())) { el.classList.add("on"); await wait(step); }
+      await wait(4500);
+      title.classList.remove("on"); els.forEach((e) => e.classList.remove("on"));
+      await wait(1400);
+    };
+    for (;;) for (const ph of phases) await run(ph);
+  })();
+  </script>
 </body>
 </html>
