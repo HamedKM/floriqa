@@ -301,7 +301,7 @@ async function showProspect(id) {
   fillWithFloriqa(box, past);
   $("#psEdit").onclick = () => editProspect(p);
   // retirer de la base (définitif, avec confirmation)
-  $("#psDel").onclick = async () => { if (!(await Floriqa.confirmBox({ title: "Remove this promoter from the database?", text: `${p.name} and its whole history (pitches, notes, e-mails) will be deleted. This cannot be undone.`, ok: "Delete" }))) return;
+  $("#psDel").onclick = async () => { if (!(await Floriqa.confirmBox({ title: "Remove this promoter from the database?", text: `Only the Database card of ${p.name} is removed, with its pitches and prospecting e-mails. Its bookings, contracts, booking files, notes and blacklist stay on the platform. This cannot be undone.`, ok: "Remove from the database" }))) return;
     const { error } = await sb.from("floriqa_prospects").delete().eq("id", p.id); if (error) return toast("Error: " + error.message, "err");
     pSel = null; toast("Removed from the database."); loadProspects(); $("#psDetail").innerHTML = `<p class="muted">Select a prospect.</p>`; };
   // notes et blacklist : les mêmes que depuis les détails du contrat (liées à l'e-mail du promoteur)
