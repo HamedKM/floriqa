@@ -339,6 +339,7 @@ async function showProspect(id) {
     <hr class="sep">
     <div id="psConvo"><p class="muted">Loading the conversation…</p></div>
     <hr class="sep">
+    <div hidden data-pitches>
     <h3 style="margin-bottom:.5rem">Pitches by artist</h3>
     ${sorted.length ? `<div style="display:grid;gap:.6rem">${sorted.map((o) => {
       const a = nextAction(o, p), c = chance(p, o, o.artist_id), mails = (em.data || []).filter((m) => m.outreach_id === o.id);
@@ -369,7 +370,7 @@ async function showProspect(id) {
         ${os.some((o) => !o.artist_id) ? "" : `<option value="agency">Floriqa (present the whole agency)</option>`}
       </select>
     </div>
-    <hr class="sep">
+    </div></div>
     <h3 style="margin-bottom:.5rem">History</h3>
     ${(ev.data || []).map((e) => {
       const o = os.find((x) => x.id === e.outreach_id);
@@ -508,11 +509,15 @@ async function mountProspectConvo(p) {
   ].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
   // adresses de la fiche : booking d'abord, puis e-mails, puis autres pistes
   const c = pParse(p), addr = [...new Set([...c.bMails, ...((p.email || "").match(pMailRx) || []), ...(c.other.join(" ").match(pMailRx) || [])].map((x) => x.toLowerCase()))];
-  const lastSub = groups.at(-1)?.subject;
+  const lastSub = groups.at(-1)?.subject, lastTo = (groups.at(-1)?.to || []).map((x) => String(x).toLowerCase());
   const leftForm = p.do_not_contact ? `<p class="muted msg-off">⛔ This prospect asked not to be contacted.</p>` : !addr.length
     ? `<p class="muted msg-off">No e-mail address on this card. Add one with ✎ Edit, or log a contact made another way in the notes →</p>`
     : `<div class="cv-form cv-reply-promoter">
-        <div class="ac-to"><span class="muted">To:</span> ${addr.map((x, i) => `<label class="lg-chk"><input type="checkbox" data-to="${esc(x)}" ${i === 0 ? "checked" : ""}> ${esc(x)}${c.bMails.map((m) => m.toLowerCase()).includes(x) ? " ★★★" : ""}</label>`).join("")}</div>
+        <div class="ac-to"><span class="muted">To:</span> ${addr.map((x, i) => `<label class="lg-chk"><input type="checkbox" data-to="${esc(x)}" ${i === 0 && !lastTo.length || lastTo.includes(x) ? "checked" : ""}> ${esc(x)}${c.bMails.map((m) => m.toLowerCase()).includes(x) ? " ★★★" : " ★★"}</label>`).join("")}</div>
+        <div class="pc-arts"><span class="muted">Artists to highlight (in this order):</span>
+          <div class="pc-chips">${(artists || []).filter((x) => x.published !== false).map((x) => `<button type="button" class="pc-art" data-art="${x.id}"><i></i>${esc(x.name)}</button>`).join("")}</div>
+          <label class="lg-chk pc-rest"><input type="checkbox" data-rest> Promote the other artists too (after these)</label>
+          <div class="muted pc-hint" data-arthint>None chosen: the e-mail talks about Floriqa in general.</div></div>
         <div class="row2"><label class="field"><span>Template</span><select data-tpl><option value="">— blank —</option>${pTemplates.map((t) => `<option value="${t.id}">${esc(t.name)} (${t.lang.toUpperCase()})</option>`).join("")}</select></label>
           <label class="field"><span>Subject</span><input type="text" data-sub maxlength="200" value="${esc(lastSub ? (/^re:/i.test(lastSub) ? lastSub : "Re: " + lastSub) : "")}"></label></div>
         <textarea name="body" placeholder="Message to ${esc(p.name)} — sent by e-mail from booking@floriqa.xyz…"></textarea>
@@ -528,8 +533,19 @@ async function mountProspectConvo(p) {
   });
   Floriqa.convoWire(root, msgs);
   const tpl = $("[data-tpl]", root);
-  if (tpl) tpl.onchange = () => { const t = pTemplates.find((x) => x.id === tpl.value); if (!t) return;
-    const r = fillTemplate(t, p, { artist_id: null }); $("[data-sub]", root).value = r.subject; $("textarea[name=body]", root).value = r.body; };
+  // artistes choisis, dans l'ordre des clics (1, 2, 3…)
+  let pick = [];
+  const ctx = () => ({ sel: pick.map((id) => artistById(id)).filter(Boolean), rest: !!$("[data-rest]", root)?.checked });
+  const fill = () => { const t = pTemplates.find((x) => x.id === tpl?.value); if (!t) return;
+    const r = fillTemplate(t, p, { artist_id: null }, ctx()); $("[data-sub]", root).value = r.subject; $("textarea[name=body]", root).value = r.body; };
+  const paintArts = () => {
+    $$("[data-art]", root).forEach((b) => { const k = pick.indexOf(b.dataset.art); b.classList.toggle("on", k >= 0); b.querySelector("i").textContent = k >= 0 ? k + 1 : ""; });
+    const c = ctx(), h = $("[data-arthint]", root);
+    if (h) h.innerHTML = c.sel.length ? `Link in the e-mail: <a href="${esc(pArtistsLink(c.sel, c.rest))}" target="_blank" rel="noopener">${esc(pArtistsLink(c.sel, c.rest).replace(SITE, ""))}</a> — shows ${c.rest ? "these artists first, then the others" : "only these artists"}.` : "None chosen: the e-mail talks about Floriqa in general.";
+  };
+  $$("[data-art]", root).forEach((b) => b.onclick = () => { const id = b.dataset.art; pick = pick.includes(id) ? pick.filter((x) => x !== id) : [...pick, id]; paintArts(); fill(); });
+  if ($("[data-rest]", root)) $("[data-rest]", root).onchange = () => { paintArts(); fill(); };
+  if (tpl) tpl.onchange = fill;
   const ps = $("[data-psend]", root);
   if (ps) ps.onclick = async () => {
     const to = $$("[data-to]:checked", root).map((x) => x.dataset.to), subject = $("[data-sub]", root).value.trim(), body = $("textarea[name=body]", root).value.trim();
@@ -558,20 +574,30 @@ async function mountProspectConvo(p) {
 }
 
 // ---------- e-mail de prospection ----------
-function fillTemplate(t, p, o) {
-  const a = o.artist_id ? artistById(o.artist_id) : null;
+// nom de celui qui écrit : le compte « Floriqa Agency » signe Hamed
+const pMe = () => { const n = (me && me.display_name) || ""; return !n || /floriqa/i.test(n) ? "Hamed" : n; };
+// lien vers la page Artists avec les artistes choisis, dans l'ordre choisi (+ les autres après si « rest »)
+const pArtistsLink = (sel, rest) => sel.length ? `${SITE}artists.html?sel=${sel.map((a) => encodeURIComponent(a.slug)).join(",")}${rest ? "&rest=1" : ""}` : `${SITE}artists.html`;
+function fillTemplate(t, p, o, ctx) {
+  const sel = ctx ? ctx.sel : (o.artist_id ? [artistById(o.artist_id)].filter(Boolean) : []);
+  const a = sel.length === 1 ? sel[0] : null;
   const fr = t.lang === "fr";
+  const names = (l) => l.length < 2 ? (l[0]?.name || "") : `${l.slice(0, -1).map((x) => x.name).join(", ")} ${fr ? "et" : "and"} ${l.at(-1).name}`;
+  const several = sel.length ? names(sel) : (fr ? "nos artistes" : "our artists");
+  // « {artist}: {tagline} » n'a de sens qu'avec un seul artiste
+  if (!a) t = { ...t, subject: t.subject.replace(/\{artist\}\s*:\s*\{tagline\}/g, "{artist}"), body: t.body.replace(/\{artist\}\s*:\s*\{tagline\}/g, "{artist}") };
   const map = {
     contact: p.contact_name || (fr ? "l'équipe de " + p.name : p.name + " team"),
-    venue: p.name, me: me.display_name || "Floriqa",
-    artist: a ? a.name : "Floriqa", tagline: a?.tagline || (fr ? "un(e) artiste de notre agence" : "one of our artists"),
-    artist_link: a ? `${SITE}artist.html?a=${encodeURIComponent(a.slug)}` : `${SITE}artists.html`,
+    venue: p.name, me: pMe(),
+    artist: a ? a.name : several, tagline: a?.tagline || (fr ? "un(e) artiste de notre agence" : "one of our artists"),
+    artist_link: ctx ? pArtistsLink(sel, ctx.rest) : a ? `${SITE}artists.html?a=${encodeURIComponent(a.slug)}` : `${SITE}artists.html`,
     booking_link: a ? `${SITE}book/${encodeURIComponent(a.slug)}/` : `${SITE}affair.html`,
     dates: (typeof cmDates === "string" && cmDates.trim()) || "{dates}",
     city: p.city || $("#psCity")?.value || "",
   };
   const f = (s) => s.replace(/\{(\w+)\}/g, (m0, k) => (k in map ? map[k] : m0));
-  return { subject: f(t.subject), body: f(t.body) };
+  // signature : juste le prénom
+  return { subject: f(t.subject), body: f(t.body).replace(new RegExp(`^(${map.me})\\s*[—-]\\s*Floriqa\\s*$`, "m"), "$1") };
 }
 async function composeProspectMail(p, o) {
   if (!p.email) return toast("Add the prospect's e-mail first (Edit).", "err");

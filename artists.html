@@ -7,7 +7,7 @@
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797524026" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797524919" />
 </head>
 <body>
   <main class="page ax-page">
@@ -20,8 +20,8 @@
   </main>
   <div class="ax-bookbar" id="bookbar" hidden></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/config.js?v=1797524026"></script>
-  <script src="assets/common.js?v=1797524026"></script>
+  <script src="assets/config.js?v=1797524919"></script>
+  <script src="assets/common.js?v=1797524919"></script>
   <script>
     const { sb, esc, media, buildChrome } = Floriqa;
     buildChrome({ active: "Artists" });
@@ -91,7 +91,7 @@
       bookbar.hidden = false;
       bookbar.innerHTML = `<a class="btn-glass" href="affair.html?artist=${encodeURIComponent(a.name)}">Book ${esc(a.name)}</a>`;
       document.title = `${a.name} – Floriqa`;
-      history.replaceState(null, "", `artists.html?a=${encodeURIComponent(a.slug)}`);
+      { const qs = new URLSearchParams(location.search); qs.set("a", a.slug); history.replaceState(null, "", `artists.html?${qs.toString().replace(/%2C/g, ",")}`); }
       // si on était descendu dans la page précédente, on remonte au début de la nouvelle
       if (user) { const top = stage.getBoundingClientRect().top + scrollY - (innerWidth <= 900 ? roster.offsetHeight + navH() + 8 : navH() + 16);
         if (scrollY > top) scrollTo({ top, behavior: "smooth" }); }
@@ -116,7 +116,11 @@
       const { data, error } = await sb.from("floriqa_artists").select(SEL).eq("published", true).order("sort").order("name");
       if (error) { stage.innerHTML = `<div class="glass soon">Artists are loading slowly… please refresh.</div>`; return; }
       list = data || [];
-      const want = new URLSearchParams(location.search).get("a");
+      // lien de prospection : artistes choisis dans l'ordre choisi ; les autres après seulement avec rest=1
+      const qs = new URLSearchParams(location.search), sel = (qs.get("sel") || "").split(",").map((x) => x.trim()).filter(Boolean);
+      if (sel.length) { const chosen = sel.map((s) => list.find((a) => a.slug === s)).filter(Boolean);
+        list = qs.get("rest") === "1" ? [...chosen, ...list.filter((a) => !chosen.includes(a))] : chosen.length ? chosen : list; }
+      const want = qs.get("a");
       let i = want ? list.findIndex((a) => a.slug === want) : 0;
       // page pas encore publiée (aperçu depuis l'admin) : on l'ajoute si on a le droit de la voir
       if (want && i < 0) { const { data: one } = await sb.from("floriqa_artists").select(SEL).eq("slug", want).maybeSingle(); if (one) { list.push(one); i = list.length - 1; } }

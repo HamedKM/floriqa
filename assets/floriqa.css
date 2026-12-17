@@ -1671,3 +1671,12 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
   .ax-bookbar[hidden] { display: none; }
   .ax-bookbar .btn-glass { margin: 0; height: 52px; font-size: 1.05rem; background: rgba(255,255,255,.22); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 }
+/* conversation prospect : artistes à mettre en valeur */
+.pc-arts { margin: .2rem 0 .8rem; }
+.pc-chips { display: flex; flex-wrap: wrap; gap: .45rem; margin: .4rem 0 .5rem; }
+.pc-art { display: inline-flex; align-items: center; gap: .4rem; padding: .4rem .85rem .4rem .45rem; border-radius: 999px; border: 1px solid rgba(36,54,90,.18); background: #fff; color: #1a1f29; font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
+.pc-art i { width: 1.45rem; height: 1.45rem; border-radius: 50%; border: 1.5px solid rgba(36,54,90,.25); display: grid; place-items: center; font-style: normal; font-size: .78rem; font-weight: 800; }
+.pc-art.on { background: #24365a; color: #fff; border-color: #24365a; }
+.pc-art.on i { background: #fff; color: #24365a; border-color: #fff; }
+.pc-rest { font-size: .88rem; }
+.pc-hint { font-size: .8rem; margin-top: .3rem; word-break: break-all; }
