@@ -201,14 +201,14 @@ window.Floriqa.convo = (msgs, o) => {
       ${(kids[m.id] || []).map((k) => note(k, depth + 1)).join("")}
     </div>`;
   return `<div class="cv-split">
-    <section class="cv-ext"><h3>Conversation with the promoter</h3>
+    <section class="cv-ext"><h3>${esc((o.titles || [])[0] || "Conversation with the promoter")}</h3>
       ${ext.map((m) => `<div class="comment cv-pick" data-mid="${m.id}" data-t="${esc(m.created_at || "")}" tabindex="0" style="${o.style ? o.style(m) : ""}">
         <div class="meta"><span><b>${esc(m.author_name || "")}</b> · ${o.label(m)}</span><span>${o.meta ? o.meta(m) : fmt(m.created_at)}</span></div>
         <div class="body">${esc(m.body)}</div>${att(m)}${o.extra ? o.extra(m) : ""}
-        ${onMsg[m.id] ? `<div class="cv-count">📝 ${onMsg[m.id]} note${onMsg[m.id] > 1 ? "s" : ""}</div>` : ""}</div>`).join("") || `<p class="muted">No messages with the promoter yet.</p>`}
+        ${onMsg[m.id] ? `<div class="cv-count">📝 ${onMsg[m.id]} note${onMsg[m.id] > 1 ? "s" : ""}</div>` : ""}</div>`).join("") || `<p class="muted">${esc(o.empty || "No messages with the promoter yet.")}</p>`}
       ${o.leftForm || ""}
     </section>
-    <section class="cv-int"><h3>Internal notes</h3>
+    <section class="cv-int"><h3>${esc((o.titles || [])[1] || "Internal notes")}</h3>
       <div class="cv-notes">${roots.map((m) => note(m, 0)).join("") || `<p class="muted">No notes yet.</p>`}</div>
       <div class="cv-form">
         <div class="msg-about muted" id="noteAbout" hidden></div>

@@ -337,6 +337,8 @@ async function showProspect(id) {
       ${p.notes ? `<dt>Your notes</dt><dd style="white-space:pre-wrap">${esc(p.notes)}</dd>` : ""}
     </dl>
     <hr class="sep">
+    <div id="psConvo"><p class="muted">Loading the conversation…</p></div>
+    <hr class="sep">
     <h3 style="margin-bottom:.5rem">Pitches by artist</h3>
     ${sorted.length ? `<div style="display:grid;gap:.6rem">${sorted.map((o) => {
       const a = nextAction(o, p), c = chance(p, o, o.artist_id), mails = (em.data || []).filter((m) => m.outreach_id === o.id);
@@ -379,6 +381,7 @@ async function showProspect(id) {
     }).join("") || `<p class="muted">Nothing yet.</p>`}`;
 
   fillWithFloriqa(box, past);
+  mountProspectConvo(p);
   $("#psEdit").onclick = () => editProspect(p);
   // note sur 5 (étoiles) : un clic enregistre ; recliquer sur la même étoile l'enlève
   box.querySelectorAll("[data-star]").forEach((st) => st.onclick = async () => { const n = +st.dataset.star, v = (p.rating || 0) === n ? null : n;
@@ -476,6 +479,81 @@ function editProspect(p) {
     const res = p.id ? await sb.from("floriqa_prospects").update(row).eq("id", p.id).select().single() : await sb.from("floriqa_prospects").insert(row).select().single();
     if (res.error) return toast("Error: " + res.error.message, "err");
     m.remove(); pSel = res.data.id; toast("Saved."); loadProspects();
+  };
+}
+
+// ---------- conversation avec le prospect (à gauche) + notes pour soi (à droite), comme dans un booking ----------
+async function mountProspectConvo(p) {
+  const root = $("#psConvo"); if (!root) return;
+  const os = p.floriqa_outreach || [], ids = os.map((o) => o.id);
+  const [em, ev, nt] = await Promise.all([
+    ids.length ? sb.from("floriqa_prospect_emails").select("id, outreach_id, subject, body, to_email, sent_at, created_at, opened_at, status, error").in("outreach_id", ids) : { data: [] },
+    ids.length ? sb.from("floriqa_outreach_events").select("*").in("outreach_id", ids).in("kind", ["reply", "note", "contact"]) : { data: [] },
+    sb.from("floriqa_prospect_notes").select("*").eq("prospect_id", p.id),
+  ]);
+  if (pSel !== p.id || !document.body.contains(root)) return;
+  const artistOf = (oid) => { const o = os.find((x) => x.id === oid); return o?.artist_id ? artistById(o.artist_id)?.name || "" : ""; };
+  // un même e-mail envoyé à plusieurs adresses = un seul message
+  const groups = [];
+  (em.data || []).slice().sort((a, b) => (a.sent_at || a.created_at).localeCompare(b.sent_at || b.created_at)).forEach((m) => {
+    const t = m.sent_at || m.created_at, g = groups.find((x) => x.subject === m.subject && x.body === m.body && Math.abs(new Date(x.t) - new Date(t)) < 5 * 60e3);
+    if (g) { g.to.push(m.to_email); g.opened ||= !!m.opened_at; g.failed ||= m.status === "failed"; } else groups.push({ id: m.id, t, subject: m.subject, body: m.body, to: [m.to_email], opened: !!m.opened_at, failed: m.status === "failed", err: m.error, artist: artistOf(m.outreach_id) });
+  });
+  const msgs = [
+    ...groups.map((g) => ({ id: g.id, author_kind: "manager", created_at: g.t, author_name: "Floriqa", body: `${g.subject ? `« ${g.subject} »\n\n` : ""}${g.body || ""}`,
+      _meta: `to ${g.to.join(", ")}${g.artist ? ` · about ${g.artist}` : ""} · ${g.failed ? "not sent" : g.opened ? "opened ✓" : "sent"}` })),
+    ...(ev.data || []).filter((e) => e.kind === "reply").map((e) => ({ id: e.id, author_kind: "promoter", created_at: e.at, author_name: e.by_name || p.name, body: e.detail || "", _meta: artistOf(e.outreach_id) ? `about ${artistOf(e.outreach_id)}` : "" })),
+    ...(ev.data || []).filter((e) => e.kind !== "reply").map((e) => ({ id: e.id, author_kind: "note", created_at: e.at, author_name: e.by_name || "", body: e.kind === "contact" ? `Contact logged: ${e.detail || ""}` : e.detail || "", _src: "event" })),
+    ...(nt.data || []).map((n) => ({ id: n.id, author_kind: "note", created_at: n.created_at, author_name: n.author_name || "", body: n.body, about: n.about })),
+  ].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  // adresses de la fiche : booking d'abord, puis e-mails, puis autres pistes
+  const c = pParse(p), addr = [...new Set([...c.bMails, ...((p.email || "").match(pMailRx) || []), ...(c.other.join(" ").match(pMailRx) || [])].map((x) => x.toLowerCase()))];
+  const lastSub = groups.at(-1)?.subject;
+  const leftForm = p.do_not_contact ? `<p class="muted msg-off">⛔ This prospect asked not to be contacted.</p>` : !addr.length
+    ? `<p class="muted msg-off">No e-mail address on this card. Add one with ✎ Edit, or log a contact made another way in the notes →</p>`
+    : `<div class="cv-form cv-reply-promoter">
+        <div class="ac-to"><span class="muted">To:</span> ${addr.map((x, i) => `<label class="lg-chk"><input type="checkbox" data-to="${esc(x)}" ${i === 0 ? "checked" : ""}> ${esc(x)}${c.bMails.map((m) => m.toLowerCase()).includes(x) ? " ★★★" : ""}</label>`).join("")}</div>
+        <div class="row2"><label class="field"><span>Template</span><select data-tpl><option value="">— blank —</option>${pTemplates.map((t) => `<option value="${t.id}">${esc(t.name)} (${t.lang.toUpperCase()})</option>`).join("")}</select></label>
+          <label class="field"><span>Subject</span><input type="text" data-sub maxlength="200" value="${esc(lastSub ? (/^re:/i.test(lastSub) ? lastSub : "Re: " + lastSub) : "")}"></label></div>
+        <textarea name="body" placeholder="Message to ${esc(p.name)} — sent by e-mail from booking@floriqa.xyz…"></textarea>
+        <div class="toolbar"><button class="btn primary" type="button" data-psend>Send</button><span class="muted" style="font-size:.8rem">One e-mail per ticked address. Replies come back here.</span></div>
+      </div>`;
+  root.innerHTML = Floriqa.convo(msgs, {
+    titles: ["Conversation with the prospect", "Notes for yourself"], empty: "No e-mail with this prospect yet.",
+    label: (m) => m.author_kind === "manager" ? "E-mail" : m.author_kind === "promoter" ? "Prospect" : "🔒 Note",
+    style: (m) => m.author_kind === "manager" ? "border-left:3px solid #d3ecf7" : m.author_kind === "note" ? "border-left:3px solid #c9b6ff;background:rgba(201,182,255,.08)" : "",
+    meta: (m) => `${Floriqa.fmtDate(m.created_at)}${m._meta ? " · " + esc(m._meta) : ""}`,
+    extra: (m) => "", leftForm,
+    notePlaceholder: "Only for the Floriqa team — e.g. « Contacted them through their website form »…", noteButton: "Save note",
+  });
+  Floriqa.convoWire(root, msgs);
+  const tpl = $("[data-tpl]", root);
+  if (tpl) tpl.onchange = () => { const t = pTemplates.find((x) => x.id === tpl.value); if (!t) return;
+    const r = fillTemplate(t, p, { artist_id: null }); $("[data-sub]", root).value = r.subject; $("textarea[name=body]", root).value = r.body; };
+  const ps = $("[data-psend]", root);
+  if (ps) ps.onclick = async () => {
+    const to = $$("[data-to]:checked", root).map((x) => x.dataset.to), subject = $("[data-sub]", root).value.trim(), body = $("textarea[name=body]", root).value.trim();
+    if (!to.length) return toast("Tick at least one address.", "err");
+    if (!subject || !body) return toast("Write a subject and a message.", "err");
+    if (/\{\w+\}/.test(subject + body)) return toast("A {placeholder} is still in the text. Replace it first.", "err");
+    if (!(await Floriqa.confirmBox({ title: "Send this e-mail?", text: `To ${to.join(", ")} — « ${subject} »`, ok: "Send" }))) return;
+    ps.disabled = true; ps.textContent = "Sending…";
+    // fil « Floriqa (agency) » du prospect : créé au premier envoi
+    let o = os.find((x) => !x.artist_id);
+    if (!o) { const r = await sb.from("floriqa_outreach").insert({ prospect_id: p.id, artist_id: null }).select().single();
+      if (r.error) { ps.disabled = false; ps.textContent = "Send"; return toast("Error: " + r.error.message, "err"); } o = r.data; }
+    const bad = [];
+    for (const x of to) { const r = await mail({ type: "prospect", outreach_id: o.id, to: x, subject, body }); if (!r?.ok) bad.push(`${x}: ${r?.error || "error"}`); }
+    if (bad.length) toast("Not sent — " + bad.join(" · "), "err"); else toast(`Sent to ${to.join(", ")}.`);
+    await loadProspects(); showProspect(p.id);
+  };
+  const ns = $("#noteSend", root);
+  ns.onclick = async () => {
+    const ta = $(".cv-int textarea[name=note]", root), t = ta.value.trim(); if (!t) return toast("Write a note first.", "err");
+    ns.disabled = true;
+    const { error } = await sb.from("floriqa_prospect_notes").insert({ prospect_id: p.id, author_name: me.display_name || "Floriqa", body: t, about: root.dataset.about || null });
+    if (error) { ns.disabled = false; return toast("Error: " + error.message, "err"); }
+    toast("Note saved (only the Floriqa team sees it)."); mountProspectConvo(p);
   };
 }
 
