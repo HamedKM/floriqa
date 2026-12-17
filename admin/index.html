@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex" />
   <title>Admin – Floriqa</title>
   <link rel="icon" href="../images/favicon.ico" />
-  <link rel="stylesheet" href="../assets/floriqa.css?v=1797480112" />
+  <link rel="stylesheet" href="../assets/floriqa.css?v=1797480173" />
   <style>
     .diff td { padding: .4rem .5rem; vertical-align: top; border-bottom: 1px solid rgba(255,255,255,.08); font-size: .88rem; }
     .diff th { text-align: left; font-size: .78rem; color: var(--muted); padding: .3rem .5rem; }
@@ -118,6 +118,16 @@
             <option value="open">📬 Open to bookings (booking address or accepts applications)</option>
             <option value="archived">📦 Archived</option>
           </select>
+          <select id="psTimes" style="max-width:190px">
+            <option value="">📨 Any number of contacts</option>
+            <option value="0">Never contacted</option>
+            <option value="1">Contacted 1 time</option>
+            <option value="2">Contacted 2 times</option>
+            <option value="3">Contacted 3 times</option>
+            <option value="5">Contacted 4–5 times</option>
+            <option value="8">Contacted 6–9 times</option>
+            <option value="10">Contacted 10+ times</option>
+          </select>
           <select id="psArtist" style="max-width:190px"></select>
           <select id="psCountry" style="max-width:190px"><option value="">All countries</option></select>
           <select id="psCity" style="max-width:190px"><option value="">All cities</option></select>
@@ -216,20 +226,20 @@
 
   <script>window.FLQ_BASE = "../";</script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="../assets/config.js?v=1797480112"></script>
-  <script src="../assets/common.js?v=1797480112"></script>
-  <script src="../assets/scrub-core.js?v=1797480112"></script>
-  <script src="../assets/secure.js?v=1797480112"></script>
-  <script src="../assets/auth.js?v=1797480112"></script>
-  <script src="../assets/crop.js?v=1797480112"></script>
-  <script src="../assets/rooms.js?v=1797480112"></script>
-  <script src="../assets/contract.js?v=1797480112"></script>
-  <script src="contracts.js?v=1797480112"></script>
-  <script src="../assets/pageeditor.js?v=1797480112"></script>
-  <script src="prospects.js?v=1797480112"></script>
-  <script src="admin.js?v=1797480112"></script>
-  <script src="../assets/artist-contract.js?v=1797480112"></script>
-  <script src="newartists.js?v=1797480112"></script>
-  <script src="artist-chat.js?v=1797480112"></script>
+  <script src="../assets/config.js?v=1797480173"></script>
+  <script src="../assets/common.js?v=1797480173"></script>
+  <script src="../assets/scrub-core.js?v=1797480173"></script>
+  <script src="../assets/secure.js?v=1797480173"></script>
+  <script src="../assets/auth.js?v=1797480173"></script>
+  <script src="../assets/crop.js?v=1797480173"></script>
+  <script src="../assets/rooms.js?v=1797480173"></script>
+  <script src="../assets/contract.js?v=1797480173"></script>
+  <script src="contracts.js?v=1797480173"></script>
+  <script src="../assets/pageeditor.js?v=1797480173"></script>
+  <script src="prospects.js?v=1797480173"></script>
+  <script src="admin.js?v=1797480173"></script>
+  <script src="../assets/artist-contract.js?v=1797480173"></script>
+  <script src="newartists.js?v=1797480173"></script>
+  <script src="artist-chat.js?v=1797480173"></script>
 </body>
 </html>

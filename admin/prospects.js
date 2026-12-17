@@ -184,7 +184,7 @@ function prospectRow(p) {
 
 function renderProspects() {
   if (!pLoaded) return;
-  const q = pNorm($("#psSearch").value), st = $("#psStatus").value, art = $("#psArtist").value, kind = $("#psKind").value, city = $("#psCity").value, country = $("#psCountry").value, sort = $("#psSort").value, demo = $("#psDemo").value;
+  const q = pNorm($("#psSearch").value), st = $("#psStatus").value, art = $("#psArtist").value, kind = $("#psKind").value, city = $("#psCity").value, country = $("#psCountry").value, sort = $("#psSort").value, demo = $("#psDemo").value, times = $("#psTimes").value;
   let list = prospects.filter((p) => {
     // archivés : cachés, sauf avec le filtre « Archived »
     if (st === "archived") { if (!p.archived_at) return false; } else if (p.archived_at) return false;
@@ -197,6 +197,11 @@ function renderProspects() {
     if (q && !pNorm([p.name, p.city, p.country, p.contact_name, p.email, p.instagram, (p.booked_refs || []).join(" "), (p.tags || []).join(" "), p.list_notes].join(" ")).includes(q)) return false;
     if (st === "removed") return !!p.removed_from_list_at;
     const os = (p.floriqa_outreach || []).filter((o) => !art || (art === "agency" ? !o.artist_id : o.artist_id === art));
+    // nombre de fois contacté (somme des contacts, pour l'artiste choisi)
+    if (times !== "") {
+      const n = os.reduce((t, o) => t + (o.attempts || 0), 0), T = +times;
+      if (T <= 3 ? n !== T : T === 5 ? (n < 4 || n > 5) : T === 8 ? (n < 6 || n > 9) : n < 10) return false;
+    }
     if (st === "todo") return !p.do_not_contact && os.some((o) => isDue(nextAction(o, p)) && o.status !== "booked");
     if (st === "never") return !os.length || os.every((o) => o.status === "to_contact");
     if (st === "open" || st === "archived") return true;
@@ -658,7 +663,7 @@ function mountProspectsTab() {
     renderProspectStats(); renderProspects();
   });
   sb.rpc("floriqa_list_synced_at").then(({ data }) => { if (data) $("#psSynced").textContent = `Synced with the research documents: ${new Date(data).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`; });
-  ["#psSearch", "#psStatus", "#psArtist", "#psKind", "#psCountry", "#psCity", "#psSort", "#psDemo"].forEach((s) => $(s).addEventListener("input", () => { pShown = 200; renderProspectStats(); renderProspects(); }));
+  ["#psSearch", "#psStatus", "#psTimes", "#psArtist", "#psKind", "#psCountry", "#psCity", "#psSort", "#psDemo"].forEach((s) => $(s).addEventListener("input", () => { pShown = 200; renderProspectStats(); renderProspects(); }));
   $("#psNew").onclick = () => editProspect(null);
   $("#psImport").onclick = importProspects;
   $("#psTpl").onclick = editTemplates;
