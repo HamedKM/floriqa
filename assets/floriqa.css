@@ -1761,6 +1761,7 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .ax-label small { color: #1a1f29; font-size: .68rem; font-weight: 600; letter-spacing: .02em; line-height: 1; }
 
 /* ---- Garden : supports & labels ---- */
+.gd-title, .gd-item:not(.gd-logo) { font-family: "Cinzel", Georgia, serif; font-weight: 600; letter-spacing: .03em; }
 .gd { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; padding: 22vh 6vw 6vh; pointer-events: none; }
 .gd-title { font-size: clamp(1.4rem, 3.4vw, 2.6rem); font-weight: 700; text-align: center; letter-spacing: .01em; color: #111; opacity: 0; transform: translateY(8px); transition: opacity 1s ease, transform 1s ease; }
 .gd-title.on { opacity: 1; transform: none; }
