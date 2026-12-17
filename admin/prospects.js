@@ -520,7 +520,7 @@ async function mountProspectConvo(p) {
           <div class="muted pc-hint" data-arthint>None chosen: the e-mail talks about Floriqa in general.</div></div>
         <div class="row2"><label class="field"><span>Template</span><select data-tpl><option value="">— blank —</option>${pTemplates.map((t) => `<option value="${t.id}">${esc(t.name)} (${t.lang.toUpperCase()})</option>`).join("")}</select></label>
           <label class="field"><span>Subject</span><input type="text" data-sub maxlength="200" value="${esc(lastSub ? (/^re:/i.test(lastSub) ? lastSub : "Re: " + lastSub) : "")}"></label></div>
-        <textarea name="body" placeholder="Message to ${esc(p.name)} — sent by e-mail from booking@floriqa.xyz…"></textarea>
+        <textarea name="body"></textarea>
         <div class="toolbar"><button class="btn primary" type="button" data-psend>Send</button><span class="muted" style="font-size:.8rem">One e-mail per ticked address. Replies come back here.</span></div>
       </div>`;
   root.innerHTML = Floriqa.convo(msgs, {
