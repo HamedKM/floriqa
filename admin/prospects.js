@@ -200,6 +200,10 @@ function renderProspects() {
   const rows = list.map((p) => ({ p, ...prospectRow(p) }));
   if (sort === "list") rows.sort((x, y) => (["venues", "demo", "podcasts"].indexOf(x.p.category) - ["venues", "demo", "podcasts"].indexOf(y.p.category)) || ((x.p.list_rank ?? 1e9) - (y.p.list_rank ?? 1e9)) || x.p.name.localeCompare(y.p.name));
   else if (sort === "name") rows.sort((x, y) => x.p.name.localeCompare(y.p.name));
+  // par type (club, festival, promoteur…), puis par nom
+  else if (sort === "type") rows.sort((x, y) => (PKIND[x.p.kind] || x.p.kind || "").localeCompare(PKIND[y.p.kind] || y.p.kind || "") || x.p.name.localeCompare(y.p.name));
+  // les mieux notés d'abord (étoiles), puis par nom
+  else if (sort === "rating") rows.sort((x, y) => (y.p.rating || 0) - (x.p.rating || 0) || x.p.name.localeCompare(y.p.name));
   else if (sort === "chance") rows.sort((x, y) => (y.best?.score || 0) - (x.best?.score || 0) || x.p.name.localeCompare(y.p.name));
   else if (sort === "next" || st === "todo") rows.sort((x, y) => (x.first?.a.date || Infinity) - (y.first?.a.date || Infinity));
   renderCityBanner(city, list, art);
