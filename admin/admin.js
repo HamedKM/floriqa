@@ -442,7 +442,7 @@ async function mountAgencySign() {
 // « Contract details » : contact du promoteur + tous les tableaux du contrat envoyé (sans le texte des articles)
 function contractDetailsHtml(c, b, rows) {
   const keep = rows.filter(([k]) => ["Received", "Artist", "Floriqa Agents", "Phone", "E-mail"].includes(k));
-  let parts = [];
+  let parts = [], addBtn = 0; // ➕ « ajouter à la base des promoteurs » à côté du nom du promoteur
   try {
     const B = FloriqaContract.build({ ...c, booking: { organization: b.organization, promoter: b.promoter, phone: b.phone, email: b.email }, artist: b.artist_name });
     let head = "", shown = "";
@@ -456,7 +456,7 @@ function contractDetailsHtml(c, b, rows) {
         // même information déjà affichée ailleurs (ex. total = cachet, date de la performance = date de l'événement)
         if (val.length >= 3 && [...seenVal].some((x) => x === val || (val.length >= 6 && x.includes(val)))) return false;
         seen.add(key); if (val) seenVal.add(val); return true; });
-      if (kv.length) parts.push(`${head !== shown ? `<h4 class="cd-h">${esc(shown = head)}</h4>` : ""}<dl class="kv">${kv.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(String(v ?? "-")).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")}</dd>`).join("")}</dl>`);
+      if (kv.length) parts.push(`${head !== shown ? `<h4 class="cd-h">${esc(shown = head)}</h4>` : ""}<dl class="kv">${kv.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(String(v ?? "-")).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")}${/^(promoter|promoteur)$/i.test(String(k).trim()) && !parts.join("").includes("prAddDb") && !addBtn++ ? ` <button class="btn small" id="prAddDb" style="margin-left:.5rem">➕ Add to the promoters database</button>` : ""}</dd>`).join("")}</dl>`);
     }
   } catch (e) { parts = [`<p class="muted">Could not read the contract.</p>`]; }
   const v = c.data?.version || 1;
