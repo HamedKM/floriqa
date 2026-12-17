@@ -304,6 +304,20 @@ async function mountAlerts(box, b) {
       : `Hello ${b.promoter},\n\nThank you for your offer for ${b.artist_name}. The artist does not follow event dress codes or themes, so unfortunately we can't confirm under this condition. If the dress code is not mandatory for the artist, we'd be happy to move forward.\n\nBest regards,\n${replySign()}`;
     t.focus(); t.scrollIntoView({ block: "center" });
   });
+  // ➕ ajouter le promoteur à la base (onglet Database) ; s'il y est déjà (même e-mail ou même nom), on l'indique
+  { const ab = $("#prAddDb");
+    if (ab) { const nm = (b.organization || b.promoter || "").trim(), em = (b.email || "").trim().toLowerCase();
+      const found = async () => { const ors = [em ? `email.ilike.${em}` : "", nm ? `name.ilike.${nm.replace(/[,()]/g, " ")}` : ""].filter(Boolean).join(","); if (!ors) return null;
+        const { data } = await sb.from("floriqa_prospects").select("id, name").or(ors).limit(1); return data?.[0] || null; };
+      const mark = (p) => { ab.textContent = `✓ In the promoters database${p?.name && p.name !== nm ? ` (${p.name})` : ""}`; ab.disabled = true; ab.style.opacity = ".75"; };
+      const ex = await found(); if (ex) mark(ex);
+      else ab.onclick = async () => { ab.disabled = true;
+        const soc = b.social_link || "", ig = /instagram\.com|^@/i.test(soc) ? soc : "";
+        const { data: np, error } = await sb.from("floriqa_prospects").insert({ name: nm || b.email, kind: "promoter", category: "venues", contact_name: b.promoter || null, email: em || null, phone: b.phone || null,
+          city: b.city || null, country: b.country || null, country_code: b.country_code || null, instagram: ig || null, website: !ig && soc ? soc : null, capacity: parseInt(String(b.capacity || "").replace(/[^0-9]/g, ""), 10) || null,
+          notes: `Added from the booking request « ${b.event || ""} » (${b.artist_name || ""}).` }).select("id, name").single();
+        if (error) { ab.disabled = false; return toast("Error: " + error.message, "err"); }
+        mark(np); toast("Added to the promoters database."); }; } }
   const { data: hist } = await sb.rpc("floriqa_promoter_history", { p_email: b.email });
   const fb = $("#prFlag");
   if (fb) {

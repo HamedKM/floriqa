@@ -217,13 +217,14 @@ async function showBooking(id) {
   if (!b) return;
   const artist = artists.find((a) => a.id === b.artist_id);
   const yn = (v, d) => (v ? `Yes${d ? " — " + esc(d) : ""}` : "No");
+  const addDb = ` <button class="btn small" id="prAddDb" style="margin-left:.5rem">➕ Add to the promoters database</button>`;
   const rows = [
     ["Received", fmtDate(b.created_at)], ["Artist", esc(b.artist_name)],
     ["Floriqa Agents", managersOf(b.artist_id).length ? managersOf(b.artist_id).map(esc).join(", ") : `<span style="color:#ffb3ba">none — assign one in the artist's profile</span>`],
     ...(b.promoter_info?.kind === "person"
-      ? [["Promoter (individual)", esc(b.promoter_info.full_name || b.promoter)], ...(b.promoter_info.id_number ? [["ID", esc(`${b.promoter_info.id_type || ""} ${b.promoter_info.id_number}`.trim())]] : [])]
-      : [["Organisation", esc(b.organization)], ...(b.promoter_info?.address ? [["Registered address", esc(b.promoter_info.address)]] : []), ...(b.promoter_info?.tax_id ? [["Tax ID", esc(b.promoter_info.tax_id)]] : []),
-         ...(b.promoter && b.promoter !== b.organization ? [["Promoter", esc(b.promoter)]] : [])]),
+      ? [["Promoter (individual)", esc(b.promoter_info.full_name || b.promoter) + addDb], ...(b.promoter_info.id_number ? [["ID", esc(`${b.promoter_info.id_type || ""} ${b.promoter_info.id_number}`.trim())]] : [])]
+      : [["Organisation", esc(b.organization) + (b.promoter && b.promoter !== b.organization ? "" : addDb)], ...(b.promoter_info?.address ? [["Registered address", esc(b.promoter_info.address)]] : []), ...(b.promoter_info?.tax_id ? [["Tax ID", esc(b.promoter_info.tax_id)]] : []),
+         ...(b.promoter && b.promoter !== b.organization ? [["Promoter", esc(b.promoter) + addDb]] : [])]),
     ["Phone", `<a href="tel:${esc(b.phone)}">${esc(b.phone)}</a>`], ["E-mail", `${esc(b.email)} <button class="btn small" id="prFlag" style="margin-left:.5rem">Notes &amp; blacklist</button>`],
     ["Event", esc(b.event)], ["Capacity", esc(b.capacity || "—")], ["Venue", esc(b.venue)], ["Date(s)", esc(b.dates)], ["Line-up", esc(b.lineup)],
     ["City / Country", `${esc(b.city)}, ${esc(b.country)}`],
