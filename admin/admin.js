@@ -547,7 +547,6 @@ function artistForm(a) {
         <label class="field"><span>Labels the artist is signed with</span><input type="text" name="labels" value="${esc(a.labels || "")}" placeholder="e.g. Steyoyoke, Sanctuary"></label>
         <label class="field"><span>Supported by (well-known artists)</span><input type="text" name="supported_by" value="${esc(a.supported_by || "")}" placeholder="e.g. Solomun, Âme, Tale Of Us"></label>
       </div>
-      <p class="muted" style="margin:-.3rem 0 .9rem;font-size:.82rem">Used in the prospecting e-mails ({credits}): « Signed to … — supported by … ». Leave empty if none.</p>
       <div class="field"><span>Types of performance the artist offers</span>
         <div class="pt-chk">${PERF_TYPES.map((t) => `<label class="pt-opt"><input type="checkbox" name="perf_types" value="${esc(t)}" ${(a.perf_types?.length ? a.perf_types : ["DJ Set"]).includes(t) ? "checked" : ""}> ${esc(t)}</label>`).join("")}</div>
 </div>
