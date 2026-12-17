@@ -13,7 +13,9 @@ const PS = {
 const POPEN_MAIL = /^(booking|bookings|book|artists?|talent|programming|programmation|program|music|events?|agent|agency|demos?)[@._-]/i;
 const POPEN_TXT = /(booking (email|e-mail|contact|form|inquir|request)|bookings? ?@|submit|submission|postuler|candidature|application|open to (demo|booking)|demos? (open|accepted|welcome)|formulaire de booking|booking form)/i;
 // nombre de fois contacté (tous artistes confondus)
-const pTimes = (p) => (p.floriqa_outreach || []).reduce((t, o) => t + (o.attempts || 0), 0);
+// contacts notés à la main, par canal (les e-mails envoyés sont comptés à part, automatiquement)
+const pManual = (p) => (p.floriqa_prospect_contacts || []).reduce((m, c) => (m[c.channel] = (m[c.channel] || 0) + 1, m), {});
+const pTimes = (p) => (p.floriqa_outreach || []).reduce((t, o) => t + (o.attempts || 0), 0) + (p.floriqa_prospect_contacts || []).length;
 const pTimesTxt = (p) => { const n = pTimes(p); return n ? `contacted ${n} time${n > 1 ? "s" : ""}` : "never contacted"; };
 // consignes publiées par le promoteur / label lui-même (ex. « Conditions : … » dans les notes de recherche)
 const pReco = (p) => { const m = (p.list_notes || "").match(/(?:Conditions|Consignes?[^:;]{0,30})\s*:\s*(.+?)(?=\s*;\s*[A-ZÉ][^;:]{2,30}\s*:|$)/i); const t = m && m[1].trim(); return t && !/^aucune/i.test(t) ? t : ""; };
@@ -55,17 +57,18 @@ function pContactList(p) {
   const ig = p.instagram ? pChip(p.instagram.startsWith("http") ? p.instagram : `https://instagram.com/${p.instagram.replace(/^@/, "")}`, `📷 ${esc(p.instagram.replace(/^https?:\/\/(www\.)?instagram\.com\//, "@").replace(/\/$/, "").replace(/^(?!@)/, "@"))}`, "ig") : "";
   const misc = [p.website ? pChip(p.website.startsWith("http") ? p.website : "https://" + p.website, "🌐 Website") : "", p.resident_advisor ? pChip(p.resident_advisor, "🎧 Resident Advisor") : ""].join("");
   const none = `<span class="muted">—</span>`;
-  const row = (lbl, v, lvl) => `<dt>${lbl}<span class="ps-eff" title="How well this channel leads to a booking">${"★".repeat(lvl)}<i>${"★".repeat(3 - lvl)}</i></span></dt><dd>${v || none}</dd>`;
+  const man = pManual(p);
+  const row = (lbl, v, lvl, key) => `<dt>${lbl}<span class="ps-eff" title="How well this channel leads to a booking">${"★".repeat(lvl)}<i>${"★".repeat(3 - lvl)}</i></span></dt><dd class="ps-cdd"><span class="ps-cv">${v || none}</span><span class="ps-cnt ${man[key] ? "on" : ""}" data-cnt="${key}" title="Contacts made through this channel">${man[key] || 0}</span></dd>`;
   const mails = (p.email || "").match(pMailRx) || [], phones = (p.phone || "").split(/\s*(?:[,;\/]|\bou\b|\bor\b)\s*/).filter((x) => /\d{6}/.test(x.replace(/\D/g, "")));
   return `<dl class="kv ps-kv ps-contacts">
-    ${row(demo ? "Demo address" : "Booking address", [...new Set(bMails)].map(pMailChip).join(" ") || (no ? `<span class="muted">❌ None shared by the promoter</span>` : ""), 3)}
-    ${row(demo ? "Demo form link" : "Booking form link", [...new Set(bUrls)].map(pUrlChip).join(" "), 3)}
-    ${row("Other leads", [other.length ? pLinks(other.join(" ; ")) : "", p.contact_name ? esc(p.contact_name) : ""].filter(Boolean).join("<br>"), 2)}
-    ${row("E-mail", [...new Set(mails)].map(pMailChip).join(" "), 2)}
-    ${row("Phone", phones.map((t) => `<a class="ps-chip" href="tel:${esc(t.replace(/[^\d+]/g, ""))}">📞 ${esc(t)}</a>`).join(" "), 1)}
-    ${row("WhatsApp", phones.map((t) => pChip(`https://wa.me/${t.replace(/[^0-9]/g, "")}`, `💬 ${phones.length > 1 ? esc(t) : "WhatsApp"}`, "wa")).join(" "), 1)}
-    ${row("Instagram", ig, 1)}
-    ${row("Other", misc, 1)}
+    ${row(demo ? "Demo address" : "Booking address", [...new Set(bMails)].map(pMailChip).join(" ") || (no ? `<span class="muted">❌ None shared by the promoter</span>` : ""), 3, "book")}
+    ${row(demo ? "Demo form link" : "Booking form link", [...new Set(bUrls)].map(pUrlChip).join(" "), 3, "form")}
+    ${row("Other leads", [other.length ? pLinks(other.join(" ; ")) : "", p.contact_name ? esc(p.contact_name) : ""].filter(Boolean).join("<br>"), 2, "other")}
+    ${row("E-mail", [...new Set(mails)].map(pMailChip).join(" "), 2, "email")}
+    ${row("Phone", phones.map((t) => `<a class="ps-chip" href="tel:${esc(t.replace(/[^\d+]/g, ""))}">📞 ${esc(t)}</a>`).join(" "), 1, "phone")}
+    ${row("WhatsApp", phones.map((t) => pChip(`https://wa.me/${t.replace(/[^0-9]/g, "")}`, `💬 ${phones.length > 1 ? esc(t) : "WhatsApp"}`, "wa")).join(" "), 1, "whatsapp")}
+    ${row("Instagram", ig, 1, "instagram")}
+    ${row("Other", misc, 1, "misc")}
   </dl>`;
 }
 const pOpen = (p) => POPEN_MAIL.test(p.email || "") || p.demo_status === "open" || (POPEN_TXT.test(`${p.contact_method || ""} ${p.list_notes || ""} ${p.notes || ""}`) && !/pas de contact booking/i.test(p.list_notes || ""));
@@ -182,7 +185,7 @@ async function loadProspects() {
   const fetchAll = async () => {
     const all = [];
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await sb.from("floriqa_prospects").select("*, floriqa_outreach(*)").order("name").order("id").range(from, from + 999);
+      const { data, error } = await sb.from("floriqa_prospects").select("*, floriqa_outreach(*), floriqa_prospect_contacts(channel)").order("name").order("id").range(from, from + 999);
       if (error) return { error };
       all.push(...data);
       if (data.length < 1000) return { data: all };
@@ -258,7 +261,7 @@ function renderProspects() {
     // canaux cochés : il en faut au moins un
     if (chan.length && !chan.some((c) => pHas(p, c))) return false;
     if (times !== "") {
-      const n = os.reduce((t, o) => t + (o.attempts || 0), 0), T = +times;
+      const n = os.reduce((t, o) => t + (o.attempts || 0), 0) + (art ? 0 : (p.floriqa_prospect_contacts || []).length), T = +times;
       if (T <= 3 ? n !== T : T === 5 ? (n < 4 || n > 5) : T === 8 ? (n < 6 || n > 9) : n < 10) return false;
     }
     if (st === "todo") return !p.do_not_contact && os.some((o) => isDue(nextAction(o, p)) && o.status !== "booked");
@@ -483,6 +486,22 @@ function editProspect(p) {
   };
 }
 
+// après une note : « Was this a contact? » avec les canaux à cocher (+1 chacun)
+const PCH = [["book", "Booking address", 3], ["form", "Booking form link", 3], ["other", "Other leads", 2], ["email", "E-mail", 2], ["phone", "Phone call", 1], ["whatsapp", "WhatsApp", 1], ["instagram", "Instagram", 1], ["misc", "Other", 1]];
+function pAskChannels(text) {
+  return new Promise((res) => {
+    const w = document.createElement("div"); w.className = "confirm-overlay"; w.style.zIndex = "460";
+    const guess = (k) => ({ phone: /appel|call|t[ée]l[ée]phon|phone/i, whatsapp: /whats ?app/i, instagram: /insta|dm\b/i, form: /formulaire|form/i, email: /e-?mail|mail/i })[k]?.test(text);
+    w.innerHTML = `<div class="card pc-ask"><h3>Was this a contact?</h3><p class="muted">Tick the channel(s) you used: each one gets +1.</p>
+      <div class="pc-ask-list">${PCH.map(([k, l, n]) => `<label class="pc-ask-ch"><input type="checkbox" value="${k}" ${guess(k) ? "checked" : ""}><span>${esc(l)}</span><span class="ps-eff">${"★".repeat(n)}<i>${"★".repeat(3 - n)}</i></span><b>+1</b></label>`).join("")}</div>
+      <div class="toolbar"><button class="btn" data-no>No, just a note</button><span class="grow"></span><button class="btn primary" data-ok>Add +1</button></div></div>`;
+    document.body.appendChild(w);
+    const done = (v) => { w.remove(); res(v); };
+    w.querySelector("[data-no]").onclick = () => done([]);
+    w.querySelector("[data-ok]").onclick = () => done([...w.querySelectorAll("input:checked")].map((x) => x.value));
+  });
+}
+
 // ---------- conversation avec le prospect (à gauche) + notes pour soi (à droite), comme dans un booking ----------
 async function mountProspectConvo(p) {
   const root = $("#psConvo"); if (!root) return;
@@ -507,6 +526,13 @@ async function mountProspectConvo(p) {
     ...(ev.data || []).filter((e) => e.kind !== "reply").map((e) => ({ id: e.id, author_kind: "note", created_at: e.at, author_name: e.by_name || "", body: e.kind === "contact" ? `Contact logged: ${e.detail || ""}` : e.detail || "", _src: "event" })),
     ...(nt.data || []).map((n) => ({ id: n.id, author_kind: "note", created_at: n.created_at, author_name: n.author_name || "", body: n.body, about: n.about })),
   ].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  // compteurs des canaux : chaque e-mail envoyé compte +1 sur la ligne de son adresse (la plus haute), plus les contacts notés à la main
+  { const c0 = pParse(p), low = (l) => l.map((x) => String(x).toLowerCase());
+    const B = low(c0.bMails), E = low((p.email || "").match(pMailRx) || []), O = low(c0.other.join(" ").match(pMailRx) || []);
+    const cnt = pManual(p);
+    (em.data || []).filter((m) => m.status === "sent").forEach((m) => { const x = String(m.to_email || "").toLowerCase();
+      const k = B.includes(x) ? "book" : E.includes(x) ? "email" : O.includes(x) ? "other" : "email"; cnt[k] = (cnt[k] || 0) + 1; });
+    $$("#psDetail [data-cnt]").forEach((el) => { const n = cnt[el.dataset.cnt] || 0; el.textContent = n; el.classList.toggle("on", n > 0); }); }
   // adresses de la fiche : booking d'abord, puis e-mails, puis autres pistes
   const c = pParse(p), addr = [...new Set([...c.bMails, ...((p.email || "").match(pMailRx) || []), ...(c.other.join(" ").match(pMailRx) || [])].map((x) => x.toLowerCase()))];
   const lastSub = groups.at(-1)?.subject, lastTo = (groups.at(-1)?.to || []).map((x) => String(x).toLowerCase());
@@ -571,8 +597,12 @@ async function mountProspectConvo(p) {
   ns.onclick = async () => {
     const ta = $(".cv-int textarea[name=note]", root), t = ta.value.trim(); if (!t) return toast("Write a note first.", "err");
     ns.disabled = true;
-    const { error } = await sb.from("floriqa_prospect_notes").insert({ prospect_id: p.id, author_name: me.display_name || "Floriqa", body: t, about: root.dataset.about || null });
+    const { data: note, error } = await sb.from("floriqa_prospect_notes").insert({ prospect_id: p.id, author_name: me.display_name || "Floriqa", body: t, about: root.dataset.about || null }).select().single();
     if (error) { ns.disabled = false; return toast("Error: " + error.message, "err"); }
+    // la note parle-t-elle d'une prise de contact ? +1 sur le ou les canaux utilisés
+    const ch = await pAskChannels(t);
+    if (ch.length) { const r = await sb.from("floriqa_prospect_contacts").insert(ch.map((c) => ({ prospect_id: p.id, channel: c, note_id: note.id, by_name: me.display_name || "Floriqa" })));
+      if (r.error) toast("Error: " + r.error.message, "err"); else { toast(`Note saved · +1 on ${ch.length} channel${ch.length > 1 ? "s" : ""}.`); await loadProspects(); return showProspect(p.id); } }
     toast("Note saved (only the Floriqa team sees it)."); mountProspectConvo(p);
   };
 }
