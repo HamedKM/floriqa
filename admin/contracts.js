@@ -1728,15 +1728,16 @@ const rtBy = (st, key) => st?.by || (["tickets", "budget", "provided"].includes(
 const rtNeedsDoc = (st, key) => !!st && rtBy(st, key) === "promoter" && (window.rtPay || {})[key]?.mode === "tickets";
 const rtWait = (st, key) => rtNeedsDoc(st, key) && !st.doc;
 const rtDocSel = (doc, ph) => { const D = (window.rtDocs || []).slice().sort((a, b) => (["travel", "accommodation"].indexOf(a.category) + 1 || 9) - (["travel", "accommodation"].indexOf(b.category) + 1 || 9));
-  return `<select name="doc"><option value="">${ph}</option>${D.map((x) => `<option value="${esc(x.path)}" ${doc === x.path ? "selected" : ""}>${esc(x.title || x.name || x.path.split("/").pop())}</option>`).join("")}</select>`; };
+  return `<div class="rt-doc-pick"><select name="doc"><option value="">${ph}</option>${D.map((x) => `<option value="${esc(x.path)}" ${doc === x.path ? "selected" : ""}>${esc(x.title || x.name || x.path.split("/").pop())}</option>`).join("")}</select>
+    <label class="btn small rt-doc-up" title="The file is also saved in the booking files">⬆️ Upload from my computer<input type="file" data-docup hidden accept=".pdf,.png,.jpg,.jpeg,.heic,.webp"></label></div>`; };
 const rtPayHtml = (key, by, doc) => { const R = (window.rtPay || {})[key]; if (!R) return "";
   const what = key === "transport" ? "transport" : key === "hotel" ? "accommodation" : "meals";
   if (by === "promoter") {
     if (R.mode === "budget") return `<div class="rt-pay ok">💰 <b>Covered by the promoter's budget</b> — the contract gives a ${what} budget${R.amount ? ` of ${esc(R.amount)}` : ""}: choosing Promoter means this step is paid from that budget, already granted.<div class="rt-pay-att">📎 Ticket / booking for this step (optional — added in the roadmap annexes):${rtDocSel(doc, "— No document —")}</div></div>`;
     if (R.mode === "tickets") { const D = (window.rtDocs || []).slice().sort((a, b) => (["travel", "accommodation"].indexOf(a.category) + 1 || 9) - (["travel", "accommodation"].indexOf(b.category) + 1 || 9));
       return `<div class="rt-pay ${doc ? "ok" : "wait"}">🎫 <b>The promoter ${key === "transport" ? "sends the tickets" : "books it and sends the voucher"}</b> (contract). Attach the ${key === "transport" ? "ticket" : "voucher / booking"} from the booking files${doc ? "" : " — until then this step stays yellow"}:
-        <select name="doc"><option value="">— Choose the document —</option>${D.map((x) => `<option value="${esc(x.path)}" ${doc === x.path ? "selected" : ""}>${esc(x.title || x.name || x.path.split("/").pop())}</option>`).join("")}</select>
-        ${D.length ? "" : `<small>No booking file yet: add it in “Booking files” of this booking, then come back.</small>`}</div>`; }
+        ${rtDocSel(doc, "— Choose from the booking files —")}
+        <small>Received by e-mail and saved in the booking files? Choose it in the list. Otherwise upload it: it's added to the booking files too.</small></div>`; }
     if (R.mode === "provided") return `<div class="rt-pay ok">🍽️ <b>Provided by the promoter</b> (contract).</div>`;
     return `<div class="rt-pay warn">⚠️ In the contract the promoter doesn't cover the ${what}. Choose Promoter only if it was agreed by e-mail.</div>`; }
   const c = R.mode === "budget" ? `the promoter gives a ${what} budget${R.amount ? ` of ${esc(R.amount)}` : ""}` : R.mode === "tickets" ? `the promoter ${key === "transport" ? "sends the tickets" : "books it"}` : R.mode === "provided" ? "the promoter provides the meals" : `the ${what} is not covered by the promoter`;
@@ -1744,7 +1745,11 @@ const rtPayHtml = (key, by, doc) => { const R = (window.rtPay || {})[key]; if (!
       <div class="rt-pay-att">📎 Ticket / booking for this step (optional — added in the roadmap annexes):${rtDocSel(doc, "— No document —")}</div></div>` : `<div class="rt-pay">📜 Contract: ${c}.</div>`; };
 // la boîte « qui paie » se met à jour quand on change de choix
 const rtPayWire = (w, key, st) => { const sel = w.querySelector("select[name=by]"), box = w.querySelector("[data-paybox]"); if (!sel || !box) return;
-  let doc = st?.doc || ""; const draw = () => { box.innerHTML = rtPayHtml(key, sel.value, doc); const ds = box.querySelector("[name=doc]"); if (ds) ds.onchange = () => { doc = ds.value; draw(); }; };
+  let doc = st?.doc || ""; const draw = () => { box.innerHTML = rtPayHtml(key, sel.value, doc); const ds = box.querySelector("[name=doc]"); if (ds) ds.onchange = () => { doc = ds.value; draw(); };
+    // téléversé depuis l'ordinateur : rangé dans les booking files, puis choisi pour cette étape
+    const up = box.querySelector("[data-docup]"); if (up) up.onchange = async () => { const f = [...up.files]; if (!f.length || !window.rtBookingId) return;
+      await Floriqa.uploadDocs(window.rtBookingId, f, { category: key === "transport" ? "travel" : key === "hotel" ? "accommodation" : undefined });
+      const nd = (Floriqa.uploadDocs.last || []).at(-1); if (nd) { (window.rtDocs ||= []).unshift(nd); doc = nd.path; draw(); } }; };
   sel.addEventListener("change", draw);
   // pas encore choisi : on part de ce que dit le contrat
   if (!sel.value && ["tickets", "budget", "provided"].includes((window.rtPay || {})[key]?.mode)) w.querySelector('[data-tiles="by"] [data-v="promoter"]')?.click();
@@ -2057,7 +2062,7 @@ async function mountTravel(el, b, c) {
   window.rtPay = { transport: { mode: T.mode, amount: money(d.travel?.budget) },
     hotel: { mode: acc.by !== "promoter" ? "own" : acc.mode === "budget" ? "budget" : "tickets", amount: money(acc.details) },
     restaurant: { mode: d.meal_mode === "provided" ? "provided" : d.meal_mode === "budget" ? "budget" : "own", amount: d.meal_buyout || money(d.meal_value) } };
-  window.rtRights = rights; window.rtDocs = docs || []; window.rtDressing = ["private", "shared"].includes(d.dressing?.mode);
+  window.rtRights = rights; window.rtDocs = docs || []; window.rtBookingId = b.id; window.rtDressing = ["private", "shared"].includes(d.dressing?.mode);
   Floriqa.calMarks = (b.event_days || []).map((x) => String(x).slice(0, 10)).sort();
   const endDone = (v) => !!v && (v.home || (v.cc && v.city));
   const evCC = Floriqa.countryCode ? Floriqa.countryCode(b.country_code || b.country || "") : "";

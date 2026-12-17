@@ -1449,3 +1449,7 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 /* pastille de durée : texte centré (écran) ; version image dans le PDF */
 .rt-line-ico > small.rt-line-dur { display: flex; align-items: center; justify-content: center; height: 1.15rem; line-height: 1; padding: 0 .5rem; }
 .rt-line-dur-img { position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); display: block; }
+/* choix du billet / voucher : liste des booking files + téléversement */
+.rt-doc-pick { display: flex; gap: .5rem; align-items: center; margin-top: .45rem; flex-wrap: wrap; }
+.rt-doc-pick select { flex: 1; min-width: 220px; margin-top: 0 !important; }
+.rt-doc-up { cursor: pointer; white-space: nowrap; }

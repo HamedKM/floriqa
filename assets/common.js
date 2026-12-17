@@ -1027,7 +1027,7 @@ window.Floriqa.mountDocs = async (box, bookingId, { edit = false, onChange } = {
 };
 // fichiers de l'ordinateur -> dossier du booking (titre, dossier, trajet pour un billet)
 window.Floriqa.uploadDocs = async (bookingId, files, { category, lock = false, travel = null } = {}) => {
-  const { sb, toast } = window.Floriqa; let n = 0;
+  const { sb, toast } = window.Floriqa; let n = 0; const added = []; window.Floriqa.uploadDocs.last = added;
   for (const f of files) {
     const ctx = window.Floriqa.travelCtx || {};
     const r = await window.Floriqa.docDialog({ title: f.name.replace(/\.[^.]+$/, ""), category: category || window.Floriqa.docGuess(f.name), lock, legs: ctx.bookingId === bookingId ? ctx.legs : null }); if (!r) continue;
@@ -1036,7 +1036,7 @@ window.Floriqa.uploadDocs = async (bookingId, files, { category, lock = false, t
     const { error: e1 } = await sb.storage.from("floriqa-contracts").upload(path, f, { contentType: f.type || "application/octet-stream" });
     if (e1) { toast("Upload failed: " + e1.message, "err"); continue; }
     const { data: d, error: e2 } = await sb.from("floriqa_booking_docs").insert({ booking_id: bookingId, ...row, path, name: f.name, size: f.size, type: f.type || null }).select().single();
-    if (e2) toast("Error: " + e2.message, "err"); else { n++; if (_leg) await sb.from("floriqa_travel_legs").update({ doc_id: d.id, own_means: false }).eq("id", _leg); }
+    if (e2) toast("Error: " + e2.message, "err"); else { n++; added.push(d); if (_leg) await sb.from("floriqa_travel_legs").update({ doc_id: d.id, own_means: false }).eq("id", _leg); }
   }
   if (n) { toast("Saved in the booking files."); window.dispatchEvent(new CustomEvent("floriqa-docs", { detail: bookingId })); }
   return n;
