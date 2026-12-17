@@ -1543,3 +1543,6 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .toolbar:has(#psSearch) .ss-btn:hover, .toolbar:has(#psSearch) .fq-pick:hover { border-color: rgba(36,54,90,.4) !important; }
 .toolbar:has(#psSearch) .fq-pick { border-width: 1px !important; justify-content: flex-start; }
 .toolbar:has(#psSearch) .fq-pick .fq-lbl { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* les listes qui s'ouvrent depuis la barre de filtres passent au-dessus de la fiche */
+.toolbar:has(#psSearch) { backdrop-filter: none; position: relative; z-index: 30; background: rgba(255,255,255,.7); }
+.toolbar:has(#psSearch) .ss-pop, .toolbar:has(#psSearch) .fq-pop { z-index: 200; }
