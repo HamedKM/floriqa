@@ -1813,3 +1813,7 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .gd-title::before, .gd-item::before { display: none; }
 .gd-title, .gd-title span, .gd-t, .gd-logo small { color: #fff !important; background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; }
 .gd-mask { background: #fff !important; }
+/* scan laser */
+.gd-laser { position: absolute; left: 0; right: 0; height: 2px; background: #fff; box-shadow: 0 0 6px 1px #fff, 0 0 22px 4px rgba(255,255,255,.7); pointer-events: none; z-index: 5; }
+.gd-title span.wire, .gd-item.wire .gd-t, .gd-item.wire small { color: transparent !important; -webkit-text-stroke: 1px #fff; }
+.gd-item.wire .gd-mask { background: repeating-linear-gradient(0deg, #fff 0 1px, transparent 1px 4px) !important; }
