@@ -679,7 +679,9 @@ function fillTemplate(t, p, o, ctx) {
     city: p.city || $("#psCity")?.value || "",
   };
   const f = (s) => s.replace(/\{(\w+)\}/g, (m0, k) => (k in map ? map[k] : m0));
-  const fs = (s) => { const r = s.replace(/\{(\w+)\}/g, (m0, k) => (k === "artist" && !sel.length ? "Floriqa" : k in map ? map[k] : m0)); return r.charAt(0).toUpperCase() + r.slice(1); };
+  // objet : à partir de 3 artistes, le premier + « et N autres artistes » pour rester court
+  const subjArtist = !sel.length ? "Floriqa" : sel.length < 3 ? names(sel) : `${sel[0].name} ${fr ? `et ${sel.length - 1} autres artistes` : `and ${sel.length - 1} more artists`}`;
+  const fs = (s) => { const r = s.replace(/\{(\w+)\}/g, (m0, k) => (k === "artist" ? subjArtist : k in map ? map[k] : m0)); return r.charAt(0).toUpperCase() + r.slice(1); };
   // signature : juste le prénom
   if (!credits) t = { ...t, body: t.body.replace(/\n*[ \t]*\{credits\}[ \t]*/g, "") };
   // plusieurs artistes : « Vulum et Saray. » collé à la phrase suivante (pas de ligne vide)
