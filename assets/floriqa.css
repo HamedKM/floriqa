@@ -1491,3 +1491,7 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .rt-att-opt.up { cursor: pointer; align-items: flex-start; } .rt-att-opt.up:hover { border-color: #223a5c; background: #eef3fc; }
 .rt-att-opt.up .btn { margin-top: auto; }
 @media (max-width: 640px) { .rt-att-opts { grid-template-columns: 1fr; } }
+/* fenêtre 📎 : les deux choix restent dans la fenêtre, un nom long est coupé proprement */
+.rt-att-opts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.rt-att-opt, .rt-doc-pick, .rt-doc-pick .fq-pick { min-width: 0; max-width: 100%; }
+.rt-doc-pick .fq-pick .fq-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
