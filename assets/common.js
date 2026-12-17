@@ -307,6 +307,8 @@ window.Floriqa.searchSelect = (sel) => {
     pop.innerHTML = `<input type="text" class="ss-q" placeholder="Search…" autocomplete="off"><div class="ss-list"></div>`;
     w.appendChild(pop);
     const q = pop.querySelector("input"), list = pop.querySelector(".ss-list");
+    // liste courte : pas besoin de la zone de recherche (elle reste là, invisible, pour le clavier)
+    if (sel.options.length <= 12) q.classList.add("ss-q-hide");
     let act = 0, shown = [];
     const mark = () => { list.querySelectorAll(".ss-opt").forEach((d, i) => d.classList.toggle("act", i === act)); list.querySelector(".act")?.scrollIntoView({ block: "nearest" }); };
     const draw = () => {

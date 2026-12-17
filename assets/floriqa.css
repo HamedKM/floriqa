@@ -1581,3 +1581,4 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .ps-contacts dt:first-of-type, .ps-contacts dd:first-of-type { border-top: 0; }
 .ps-contacts dd { line-height: 2.4; }
 .ps-contacts dd .ps-chip { margin: 0 .25rem .1rem 0; vertical-align: middle; }
+.ss-q.ss-q-hide { position: absolute; opacity: 0; height: 0; padding: 0 !important; border: 0 !important; margin: 0; pointer-events: none; }
