@@ -285,7 +285,7 @@ async function showProspect(id) {
       <dt>${p.category === "demo" ? "How to send a demo" : "Contact"}</dt><dd style="white-space:pre-wrap">${p.contact_method ? esc(p.contact_method).replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>') : esc(p.contact_name || "—")}${p.contact_method && p.contact_name ? "<br>" + esc(p.contact_name) : ""}</dd>
       <dt>${p.category === "demo" ? "Reference artists released" : p.category === "podcasts" ? "Reference artists featured" : "Reference artists booked"}</dt><dd class="ps-refs">${(p.booked_refs || []).map((r) => `<span class="ps-ref ${refs.has(pNorm(r)) ? "ours" : ""}">${esc(r)}</span>`).join("") || `<span class="muted">— (add them: it raises the chances)</span>`}</dd>
       ${(p.tags || []).length ? `<dt>Tags</dt><dd>${p.tags.map((t) => `<span class="ps-tag">${esc(t)}</span>`).join("")}</dd>` : ""}
-      <dt>With Floriqa</dt><dd data-pwith>${past.length ? "Loading the history…" : "No booking yet"}</dd>
+      ${past.length ? `<dt>With Floriqa</dt><dd data-pwith>Loading the history…</dd>` : ""}
       ${p.notes ? `<dt>Your notes</dt><dd style="white-space:pre-wrap">${esc(p.notes)}</dd>` : ""}
     </dl>
     <hr class="sep">
