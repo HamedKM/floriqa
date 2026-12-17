@@ -1582,3 +1582,6 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .ps-contacts dd { line-height: 2.4; }
 .ps-contacts dd .ps-chip { margin: 0 .25rem .1rem 0; vertical-align: middle; }
 .ss-q.ss-q-hide { position: absolute; opacity: 0; height: 0; padding: 0 !important; border: 0 !important; margin: 0; pointer-events: none; }
+/* barre de filtres : même écriture et même flèche partout */
+.toolbar:has(#psSearch) .fq-pick, .toolbar:has(#psSearch) .fq-pick .fq-ph { color: #1a1f29 !important; opacity: 1 !important; font-weight: 400; font-size: .93rem; }
+.toolbar:has(#psSearch) .fq-pick .fq-caret { font-size: 0; width: 12px; height: 8px; margin-left: auto; flex: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b7280' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center; }
