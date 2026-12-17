@@ -539,15 +539,18 @@ async function mountProspectConvo(p) {
   const leftForm = p.do_not_contact ? `<p class="muted msg-off">⛔ This prospect asked not to be contacted.</p>` : !addr.length
     ? `<p class="muted msg-off">No e-mail address on this card. Add one with ✎ Edit, or log a contact made another way in the notes →</p>`
     : `<div class="cv-form cv-reply-promoter">
-        <div class="ac-to"><span class="muted">To:</span> ${addr.map((x, i) => `<label class="lg-chk"><input type="checkbox" data-to="${esc(x)}" ${i === 0 && !lastTo.length || lastTo.includes(x) ? "checked" : ""}> ${esc(x)}${c.bMails.map((m) => m.toLowerCase()).includes(x) ? " ★★★" : " ★★"}</label>`).join("")}</div>
-        <div class="pc-arts"><span class="muted">Artists to highlight (in this order):</span>
-          <div class="pc-chips">${(artists || []).filter((x) => x.published !== false).map((x) => `<button type="button" class="pc-art" data-art="${x.id}"><i></i>${esc(x.name)}</button>`).join("")}</div>
-          <label class="lg-chk pc-rest"><input type="checkbox" data-rest> Promote the other artists too (after these)</label>
-          <div class="muted pc-hint" data-arthint>None chosen: the e-mail talks about Floriqa in general.</div></div>
-        <div class="row2"><label class="field"><span>Template</span><select data-tpl><option value="">— blank —</option>${pTemplates.map((t) => `<option value="${t.id}">${esc(t.name)} (${t.lang.toUpperCase()})</option>`).join("")}</select></label>
+        <div class="pc-sec"><div class="pc-lbl">To</div>
+          <div class="pc-tos">${addr.map((x, i) => { const bk = c.bMails.map((m) => m.toLowerCase()).includes(x);
+            return `<label class="pc-to"><input type="checkbox" data-to="${esc(x)}" ${i === 0 && !lastTo.length || lastTo.includes(x) ? "checked" : ""}><span class="pc-tick"></span><span class="pc-to-m">${esc(x)}</span><span class="pc-to-s ${bk ? "b" : ""}">${bk ? "★★★" : "★★"}</span></label>`; }).join("")}</div></div>
+        <div class="pc-sec"><div class="pc-lbl">Artists to highlight <span>· tap in the order you want them shown</span></div>
+          <div class="pc-chips">${(artists || []).filter((x) => x.published !== false).map((x) => { const ph = x.card_url || x.photo_url;
+            return `<button type="button" class="pc-art" data-art="${x.id}"><span class="pc-av">${ph ? `<img src="${esc(Floriqa.media(ph))}" alt="">` : esc((x.name || "?")[0])}<i></i></span>${esc(x.name)}</button>`; }).join("")}</div>
+          <label class="pc-switch"><input type="checkbox" data-rest><span class="pc-sw"></span>Promote the other artists too, after these</label>
+          <div class="pc-hint" data-arthint>None chosen: the e-mail talks about Floriqa in general.</div></div>
+        <div class="pc-sec pc-row2"><label class="field"><span>Template</span><select data-tpl><option value="">— Blank —</option>${pTemplates.map((t) => `<option value="${t.id}">${esc(t.name)} (${t.lang.toUpperCase()})</option>`).join("")}</select></label>
           <label class="field"><span>Subject</span><input type="text" data-sub maxlength="200" value="${esc(lastSub ? (/^re:/i.test(lastSub) ? lastSub : "Re: " + lastSub) : "")}"></label></div>
         <textarea name="body"></textarea>
-        <div class="toolbar"><button class="btn primary" type="button" data-psend>Send</button><span class="muted" style="font-size:.8rem">One e-mail per ticked address. Replies come back here.</span></div>
+        <div class="pc-foot"><span class="muted">One e-mail per ticked address · replies come back here</span><button class="btn primary" type="button" data-psend>Send ✉</button></div>
       </div>`;
   root.innerHTML = Floriqa.convo(msgs, {
     titles: ["Conversation with the prospect", "Notes for yourself"], empty: "No e-mail with this prospect yet.",
@@ -569,7 +572,7 @@ async function mountProspectConvo(p) {
     if (!t) return;
     const r = fillTemplate(t, p, { artist_id: null }, ctx()); $("[data-sub]", root).value = r.subject; ta.value = filled = r.body; };
   const paintArts = () => {
-    $$("[data-art]", root).forEach((b) => { const k = pick.indexOf(b.dataset.art); b.classList.toggle("on", k >= 0); b.querySelector("i").textContent = k >= 0 ? k + 1 : ""; });
+    $$("[data-art]", root).forEach((b) => { const k = pick.indexOf(b.dataset.art); b.classList.toggle("on", k >= 0); b.querySelector(".pc-av i").textContent = k >= 0 ? k + 1 : ""; });
     const c = ctx(), h = $("[data-arthint]", root);
     if (h) h.innerHTML = c.sel.length ? `Link in the e-mail: <a href="${esc(pArtistsLink(c.sel, c.rest))}" target="_blank" rel="noopener">${esc(pArtistsLink(c.sel, c.rest).replace(SITE, ""))}</a> — shows ${c.rest ? "these artists first, then the others" : "only these artists"}.` : "None chosen: the e-mail talks about Floriqa in general.";
   };
@@ -630,8 +633,9 @@ function fillTemplate(t, p, o, ctx) {
     city: p.city || $("#psCity")?.value || "",
   };
   const f = (s) => s.replace(/\{(\w+)\}/g, (m0, k) => (k in map ? map[k] : m0));
+  const fs = (s) => { const r = s.replace(/\{(\w+)\}/g, (m0, k) => (k === "artist" && !sel.length ? "Floriqa" : k in map ? map[k] : m0)); return r.charAt(0).toUpperCase() + r.slice(1); };
   // signature : juste le prénom
-  return { subject: f(t.subject), body: f(t.body).replace(new RegExp(`^(${map.me})\\s*[—-]\\s*Floriqa\\s*$`, "m"), "$1") };
+  return { subject: fs(t.subject), body: f(t.body).replace(new RegExp(`^(${map.me})\\s*[—-]\\s*Floriqa\\s*$`, "m"), "$1") };
 }
 async function composeProspectMail(p, o) {
   if (!p.email) return toast("Add the prospect's e-mail first (Edit).", "err");
