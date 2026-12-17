@@ -1533,3 +1533,13 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .toolbar:has(#psSearch) .srch-wrap > input { padding-left: 2.3rem !important; }
 .toolbar:has(#psSearch) .srch-wrap::before { content: "🔍"; position: absolute; left: .8rem; font-size: .9rem; opacity: .55; pointer-events: none; }
 .toolbar:has(#psSearch) > select:hover, .toolbar:has(#psSearch) .fq-pick:hover { border-color: rgba(36,54,90,.4) !important; }
+/* barre de filtres de la Database : recherche sur toute la largeur, filtres en dessous, tous identiques */
+.toolbar:has(#psSearch) { display: flex; flex-wrap: wrap; gap: .5rem; align-items: stretch; }
+.toolbar:has(#psSearch) > .srch-wrap { flex: 1 1 100%; max-width: none !important; width: 100%; }
+.toolbar:has(#psSearch) > .srch-wrap > input { width: 100% !important; max-width: none !important; }
+.toolbar:has(#psSearch) > .ss, .toolbar:has(#psSearch) > .fq-pick, .toolbar:has(#psSearch) > select:not(.fq-native) { flex: 1 1 170px; max-width: none !important; width: auto !important; min-width: 0 !important; }
+.toolbar:has(#psSearch) .ss-btn { height: 44px; box-sizing: border-box; border-radius: 12px; border: 1px solid rgba(36,54,90,.16); background-color: #fff; font-size: .93rem; padding: 0 2.2rem 0 .9rem; color: #1a1f29; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b7280' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .9rem center; }
+.toolbar:has(#psSearch) .ss-btn:hover, .toolbar:has(#psSearch) .fq-pick:hover { border-color: rgba(36,54,90,.4) !important; }
+.toolbar:has(#psSearch) .fq-pick { border-width: 1px !important; justify-content: flex-start; }
+.toolbar:has(#psSearch) .fq-pick .fq-lbl { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
