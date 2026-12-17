@@ -1776,6 +1776,6 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .gd-title .w-l { font-size: 1.55em; }
 .gd-title .w-s { font-size: .8em; vertical-align: .15em; }
 /* Garden : dégradé des mots (couleurs de la vidéo, 20 %) */
-.gd { --gd-stops: rgba(110,117,125,1), rgba(144,158,167,1) 18%, rgba(106,96,110,1) 36%, rgba(130,107,108,1) 54%, rgba(184,142,99,1) 74%, rgba(187,148,88,1); }
+.gd { --gd-stops: rgba(173,182,181,1) 0%, rgba(163,174,176,1) 17%, rgba(150,163,172,1) 33%, rgba(135,146,159,1) 50%, rgba(150,158,169,1) 67%, rgba(150,152,165,1) 83%, rgba(154,154,167,1) 100%; }
 .gd-title { color: transparent; }
 .gd-title span, .gd-item:not(.gd-logo), .gd-logo small { color: transparent; background-image: linear-gradient(var(--ga, 100deg), var(--gd-stops)); -webkit-background-clip: text; background-clip: text; }
