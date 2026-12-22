@@ -498,6 +498,24 @@ async function uploadPublic(file, slug) {
   if (error) { toast("Upload failed: " + error.message, "err"); return null; }
   return sb.storage.from(PUB).getPublicUrl(path).data.publicUrl;
 }
+// fichiers d'une page qui ne servent plus (ancienne photo remplacée, demande refusée…) : supprimés du stockage
+// seulement les copies de la page (stockage public, envois « requests » ou « page » chez OVH), jamais les fichiers du press kit
+const pageMediaOf = (p) => [p?.photo_url, p?.card_url, ...(p?.gallery || []), ...(p?.tracks || []).map((t) => t.audio_url), ...(p?.videos || []).map((v) => v.video_url)].filter(Boolean);
+async function cleanupPageFiles(oldUrls) {
+  const cand = [...new Set(oldUrls)].filter((u) => u.includes(`/storage/v1/object/public/${PUB}/`) || /\/(requests|page)\/page-/.test(Floriqa.pkPathOf(u) || ""));
+  if (!cand.length) return;
+  const [{ data: ar }, { data: ph }, { data: tr }, { data: vi }, { data: lb }, { data: rq }] = await Promise.all([
+    sb.from("floriqa_artists").select("photo_url, card_url"), sb.from("floriqa_artist_photos").select("url"), sb.from("floriqa_tracks").select("audio_url"),
+    sb.from("floriqa_videos").select("video_url"), sb.from("floriqa_artist_labels").select("logo_url"), sb.from("floriqa_profile_requests").select("proposed").in("status", ["pending_admin", "awaiting_artists"])]);
+  if (!ar || !ph || !tr || !vi) return; // en cas de doute, on ne supprime rien
+  const used = new Set([...(ar || []).flatMap((x) => [x.photo_url, x.card_url]), ...(ph || []).map((x) => x.url), ...(tr || []).map((x) => x.audio_url), ...(vi || []).map((x) => x.video_url), ...(lb || []).map((x) => x.logo_url)]);
+  const pend = JSON.stringify((rq || []).map((x) => x.proposed));
+  for (const u of cand) {
+    if (used.has(u) || pend.includes(u)) continue;
+    const p = Floriqa.pkPathOf(u);
+    if (p) await PKS.remove([p]).catch(() => {}); else await removePublic(u);
+  }
+}
 async function removePublic(url) {
   const marker = `/storage/v1/object/public/${PUB}/`;
   if (url && url.includes(marker)) await sb.storage.from(PUB).remove([decodeURIComponent(url.split(marker)[1])]);
@@ -1027,6 +1045,7 @@ function openPage(id, reqId) {
       if (!confirm("Publish these changes on floriqa.xyz now?")) return false;
       const { error } = await sb.rpc("floriqa_admin_publish_page", { p_artist: a.id, p_proposed: changed });
       if (error) { toast("Error: " + error.message, "err"); return false; }
+      await cleanupPageFiles(pageMediaOf(Floriqa.pageOf(a)));
       toast("Published."); await loadArtists(); openPage(id); return true;
     },
   });
@@ -1050,6 +1069,7 @@ function showRequest(id) {
   const decide = async (ok, note) => {
     const { error } = await sb.rpc("floriqa_decide_request", { p_id: id, p_approve: ok, p_note: (note ?? $("#rqNote").value).trim() || null });
     if (error) return toast("Error: " + error.message, "err");
+    await cleanupPageFiles([...pageMediaOf(r.previous), ...pageMediaOf(r.proposed)]);
     toast(ok ? "Approved — the page is updated." : "Request rejected.");
     await loadRequests(); if (ok) await loadArtists(); openPage(r.artist_id, id);
   };
