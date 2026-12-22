@@ -1123,13 +1123,59 @@ window.Floriqa.pkLightAll = async (client, files, onDone) => {
 window.Floriqa.pkPublic = (path) => `${window.FLORIQA_CONFIG.supabaseUrl}/functions/v1/floriqa-pk?p=${encodeURI(path)}`;
 window.Floriqa.pkPathOf = (u) => { const m = /\/functions\/v1\/floriqa-pk\?p=(.+)$/.exec(String(u || "")); try { return m ? decodeURI(m[1]) : null; } catch { return null; } };
 // gros fichier d'une page artiste (plus de 45 Mo) : envoyé chez OVH, sans limite de taille, puis affiché par lien public
-window.Floriqa.pageUploadBig = async (client, artistId, file, dir) => {
+// envoi vers le stockage public avec suivi de la progression : renvoie { url } ou { error }
+window.Floriqa.putPublic = async (client, bucket, path, file, onProgress) => {
+  const cfg = window.FLORIQA_CONFIG, { data } = await client.auth.getSession();
+  return new Promise((res) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", `${cfg.supabaseUrl}/storage/v1/object/${bucket}/${path.split("/").map(encodeURIComponent).join("/")}`);
+    x.setRequestHeader("apikey", cfg.supabaseKey); x.setRequestHeader("Authorization", `Bearer ${data?.session?.access_token || cfg.supabaseKey}`);
+    x.setRequestHeader("x-upsert", "false");
+    x.upload.onprogress = (e) => onProgress && onProgress(e.loaded);
+    x.onerror = () => res({ error: "connection lost" });
+    x.onload = () => { if (x.status < 300) return res({ url: client.storage.from(bucket).getPublicUrl(path).data.publicUrl });
+      let m = `error ${x.status}`; try { m = JSON.parse(x.responseText).message || m; } catch {} res({ error: m }); };
+    const fd = new FormData(); fd.append("cacheControl", "3600"); fd.append("", file); x.send(fd); // même envoi que supabase-js
+  });
+};
+// fenêtre de progression (la même que dans le press kit) : envoie les fichiers 3 par 3, renvoie les liens dans l'ordre des fichiers (null si échec)
+// send(file, onProgress) -> lien, ou lève une erreur
+window.Floriqa.uploadMany = async (title, files, send) => {
+  const esc = window.Floriqa.esc, $ = (s) => w.querySelector(s), mb = (n) => n >= 1073741824 ? (n / 1073741824).toFixed(2) + " GB" : n >= 10485760 ? Math.round(n / 1048576) + " MB" : (n / 1048576).toFixed(1) + " MB";
+  const total = files.reduce((t, f) => t + f.size, 0) || 1, sent = files.map(() => 0), out = files.map(() => null), failed = [], current = new Set(), t0 = Date.now();
+  const w = document.createElement("div"); w.className = "up-panel";
+  w.innerHTML = `<div class="up-h"><b>${esc(title)}</b><span class="up-pct">0 %</span></div><div class="up-bar"><i></i></div><div class="up-line muted"></div><div class="up-cur"></div><p class="up-warn">Keep this tab open until the end.</p>`;
+  document.body.appendChild(w);
+  const stay = (e) => { e.preventDefault(); e.returnValue = ""; }; addEventListener("beforeunload", stay);
+  let done = 0, next = 0;
+  const paint = () => {
+    const b = Math.min(total, sent.reduce((t, x) => t + x, 0)), p = Math.floor(b / total * 100), secs = (Date.now() - t0) / 1000, eta = b > 0 && secs > 5 && b < total ? Math.round((total - b) / (b / secs) / 60) : null;
+    $(".up-pct").textContent = p + " %"; $(".up-bar i").style.width = p + "%";
+    $(".up-line").textContent = `${done} of ${files.length} file${files.length > 1 ? "s" : ""} · ${mb(b)} of ${mb(total)}${eta != null ? ` · about ${eta < 1 ? "1 min" : eta + " min"} left` : ""}`;
+    $(".up-cur").innerHTML = [...current].map((i) => `<div class="up-f"><span>⬆ ${esc(files[i].name)}</span><b>${Math.min(100, Math.floor(sent[i] / (files[i].size || 1) * 100))} %</b></div>`).join("");
+  };
+  paint();
+  const worker = async () => { while (next < files.length) {
+    const i = next++, f = files[i]; current.add(i); paint();
+    try { out[i] = await send(f, (n) => { sent[i] = Math.min(n, f.size); paint(); }); if (!out[i]) throw new Error("not sent"); } catch (e) { failed.push(`${f.name} (${e.message || e})`); }
+    current.delete(i); done++; sent[i] = f.size; paint();
+  } };
+  await Promise.all([worker(), worker(), worker()]);
+  removeEventListener("beforeunload", stay); $(".up-warn").remove();
+  const ok = files.length - failed.length;
+  $(".up-h b").textContent = failed.length ? `Done — ${ok} of ${files.length} files uploaded` : `✓ Done — ${ok} file${ok > 1 ? "s" : ""} uploaded`;
+  if (failed.length) $(".up-cur").innerHTML = `<div style="color:#c0392b;white-space:normal">Failed (${failed.length}): ${failed.map(esc).join(", ")}</div>`;
+  const c = document.createElement("button"); c.type = "button"; c.className = "btn small"; c.textContent = "Close"; c.onclick = () => w.remove(); w.appendChild(c);
+  if (!failed.length) setTimeout(() => w.remove(), 6000);
+  return out;
+};
+window.Floriqa.pageUploadBig = async (client, artistId, file, dir, onProgress) => {
   const safe = file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80);
   const path = `ovh/${artistId}/${dir}/page-${Date.now()}-${safe}`, mb = (n) => Math.round(n / 1048576);
   let last = 0;
   const { error } = await window.Floriqa.pkStore(client).upload(path, file, { contentType: file.type || undefined,
-    onProgress: (n) => { const p = Math.floor((n / file.size) * 10); if (p > last) { last = p; window.Floriqa.toast(`Uploading "${file.name}"… ${mb(n)} / ${mb(file.size)} MB`); } } });
-  if (error) { window.Floriqa.toast("Upload failed: " + error.message, "err"); return null; }
+    onProgress: (n) => { if (onProgress) return onProgress(n); const p = Math.floor((n / file.size) * 10); if (p > last) { last = p; window.Floriqa.toast(`Uploading "${file.name}"… ${mb(n)} / ${mb(file.size)} MB`); } } });
+  if (error) { if (onProgress) throw error; window.Floriqa.toast("Upload failed: " + error.message, "err"); return null; }
   return window.Floriqa.pkPublic(path);
 };
 window.Floriqa.pkStore = (client) => {

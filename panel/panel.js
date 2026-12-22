@@ -298,9 +298,10 @@ async function loadPage() {
           ${r.requested_email && r.requested_email !== me.email ? `<div class="muted pg-req-by">by ${esc(r.requested_email)}</div>` : ""}
         </div>`).join("") || `<p class="muted">No requests yet.</p>`}</div>
     </div>`;
-  const upload = async (file) => {
-    if (file.size > 45 * 1024 * 1024) return Floriqa.pageUploadBig(sb, artist.id, file, "requests");
+  const upload = async (file, onProgress) => {
+    if (file.size > 45 * 1024 * 1024) return Floriqa.pageUploadBig(sb, artist.id, file, "requests", onProgress);
     const path = `requests/${artist.id}/${Date.now()}-${safeName(file.name)}`;
+    if (onProgress) { const r = await Floriqa.putPublic(sb, PUB, path, file, onProgress); if (r.error) throw new Error(r.error); return r.url; }
     const { error } = await sb.storage.from(PUB).upload(path, file, { contentType: file.type });
     if (error) { toast("Upload failed: " + error.message, "err"); return null; }
     return sb.storage.from(PUB).getPublicUrl(path).data.publicUrl;

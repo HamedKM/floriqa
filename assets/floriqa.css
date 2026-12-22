@@ -1854,3 +1854,4 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .pg-edit .pg-drag { position: relative; z-index: 30; box-shadow: 0 18px 44px rgba(0,0,0,.45); border-radius: var(--radius); }
 .tracks .pg-drag { background: #2b313d; padding: .6rem; } body.app.light .tracks .pg-drag { background: #eef0f4; }
 body.pg-dragging, body.pg-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+.up-cur .up-f { display: flex; justify-content: space-between; gap: .8rem; } .up-f span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .up-f b { flex: none; font-variant-numeric: tabular-nums; }

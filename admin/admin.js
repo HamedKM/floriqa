@@ -491,9 +491,10 @@ async function loadArtists() {
 const slugify = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const safeName = (n) => n.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80);
 const tooBig = (file) => { if (file.size > MAX) { toast(`"${file.name}" is larger than 50 MB.`, "err"); return true; } return false; };
-async function uploadPublic(file, slug) {
+async function uploadPublic(file, slug, onProgress) {
   if (tooBig(file)) return null;
   const path = `artists/${slug}/${Date.now()}-${safeName(file.name)}`;
+  if (onProgress) { const r = await Floriqa.putPublic(sb, PUB, path, file, onProgress); if (r.error) throw new Error(r.error); return r.url; }
   const { error } = await sb.storage.from(PUB).upload(path, file, { contentType: file.type || undefined });
   if (error) { toast("Upload failed: " + error.message, "err"); return null; }
   return sb.storage.from(PUB).getPublicUrl(path).data.publicUrl;
@@ -1035,7 +1036,7 @@ function openPage(id, reqId) {
   $$("#pgDetail [data-rid]").forEach((el) => el.onclick = () => openPage(id, el.dataset.rid));
   if (reqId) showRequest(reqId);
   Floriqa.pageEditor($("#pgAdminEditor"), {
-    cur: Floriqa.pageOf(a), upload: (f) => (f.size > 45 * 1024 * 1024 ? Floriqa.pageUploadBig(sb, a.id, f, "page") : uploadPublic(f, a.slug)),
+    cur: Floriqa.pageOf(a), upload: (f, onP) => (f.size > 45 * 1024 * 1024 ? Floriqa.pageUploadBig(sb, a.id, f, "page", onP) : uploadPublic(f, a.slug, onP)),
     pressKit: {
       load: async () => ({ folders: a.floriqa_presskit_folders || [], files: a.floriqa_presskit_files || [] }),
       sign: async (paths) => ((await PKS.createSignedUrls(paths, 3600)).data || []).map((d) => d.signedUrl),

@@ -175,7 +175,14 @@
       </div>
       <div class="pg-preview"></div>`;
     const bar = { state: $(".pg-state", root), send: $(".pg-send", root) }, pv = $(".pg-preview", root);
-    const busy = (on, msg) => { bar.send.disabled = on; if (on) toast(msg || "Uploading…"); };
+    // envoi avec la fenêtre de progression ; pas de publication tant que des fichiers partent encore
+    let sending = 0;
+    const sendAll = async (files, what) => {
+      const local = files.filter((f) => !f.pkRef); if (!local.length) return new Map();
+      sending++; paintBar();
+      try { const urls = await Floriqa.uploadMany(`Uploading ${local.length} ${what}${local.length > 1 ? "s" : ""}`, local, (f, p) => o.upload(f, p)); return new Map(local.map((f, i) => [f, urls[i]])); }
+      finally { sending--; paintBar(); }
+    };
     const links = () => [
       ...LINK_TYPES.filter(([k]) => draft[k]).map(([k, l]) => ({ key: k, label: l, url: draft[k] })),
       ...(draft.extra_links || []).map((x, i) => ({ extra: i, label: x.label, url: x.url })),
@@ -200,8 +207,8 @@
         ? `${ch.length} change${ch.length > 1 ? "s" : ""} not live yet: ${ch.map((k) => LABELS[k]).join(", ")}${o.pendingIncluded ? " · includes the waiting request" : ""}`
         : (o.idleText || "No change yet. Edit anything below — this preview shows the result.");
       const waiting = o.pendingIncluded && same;
-      bar.send.disabled = !ch.length || waiting;
-      bar.send.textContent = waiting ? (o.waitingLabel || "Waiting for approval") : (o.sendLabel || "Send for approval");
+      bar.send.disabled = !ch.length || waiting || sending > 0;
+      bar.send.textContent = sending ? "Uploading…" : waiting ? (o.waitingLabel || "Waiting for approval") : (o.sendLabel || "Send for approval");
     };
     const render = () => {
       const d = draft, vids = d.videos.map((v, i) => ({ ...v, i }));
@@ -292,7 +299,7 @@
       on("[data-pen]", async (b) => {
         let [f] = await getFiles(b, "image", "image/*", false); if (!f) return;
         f = await Floriqa.cropImage(f, { aspect: 1, maxSize: 2400, title: "Crop — page photo (same shape as on the artist card)" }); if (!f) return;
-        busy(true); const u = await o.upload(f); busy(false); if (u) { draft.photo_url = u; render(); }
+        const u = (await sendAll([f], "photo")).get(f); if (u) { draft.photo_url = u; render(); }
       });
       on("[data-addlink]", async () => {
         const r = await linkModal(); if (!r) return;
@@ -314,24 +321,24 @@
       on("[data-gdel]", (b) => { draft.gallery.splice(+b.dataset.gdel, 1); render(); });
       on("[data-addtrack]", async (b) => {
         const files = await getFiles(b, "audio", "audio/*", true, true); if (!files.length) return;
-        const up = files.filter((f) => !f.pkRef).length; if (up) busy(true, `Uploading ${up} track${up > 1 ? "s" : ""}…`);
-        for (const f of files) { if (f.pkRef) { draft.tracks.push({ title: fileTitle(f.pkRef.name), audio_url: refUrl(f.pkRef, "audio") }); continue; } const u = await o.upload(f); if (u) draft.tracks.push({ title: fileTitle(f.name), audio_url: u }); }
-        busy(false); render();
+        const up = await sendAll(files, "track");
+        for (const f of files) { if (f.pkRef) { draft.tracks.push({ title: fileTitle(f.pkRef.name), audio_url: refUrl(f.pkRef, "audio") }); continue; } const u = up.get(f); if (u) draft.tracks.push({ title: fileTitle(f.name), audio_url: u }); }
+        render();
       });
       on("[data-addvideo]", async (b) => {
         const files = await getFiles(b, "video", "video/*", true, true); if (!files.length) return;
-        if (files.some((f) => !f.pkRef)) busy(true, "Uploading video…");
+        const up = await sendAll(files, "video");
         for (const f of files) {
           if (f.pkRef) { draft.videos.push({ title: fileTitle(f.pkRef.name), video_url: refUrl(f.pkRef, "video"), vertical: await refVertical(f.pkRef) }); continue; }
-          const vert = await isVerticalVideo(f); const u = await o.upload(f); if (u) draft.videos.push({ title: fileTitle(f.name), video_url: u, vertical: vert });
+          const vert = await isVerticalVideo(f); const u = up.get(f); if (u) draft.videos.push({ title: fileTitle(f.name), video_url: u, vertical: vert });
         }
-        busy(false); render();
+        render();
       });
       on("[data-addphoto]", async (b) => {
         const files = await getFiles(b, "image", "image/*", true, true); if (!files.length) return;
-        if (files.some((f) => !f.pkRef)) busy(true);
-        for (const f of files) { if (f.pkRef) { draft.gallery.push(refUrl(f.pkRef, "image")); continue; } const u = await o.upload(f); if (u) draft.gallery.push(u); }
-        busy(false); render();
+        const up = await sendAll(files, "photo");
+        for (const f of files) { if (f.pkRef) { draft.gallery.push(refUrl(f.pkRef, "image")); continue; } const u = up.get(f); if (u) draft.gallery.push(u); }
+        render();
       });
     };
     bar.send.onclick = async () => {
