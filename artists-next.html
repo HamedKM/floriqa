@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>Artists – Floriqa</title>
+  <link rel="icon" href="images/favicon.ico" />
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797964100" />
+  <style>
+    :root { --ease: cubic-bezier(.22,.8,.2,1); --night: #12110f; }
+    body { overflow-x: hidden; }
+    .navbar { position: absolute; }
+    [hidden] { display: none !important; }
+    button, input { font: inherit; color: inherit; }
+    :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+    .slot, .kit, .dock, .vw { --c: #cfd6dc; --ink: #14130f; --soft: rgba(20,19,15,.18); }
+
+    /* ================= la rangée de cartes ================= */
+    .scene { min-height: calc(100svh - 66px); display: flex; flex-direction: column; justify-content: center; padding: 4.4rem 0 1.4rem; }
+    .row { display: flex; justify-content: safe center; gap: var(--gap); padding: 34px var(--pad) 54px; overflow: hidden; --u: calc(var(--ow) / 100); }
+    .slot { position: relative; flex: none; width: var(--sl); height: var(--h); perspective: 1800px; transition: width .75s var(--ease); }
+    .slot.open { width: var(--ow); z-index: 2; }
+    .slot.in { animation: rise .8s var(--ease) backwards; animation-delay: calc(var(--i) * 90ms); }
+    @keyframes rise { from { opacity: 0; transform: translateY(70px) rotate(2deg); } }
+    .bcard { width: 100%; height: 100%; transform-style: preserve-3d; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .35s ease-out; }
+    .turn { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .9s var(--ease); }
+    .flipped .turn { transform: rotateY(180deg); }
+    .face { position: absolute; inset: 0; border-radius: 24px; overflow: hidden; background: var(--c); color: var(--ink); -webkit-backface-visibility: hidden; backface-visibility: hidden; box-shadow: 0 24px 50px rgba(12,14,22,.34), 0 3px 10px rgba(12,14,22,.18); transition: visibility 0s .45s; }
+    .back { transform: rotateY(180deg); visibility: hidden; }
+    .flipped .back { visibility: visible; } .flipped .front { visibility: hidden; }
+    .glare { position: absolute; inset: 0; pointer-events: none; opacity: var(--gl, 0); transition: opacity .4s; background: radial-gradient(460px circle at var(--gx, 50%) var(--gy, 50%), rgba(255,255,255,.26), transparent 70%); }
+
+    /* fermée : la photo et le nom debout, comme la tranche d'un disque */
+    .shot { position: absolute; overflow: hidden; left: 0; top: 0; width: var(--h); height: 100%; transform: translateX(calc((var(--sl) - var(--h)) / 2)); transition: transform .75s var(--ease), height .75s var(--ease), width .75s var(--ease); }
+    .shot img { width: 100%; height: 100.6%; object-fit: cover; }
+    .open .shot { transform: none; }
+    .shot::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 76%, var(--c) 99%); opacity: 0; transition: opacity .5s; }
+    .open .shot::after { opacity: 1; }
+    .spine { position: absolute; inset: 0; border: 0; background: linear-gradient(transparent 30%, rgba(10,10,12,.72)); color: #fff; cursor: pointer; padding: 0; transition: opacity .35s .25s, background .3s; }
+    .spine span { position: absolute; left: 50%; bottom: 20px; writing-mode: vertical-rl; transform: translateX(-50%) rotate(180deg); font-size: clamp(2.2rem, calc(var(--h) * .098), 3.7rem); line-height: 1; font-weight: 700; letter-spacing: -.045em; white-space: nowrap; }
+    .open .spine { opacity: 0; pointer-events: none; transition-delay: 0s; }
+    @media (hover: hover) { .slot:not(.open) .bcard { transition: transform .4s var(--ease); } .slot:not(.open):hover .bcard { transform: translateY(-12px); } }
+
+    /* ouverte */
+    .info { position: absolute; top: 0; bottom: 0; left: calc(var(--h) - var(--u) * 5.4); width: calc(var(--ow) - var(--h) + var(--u) * 5.4); display: flex; flex-direction: column; padding: calc(var(--u) * 3.2) calc(var(--u) * 3.6) calc(var(--u) * 3.2) calc(var(--u) * 1.6); opacity: 0; transform: translateX(26px); pointer-events: none; transition: opacity .2s, transform .2s; }
+    .open .info { opacity: 1; transform: none; pointer-events: auto; transition: opacity .5s .35s, transform .6s .35s var(--ease); }
+    .info h1 { font-size: calc(var(--u) * 11); line-height: .9; letter-spacing: -.055em; font-weight: 700; margin-left: -.05em; white-space: nowrap; width: max-content; }
+    .lb { margin-top: calc(var(--u) * 1.4); font-size: max(.95rem, var(--u) * 1.55); line-height: 1.35; font-weight: 500; }
+    /* sommaire : ce que l'artiste a à montrer, et un raccourci vers chaque chapitre */
+    .idx { margin: auto 0; display: flex; flex-wrap: wrap; gap: .1rem calc(var(--u) * 1.9); }
+    .idx button { border: 0; background: none; padding: .35rem 0; cursor: pointer; font-size: max(1.05rem, var(--u) * 2.15); font-weight: 700; letter-spacing: -.035em; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 5px; transition: text-decoration-color .2s; }
+    .idx button:hover { text-decoration-color: currentColor; }
+    .idx sup { font-size: .55em; font-weight: 600; letter-spacing: 0; margin-left: .2em; vertical-align: .75em; line-height: 0; }
+    .play { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; border: 0; background: none; text-align: left; cursor: pointer; padding: 0; min-width: 0; }
+    .disc { width: 54px; aspect-ratio: 1; border-radius: 50%; background: var(--ink); color: var(--c); display: grid; place-items: center; transition: transform .25s var(--ease); }
+    .play:hover .disc { transform: scale(1.07); }
+    svg.i { width: 38%; fill: currentColor; }
+    .disc .pa, .playing .disc .pl { display: none; } .playing .disc .pa { display: block; }
+    .tt { min-width: 0; } .tt b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .95rem; line-height: 1.3; }
+    .bar { display: block; height: 3px; margin-top: .5rem; border-radius: 3px; background: var(--soft); overflow: hidden; }
+    .bar i { display: block; height: 100%; background: currentColor; width: calc(var(--p, 0) * 100%); }
+    .acts { display: flex; gap: .6rem; margin-top: 22px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 1.5rem; border-radius: 999px; border: 0; background: var(--ink); color: var(--c); font-weight: 700; font-size: 1rem; text-decoration: none; cursor: pointer; white-space: nowrap; transition: transform .2s var(--ease); }
+    .btn:hover { transform: translateY(-2px); } .btn:active { transform: none; }
+    .btn.line { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+    .acts .btn:first-child { flex: 1; }
+    .for { position: absolute; left: 20px; top: 20px; padding: .5rem .95rem; border-radius: 999px; background: var(--ink); color: var(--c); font-size: .88rem; font-weight: 600; opacity: 0; transition: opacity .4s; } .open .for { opacity: 1; transition-delay: .4s; }
+
+    /* verso : demander une date */
+    .back form { width: var(--ow); height: 100%; display: grid; grid-template-columns: 1fr auto; gap: calc(var(--u) * 4); padding: calc(var(--u) * 4); }
+    .ask { display: flex; flex-direction: column; min-width: 0; }
+    .ask h2 { font-size: max(1.7rem, var(--u) * 4.6); line-height: 1; letter-spacing: -.04em; text-wrap: balance; }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem 1.4rem; margin-top: calc(var(--u) * 2.8); }
+    .fields label { font-size: .85rem; font-weight: 600; } .fields label:first-child { grid-column: 1 / -1; }
+    .fields input { display: block; width: 100%; height: 46px; border: 0; border-bottom: 2px solid var(--ink); background: none; font-size: 1.15rem; font-weight: 500; border-radius: 0; padding: 0; -webkit-appearance: none; appearance: none; text-align: left; }
+    .fields input:focus { outline: 0; border-bottom-width: 4px; } .fields input::placeholder { color: var(--ink); opacity: .6; }
+    .sum { margin-top: auto; padding: .8rem 0; font-weight: 600; font-size: 1.05rem; min-height: 1.4em; } .ask .acts { margin: 0; }
+    .keep { width: calc(var(--u) * 21); display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; }
+    .qr { background: #fff; border-radius: 14px; padding: 13px; } .qr svg { display: block; width: 100%; height: auto; }
+    .keep p { font-size: .92rem; line-height: 1.4; margin-top: .8rem; }
+
+    /* ================= la salle de presse ================= */
+    .kit { --bg: var(--c); --fg: var(--ink); --hair: var(--soft); --side: max(1.2rem, calc((100vw - 1240px) / 2)); position: relative; background: var(--bg); color: var(--fg); border-radius: 36px 36px 0 0; padding-bottom: 8rem; transition: background .7s, color .5s; }
+    /* films et reels : la lumière s'éteint */
+    .kit.night { --bg: var(--night); --fg: var(--lit, #fff); --hair: rgba(255,255,255,.2); }
+    .tabs { flex-wrap: nowrap; position: sticky; top: 0; z-index: 20; display: flex; gap: 1.7rem; padding: 1.15rem var(--side) .95rem; overflow-x: auto; scrollbar-width: none; background: var(--bg); border-radius: 36px 36px 0 0; transition: background .7s; }
+    .tabs button { flex: none; border: 0; background: none; padding: .35rem 0 .45rem; cursor: pointer; font-weight: 700; font-size: 1.05rem; letter-spacing: -.02em; border-bottom: 3px solid transparent; transition: border-color .3s; }
+    .tabs button.on { border-color: currentColor; } .tabs sup { font-size: .68em; font-weight: 600; margin-left: .22em; line-height: 0; }
+    .kit section { padding: clamp(2.6rem, 6vw, 5rem) var(--side); scroll-margin-top: 50px; }
+    .head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+    .kit h2 { font-size: clamp(2.2rem, 5.4vw, 4.4rem); letter-spacing: -.055em; line-height: .95; }
+    .kit .btn { background: var(--fg); color: var(--bg); } .kit .btn.line { background: none; color: var(--fg); box-shadow: inset 0 0 0 2px var(--fg); }
+    .step { display: flex; gap: .5rem; flex: none; }
+    .rd { width: 46px; height: 46px; flex: none; border-radius: 50%; border: 0; box-shadow: inset 0 0 0 2px currentColor; background: none; display: grid; place-items: center; cursor: pointer; } .rd svg { width: 16px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+    .rd:hover { background: var(--fg); color: var(--bg); }
+
+    .lead { font-size: clamp(1.7rem, 4.3vw, 3.5rem); line-height: 1.08; letter-spacing: -.04em; font-weight: 700; text-wrap: pretty; max-width: 21em; }
+    .about { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem 4rem; margin-top: 2.6rem; align-items: start; }
+    .rest p { font-size: 1.08rem; line-height: 1.6; max-width: 62ch; } .rest p + p { margin-top: 1rem; }
+    .rest .txt { max-height: 11.4em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 65%, transparent); mask-image: linear-gradient(#000 65%, transparent); } .rest .txt.all { max-height: none; -webkit-mask-image: none; mask-image: none; }
+    .rest .acts { justify-content: flex-start; } .rest .acts .btn { flex: none; min-height: 46px; padding: 0 1.2rem; }
+    .who b.k { display: block; font-size: 1.05rem; margin-bottom: .5rem; } .names { font-size: clamp(1.4rem, 2.5vw, 2.1rem); line-height: 1.14; letter-spacing: -.035em; font-weight: 700; text-wrap: balance; }
+    .logos { display: flex; flex-wrap: wrap; align-items: center; gap: 1.4rem 2.6rem; } .names + .k { margin-top: 2.2rem; }
+    .lg { height: 62px; aspect-ratio: var(--r, 1.4); background: var(--fg); -webkit-mask: var(--src) center / contain no-repeat; mask: var(--src) center / contain no-repeat; } .lt { font-size: 1.4rem; font-weight: 700; letter-spacing: -.03em; }
+
+    /* films : un écran, et la pellicule à côté */
+    .cine { display: grid; grid-template-columns: minmax(0, 1fr) 216px; gap: 14px; } .cine.solo { grid-template-columns: 1fr; }
+    .screen { position: relative; aspect-ratio: 16/9; border-radius: 20px; overflow: hidden; background: #000; } .screen video { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .snd { position: absolute; left: 18px; bottom: 18px; min-height: 48px; padding: 0 1.3rem; border: 0; border-radius: 999px; background: #fff; color: #12110f; font-weight: 700; cursor: pointer; }
+    .film { position: relative; min-height: 0; } .film > div { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; scrollbar-width: none; border-radius: 14px; }
+    .fr { position: relative; flex: none; aspect-ratio: 16/9; border: 0; padding: 0; border-radius: 12px; overflow: hidden; background: #26241f; cursor: pointer; } .fr video, .rl video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+    .fr::after { content: ""; position: absolute; inset: 0; border-radius: 12px; background: rgba(0,0,0,.42); transition: background .25s, box-shadow .25s; } .fr:hover::after { background: rgba(0,0,0,.12); } .fr.on::after { background: none; box-shadow: inset 0 0 0 4px var(--lit, #fff); }
+
+    /* reels : une bande de téléphones */
+    .strip { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; margin-inline: calc(var(--side) * -1); padding-inline: var(--side); scroll-padding-inline: var(--side); }
+    .rl { position: relative; flex: none; height: min(60vh, 520px); aspect-ratio: 9/16; border: 0; padding: 0; border-radius: 22px; overflow: hidden; background: #26241f; cursor: pointer; scroll-snap-align: start; } .rl svg { position: absolute; left: 16px; bottom: 16px; width: 22px; fill: #fff; filter: drop-shadow(0 1px 4px rgba(0,0,0,.6)); transition: opacity .2s; } .rl.live svg { opacity: 0; }
+
+    /* musique : un lecteur et une liste sur deux colonnes */
+    .src { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1.3rem; } .src button, .src a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.15rem; border: 0; border-radius: 999px; background: none; box-shadow: inset 0 0 0 2px var(--fg); font-weight: 700; font-size: .95rem; cursor: pointer; text-decoration: none; } .src button.on { background: var(--fg); color: var(--bg); }
+    .list { columns: 2; column-gap: 3rem; } .list.one { columns: 1; }
+    .tr { display: grid; grid-template-columns: 34px 1fr auto; gap: .6rem; align-items: center; width: 100%; min-height: 58px; padding: 0; border: 0; border-bottom: 1px solid var(--hair); background: none; text-align: left; cursor: pointer; break-inside: avoid; font-size: 1.05rem; font-weight: 600; position: relative; }
+    .tr .t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: transform .25s var(--ease); } .tr:hover .t { transform: translateX(6px); } .tr .d { font-size: .88rem; font-variant-numeric: tabular-nums; font-weight: 500; }
+    .tr svg { width: 15px; fill: currentColor; } .eq { display: none; align-items: flex-end; gap: 2px; height: 16px; } .eq i { width: 4px; height: 100%; background: currentColor; transform-origin: bottom; animation: eq .9s ease-in-out infinite alternate; } .eq i:nth-child(2) { animation-delay: -.5s; } .eq i:nth-child(3) { animation-delay: -.25s; }
+    @keyframes eq { from { transform: scaleY(.25); } } .tr.on .eq { display: flex; } .tr.on svg { display: none; } .kit:not(.sound) .eq i { animation-play-state: paused; }
+    .tr.on::after { content: ""; position: absolute; left: 0; bottom: -1px; height: 3px; width: calc(var(--p, 0) * 100%); background: currentColor; }
+    .tr.x, .ph.x { display: none; } .all .tr.x { display: grid; } .all .ph.x { display: block; } .more { margin-top: 1.5rem; }
+    .frame { width: 100%; border: 0; border-radius: 20px; background: #fff; display: block; }
+
+    /* photos : planche en lignes justifiées */
+    .wall { display: flex; flex-wrap: wrap; gap: 12px; } .wall::after { content: ""; flex: 20 0 0; }
+    .ph { flex: var(--r, .7) 0 calc(var(--r, .7) * var(--rh)); aspect-ratio: var(--r, .7); border: 0; padding: 0; border-radius: 14px; overflow: hidden; background: var(--hair); cursor: zoom-in; } .ph img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--ease); } .ph:hover img { transform: scale(1.04); }
+
+    .end { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 2rem; } .end .btn { min-height: 62px; padding: 0 2rem; font-size: 1.1rem; }
+    .others { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--side) * -1); padding-inline: var(--side); }
+    .oth { position: relative; flex: 1 0 230px; max-width: 420px; height: 300px; border: 0; padding: 0; border-radius: 22px; overflow: hidden; cursor: pointer; color: #fff; text-align: left; } .oth img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; transition: transform .7s var(--ease); } .oth:hover img { transform: scale(1.05); } .oth b { position: absolute; inset: auto 0 0; padding: 4rem 1.2rem 1rem; background: linear-gradient(transparent, rgba(10,10,12,.75)); font-size: 2.3rem; letter-spacing: -.045em; }
+
+    /* visionneuse */
+    .vw { position: fixed; inset: 0; z-index: 300; background: rgba(12,11,10,.96); color: #fff; display: grid; place-items: center; animation: fade .25s; touch-action: none; --fg: #fff; --bg: #12110f; } @keyframes fade { from { opacity: 0; } }
+    .vw .m { width: 100vw; height: 100dvh; display: grid; place-items: center; padding: 64px 84px 40px; } .vw img, .vw video { max-width: 100%; max-height: calc(100dvh - 104px); border-radius: 14px; display: block; } .vw video { height: calc(100dvh - 104px); background: #000; }
+    .vw .rd { position: absolute; top: 50%; margin-top: -23px; z-index: 2; } .vw .pv { left: 20px; } .vw .nx { right: 20px; } .vw .cl { top: 14px; right: 20px; margin: 0; } .vw .n { position: absolute; top: 26px; left: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    /* barre d'écoute */
+    .dock { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 40; width: min(620px, calc(100vw - 1.6rem)); display: flex; align-items: center; gap: .6rem; padding: .5rem; border-radius: 999px; background: var(--ink); color: var(--c); box-shadow: 0 12px 34px rgba(12,14,22,.35); transform: translate(-50%, 160%); visibility: hidden; transition: transform .5s var(--ease), visibility 0s .5s, background .5s, color .5s; }
+    .dock.show { transform: translate(-50%, 0); visibility: visible; transition: transform .5s var(--ease), background .5s, color .5s; } .dock.night { background: var(--lit, #fff); color: var(--night); } .dock.night .disc, .dock.night .btn { background: var(--night); color: var(--lit, #fff); }
+    .dock .play { flex: 1; gap: .7rem; } .dock .disc { width: 46px; background: var(--c); color: var(--ink); } .dock .bar { background: color-mix(in srgb, currentColor 25%, transparent); }
+    .dock .btn { background: var(--c); color: var(--ink); min-height: 46px; padding: 0 1.2rem; } .dock .nx { box-shadow: none; } .dock .nx:hover { background: none; color: inherit; } .dock > b { flex: 1; padding-left: 1rem; }
+
+    @media (max-width: 900px) {
+      .scene { padding: 4.6rem 0 .4rem; min-height: 0; } .row { padding-block: 14px 34px; justify-content: flex-start; touch-action: pan-y; }
+      .face { border-radius: 26px; }
+      .shot { width: var(--sl); transform: none; } .open .shot { width: var(--ow); height: calc(100% - var(--ih, 300px) + 40px); }
+      .shot::after { background: linear-gradient(transparent 66%, var(--c) 97%); } .shot img { object-position: center 30%; }
+      .spine span { left: 16px; font-size: 1.6rem; } .slot.before .spine span { left: auto; right: 16px; transform: translateX(50%) rotate(180deg); }
+      .info { left: 0; top: auto; width: var(--ow); padding: 0 18px 18px; transform: translateY(20px); }
+      .lb { margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .idx { margin: 8px 0 12px; gap: 0 1rem; flex-wrap: nowrap; } .idx button { font-size: 1rem; } .info .acts { margin-top: 16px; }
+      .info .btn { min-height: 50px; padding: 0 1.1rem; } .for { left: 14px; top: 14px; }
+      .back form { grid-template-columns: 1fr; grid-template-rows: 1fr auto; padding: 22px 18px 18px; gap: 16px; } .ask h2 { font-size: 2rem; } .fields { margin-top: 18px; } .ask .btn { padding: 0 1rem; } .sum { font-size: .98rem; }
+      .keep { width: auto; } .keep > div { display: flex; gap: 14px; align-items: center; } .qr { width: 78px; flex: none; padding: 7px; } .keep p { margin: 0; } .keep .btn { display: none; }
+      .kit { border-radius: 28px 28px 0 0; } .tabs { gap: 1.15rem; border-radius: 28px 28px 0 0; } .about { grid-template-columns: 1fr; }
+      .cine { grid-template-columns: 1fr; gap: 10px; } .screen { margin-inline: calc(var(--side) * -1); border-radius: 0; } .film { height: 74px; margin-inline: calc(var(--side) * -1); } .film > div { flex-direction: row; padding-inline: var(--side); overflow-x: auto; border-radius: 0; } .fr { height: 74px; }
+      .rl { height: 390px; } .step { display: none; } .list { columns: 1; } .wall { gap: 8px; } .oth { flex-basis: 200px; height: 240px; }
+      .vw .m { padding: 60px 0 20px; } .vw img, .vw video { border-radius: 0; max-height: calc(100dvh - 80px); } .vw video { height: auto; width: 100%; } .vw .pv, .vw .nx { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; transition-delay: 0s !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="scene"><div class="row" id="row"><p id="msg">Loading…</p></div></div>
+    <div class="kit" id="kit" hidden></div>
+  </main>
+  <div class="dock" id="dock"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://w.soundcloud.com/player/api.js"></script>
+  <script src="assets/qrcode.js"></script>
+  <script src="assets/config.js?v=1797964100"></script>
+  <script src="assets/common.js?v=1797964100"></script>
+  <script>
+    const { sb, esc, media, buildChrome, toast } = Floriqa;
+    buildChrome({ active: "Artists" });
+    const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+    const row = $("#row"), kit = $("#kit"), dock = $("#dock"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches, hover = matchMedia("(hover: hover)").matches;
+    const qs = new URLSearchParams(location.search), guest = (qs.get("for") || "").trim().slice(0, 40);
+    const by = (x, y) => (x.sort ?? 0) - (y.sort ?? 0), http = (u) => /^https?:\/\//i.test(u || ""), phone = () => innerWidth <= 900;
+    const mmss = (s) => isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "";
+    const ARR = { l: `<svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg>`, r: `<svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg>`, x: `<svg viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>` };
+    const PLAY = `<svg class="i pl" viewBox="0 0 20 20"><path d="M5 2l13 8-13 8z"/></svg>`, DISC = `<span class="disc">${PLAY}<svg class="i pa" viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></span>`;
+    const playBtn = (t) => `<button type="button" class="play" aria-label="Play or pause">${DISC}<span class="tt"><b>${esc(t)}</b><span class="bar"><i></i></span></span></button>`;
+    let list = [], cur = -1, player = null, watch = [];
+
+    /* ---------- couleur de chaque artiste : le fond de sa photo, et l'encre la plus lisible dessus ---------- */
+    function tint(im) {
+      try {
+        const n = 48, c = document.createElement("canvas"); c.width = c.height = n; const x = c.getContext("2d"); x.drawImage(im, 0, 0, n, n);
+        const d = x.getImageData(0, 0, n, n).data, bins = {};
+        for (let j = 0; j < n * .7; j++) for (let i = n - 9; i < n; i++) { const k = (j * n + i) * 4, b = bins[[d[k] >> 5, d[k + 1] >> 5, d[k + 2] >> 5]] ||= [0, 0, 0, 0]; b[0]++; b[1] += d[k]; b[2] += d[k + 1]; b[3] += d[k + 2]; }
+        const b = Object.values(bins).sort((p, q) => q[0] - p[0])[0]; return b.slice(1).map((v) => Math.round(v / b[0]));
+      } catch { return null; }
+    }
+    function dress(el, rgb) {
+      if (!rgb) return;
+      const L = rgb.map((v) => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0), light = L > .19;
+      for (const [k, v] of [["--c", `rgb(${rgb})`], ["--ink", light ? "#14130f" : "#fff"], ["--soft", light ? "rgba(20,19,15,.2)" : "rgba(255,255,255,.28)"], ["--lit", L > .3 ? `rgb(${rgb})` : "#fff"]]) el.style.setProperty(k, v);
+    }
+
+    /* ---------- données rangées par chapitres ---------- */
+    function sort(a) {
+      const v = (a.floriqa_videos || []).slice().sort(by);
+      a.films = v.filter((x) => !x.vertical); a.reels = v.filter((x) => x.vertical);
+      a.photos = (a.floriqa_artist_photos || []).slice().sort(by); a.tracks = (a.floriqa_tracks || []).slice().sort(by);
+      a.labels = (a.floriqa_artist_labels || []).filter((l) => l.shown !== false).sort(by);
+      a.links = [["Instagram", a.instagram], ["SoundCloud", a.soundcloud], ["Spotify", a.spotify], ["YouTube", a.youtube], ["Website", a.website], ...(a.extra_links || []).map((x) => [x.label, x.url])].filter((l) => http(l[1]));
+      a.sp = (a.spotify || "").match(/artist\/(\w+)/)?.[1]; a.sc = http(a.soundcloud) ? a.soundcloud : "";
+      a.pic = media(a.photo_url || a.card_url || "");
+      a.chapters = [a.bio || a.supported_by || a.labels.length ? ["about", "About"] : 0, a.films.length ? ["films", "Films", a.films.length] : 0, a.reels.length ? ["reels", "Reels", a.reels.length] : 0,
+        a.tracks.length || a.sc || a.sp ? ["music", "Music", a.tracks.length] : 0, a.photos.length ? ["photos", "Photos", a.photos.length] : 0].filter(Boolean);
+      return a;
+    }
+    const linkOf = (a) => new URL(`artists.html?a=${encodeURIComponent(a.slug)}`, location.href).href;
+    const count = (c) => `${c[1]}${c[2] ? `<sup>${c[2]}</sup>` : ""}`;
+
+    /* ================= la rangée ================= */
+    const slotHtml = (a, i) => {
+      const n = esc(a.name), today = new Date(Date.now() + 864e5).toISOString().slice(0, 10), on = a.labels.length ? a.labels.map((l) => l.name).join(", ") : a.tagline || "";
+      return `<div class="slot in" style="--i:${i}" data-i="${i}"><div class="bcard"><div class="turn">
+        <article class="face front">
+          <div class="shot">${a.pic ? `<img crossorigin="anonymous" src="${esc(a.pic)}" alt="${n}">` : ""}</div>
+          <div class="info" inert><h1>${n}</h1>${on ? `<p class="lb">${esc(on)}</p>` : ""}
+            <div class="idx">${a.chapters.filter((c) => c[0] !== "about").map((c) => `<button type="button" data-ch="${c[0]}">${count(c)}</button>`).join("")}</div>
+            ${a.tracks.length || a.sc ? playBtn(a.tracks[0]?.title || "Listen to " + a.name) : ""}
+            <div class="acts"><button type="button" class="btn" data-flip>Book a date</button><button type="button" class="btn line" data-share>Share</button></div></div>
+          ${guest ? `<span class="for">For ${esc(guest)}</span>` : ""}
+          <button type="button" class="spine" aria-label="Open ${n}"><span>${n}</span></button><i class="glare"></i>
+        </article>
+        <article class="face back" inert><form>
+          <div class="ask"><h2>Where should ${n} play?</h2>
+            <div class="fields"><label>Date<input type="date" name="date" min="${today}"></label><label>City<input name="city" maxlength="100" placeholder="Tunis" autocomplete="off"></label><label>Venue<input name="venue" maxlength="200" placeholder="Club or festival" value="${esc(guest)}" autocomplete="off"></label></div>
+            <p class="sum" aria-live="polite"></p><div class="acts"><button class="btn">Continue to booking</button><button type="button" class="btn line" data-flip>Back</button></div></div>
+          <div class="keep"><div><div class="qr"></div><p>Scan to open ${n}’s card on a phone.</p></div><button type="button" class="btn line" data-share>Share</button></div>
+        </form></article></div></div></div>`;
+    };
+
+    // tailles : la carte ouverte garde ses proportions, les autres se partagent la place qui reste
+    function measure() {
+      const W = document.documentElement.clientWidth, n = list.length, S = (k, v) => row.style.setProperty(k, v + "px"); let h, ow, sl, gap = 14, pad = 24;
+      if (phone()) { gap = 10; pad = 14; h = Math.max(540, Math.min(700, innerHeight - 150)); ow = Math.min(460, W - pad * 2 - (n > 1 ? 52 : 0)); sl = 108; }
+      else {
+        const side = Math.min(n - 1, 4) * (118 + gap); h = Math.max(430, Math.min(640, innerHeight - 246)); ow = Math.min(h * 1.72, W - pad * 2 - side); h = Math.min(h, ow / 1.55);
+        sl = n > 1 ? Math.max(118, Math.min(236, (W - pad * 2 - ow - gap * (n - 1)) / (n - 1))) : 0;
+      }
+      for (const [k, v] of [["--h", h], ["--ow", ow], ["--sl", sl], ["--gap", gap], ["--pad", pad]]) S(k, Math.round(v));
+      row.dataset.g = JSON.stringify({ ow, sl, gap, pad, W });
+      $$(".slot").forEach((s) => { const t = $("h1", s), box = $(".info", s); t.style.fontSize = ""; const cs = getComputedStyle(box), room = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        t.style.fontSize = Math.min(phone() ? 92 : ow * .165, parseFloat(getComputedStyle(t).fontSize) * room * .98 / t.offsetWidth) + "px"; s.style.setProperty("--ih", box.offsetHeight + "px"); });
+      center(false);
+    }
+    function center(smooth = true) { if (cur < 0) return; const { ow, sl, gap, pad, W } = JSON.parse(row.dataset.g); row.scrollTo({ left: pad + cur * (sl + gap) + ow / 2 - W / 2, behavior: smooth && !calm ? "smooth" : "instant" }); }
+
+    function flip(on) {
+      const s = $$(".slot")[cur], c = $(".bcard", s); c.classList.toggle("flipped", on); $(".front", s).inert = on; $(".back", s).inert = !on;
+      if (on && hover) setTimeout(() => $(".fields input", s).focus({ preventScroll: true }), 700);
+    }
+    const share = async (a) => { try { if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: a.name, url: linkOf(a) }); else { await navigator.clipboard.writeText(linkOf(a)); toast("Link copied"); } } catch {} };
+
+    function wireSlot(s, a, i) {
+      const card = $(".bcard", s), img = $(".shot img", s);
+      s.addEventListener("animationend", (e) => e.target === s && s.classList.remove("in"));
+      if (img) {
+        const ok = () => { a.rgb = tint(img); dress(s, a.rgb); if (cur === i) wear(a); };
+        img.complete && img.naturalWidth ? ok() : (img.onload = ok);
+        img.onerror = () => { img.onerror = null; img.removeAttribute("crossorigin"); img.src = a.pic; };
+      }
+      $(".spine", s).onclick = () => open(i, true);
+      $$("[data-flip]", s).forEach((b) => b.onclick = () => flip(!card.classList.contains("flipped")));
+      $$("[data-share]", s).forEach((b) => b.onclick = () => share(a));
+      $$("[data-ch]", s).forEach((b) => b.onclick = () => goto(b.dataset.ch));
+      const f = $("form", s), sum = $(".sum", s);
+      f.oninput = () => { const d = f.date.value && new Date(f.date.value + "T12:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }), at = [f.venue.value.trim(), f.city.value.trim()].filter(Boolean).join(", ");
+        sum.textContent = d || f.city.value.trim() ? [a.name + (at ? " at " + at : ""), d].filter(Boolean).join(", ") : ""; };
+      f.onsubmit = (e) => { e.preventDefault(); const q = new URLSearchParams({ artist: a.name }); for (const k of ["date", "city", "venue"]) if (f[k].value.trim()) q.set(k, f[k].value.trim()); location.href = "affair.html?" + q; };
+      const q = qrcode(0, "M"); q.addData(linkOf(a)); q.make(); $(".qr", s).innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+      if (hover && !calm) {
+        const off = () => ["--ry", "--rx", "--gl"].forEach((k) => card.style.removeProperty(k));
+        card.onpointermove = (e) => { if (cur !== i || card.classList.contains("flipped")) return off(); const r = s.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+          for (const [k, v] of [["--ry", (x - .5) * 6 + "deg"], ["--rx", (.5 - y) * 5 + "deg"], ["--gx", x * 100 + "%"], ["--gy", y * 100 + "%"], ["--gl", 1]]) card.style.setProperty(k, v); };
+        card.onpointerleave = off;
+      }
+    }
+    const wear = (a) => { dress(kit, a.rgb); dress(dock, a.rgb); };
+
+    function open(i, user) {
+      if (i === cur) return;
+      const slots = $$(".slot"), a = list[i]; if (cur >= 0) flip(false);
+      player?.stop(); cur = i;
+      slots.forEach((s, k) => { s.classList.toggle("open", k === i); s.classList.toggle("before", k < i); $(".info", s).inert = k !== i; $(".spine", s).inert = k === i; });
+      center(!!user); wear(a); kitOf(a); setupPlayer(a, slots[i]);
+      document.title = `${a.name} – Floriqa`;
+      if (user) { const u = new URL(location.href); u.searchParams.set("a", a.slug); history.replaceState(null, "", u.href.replace(/%2C/g, ",")); if (scrollY > 40) scrollTo({ top: 0, behavior: calm ? "instant" : "smooth" }); }
+    }
+    const step = (d) => list.length > 1 && open((cur + d + list.length) % list.length, true);
+    const goto = (id) => $("#" + id)?.scrollIntoView({ behavior: calm ? "instant" : "smooth" });
+
+    /* ================= la salle de presse ================= */
+    const LIM = { tracks: 16, photos: 14 };
+    function kitOf(a) {
+      const n = esc(a.name), t = (a.bio || "").trim(), m = t.match(/^[\s\S]*?[.!?](?=\s|$)/), lead = m ? m[0].trim() : t, rest = m ? t.slice(m[0].length).trim() : "", oth = list.map((x, i) => [x, i]).filter(([x]) => x !== a);
+      const vid = (u) => `<video muted playsinline loop preload="none" data-src="${esc(media(u))}"></video>`;
+      const srcs = [a.tracks.length ? ["own", "Tracks"] : 0, a.sc ? ["sc", "SoundCloud"] : 0, a.sp ? ["sp", "Spotify"] : 0].filter(Boolean);
+      kit.hidden = false; kit.classList.remove("night", "sound"); dock.classList.remove("night");
+      kit.innerHTML = `
+        ${a.chapters.length > 1 ? `<nav class="tabs" aria-label="${n}">${a.chapters.map((c) => `<button type="button" data-ch="${c[0]}">${count(c)}</button>`).join("")}</nav>` : ""}
+        ${a.chapters.some((c) => c[0] === "about") ? `<section id="about">${lead ? `<p class="lead">${esc(lead)}</p>` : ""}
+          <div class="about">${lead ? `<div class="rest">${rest ? `<div class="txt">${rest.split(/\n\s*\n/).map((p) => `<p>${esc(p)}</p>`).join("")}</div>` : ""}<div class="acts">${rest ? `<button type="button" class="btn" data-bio>Read all</button>` : ""}<button type="button" class="btn line" data-copy>Copy bio</button></div></div>` : ""}
+          <div class="who">${a.supported_by ? `<b class="k">Supported by</b><p class="names">${esc(a.supported_by)}</p>` : ""}
+          ${a.labels.length ? `<b class="k">Released on</b><div class="logos">${a.labels.map((l) => l.logo_url ? `<span class="lg" role="img" aria-label="${esc(l.name)}" data-src="${esc(new URL(media(l.logo_url), location.href).href)}"></span>` : `<span class="lt">${esc(l.name)}</span>`).join("")}</div>` : ""}</div></div></section>` : ""}
+        ${a.films.length ? `<section id="films" data-night><div class="head"><h2>Films</h2></div>
+          <div class="cine ${a.films.length > 1 ? "" : "solo"}"><div class="screen"><video id="main" muted playsinline preload="none"></video><button type="button" class="snd">Play with sound</button></div>
+          ${a.films.length > 1 ? `<div class="film"><div>${a.films.map((f, k) => `<button type="button" class="fr" data-f="${k}" aria-label="Film ${k + 1} of ${a.films.length}">${vid(f.video_url)}</button>`).join("")}</div></div>` : ""}</div></section>` : ""}
+        ${a.reels.length ? `<section id="reels" data-night><div class="head"><h2>Reels</h2>${steps}</div><div class="strip">${a.reels.map((f, k) => `<button type="button" class="rl" data-r="${k}" aria-label="Reel ${k + 1} of ${a.reels.length}">${vid(f.video_url)}<svg viewBox="0 0 20 20"><path d="M5 2l13 8-13 8z"/></svg></button>`).join("")}</div></section>` : ""}
+        ${srcs.length ? `<section id="music"><div class="head"><h2>Music</h2></div>
+          <div class="src">${srcs.length > 1 ? srcs.map(([k, l], x) => `<button type="button" data-src="${k}" class="${x ? "" : "on"}">${l}</button>`).join("") : ""}</div>
+          ${a.tracks.length ? `<div data-pane="own"><div class="list ${a.tracks.length > 5 ? "" : "one"}">${a.tracks.map((x, k) => `<button type="button" class="tr ${k >= LIM.tracks ? "x" : ""}" data-t="${k}"><span>${PLAY}<span class="eq"><i></i><i></i><i></i></span></span><span class="t">${esc(x.title)}</span><span class="d"></span></button>`).join("")}</div>${a.tracks.length > LIM.tracks ? `<button type="button" class="btn line more" data-all>All ${a.tracks.length} tracks</button>` : ""}</div>` : ""}
+          ${a.sc ? `<div data-pane="sc" ${a.tracks.length ? "hidden" : ""}><iframe class="frame" id="sc" height="340" allow="autoplay" title="${n} on SoundCloud" ${a.tracks.length ? "data-src" : "src"}="https://w.soundcloud.com/player/?url=${encodeURIComponent(a.sc)}&color=%2314130f&auto_play=false&show_teaser=false&show_comments=false&visual=false"></iframe></div>` : ""}
+          ${a.sp ? `<div data-pane="sp" ${srcs[0][0] === "sp" ? "" : "hidden"}><iframe class="frame" height="352" allow="encrypted-media" title="${n} on Spotify" ${srcs[0][0] === "sp" ? "src" : "data-src"}="https://open.spotify.com/embed/artist/${a.sp}"></iframe></div>` : ""}</section>` : ""}
+        ${a.photos.length ? `<section id="photos"><div class="head"><h2>Photos</h2></div><div class="wall" style="--rh:${phone() ? (a.photos.length < 4 ? 260 : 170) : a.photos.length < 4 ? 540 : a.photos.length < 9 ? 380 : 290}px">${a.photos.map((p, k) => `<button type="button" class="ph ${k >= LIM.photos ? "x" : ""}" data-p="${k}" aria-label="Photo ${k + 1} of ${a.photos.length}"><img loading="lazy" src="${esc(media(p.url))}" alt=""></button>`).join("")}</div>
+          ${a.photos.length > LIM.photos ? `<button type="button" class="btn line more" data-all>All ${a.photos.length} photos</button>` : ""}</section>` : ""}
+        <section class="end"><h2>${n},<br>on your night.</h2><button type="button" class="btn" data-book>Book a date</button></section>
+        ${a.links.length ? `<section style="padding-block:0"><div class="src" style="margin:0">${a.links.map(([l, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`).join("")}</div></section>` : ""}
+        ${oth.length ? `<section><div class="head"><h2>More artists</h2></div><div class="others">${oth.map(([x, i]) => `<button type="button" class="oth" data-o="${i}">${x.pic ? `<img loading="lazy" src="${esc(x.pic)}" alt="">` : ""}<b>${esc(x.name)}</b></button>`).join("")}</div></section>` : ""}`;
+      wireKit(a);
+    }
+    const steps = `<div class="step"><button type="button" class="rd" data-st="-1" aria-label="Previous">${ARR.l}</button><button type="button" class="rd" data-st="1" aria-label="Next">${ARR.r}</button></div>`;
+    const load = (v) => { if (v && !v.src && v.dataset.src) { v.preload = "metadata"; v.src = v.dataset.src + "#t=1"; } };
+    const eye = (els, fn, o) => { const io = new IntersectionObserver((es) => es.forEach((e) => fn(e.target, e.isIntersecting)), o); els.forEach((x) => io.observe(x)); watch.push(io); };
+
+    function wireKit(a) {
+      watch.forEach((w) => w.disconnect()); watch = [];
+      const on = (s, fn) => $$(s, kit).forEach((b) => b.onclick = () => fn(b));
+      on("[data-ch]", (b) => goto(b.dataset.ch)); on("[data-o]", (b) => open(+b.dataset.o, true));
+      on("[data-book]", () => { scrollTo({ top: 0, behavior: calm ? "instant" : "smooth" }); flip(true); });
+      on("[data-copy]", async () => { try { await navigator.clipboard.writeText(a.bio); toast("Bio copied"); } catch {} });
+      const txt = $(".txt", kit), bb = $("[data-bio]", kit); if (txt) { if (txt.scrollHeight <= txt.clientHeight + 4) { txt.classList.add("all"); bb.remove(); } else bb.onclick = () => { bb.textContent = txt.classList.toggle("all") ? "Read less" : "Read all"; }; }
+      on("[data-all]", (b) => { b.closest("section").classList.add("all"); b.remove(); });
+      on("[data-st]", (b) => { const s = $(".strip", b.closest("section")); s.scrollBy({ left: b.dataset.st * s.clientWidth * .7, behavior: "smooth" }); });
+      on(".src button", (b) => { $$(".src button", b.parentElement.parentElement).forEach((x) => x.classList.toggle("on", x === b)); $$("[data-pane]", kit).forEach((p) => { p.hidden = p.dataset.pane !== b.dataset.src; const f = $("iframe[data-src]", p); if (!p.hidden && f && !f.src) f.src = f.dataset.src; }); });
+      $$(".lg", kit).forEach((s) => { const im = new Image(); im.onload = () => s.style.setProperty("--r", Math.min(2.8, im.naturalWidth / im.naturalHeight)); im.src = s.dataset.src; s.style.setProperty("--src", `url("${s.dataset.src}")`); });
+      $$(".ph img", kit).forEach((im) => { const ok = () => im.naturalWidth && im.parentElement.style.setProperty("--r", (im.naturalWidth / im.naturalHeight).toFixed(3)); im.complete ? ok() : (im.onload = ok); });
+      on("[data-p]", (b) => viewer(a.photos.map((p) => ({ u: media(p.url) })), +b.dataset.p));
+      on("[data-r]", (b) => viewer(a.reels.map((p) => ({ u: media(p.video_url), v: 1 })), +b.dataset.r));
+
+      // vignettes : chargées seulement quand on s'en approche
+      eye($$(".fr video, .rl video", kit), (v, i) => i && load(v), { rootMargin: "300px" });
+      // chapitre en cours : onglet souligné, lumière éteinte pour les films et les reels
+      eye($$("section[id], .end", kit), (s, i) => { if (!i) return; const nite = s.hasAttribute("data-night"); kit.classList.toggle("night", nite); dock.classList.toggle("night", nite);
+        $$(".tabs button", kit).forEach((b) => { const y = b.dataset.ch === s.id; b.classList.toggle("on", y); if (y) { const t = b.parentElement; t.scrollTo({ left: b.offsetLeft - t.clientWidth / 2 + b.offsetWidth / 2, behavior: "smooth" }); } }); }, { rootMargin: "-45% 0px -54% 0px" });
+
+      // films : l'écran joue sans le son dès qu'il est visible, puis enchaîne
+      const main = $("#main"), snd = $(".snd", kit);
+      if (main) {
+        let k = 0, loud = false, seen = false;
+        const go = (i, play = true) => { k = (i + a.films.length) % a.films.length; main.src = media(a.films[k].video_url); if (play) main.play().catch(() => {});
+          $$(".fr", kit).forEach((b, x) => { b.classList.toggle("on", x === k); if (x === k) { const p = b.parentElement; p.scrollTo({ top: b.offsetTop - p.clientHeight / 2 + b.offsetHeight / 2, left: b.offsetLeft - p.clientWidth / 2 + b.offsetWidth / 2, behavior: "smooth" }); } }); };
+        const sound = () => { loud = true; main.muted = false; main.controls = true; snd.hidden = true; player?.stop(); };
+        snd.onclick = () => { sound(); main.currentTime = 0; main.play().catch(() => {}); };
+        on("[data-f]", (b) => { sound(); go(+b.dataset.f); });
+        main.onended = () => a.films.length > 1 ? go(k + 1) : main.play();
+        main.onplay = () => loud && player?.stop();
+        eye([$(".screen", kit)], (_, i) => { if (i && !seen) { seen = true; go(0, !calm); } else if (i && !loud && !calm) main.play().catch(() => {}); else if (!i) main.pause(); }, { threshold: .4 });
+      }
+      // reels : s'animent au passage de la souris ; sur téléphone, celui du milieu
+      const live = (b, y) => { const v = $("video", b); b.classList.toggle("live", y); if (y) { load(v); v.play().catch(() => {}); } else v.pause(); };
+      if (hover) $$(".rl", kit).forEach((b) => { b.onmouseenter = () => live(b, true); b.onmouseleave = () => live(b, false); });
+      else if (!calm) eye($$(".rl", kit), live, { rootMargin: "-20% -35%" });
+    }
+
+    /* ---------- visionneuse : photos et reels ---------- */
+    function viewer(items, i) {
+      const w = document.createElement("div"), back = document.activeElement; w.className = "vw"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); player?.stop(); $("#main")?.pause();
+      w.innerHTML = `<div class="m"></div><span class="n"></span>${items.length > 1 ? `<button type="button" class="rd pv" aria-label="Previous">${ARR.l}</button><button type="button" class="rd nx" aria-label="Next">${ARR.r}</button>` : ""}<button type="button" class="rd cl" aria-label="Close">${ARR.x}</button>`;
+      const m = $(".m", w), show = (d) => { i = (i + d + items.length) % items.length; const x = items[i], e = document.createElement(x.v ? "video" : "img"); if (x.v) { e.controls = e.playsInline = true; e.autoplay = true; e.onended = () => items.length > 1 && show(1); } e.src = x.u; m.replaceChildren(e);
+        if (d && !calm) e.animate([{ opacity: 0, transform: `translateX(${d * 40}px)` }, {}], { duration: 260, easing: "ease-out" });
+        $(".n", w).textContent = `${i + 1} / ${items.length}`; if (!x.v) [1, -1].forEach((k) => (new Image().src = items[(i + k + items.length) % items.length].u)); };
+      const close = () => { $("video", w)?.pause(); w.remove(); document.removeEventListener("keydown", key, true); document.body.style.overflow = ""; back?.focus({ preventScroll: true }); };
+      const key = (e) => { if (e.key === "Escape") close(); else if (/^Arrow(Right|Down)$/.test(e.key)) show(1); else if (/^Arrow(Left|Up)$/.test(e.key)) show(-1); else return; e.preventDefault(); e.stopPropagation(); };
+      document.addEventListener("keydown", key, true);
+      if (items.length > 1) { $(".pv", w).onclick = () => show(-1); $(".nx", w).onclick = () => show(1); } $(".cl", w).onclick = close; m.onclick = (e) => e.target === m && close();
+      let sx, sy; w.ontouchstart = (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; };
+      w.ontouchend = (e) => { const x = e.changedTouches[0].clientX - sx, y = e.changedTouches[0].clientY - sy; if (items.length > 1 && Math.max(Math.abs(x), Math.abs(y)) > 60) Math.abs(x) > Math.abs(y) ? show(x < 0 ? 1 : -1) : items[i].v ? show(y < 0 ? 1 : -1) : close(); };
+      document.body.appendChild(w); document.body.style.overflow = "hidden"; show(0); $(".cl", w).focus();
+    }
+
+    /* ---------- lecture : les morceaux de la page, sinon SoundCloud ---------- */
+    const au = new Audio(); au.preload = "none";
+    function setupPlayer(a, slot) {
+      dock.innerHTML = a.tracks.length || a.sc ? `${playBtn(a.tracks[0]?.title || a.name)}${a.tracks.length > 1 ? `<button type="button" class="rd nx" aria-label="Next track">${ARR.r}</button>` : ""}<button type="button" class="btn" data-bk>Book</button>` : `<b>${esc(a.name)}</b><button type="button" class="btn" data-bk>Book</button>`;
+      $("[data-bk]", dock).onclick = () => { scrollTo({ top: 0, behavior: calm ? "instant" : "smooth" }); flip(true); };
+      const btns = [...$$(".play", slot), ...$$(".play", dock)], state = (y) => { btns.forEach((b) => b.classList.toggle("playing", y)); kit.classList.toggle("sound", y); if (y) { const m = $("#main"); if (m && !m.muted) m.pause(); } };
+      const prog = (p) => document.documentElement.style.setProperty("--p", p || 0), title = (t) => btns.forEach((b) => $("b", b).textContent = t);
+      prog(0); state(false); player = null; au.onplay = au.onpause = au.ontimeupdate = au.onended = au.onloadedmetadata = null;
+      if (a.tracks.length) {
+        let k = -1; const rows = $$(".tr", kit);
+        const go = (i) => { k = (i + a.tracks.length) % a.tracks.length; au.src = media(a.tracks[k].audio_url); prog(0); title(a.tracks[k].title); rows.forEach((r, x) => r.classList.toggle("on", x === k)); au.play().catch(() => {}); };
+        au.onplay = () => state(true); au.onpause = () => state(false); au.onended = () => go(k + 1);
+        au.ontimeupdate = () => { if (k < 0) return; prog(au.currentTime / au.duration); $(".d", rows[k]).textContent = `${mmss(au.currentTime)} / ${mmss(au.duration)}`; };
+        player = { toggle: () => k < 0 ? go(0) : au.paused ? au.play() : au.pause(), stop: () => au.pause() };
+        rows.forEach((r, x) => r.onclick = () => x === k ? player.toggle() : go(x));
+        if ($(".nx", dock)) $(".nx", dock).onclick = () => go(k + 1);
+        const seek = (e, b) => { const r = b.getBoundingClientRect(); if (k >= 0 && isFinite(au.duration)) { au.currentTime = au.duration * (e.clientX - r.left) / r.width; return true; } };
+        $$(".bar", slot).concat($$(".bar", dock)).forEach((b) => b.onclick = (e) => seek(e, b) && e.stopPropagation());
+      } else if (a.sc && window.SC?.Widget) {
+        const w = SC.Widget($("#sc")), E = SC.Widget.Events, my = cur; let y = false; const clean = (t) => t.replace(/\s*\[[^\]]*\]/g, "").trim() || t, name = () => w.getCurrentSound((s) => s?.title && my === cur && title(clean(s.title)));
+        w.bind(E.READY, name); w.bind(E.PLAY, () => { y = true; state(true); name(); }); w.bind(E.PAUSE, () => { y = false; state(false); }); w.bind(E.FINISH, () => { y = false; state(false); }); w.bind(E.PLAY_PROGRESS, (e) => prog(e.relativePosition));
+        // certains téléphones refusent le lancement à distance : on amène alors au lecteur
+        player = { toggle: () => { if (y) return w.pause(); w.play(); setTimeout(() => !y && my === cur && goto("music"), 3000); }, stop: () => y && w.pause() };
+      }
+      btns.forEach((b) => b.onclick = () => player ? player.toggle() : goto("music"));
+    }
+
+    /* ---------- gestes ---------- */
+    addEventListener("keydown", (e) => { if (e.target.closest("input, .strip") || $(".vw") || $(".flipped") || scrollY > innerHeight / 2) return; if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1); });
+    let sx = 0, sy = 0; row.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    row.addEventListener("touchend", (e) => { if (e.target.closest(".back")) return; const x = e.changedTouches[0].clientX - sx, y = e.changedTouches[0].clientY - sy; if (Math.abs(x) > 50 && Math.abs(x) > Math.abs(y) * 1.5) { const d = x < 0 ? 1 : -1; if (list[cur + d]) open(cur + d, true); } }, { passive: true });
+    let rw = innerWidth; addEventListener("resize", () => { if (phone() && innerWidth === rw) return; rw = innerWidth; list.length && measure(); });
+    new IntersectionObserver(([e]) => dock.classList.toggle("show", !e.isIntersecting && cur >= 0 && scrollY > 50), { threshold: .12 }).observe(row);
+
+    (async () => {
+      const SEL = "id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links,supported_by,sort, floriqa_tracks(title,audio_url,sort), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort), floriqa_artist_labels(name,logo_url,sort,shown)";
+      const { data, error } = await sb.from("floriqa_artists").select(SEL).eq("published", true).order("sort").order("name");
+      if (error) { $("#msg").textContent = "The artists could not load. Please refresh."; return; }
+      list = data || [];
+      // lien de prospection : artistes choisis dans l'ordre choisi ; les autres après seulement avec rest=1
+      const sel = (qs.get("sel") || "").split(",").map((x) => x.trim()).filter(Boolean);
+      if (sel.length) { const chosen = sel.map((x) => list.find((a) => a.slug === x)).filter(Boolean); list = qs.get("rest") === "1" ? [...chosen, ...list.filter((a) => !chosen.includes(a))] : chosen.length ? chosen : list; }
+      const want = qs.get("a"); let i = want ? list.findIndex((a) => a.slug === want) : 0;
+      // page pas encore publiée (aperçu depuis l'admin) : on l'ajoute si on a le droit de la voir
+      if (want && i < 0) { const { data: one } = await sb.from("floriqa_artists").select(SEL).eq("slug", want).maybeSingle(); if (one) { list.push(one); i = list.length - 1; } }
+      if (!list.length) { $("#msg").textContent = "Artists coming soon."; return; }
+      list.forEach(sort); row.innerHTML = list.map(slotHtml).join(""); $$(".slot").forEach((s, k) => wireSlot(s, list[k], k)); measure();
+      // toutes les cartes arrivent debout, puis celle de l'artiste s'ouvre
+      setTimeout(() => open(Math.max(0, i), false), calm || list.length < 2 ? 0 : 750 + Math.min(list.length, 6) * 90);
+    })();
+  </script>
+</body>
+</html>
