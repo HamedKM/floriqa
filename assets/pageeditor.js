@@ -81,6 +81,61 @@
     };
     draw();
   });
+  // cartes à reclasser en les glissant : la carte suit la souris (ou le doigt, par sa poignée ⠿), les autres s'écartent
+  const GRIP = `<button type="button" class="pg-grip" data-grip title="Drag to reorder" aria-label="Drag to reorder, or use the arrow keys">⠿</button>`;
+  function sortCards(box, onDone) {
+    const cards = () => [...box.querySelectorAll(":scope > [data-card]")];
+    // déplace la carte dans la page, et fait glisser les autres jusqu'à leur nouvelle place
+    const move = (el, ref) => {
+      const cs = cards().filter((c) => c !== el), was = cs.map((c) => c.getBoundingClientRect());
+      box.insertBefore(el, ref);
+      cs.forEach((c, k) => { const n = c.getBoundingClientRect(), dx = was[k].left - n.left, dy = was[k].top - n.top;
+        if (dx || dy) c.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: "none" }], { duration: 180, easing: "ease-out" }); });
+    };
+    const finish = (before) => { const now = cards(); if (now.some((c, k) => c !== before[k])) onDone(now.map((c) => +c.dataset.card)); };
+    box.addEventListener("dragstart", (e) => e.preventDefault());
+    box.addEventListener("keydown", (e) => {
+      const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; if (!d || !e.target.closest("[data-grip]")) return;
+      const el = e.target.closest("[data-card]"), cs = cards(), k = cs.indexOf(el), to = cs[k + d]; e.preventDefault(); if (!to) return;
+      const g = e.target; move(el, d < 0 ? to : to.nextSibling); g.focus(); finish(cs);
+    });
+    box.addEventListener("pointerdown", (e) => {
+      const el = e.target.closest("[data-card]"), grip = e.target.closest("[data-grip]"); if (!el || e.button) return;
+      if (!grip && (e.pointerType !== "mouse" || e.target.closest("button, audio, input"))) return;
+      // en bas d'une vidéo : la barre de lecture reste utilisable
+      if (!grip && e.target.tagName === "VIDEO" && e.clientY > e.target.getBoundingClientRect().bottom - 80) return;
+      if (grip) e.preventDefault();
+      const before = cards(), r0 = el.getBoundingClientRect(), gx = e.clientX - r0.left, gy = e.clientY - r0.top;
+      let on = false, x = e.clientX, y = e.clientY, last = 0, raf = 0;
+      let sc = box.parentElement; while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+      const page = !sc || sc === document.body; if (page) sc = document.scrollingElement;
+      const place = () => { el.style.transform = "none"; const r = el.getBoundingClientRect(); el.style.transform = `translate(${x - gx - r.left}px,${y - gy - r.top}px) rotate(1.5deg) scale(1.02)`; };
+      const tick = () => {
+        const v = page ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect(), z = 90;
+        const k = y < v.top + z ? (y - v.top - z) / z : y > v.bottom - z ? (y - v.bottom + z) / z : 0;
+        if (k) sc.scrollBy({ top: Math.max(-1, Math.min(1, k)) * 16, behavior: "instant" });
+        if (Date.now() - last > 200) {
+          const cs = cards(), over = cs.find((c) => { if (c === el) return false; const r = c.getBoundingClientRect(); return x > r.left && x < r.right && y > r.top && y < r.bottom; });
+          if (over) { last = Date.now(); move(el, cs.indexOf(over) > cs.indexOf(el) ? over.nextSibling : over); }
+        }
+        place(); raf = requestAnimationFrame(tick);
+      };
+      const mv = (ev) => { if (ev.pointerId !== e.pointerId) return; x = ev.clientX; y = ev.clientY;
+        if (!on && Math.hypot(x - e.clientX, y - e.clientY) > 6) { on = true; el.classList.add("pg-drag"); document.body.classList.add("pg-dragging"); getSelection()?.removeAllRanges(); tick(); } };
+      const up = (ev) => {
+        if (ev.pointerId !== e.pointerId) return;
+        removeEventListener("pointermove", mv); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
+        if (!on) return;
+        cancelAnimationFrame(raf);
+        // le relâchement n'ouvre pas la photo et ne lance pas la vidéo
+        const stop = (c) => { c.preventDefault(); c.stopPropagation(); }; addEventListener("click", stop, { capture: true, once: true }); setTimeout(() => removeEventListener("click", stop, true), 60);
+        const from = el.style.transform; el.style.transform = ""; document.body.classList.remove("pg-dragging");
+        const a = el.animate([{ transform: from }, { transform: "none" }], { duration: 200, easing: "ease-out" }); a.onfinish = a.oncancel = () => el.classList.remove("pg-drag");
+        finish(before);
+      };
+      addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+    });
+  }
   // photo HD du press kit -> taille raisonnable pour le site
   const shrink = async (file, max = 2200) => {
     try {
@@ -135,18 +190,22 @@
       ps.forEach((x, i) => { if (urls[i]) { signed[x] = urls[i]; got = true; } });
       if (got) render();
     };
-    const videoBox = (v, cls) => `<div class="${cls} pg-del-wrap"><video controls preload="metadata" playsinline src="${esc(disp(v.video_url))}"></video>
+    const videoBox = (v, cls) => `<div class="${cls} pg-del-wrap" data-card="${v.i}">${GRIP}<video controls preload="metadata" playsinline src="${esc(disp(v.video_url))}"></video>
         <button class="pg-x" data-vdel="${v.i}" title="Remove this video">Remove</button></div>`;
 
-    const render = () => {
-      const d = draft, ch = changes(), same = JSON.stringify(draft) === JSON.stringify(start);
-      const vids = d.videos.map((v, i) => ({ ...v, i }));
+    // état de la barre du haut : ce qui a changé, et le bouton d'envoi
+    const paintBar = () => {
+      const ch = changes(), same = JSON.stringify(draft) === JSON.stringify(start);
       bar.state.innerHTML = ch.length
         ? `${ch.length} change${ch.length > 1 ? "s" : ""} not live yet: ${ch.map((k) => LABELS[k]).join(", ")}${o.pendingIncluded ? " · includes the waiting request" : ""}`
         : (o.idleText || "No change yet. Edit anything below — this preview shows the result.");
       const waiting = o.pendingIncluded && same;
       bar.send.disabled = !ch.length || waiting;
       bar.send.textContent = waiting ? (o.waitingLabel || "Waiting for approval") : (o.sendLabel || "Send for approval");
+    };
+    const render = () => {
+      const d = draft, vids = d.videos.map((v, i) => ({ ...v, i }));
+      paintBar();
       pv.innerHTML = `
         <div class="artist-layout pg-edit">
           <aside class="artist-side">
@@ -155,7 +214,7 @@
             <div class="btn-glass" style="cursor:default">Book ${esc(d.name)} now</div>
             <div class="pg-links">${links().map((l) => `<button class="pg-chip" ${l.key ? `data-lk="${l.key}"` : `data-lx="${l.extra}"`} title="Edit or remove">${esc(l.label)}</button>`).join("")}
               <button class="pg-chip pg-plus" data-addlink title="Add a link">+</button></div>
-            ${vids.filter((v) => v.vertical).map((v) => videoBox(v, "video-v")).join("")}
+            <div data-sort="videos">${vids.filter((v) => v.vertical).map((v) => videoBox(v, "video-v")).join("")}</div>
           </aside>
           <section>
             <div class="artist-head"><h1>${esc(d.name)}</h1>
@@ -166,16 +225,16 @@
                   ${o.nameNote ? `<span class="muted" style="font-size:.85rem">${o.nameNote}</span>` : ""}</div></div>`
               : `${d.bio ? `<div class="artist-bio glass">${esc(d.bio)}</div>` : `<div class="artist-bio glass muted">No biography yet.</div>`}
                  <div class="pg-row" style="margin:-.4rem 0 1rem"><button class="btn small" data-edtext>✎ Edit tagline & bio</button></div>`}
-            ${vids.filter((v) => !v.vertical).map((v) => videoBox(v, "video-h")).join("")}
+            <div class="pg-vids" data-sort="videos">${vids.filter((v) => !v.vertical).map((v) => videoBox(v, "video-h")).join("")}</div>
             <div class="tracks glass">
-              ${d.tracks.map((t, i) => `<div class="t"><div class="pg-row" style="justify-content:space-between;margin-bottom:.4rem"><strong style="margin:0">${esc(t.title)}</strong>
+              <div data-sort="tracks">${d.tracks.map((t, i) => `<div class="t" data-card="${i}"><div class="pg-row" style="justify-content:space-between;margin-bottom:.4rem">${GRIP}<strong style="margin:0;flex:1">${esc(t.title)}</strong>
                 <span><button class="pg-x inline" data-tren="${i}">Rename</button><button class="pg-x inline" data-tdel="${i}">Remove</button></span></div>
-                <audio controls preload="none" src="${esc(disp(t.audio_url))}"></audio></div>`).join("") || `<p class="muted">No tracks yet.</p>`}
+                <audio controls preload="none" src="${esc(disp(t.audio_url))}"></audio></div>`).join("") || `<p class="muted">No tracks yet.</p>`}</div>
               <div class="pg-row" style="margin-top:1rem"><button class="btn small" data-addtrack>+ Add a track</button><button class="btn small" data-addvideo>+ Add a video</button>
                 <span class="muted" style="font-size:.82rem">MP3 or WAV, MP4 video</span></div>
             </div>
-            <div class="glass pg-gallery">
-              ${d.gallery.map((u, i) => `<div class="pg-del-wrap"><a href="${esc(disp(u))}" target="_blank"><img loading="lazy" src="${esc(disp(u))}" alt=""></a><button class="pg-x" data-gdel="${i}" title="Remove">×</button></div>`).join("")}
+            <div class="glass pg-gallery" data-sort="gallery">
+              ${d.gallery.map((u, i) => `<div class="pg-del-wrap" data-card="${i}">${GRIP}<a href="${esc(disp(u))}" target="_blank"><img loading="lazy" src="${esc(disp(u))}" alt=""></a><button class="pg-x" data-gdel="${i}" title="Remove">×</button></div>`).join("")}
               <button class="pg-addph" data-addphoto>+<span>Add photos</span></button>
             </div>
           </section>
@@ -223,6 +282,13 @@
     const refVertical = async (x) => { const [u] = await o.pressKit.sign([x.storage_path]).catch(() => []); if (!u) return false;
       return new Promise((r) => { const v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = () => r(v.videoHeight > v.videoWidth); v.onerror = () => r(false); v.src = u; }); };
     const wire = () => {
+      // nouvel ordre : les cartes sont déjà à leur place, on range la liste et on renumérote sans tout recharger
+      $$("[data-sort]", pv).forEach((box) => sortCards(box, (order) => {
+        const key = box.dataset.sort, slots = [...order].sort((a, b) => a - b), old = [...draft[key]];
+        order.forEach((from, k) => { draft[key][slots[k]] = old[from]; });
+        $$(":scope > [data-card]", box).forEach((c, k) => { c.dataset.card = slots[k]; for (const n of ["gdel", "vdel", "tdel", "tren"]) { const b = $(`[data-${n}]`, c); if (b) b.dataset[n] = slots[k]; } });
+        paintBar();
+      }));
       on("[data-pen]", async (b) => {
         let [f] = await getFiles(b, "image", "image/*", false); if (!f) return;
         f = await Floriqa.cropImage(f, { aspect: 1, maxSize: 2400, title: "Crop — page photo (same shape as on the artist card)" }); if (!f) return;

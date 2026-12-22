@@ -1845,3 +1845,12 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .pks-prev .pkv-play { font-style: normal; transition: opacity .2s; }
 .pks-item:hover .pkv-play { opacity: 0; }
 .pks-watch { width: 100%; justify-content: center; margin-top: .4rem; }
+/* éditeur de page : cartes à glisser pour changer l'ordre */
+.pg-vids { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: .8rem; margin-bottom: 1rem; }
+.pg-vids:empty { display: none; } .pg-vids .video-h { margin: 0; }
+.pg-grip { position: absolute; top: .5rem; left: .5rem; z-index: 2; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 999px; background: rgba(20,24,32,.75); color: #fff; font-size: 1.05rem; line-height: 1; cursor: grab; touch-action: none; }
+.tracks .pg-grip { position: static; flex: none; background: rgba(127,127,127,.28); color: inherit; margin-right: .6rem; }
+.pg-edit [data-card] { cursor: grab; } .pg-edit [data-card] a { cursor: inherit; }
+.pg-edit .pg-drag { position: relative; z-index: 30; box-shadow: 0 18px 44px rgba(0,0,0,.45); border-radius: var(--radius); }
+.tracks .pg-drag { background: #2b313d; padding: .6rem; } body.app.light .tracks .pg-drag { background: #eef0f4; }
+body.pg-dragging, body.pg-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
