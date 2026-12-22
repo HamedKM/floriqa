@@ -247,7 +247,7 @@
         player = { toggle: () => own.paused ? own.play() : own.pause(), stop: () => own.pause() };
       } else if (sc && window.SC?.Widget) {
         const w = SC.Widget(sc), E = SC.Widget.Events; let on = false;
-        const name = () => w.getCurrentSound((s) => s?.title && title(s.title));
+        const name = () => w.getCurrentSound((s) => s?.title && title(s.title.replace(/\s*\[[^\]]*\]/g, "").trim() || s.title));
         w.bind(E.READY, name);
         w.bind(E.PLAY, () => { on = true; state(true); name(); });
         w.bind(E.PAUSE, () => { on = false; state(false); }); w.bind(E.FINISH, () => { on = false; state(false); });
