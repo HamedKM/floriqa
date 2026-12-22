@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>Affair – Booking – Floriqa</title>
+  <link rel="icon" href="images/favicon.ico" />
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1797964100" />
+  <style>
+    :root { --ease: cubic-bezier(.22,.8,.2,1); }
+    html { overflow-y: scroll; } body { overflow-x: clip; }
+    .navbar { position: absolute; }
+    [hidden] { display: none !important; }
+    button, input, textarea { font: inherit; color: inherit; }
+    :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+    .scene { --H: clamp(500px, calc(100svh - 190px), 760px); min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: 5.4rem 24px 2rem; max-width: 1520px; margin: 0 auto; }
+
+    /* ---------- le choix de l'artiste ---------- */
+    .wall h1 { color: #fff; font-size: clamp(2.3rem, 5.4vw, 5rem); line-height: .95; letter-spacing: -.055em; font-weight: 700; text-wrap: balance; text-shadow: 0 2px 26px rgba(20,24,34,.3); margin-bottom: clamp(18px, 3.4vh, 34px); }
+    .cards { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 14px; }
+    .pick { position: relative; height: var(--ph); border: 0; border-radius: 24px; overflow: hidden; padding: 0; cursor: pointer; background: #cfd6dc; box-shadow: 0 14px 30px rgba(12,14,22,.28); transition: transform .45s var(--ease), opacity .4s; animation: rise .8s var(--ease) backwards; animation-delay: calc(var(--i) * 70ms); }
+    @keyframes rise { from { opacity: 0; transform: translateY(60px); } }
+    .pick img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; transition: transform .8s var(--ease); }
+    .pick::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 52%, rgba(10,10,12,.72)); }
+    .pick b { position: absolute; z-index: 1; left: 20px; right: 14px; bottom: 16px; text-align: left; color: #fff; font-size: clamp(1.3rem, 2.5vw, 2.3rem); line-height: 1; letter-spacing: -.045em; }
+    @media (hover: hover) { .pick:hover { transform: translateY(-6px); } .pick:hover img { transform: scale(1.05); } }
+
+    /* ---------- la carte de la date + les questions ---------- */
+    .desk { display: grid; grid-template-columns: minmax(300px, 31%) 1fr; gap: 14px; align-items: stretch; }
+    .tk, .ask { --c: #cfd6dc; --ink: #14130f; --soft: rgba(20,19,15,.18); position: relative; min-height: var(--H); border-radius: 24px; background: var(--c); color: var(--ink); box-shadow: 0 24px 50px rgba(12,14,22,.32), 0 3px 10px rgba(12,14,22,.16); }
+    .tk { view-transition-name: date-card; overflow: hidden; display: flex; flex-direction: column; }
+    .shot { position: relative; flex: 1 1 0; min-height: 210px; } .shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 22%; }
+    .shot::after { content: ""; position: absolute; inset: 0 0 -1px; background: linear-gradient(transparent 62%, var(--c) 99%); }
+    .chg { position: absolute; z-index: 2; left: 16px; top: 16px; border: 0; border-radius: 999px; padding: .5rem .95rem; background: var(--ink); color: var(--c); font-size: .88rem; font-weight: 600; cursor: pointer; }
+    .txt { position: relative; padding: 0 24px 22px; margin-top: -34px; } .txt h2 { font-size: var(--ns, 4rem); line-height: .92; letter-spacing: -.055em; font-weight: 700; white-space: nowrap; width: max-content; margin-left: -.04em; }
+    .facts { margin-top: 14px; display: grid; gap: 9px; }
+    .facts button { display: block; width: 100%; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; line-height: 1.3; overflow-wrap: anywhere; animation: fog .8s var(--ease) backwards; } .facts b { display: block; font-size: 1.08rem; letter-spacing: -.02em; } .facts span { font-size: .93rem; }
+    .facts button:hover b { text-decoration: underline; text-underline-offset: 4px; }
+    @keyframes fog { from { opacity: 0; filter: blur(12px); transform: translateX(-8px); } }
+
+    .ask { display: flex; flex-direction: column; padding: 22px clamp(22px, 3vw, 46px) 26px; min-width: 0; }
+    .tabs { display: flex; gap: 1.5rem; } .tabs button { border: 0; background: none; padding: .45rem 0; font-weight: 600; cursor: pointer; border-bottom: 3px solid transparent; opacity: .62; } .tabs button[aria-current] { border-color: currentColor; opacity: 1; } .tabs button.ok { opacity: 1; } .tabs button:hover { opacity: 1; }
+    .st { flex: 1; display: flex; flex-direction: column; padding: clamp(20px, 5vh, 46px) 0 20px; animation: step .5s var(--ease); } @keyframes step { from { opacity: 0; transform: translateX(28px); } }
+    .st h3 { font-size: clamp(2rem, 3.7vw, 3.5rem); line-height: .98; letter-spacing: -.05em; font-weight: 700; text-wrap: balance; margin-bottom: clamp(18px, 3.6vh, 34px); }
+    .f2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 34px; } .w { grid-column: 1 / -1; }
+    .fl { position: relative; display: block; min-width: 0; } .fl > span { display: block; font-size: .92rem; font-weight: 600; }
+    .fl input, .fl textarea { display: block; width: 100%; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; background: none; padding: .4rem 0 .5rem; font-size: 1.3rem; font-weight: 500; letter-spacing: -.015em; outline: 0; } .fl textarea { resize: none; height: 4.6rem; font-size: 1.1rem; line-height: 1.35; }
+    .fl :is(input, textarea)::placeholder { color: inherit; opacity: .5; } .fl :is(input, textarea):focus { box-shadow: 0 2px 0 var(--ink); }
+    .bad input, .bad textarea { box-shadow: 0 3px 0 var(--ink); } .bad { animation: no .4s; } @keyframes no { 25% { transform: translateX(-7px); } 60% { transform: translateX(6px); } 85% { transform: translateX(-3px); } }
+    .menu { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin-top: 6px; max-height: 236px; overflow-y: auto; border-radius: 16px; padding: 6px; background: var(--ink); color: var(--c); box-shadow: 0 16px 34px rgba(12,14,22,.35); }
+    .menu button { display: flex; gap: .7rem; width: 100%; border: 0; background: none; text-align: left; padding: .5rem .7rem; border-radius: 11px; cursor: pointer; } .menu button.on, .menu button:hover { background: var(--c); color: var(--ink); } .menu p { padding: .5rem .7rem; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; } .chip { min-height: 44px; border: 0; border-radius: 999px; padding: 0 1.15rem; background: none; box-shadow: inset 0 0 0 2px var(--ink); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: .5rem; } .chip[aria-pressed=true], .chip[aria-checked=true] { background: var(--ink); color: var(--c); }
+    .tx { border: 0; background: none; padding: .35rem 0; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+
+    /* calendrier */
+    .when { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(300px, 1.2fr); gap: clamp(24px, 3.4vw, 56px); align-items: start; }
+    .mh { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; } .mh b { font-size: 1.2rem; letter-spacing: -.03em; } .mh button { width: 44px; height: 44px; border: 0; background: none; border-radius: 50%; cursor: pointer; display: grid; place-items: center; } .mh button:hover { background: var(--soft); } .mh button:disabled { opacity: .25; cursor: default; } .mh svg { width: 16px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+    .days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; } .days i { font-style: normal; font-size: .8rem; font-weight: 600; padding: 4px 0; }
+    .days button { aspect-ratio: 1; max-height: 46px; width: 100%; max-width: 46px; margin: auto; border: 0; background: none; border-radius: 50%; cursor: pointer; font-weight: 500; font-variant-numeric: tabular-nums; } .days .we { font-weight: 800; } .days button:hover { background: var(--soft); } .days button:disabled { opacity: .3; background: none; cursor: default; font-weight: 400; } .days button.also { box-shadow: inset 0 0 0 2px var(--ink); } .days button.on { background: var(--ink); color: var(--c); }
+
+    /* la nuit : on fait glisser le set */
+    .hrs { font-size: clamp(1.7rem, 2.5vw, 2.4rem); line-height: 1.05; letter-spacing: -.045em; font-weight: 700; font-variant-numeric: tabular-nums; } .hh { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; } .hh .hrs { display: contents; } .hrs span { flex: 1 0 100%; font-size: clamp(1.7rem, 2.5vw, 2.4rem); line-height: 1.05; letter-spacing: -.045em; font-weight: 700; font-variant-numeric: tabular-nums; } .hrs small { display: block; font-size: 1rem; letter-spacing: 0; font-weight: 500; }
+    .rail { position: relative; height: 62px; margin: 16px 0 26px; border-radius: 16px; background: var(--soft); touch-action: pan-y; cursor: pointer; }
+    .rail > i { position: absolute; top: 100%; margin-top: 5px; font-style: normal; font-size: .8rem; font-weight: 600; transform: translateX(-50%); white-space: nowrap; } .rail > i:first-of-type { transform: none; } .rail > i:last-of-type { transform: translateX(-100%); }
+    .set { position: absolute; top: 0; bottom: 0; background: var(--ink); border-radius: 14px; cursor: grab; touch-action: none; } .set.mv { cursor: grabbing; }
+    .set span { position: absolute; top: 0; bottom: 0; width: 28px; cursor: ew-resize; touch-action: none; } .set span::after { content: ""; position: absolute; left: 11px; top: 19px; bottom: 19px; width: 4px; border-radius: 4px; background: var(--c); } .set span:first-child { left: -14px; } .set span:first-child::after { left: 20px; } .set span:last-child { right: -14px; } .set span:last-child::after { left: auto; right: 20px; } .set span:focus-visible { outline-color: var(--c); outline-offset: -6px; border-radius: 14px; }
+    .opts { margin-top: 44px; display: grid; gap: 14px; justify-items: start; } .opts .fl { width: 100%; }
+
+    .fee { display: flex; align-items: baseline; gap: .18em; border-bottom: 3px solid var(--ink); font-size: clamp(3.4rem, 8vw, 7rem); letter-spacing: -.055em; font-weight: 700; line-height: 1; } .fee input { flex: 1; min-width: 0; width: 100%; border: 0; background: none; outline: 0; padding: 0 0 .06em; letter-spacing: inherit; font-weight: inherit; } .fee input::placeholder { color: inherit; opacity: .22; } .fee b { font-size: .5em; letter-spacing: -.02em; }
+    .plus { margin-top: 30px; } .plus p { font-weight: 600; margin-bottom: 10px; }
+
+    .go { display: flex; align-items: center; gap: 10px; min-height: 54px; } .err { flex: 1; font-weight: 600; text-align: right; padding-right: 8px; }
+    .cta { min-height: 54px; padding: 0 1.8rem; border: 0; border-radius: 999px; background: var(--ink); color: var(--c); font-weight: 700; cursor: pointer; white-space: nowrap; transition: transform .2s var(--ease); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; } .cta:hover { transform: translateY(-2px); } .cta.line { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); } .cta:disabled { opacity: .6; cursor: wait; transform: none; }
+
+    /* envoyé */
+    .sent p { font-size: 1.12rem; line-height: 1.5; max-width: 34em; } .sent .perk { margin-top: 26px; font-weight: 700; } .sent .cards { margin-top: 14px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); --ph: 190px; } .sent .pick { border-radius: 18px; box-shadow: none; } .sent .pick b { font-size: 1.15rem; left: 14px; bottom: 12px; }
+    .trap { position: absolute; left: -9999px; }
+
+    @media (max-width: 1080px) { .when { gap: 26px; } .desk { grid-template-columns: 270px 1fr; } }
+    @media (max-width: 900px) {
+      .scene { padding: 5rem 14px 1rem; justify-content: flex-start; } .cards { gap: 8px; grid-template-columns: repeat(var(--np, 2), minmax(0, 1fr)); } .pick { border-radius: 18px; } .pick b { left: 14px; bottom: 12px; }
+      .desk { grid-template-columns: 1fr; gap: 8px; } .tk { min-height: 0; flex-direction: row; border-radius: 20px; } .shot { flex: 0 0 104px; min-height: 124px; } .shot::after { background: linear-gradient(90deg, transparent 60%, var(--c) 99%); }
+      .txt { flex: 1; min-width: 0; margin: 0; padding: 14px 16px 14px 8px; } .facts { margin-top: 6px; gap: 2px; } .facts button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .9rem; } .facts b, .facts span { display: inline; font-size: .9rem; } .facts b::after { content: "  "; white-space: pre; }
+      .chg { left: auto; right: 12px; top: 12px; padding: .35rem .75rem; font-size: .8rem; }
+      .ask { min-height: calc(100svh - 236px); border-radius: 20px; padding: 14px 18px 0; } .tabs { justify-content: space-between; gap: .5rem; } .st { padding: 20px 0 26px; }
+      .when { grid-template-columns: 1fr; } .f2 { gap: 20px 18px; } .f2.one { grid-template-columns: 1fr; }
+      .go { position: sticky; bottom: 0; z-index: 10; margin: 0 -18px; padding: 10px 18px calc(12px + env(safe-area-inset-bottom)); border-radius: 0 0 20px 20px; background: linear-gradient(transparent, var(--c) 16px); flex-wrap: wrap; } .go .err { flex: 1 0 100%; order: -1; text-align: left; } .go .err:empty { display: none; } .go .cta { padding: 0 1.25rem; } .go .cta:last-child { flex: 1; } .sent + .go { position: static; }
+      .sent .cards { grid-template-columns: repeat(2, 1fr); }
+    }
+    ::view-transition-group(date-card) { animation-duration: .7s; animation-timing-function: var(--ease); }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <main class="scene" id="scene"></main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/config.js?v=1797964100"></script>
+  <script src="assets/common.js?v=1797964100"></script>
+  <script>
+    const { sb, esc, media, buildChrome, toast } = Floriqa;
+    buildChrome({ active: "Affair" });
+    // page de test : rien n'est envoyé. La même page renommée affair.html envoie les vraies demandes.
+    const TEST = /affair-next|_t\.html/.test(location.pathname);
+    const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], scene = $("#scene"), qs = new URLSearchParams(location.search);
+    const phone = () => innerWidth <= 900, hover = matchMedia("(hover: hover)").matches, calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const ARR = { l: `<svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg>`, r: `<svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg>` };
+
+    /* ---------- la demande en cours (gardée dans l'onglet si la page est rechargée) ---------- */
+    const KEY = "floriqa-affair", newSet = (d = "") => ({ d, s: 780, e: 960, b2b: null, type: "" }); // minutes comptées depuis midi : 780 = 1 h du matin
+    const S = { artist: "", step: 0, sets: [newSet()], at: 0, country: "", code: "", city: "", venue: "", capacity: "", event: "", lineup: "", social: "", description: "", fee: "", transport: true, accommodation: true, hospitality: true, kind: "company", organization: "", full_name: "", phone: "", email: "" };
+    const keep = () => { try { sessionStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+    const STEPS = [["when", "When"], ["where", "Where"], ["event", "Event"], ["offer", "Offer"], ["you", "You"]];
+    let list = [], art = null, locked = false, booked = [], month = null;
+
+    /* ---------- dates, heures, devise ---------- */
+    const p2 = (n) => String(n).padStart(2, "0"), iso = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, minDate = iso(new Date());
+    const day = (v) => new Date(v + "T12:00"), fmtDay = (v) => day(v).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    const clock = (m) => { const x = (m + 720) % 1440, h = Math.floor(x / 60); return `${h % 12 || 12}:${p2(x % 60)} ${h < 12 ? "AM" : "PM"}`; };
+    const fmtDur = (d) => `${Math.floor(d / 60)} h${d % 60 ? " " + p2(d % 60) : ""}`, span = (x) => `${clock(x.s)} – ${clock(x.e)}`;
+    const win = (x) => x.w ?? 480; // début de la barre des heures
+    const types = () => art?.perf_types || [], typeOf = (x) => types().length > 1 ? (types().includes(x.type) ? x.type : "") : types()[0] || "";
+    const cur = () => Floriqa.dealCurrency(S.code, art?.residence_code || (locked ? "" : "TN"));
+    const names = new Intl.DisplayNames(["en"], { type: "region" }), norm = (x) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const LANDS = "AF AX AL DZ AS AD AO AI AG AR AM AW AU AT AZ BS BH BD BB BY BE BZ BJ BM BT BO BA BW BR BN BG BF BI CV KH CM CA KY CF TD CL CN CO KM CG CD CK CR CI HR CU CW CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FO FJ FI FR GF PF GA GM GE DE GH GI GR GL GD GP GU GT GG GN GW GY HT HN HK HU IS IN ID IR IQ IE IM IL IT JM JP JE JO KZ KE KI XK KW KG LA LV LB LS LR LY LI LT LU MO MG MW MY MV ML MT MH MQ MR MU YT MX FM MD MC MN ME MS MA MZ MM NA NR NP NL NC NZ NI NE NG MK NO OM PK PW PS PA PG PY PE PH PL PT PR QA RE RO RU RW BL KN LC MF PM VC WS SM ST SA SN RS SC SL SG SX SK SI SB SO ZA KR SS ES LK SD SR SE CH SY TW TJ TZ TH TL TG TO TT TN TR TM TC TV UG UA AE GB US UY UZ VU VA VE VN VG VI YE ZM ZW"
+      .split(" ").map((c) => ({ c, n: names.of(c), f: String.fromCodePoint(...[...c].map((x) => 0x1F1E6 + x.charCodeAt(0) - 65)) })).sort((a, b) => a.n.localeCompare(b.n, "en"));
+
+    /* ---------- couleur de l'artiste : le fond de sa photo, et l'encre la plus lisible dessus ---------- */
+    function tint(im) {
+      try {
+        const n = 48, c = document.createElement("canvas"); c.width = c.height = n; const x = c.getContext("2d"); x.drawImage(im, 0, 0, n, n);
+        const d = x.getImageData(0, 0, n, n).data, bins = {};
+        for (let j = 0; j < n * .7; j++) for (let i = n - 9; i < n; i++) { const k = (j * n + i) * 4, b = bins[[d[k] >> 5, d[k + 1] >> 5, d[k + 2] >> 5]] ||= [0, 0, 0, 0]; b[0]++; b[1] += d[k]; b[2] += d[k + 1]; b[3] += d[k + 2]; }
+        const b = Object.values(bins).sort((p, q) => q[0] - p[0])[0]; return b.slice(1).map((v) => Math.round(v / b[0]));
+      } catch { return null; }
+    }
+    function dress(el, rgb) {
+      if (!rgb || !el) return;
+      const L = rgb.map((v) => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0), light = L > .19;
+      for (const [k, v] of [["--c", `rgb(${rgb})`], ["--ink", light ? "#14130f" : "#fff"], ["--soft", light ? "rgba(20,19,15,.16)" : "rgba(255,255,255,.24)"]]) el.style.setProperty(k, v);
+    }
+    const morph = (fn) => { if (document.startViewTransition && !calm) document.startViewTransition(fn); else fn(); };
+
+    /* ================= 1. l'artiste ================= */
+    const pickHtml = (a, i) => `<button type="button" class="pick" data-a="${esc(a.name)}" style="--i:${i}">${a.pic ? `<img crossorigin="anonymous" src="${esc(a.pic)}" alt="">` : ""}<b>${esc(a.name)}</b></button>`;
+    function wall() {
+      const l = list.filter((a) => !booked.includes(a.name)), n = l.length, rw = n <= 5 ? 1 : 2, pr = Math.ceil(n / (n > 6 ? 3 : 2));
+      scene.innerHTML = `<section class="wall"><h1>Who should play<br>your night?</h1><div class="cards" style="--n:${Math.max(3, Math.ceil(n / rw))};--np:${n > 6 ? 3 : 2};--ph:${phone() ? `max(130px, calc((100svh - 230px) / ${pr} - 8px))` : `clamp(190px, calc((100svh - 300px) / ${rw} - ${(rw - 1) * 7}px), 560px)`}">${l.map(pickHtml).join("")}</div></section>`;
+      wirePicks(scene);
+    }
+    function wirePicks(box) { $$(".pick", box).forEach((b) => b.onclick = () => { b.style.viewTransitionName = "date-card"; const a = list.find((x) => x.name === b.dataset.a), y = $("img", b); if (y?.naturalWidth) a.rgb ||= tint(y); morph(() => take(a)); }); }
+    function take(a, step = 0) { art = a; S.artist = a.name; S.step = step; desk(); scrollTo(0, 0); }
+
+    /* ================= 2. la carte de la date et les questions ================= */
+    function desk() {
+      scene.innerHTML = `<section class="desk"><aside class="tk">${locked ? "" : `<button type="button" class="chg">Change artist</button>`}<div class="shot">${art.pic ? `<img crossorigin="anonymous" src="${esc(art.pic)}" alt="${esc(art.name)}">` : ""}</div><div class="txt"><h2>${esc(art.name)}</h2><div class="facts" aria-live="polite"></div></div></aside>
+        <form class="ask" novalidate><nav class="tabs">${STEPS.map(([k, t], i) => `<button type="button" data-i="${i}">${t}</button>`).join("")}</nav><div class="st"></div><input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><div class="go"><button type="button" class="cta line" data-back>Back</button><span class="err" role="alert"></span><button class="cta" data-next></button></div></form></section>`;
+      const im = $(".shot img"), wear = () => { dress($(".tk"), art.rgb); dress($(".ask"), art.rgb); };
+      wear(); if (im) { const ok = () => { art.rgb ||= tint(im); wear(); }; im.complete && im.naturalWidth ? ok() : (im.onload = ok); im.onerror = () => { im.onerror = null; im.removeAttribute("crossorigin"); im.src = art.pic; }; } else $(".shot").remove();
+      if ($(".chg")) $(".chg").onclick = () => { S.artist = ""; keep(); morph(wall); };
+      $$(".tabs button").forEach((b) => b.onclick = () => goto(+b.dataset.i));
+      $("[data-back]").onclick = () => show(S.step - 1);
+      $(".ask").onsubmit = (e) => { e.preventDefault(); S.step === STEPS.length - 1 ? send() : goto(S.step + 1); };
+      fit(); show(S.step);
+    }
+    // le nom remplit la largeur de la carte
+    function fit() { const t = $(".tk h2"); if (!t) return; t.style.fontSize = "60px"; const cs = getComputedStyle(t.parentElement), room = t.parentElement.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - (phone() && $(".chg") ? 104 : 0); t.style.fontSize = Math.min(phone() ? 40 : 108, 60 * room * .98 / t.offsetWidth) + "px"; }
+    addEventListener("resize", fit);
+
+    let told = {};
+    function facts() {
+      const ok = S.sets.filter((x) => x.d).sort((a, b) => a.d.localeCompare(b.d)), plus = ["transport", "accommodation", "hospitality"].filter((k) => S[k]);
+      const F = [...ok.map((x) => [0, fmtDay(x.d), span(x) + (x.b2b ? `, B2B ${x.b2b}` : "")]),
+        S.venue || S.city || S.country ? [1, S.venue || S.city || S.country, [S.venue && S.city, (S.venue || S.city) && S.country].filter(Boolean).join(", ")] : 0,
+        S.event ? [2, S.event, S.lineup && "With " + S.lineup] : 0,
+        S.fee ? [3, `${S.fee} ${cur()} net`, plus.length && S.step >= 3 ? "+ " + plus.join(", ") : ""] : 0].filter(Boolean);
+      const box = $(".facts"), now = {}; box.innerHTML = F.map(([i, b, s], k) => { now[i + "." + k] = 1; return `<button type="button" data-i="${i}"${told[i + "." + k] ? ` style="animation:none"` : ""}><b>${esc(b)}</b><span>${esc(s || "")}</span></button>`; }).join(""); told = now;
+      $$("button", box).forEach((b) => b.onclick = () => goto(+b.dataset.i));
+    }
+
+    /* ---------- ce qui manque dans une étape : [champ, message] ou rien ---------- */
+    const mail = (v) => { const i = document.createElement("input"); i.type = "email"; i.value = v; return i.checkValidity(); };
+    const social = (u) => !u || /^(https?:\/\/)?(www\.|m\.)?(instagram\.com|facebook\.com|fb\.com)\/\S+$/i.test(u.trim());
+    const lack = [
+      () => { const i = S.sets.findIndex((x) => !x.d); if (i >= 0) { S.at = i; return ["cal", "Choose a date."]; } const j = S.sets.findIndex((x) => !typeOf(x) && types().length); if (j >= 0) { S.at = j; return ["type", "Choose the type of performance."]; } const k = S.sets.findIndex((x) => x.b2b === ""); if (k >= 0) { S.at = k; return ["b2b", "Who is the B2B with?"]; } },
+      () => !S.code ? ["country", "Choose the country."] : !S.city ? ["city", "Which city?"] : !S.venue ? ["venue", "Which venue?"] : 0,
+      () => !S.event ? ["event", "What is the event called?"] : !S.capacity ? ["capacity", "How many people do you expect?"] : !S.lineup ? ["lineup", "Who else is playing?"] : !social(S.social) ? ["social", "This Instagram link does not work."] : 0,
+      () => !/\d/.test(S.fee) ? ["fee", "Enter your offer."] : 0,
+      () => { const n = S.kind === "person" ? "full_name" : "organization"; return !S[n] ? [n, S.kind === "person" ? "What is your name?" : "What is your organisation called?"] : !S.phone ? ["phone", "Add a phone number."] : !S.email || !mail(S.email) ? ["email", "Add a valid e-mail address."] : 0; },
+    ];
+    const cry = ([k, msg]) => { $(".err").textContent = msg; const f = $(`[data-f="${k}"]`); if (!f) return; f.classList.remove("bad"); void f.offsetWidth; f.classList.add("bad"); $("input, textarea", f)?.focus(); if (phone()) f.scrollIntoView({ block: "center", behavior: "smooth" }); };
+    function goto(to) { for (let i = 0; i < to; i++) { const m = lack[i](); if (m) { if (S.step !== i || i === 0) show(i); return cry(m); } } show(to); }
+
+    /* ---------- les étapes ---------- */
+    const fld = (k, label, o = {}) => `<label class="fl ${o.w ? "w" : ""}" data-f="${k}"><span>${label}</span>${o.area ? `<textarea name="${k}" maxlength="2000" placeholder="${o.ph || ""}">${esc(S[k])}</textarea>` : `<input name="${k}" type="${o.type || "text"}" maxlength="${o.max || 200}" value="${esc(S[k])}" placeholder="${o.ph || ""}" ${o.mode ? `inputmode="${o.mode}"` : ""} autocomplete="${o.ac || "off"}">`}</label>`;
+    const n = () => esc(art.name);
+    const VIEW = [
+      () => `<h3>When should ${n()} play?</h3><div class="when"><div class="cal" data-f="cal"></div><div class="night"></div></div>`,
+      () => `<h3>Where will it happen?</h3><div class="f2"><div class="fl" data-f="country"><span id="lc">Country</span><input name="cq" role="combobox" aria-expanded="false" aria-labelledby="lc" autocomplete="off" placeholder="Tunisia" value="${esc(S.country)}"></div>${fld("city", "City", { max: 100, ph: "Tunis" })}${fld("venue", "Venue", { w: 1, ph: "Club, festival or address" })}</div>`,
+      () => `<h3>Tell us about the event</h3><div class="f2">${fld("event", "Event name")}${fld("capacity", "Expected attendance", { max: 20, mode: "numeric", ph: "800" })}${fld("lineup", "Confirmed line-up", { w: 1, max: 500 })}${fld("social", "Event Instagram (optional)", { w: 1, max: 300, type: "url", ph: "instagram.com/…" })}${fld("description", "Concept, music, audience (optional)", { w: 1, area: 1 })}</div>`,
+      () => `<h3>What is your offer?</h3><label class="fee" data-f="fee"><input name="fee" inputmode="decimal" maxlength="20" autocomplete="off" placeholder="0" aria-label="Net fee offer" value="${esc(S.fee)}"><b>${cur()} net</b></label><div class="plus"><p>On top of the fee, you cover</p><div class="chips">${["transport", "accommodation", "hospitality"].map((k) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${S[k]}">${k[0].toUpperCase() + k.slice(1)}</button>`).join("")}</div></div>`,
+      () => `<h3>Who is inviting ${n()}?</h3><div class="chips" role="radiogroup" style="margin-bottom:26px"><button type="button" class="chip" role="radio" data-kind="company" aria-checked="${S.kind !== "person"}">An organisation</button><button type="button" class="chip" role="radio" data-kind="person" aria-checked="${S.kind === "person"}">An individual</button></div><div class="f2 one">${S.kind === "person" ? fld("full_name", "Full name", { w: 1, ac: "name" }) : fld("organization", "Organisation name", { w: 1, ac: "organization" })}${fld("phone", "Phone number", { type: "tel", max: 40, ac: "tel" })}${fld("email", "E-mail address", { type: "email", ac: "email" })}</div>`,
+    ];
+    function show(i) {
+      S.step = Math.max(0, Math.min(STEPS.length - 1, i)); keep(); const old = $(".st"), st = document.createElement("div"); st.className = "st"; st.innerHTML = VIEW[S.step](); old.replaceWith(st);
+      $(".err").textContent = ""; $("[data-back]").style.visibility = S.step ? "" : "hidden"; if (phone()) $("[data-back]").hidden = !S.step; $("[data-next]").textContent = S.step === STEPS.length - 1 ? "Send booking request" : "Continue";
+      $$(".tabs button").forEach((b, k) => { b.classList.toggle("ok", !lack[k]()); k === S.step ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current"); });
+      if (S.step === 0) { month = null; when(); } if (S.step === 1) country();
+      $$("input[name], textarea[name]", st).forEach((el) => { if (el.name in S) el.oninput = () => { if (el.name === "fee") el.value = el.value.replace(/[^0-9.,\s]/g, ""); if (el.name === "capacity") el.value = el.value.replace(/[^0-9 .,+-]/g, ""); S[el.name] = el.value.trim(); el.closest(".bad")?.classList.remove("bad"); $(".err").textContent = ""; keep(); facts(); }; });
+      $$("[data-k]", st).forEach((b) => b.onclick = () => { S[b.dataset.k] = !S[b.dataset.k]; b.setAttribute("aria-pressed", S[b.dataset.k]); keep(); facts(); });
+      $$("[data-kind]", st).forEach((b) => b.onclick = () => { S.kind = b.dataset.kind; show(4); });
+      facts(); if (hover && S.step) $("input", st)?.focus({ preventScroll: true });
+      if (phone() && scrollY > 60) scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    /* ---------- étape « when » : calendrier, heures, B2B, autres sets ---------- */
+    function when() {
+      const x = S.sets[S.at] ||= newSet(), box = $(".cal"), nt = $(".night");
+      month ||= (x.d || minDate).slice(0, 7); const [Y, M] = month.split("-").map(Number), first = new Date(Y, M - 1, 1), lead = (first.getDay() + 6) % 7, last = new Date(Y, M, 0).getDate();
+      box.innerHTML = `<div class="mh"><button type="button" aria-label="Previous month" ${month <= minDate.slice(0, 7) ? "disabled" : ""}>${ARR.l}</button><b>${first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</b><button type="button" aria-label="Next month">${ARR.r}</button></div><div class="days">${["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => `<i>${d}</i>`).join("")}${"<s></s>".repeat(lead)}${Array.from({ length: last }, (_, k) => { const v = `${month}-${p2(k + 1)}`, w = (lead + k) % 7; return `<button type="button" data-d="${v}" aria-label="${fmtDay(v)}" class="${w === 4 || w === 5 ? "we" : ""} ${v === x.d ? "on" : S.sets.some((q) => q.d === v) ? "also" : ""}" ${v < minDate ? "disabled" : ""}>${k + 1}</button>`; }).join("")}</div>`;
+      $$(".mh button", box).forEach((b, k) => b.onclick = () => { month = iso(new Date(Y, M - 1 + (k ? 1 : -1), 1)).slice(0, 7); when(); });
+      $$("[data-d]", box).forEach((b) => b.onclick = () => { x.d = b.dataset.d; $(".err").textContent = ""; keep(); when(); facts(); });
+      const T = types();
+      nt.innerHTML = `${S.sets.length > 1 ? `<div class="chips" style="margin-bottom:18px">${S.sets.map((q, k) => `<button type="button" class="chip" data-set="${k}" aria-pressed="${k === S.at}">${q.d ? day(q.d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : "New set"}</button>`).join("")}</div>` : ""}
+        <div class="hh"><p class="hrs"><span></span><small></small></p><div class="chips" role="radiogroup" aria-label="Time of day">${[["Day", -240], ["Night", 480]].map(([t, v]) => `<button type="button" class="chip" role="radio" data-w="${v}" aria-checked="${win(x) === v}">${t}</button>`).join("")}</div></div><div class="rail"><div class="set"><span role="slider" tabindex="0" aria-label="Set starts"></span><span role="slider" tabindex="0" aria-label="Set ends"></span></div>${[0, 240, 480, 840].map((v) => `<i style="left:${v / 8.4}%">${clock(win(x) + v).replace(":00", "")}</i>`).join("")}</div>
+        <div class="opts">${T.length > 1 ? `<div class="chips" role="radiogroup" aria-label="Type of performance" data-f="type">${T.map((t) => `<button type="button" class="chip" role="radio" data-t="${esc(t)}" aria-checked="${t === x.type}">${esc(t)}</button>`).join("")}</div>` : ""}
+          <button type="button" class="chip" data-b2b aria-pressed="${x.b2b !== null}">B2B set</button>${x.b2b !== null ? `<label class="fl" data-f="b2b"><span>B2B with</span><input name="b2bn" maxlength="200" value="${esc(x.b2b)}" autocomplete="off"></label>` : ""}
+          <div class="chips"><button type="button" class="tx" data-add>Add another set</button>${S.sets.length > 1 ? `<button type="button" class="tx" data-rm style="margin-left:14px">Remove this set</button>` : ""}</div></div>`;
+      rail(x);
+      $$("[data-w]", nt).forEach((b) => b.onclick = () => { const w = +b.dataset.w, len = x.e - x.s; if (w === win(x)) return; x.w = w; x.s = w < 0 ? 240 : 780; x.e = x.s + len; if (x.e > w + 840) x.e = w + 840; keep(); when(); facts(); });
+      $$("[data-set]", nt).forEach((b) => b.onclick = () => { S.at = +b.dataset.set; month = null; when(); });
+      $$("[data-t]", nt).forEach((b) => b.onclick = () => { x.type = b.dataset.t; $(".err").textContent = ""; keep(); when(); });
+      $("[data-b2b]", nt).onclick = () => { x.b2b = x.b2b === null ? "" : null; keep(); when(); facts(); $("[name=b2bn]")?.focus(); };
+      if ($("[name=b2bn]")) $("[name=b2bn]").oninput = (e) => { x.b2b = e.target.value.trim(); $(".err").textContent = ""; keep(); facts(); };
+      $("[data-add]", nt).onclick = () => { S.sets.push({ ...newSet(), type: x.type }); S.at = S.sets.length - 1; keep(); when(); };
+      if ($("[data-rm]", nt)) $("[data-rm]", nt).onclick = () => { S.sets.splice(S.at, 1); S.at = 0; month = null; keep(); when(); facts(); };
+    }
+    function rail(x) {
+      const r = $(".rail"), b = $(".set", r), [h0, h1] = $$("span", b), Q = 15, MIN = 30, snap = (v) => Math.round(v / Q) * Q;
+      const W0 = win(x), W1 = W0 + 840, say = (d) => d < 60 ? d + " min" : fmtDur(d);
+      const paint = () => { b.style.left = (x.s - W0) / 8.4 + "%"; b.style.width = (x.e - x.s) / 8.4 + "%"; $(".hrs span").textContent = span(x); $(".hrs small").textContent = say(x.e - x.s); [[h0, x.s], [h1, x.e]].forEach(([h, v]) => { h.setAttribute("aria-valuemin", W0); h.setAttribute("aria-valuemax", W1); h.setAttribute("aria-valuenow", v); h.setAttribute("aria-valuetext", clock(v)); }); };
+      const put = (s, e) => { x.s = s; x.e = e; paint(); facts(); };
+      const move = (s, len = x.e - x.s) => { s = Math.max(W0, Math.min(W1 - len, snap(s))); put(s, s + len); }, start = (v) => put(Math.max(W0, Math.min(x.e - MIN, snap(v))), x.e), end = (v) => put(x.s, Math.min(W1, Math.max(x.s + MIN, snap(v))));
+      paint();
+      b.onpointerdown = (e) => { if (e.button) return; e.preventDefault(); e.stopPropagation(); b.setPointerCapture(e.pointerId); const k = r.clientWidth / 840, x0 = e.clientX, s0 = x.s, e0 = x.e, w = e.target === h0 ? 0 : e.target === h1 ? 1 : 2; b.classList.add("mv"); (w < 2 ? [h0, h1][w] : b).focus?.({ preventScroll: true });
+        b.onpointermove = (m) => { const d = (m.clientX - x0) / k; w === 0 ? start(s0 + d) : w === 1 ? end(e0 + d) : move(s0 + d); }; b.onpointerup = b.onpointercancel = () => { b.onpointermove = null; b.classList.remove("mv"); keep(); }; };
+      r.onclick = (e) => { if (e.target.closest(".set")) return; const q = r.getBoundingClientRect(); move((e.clientX - q.left) / q.width * 840 + W0 - (x.e - x.s) / 2); keep(); };
+      [[h0, start, () => x.s], [h1, end, () => x.e]].forEach(([h, f, v]) => h.onkeydown = (e) => { const d = { ArrowRight: Q, ArrowUp: Q, ArrowLeft: -Q, ArrowDown: -Q }[e.key]; if (d) { e.preventDefault(); f(v() + d); keep(); } });
+    }
+
+    /* ---------- étape « where » : le pays ---------- */
+    function country() {
+      const box = $("[data-f=country]"), q = $("input", box); let m = null, hits = [], k = 0;
+      const shut = () => { m?.remove(); m = null; q.setAttribute("aria-expanded", "false"); };
+      const set = (l) => { S.country = l.n; S.code = l.c; q.value = l.n; $(".err").textContent = ""; shut(); keep(); facts(); };
+      const draw = () => { const t = norm(q.value.trim()), all = !t || q.value === S.country; hits = all ? LANDS : LANDS.filter((l) => norm(l.n).includes(t) || l.c.toLowerCase() === t).sort((a, b) => norm(b.n).startsWith(t) - norm(a.n).startsWith(t)); k = all ? Math.max(0, hits.findIndex((l) => l.c === (S.code || "TN"))) : 0;
+        if (!m) { m = document.createElement("div"); m.className = "menu"; box.append(m); q.setAttribute("aria-expanded", "true"); m.onpointerdown = (e) => e.preventDefault(); m.onclick = (e) => { const b = e.target.closest("button"); if (b) { set(hits[+b.dataset.h]); $("[name=city]").focus(); } }; }
+        m.innerHTML = hits.map((l, i) => `<button type="button" tabindex="-1" data-h="${i}"><span>${l.f}</span>${l.n}</button>`).join("") || "<p>No country found</p>"; mark(); };
+      const mark = () => { $$("button", m).forEach((b, i) => b.classList.toggle("on", i === k)); const b = $(".on", m); if (b) m.scrollTop = b.offsetTop - 90; };
+      q.oninput = draw; q.onclick = () => { if (!m) { q.select(); draw(); } };
+      q.onkeydown = (e) => { if (e.key === "Escape") return shut(); if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (!m) return draw(); k = (k + (e.key === "ArrowDown" ? 1 : -1) + hits.length) % hits.length; mark(); } if (e.key === "Enter" && m) { e.preventDefault(); if (hits[k]) { set(hits[k]); $("[name=city]").focus(); } } };
+      q.onblur = () => { const t = norm(q.value.trim()), l = LANDS.find((l) => norm(l.n) === t); if (l) set(l); else { q.value = S.country; shut(); } };
+    }
+
+    /* ================= 3. l'envoi : exactement les mêmes informations que l'ancien formulaire ================= */
+    async function send() {
+      for (let i = 0; i < STEPS.length; i++) { const m = lack[i](); if (m) { if (S.step !== i) show(i); return cry(m); } }
+      if ($(".trap").value) return; // robot
+      const rows = S.sets.map((x) => ({ d: x.d, day: fmtDay(x.d), time: span(x), dur: fmtDur(x.e - x.s), b2b: x.b2b || "", type: typeOf(x) })).sort((a, b) => a.d.localeCompare(b.d)), multi = rows.length > 1, per = S.kind === "person", who = per ? S.full_name : S.organization, C = cur(), v = (x) => x || null;
+      const each = (f) => rows.map((r) => multi ? `${r.day}: ${f(r) || "—"}` : f(r)).join("; ");
+      const row = {
+        id: crypto.randomUUID(), artist_id: art.id || null, artist_name: art.name, organization: who, promoter: who, phone: S.phone, email: S.email,
+        promoter_info: per ? { kind: "person", full_name: who } : { kind: "company", company: who },
+        event: S.event, capacity: S.capacity, venue: S.venue, dates: [...new Set(rows.map((r) => r.day))].join(", "), lineup: S.lineup, country: S.country, country_code: S.code, event_days: [...new Set(rows.map((r) => r.d))], city: S.city,
+        social_link: v(S.social), description: [booked.length ? `Also booked for the same event: ${booked.join(", ")} — multi-artist rate requested.` : "", S.description].filter(Boolean).join("\n\n") || null,
+        b2b: rows.some((r) => r.b2b) ? each((r) => r.b2b) : null, perf_type: v(each((r) => r.type)), duration: each((r) => r.dur), perf_time: each((r) => r.time), fee: `${S.fee.replace(/\s+/g, " ")} ${C}`, fee_currency: C,
+        transport: S.transport, transport_details: null, accommodation: S.accommodation, accommodation_details: null, hospitality: S.hospitality, hospitality_details: null,
+      };
+      const btn = $("[data-next]"); btn.disabled = true; btn.textContent = "Sending…";
+      if (TEST) { window.__row = row; await new Promise((r) => setTimeout(r, 700)); }
+      else { const { error } = await sb.from("floriqa_bookings").insert(row); if (error) { console.error(error); btn.disabled = false; btn.textContent = "Send booking request"; $(".err").textContent = "The request could not be sent. Please try again."; return; } Floriqa.mail({ type: "booking", id: row.id }); }
+      booked.push(art.name); try { sessionStorage.removeItem(KEY); } catch {} sent();
+    }
+    function sent() {
+      const others = list.filter((a) => !booked.includes(a.name)); $(".chg")?.remove(); $$(".facts button").forEach((b) => b.disabled = true);
+      $(".ask").innerHTML = `<div class="st sent"><h3>Thank you</h3><p>Your request for <b>${n()}</b> has been received. A confirmation has been sent to <b>${esc(S.email)}</b>. Simply reply to it to continue the conversation with our team.</p>${TEST ? `<p style="margin-top:14px"><b>Test page: nothing was sent.</b></p>` : ""}${others.length ? `<p class="perk">Book another artist for the same event and get a preferential rate</p><div class="cards">${others.slice(0, 8).map(pickHtml).join("")}</div>` : ""}</div><div class="go"><a class="cta ${others.length ? "line" : ""}" href="artists.html">See our artists</a></div>`;
+      $$(".pick").forEach((b) => b.addEventListener("click", () => { locked = false; S.fee = ""; S.at = 0; told = {}; $(".tk").style.viewTransitionName = "none"; }, { capture: true })); wirePicks($(".ask"));
+      if (phone()) scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    (async () => {
+      const { data } = await sb.from("floriqa_artists").select("id,name,slug,photo_url,card_url,residence_code,perf_types").eq("published", true).order("sort").order("name");
+      list = data || [];
+      const sim = Math.min(12, +qs.get("sim") || 0), who = ["Ondelle", "Kass Meridian", "Tesselle", "Idrane", "Milo Verra", "Sablier", "Ova Norte", "Brume Six"];
+      if (TEST) for (let k = 0; list.length < sim; k++) list.push({ name: who[k % 8] + (k > 7 ? " 2" : ""), photo_url: `images/sim/${k % 8 + 1}.jpg`, residence_code: "TN", perf_types: ["DJ Set"] });
+      list.forEach((a) => a.pic = media(a.photo_url || a.card_url || ""));
+      const want = qs.get("artist"); let a = want && list.find((x) => x.name.toLowerCase() === want.toLowerCase() || x.slug === want.toLowerCase());
+      if (want) { // lien d'un artiste : la demande est réservée à cet artiste
+        locked = true;
+        if (!a) { const { data: hit } = await sb.rpc("floriqa_artist_by_name", { p_name: want }); a = { name: want, ...(hit?.[0] || {}) }; }
+        for (const k of ["city", "venue"]) if (qs.get(k)) S[k] = qs.get(k).slice(0, 200);
+        const d = qs.get("date") || ""; if (/^\d{4}-\d\d-\d\d$/.test(d) && d >= minDate) S.sets[0].d = d;
+        return take(a);
+      }
+      try { const o = JSON.parse(sessionStorage.getItem(KEY) || "null"); if (o?.sets?.length) { Object.assign(S, o); S.sets.forEach((x) => { if (x.d < minDate) x.d = ""; }); S.at = 0; } } catch {}
+      a = list.find((x) => x.name === S.artist); a ? take(a, S.step) : wall();
+    })();
+  </script>
+</body>
+</html>
