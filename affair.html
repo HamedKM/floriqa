@@ -335,6 +335,10 @@
       perfs.push(blk); perfList.appendChild(blk.el);
     };
     addPerf();
+    // date, ville et lieu déjà choisis sur la carte de l'artiste
+    { const q = new URLSearchParams(location.search), d = q.get("date");
+      for (const k of ["city", "venue"]) if (q.get(k)) form.elements[k].value = q.get(k).slice(0, 200);
+      if (/^\d{4}-\d\d-\d\d$/.test(d || "") && d >= minDate) { const i = perfs[0].el.querySelector("input[type=date]"); i.value = d; i.dispatchEvent(new Event("change", { bubbles: true })); } }
     document.getElementById("addPerf").onclick = addPerf;
 
     // ----- devise de l'offre : TND seulement si l'événement est en Tunisie ET l'artiste réside en Tunisie ; sinon toujours € -----
