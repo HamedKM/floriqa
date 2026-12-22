@@ -142,6 +142,12 @@
 
     /* photos : planche en lignes justifiées */
     .wall { display: flex; flex-wrap: wrap; gap: 12px; } .wall::after { content: ""; flex: 20 0 0; }
+    /* essai de styles (?looks=1) : le même traitement pour toutes les photos ; la vraie photo revient au survol et en grand */
+    .lk { flex-wrap: wrap; align-items: center; } .look .ph { position: relative; isolation: isolate; } .look .ph > img { transition: transform .6s var(--ease), opacity .5s; }
+    .look .ph img:first-child { filter: grayscale(1) brightness(var(--lb, 1)) contrast(var(--lk, 1)); } .look .ph .tru { position: absolute; inset: 0; opacity: 0; } .look .ph::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 1.6 0 0 0 -.35'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"); mix-blend-mode: overlay; opacity: .5; transition: opacity .5s; }
+    @media (hover: hover) { .look .ph:hover .tru { opacity: 1; } .look .ph:hover::after, .look .ph:hover::before { opacity: 0; } }
+    .look.ink .ph { background: var(--c); } .look.ink .ph img:first-child { mix-blend-mode: multiply; } .look.ink .ph:first-child .tru { opacity: 1; } .look.ink .ph:first-child::after { opacity: 0; }
+    .look.flower .ph::before { content: ""; position: absolute; z-index: 1; inset: 0; pointer-events: none; background: url(videos/garden-poster.jpg) var(--fx, 50%) var(--fy, 50%) / auto 190%; filter: saturate(2.3) contrast(1.25) brightness(1.08); mix-blend-mode: multiply; transition: opacity .5s; } .look.flower .ph .tru { z-index: 2; }
     .ph { flex: var(--r, .7) 0 calc(var(--r, .7) * var(--rh)); aspect-ratio: var(--r, .7); border: 0; padding: 0; border-radius: 14px; overflow: hidden; background: var(--hair); cursor: zoom-in; } .ph img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--ease); } .ph:hover img { transform: scale(1.04); }
 
     .end { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 2rem; } .end .btn { min-height: 62px; padding: 0 2rem; font-size: 1.1rem; }
@@ -342,6 +348,10 @@
     const goto = (id) => $("#" + id)?.scrollIntoView({ behavior: calm ? "instant" : "smooth" });
 
     /* ================= la salle de presse ================= */
+    // essai de styles photo ; réglages de lumière mesurés sur les photos de Saray, pour ramener les photos sombres et claires au même niveau
+    let LOOK = "ink"; const LV = { saray: [[0.97,1.39],[1.99,0.95],[0.98,1.08],[1.31,1.04],[1.86,0.97],[0.98,1.75],[1.02,1.17],[1.99,0.95],[1.02,1.82],[1.54,1.24],[1.12,1.2],[0.97,1.13],[1.9,1.0],[2.02,0.94],[1.75,1.09],[1.1,1.73],[1.25,1.5],[1.96,0.97]] };
+    function looks(a) { const w = $(".wall", kit); if (!w || !qs.has("looks")) return; w.className = "wall" + (LOOK ? " look " + LOOK : "");
+      $$(".ph", w).forEach((p, k) => { const [b, c] = LV[a.slug]?.[k] || [1.1, 1.15]; for (const [n, v] of [["--lb", b], ["--lk", c], ["--fx", (k * 37) % 100 + "%"], ["--fy", (k * 53) % 70 + 15 + "%"]]) p.style.setProperty(n, v); if (!$(".tru", p)) { const t = new Image(); t.className = "tru"; t.alt = ""; t.loading = "lazy"; t.src = $("img", p).src; p.append(t); } }); }
     const LIM = { tracks: 16, photos: 14 };
     function kitOf(a) {
       const n = esc(a.name), t = (a.bio || "").trim(), m = t.match(/^[\s\S]*?[.!?](?=\s|$)/), lead = m ? m[0].trim() : t, rest = m ? t.slice(m[0].length).trim() : "", oth = list.map((x, i) => [x, i]).filter(([x]) => x !== a);
@@ -363,7 +373,7 @@
           ${a.tracks.length ? `<div data-pane="own"><div class="list ${a.tracks.length > 5 ? "" : "one"}">${a.tracks.map((x, k) => `<button type="button" class="tr ${k >= LIM.tracks ? "x" : ""}" data-t="${k}"><span>${PLAY}<span class="eq"><i></i><i></i><i></i></span></span><span class="t">${esc(x.title)}</span><span class="d"></span><span class="at"><b></b></span></button>`).join("")}</div>${a.tracks.length > LIM.tracks ? `<button type="button" class="btn line more" data-all>All ${a.tracks.length} tracks</button>` : ""}</div>` : ""}
           ${a.sc ? `<div data-pane="sc" ${a.tracks.length ? "hidden" : ""}><iframe class="frame" id="sc" height="340" allow="autoplay" title="${n} on SoundCloud" ${a.tracks.length ? "data-src" : "src"}="https://w.soundcloud.com/player/?url=${encodeURIComponent(a.sc)}&color=%2314130f&auto_play=false&show_teaser=false&show_comments=false&visual=false"></iframe></div>` : ""}
           ${a.sp ? `<div data-pane="sp" ${srcs[0][0] === "sp" ? "" : "hidden"}><iframe class="frame" height="352" allow="encrypted-media" title="${n} on Spotify" ${srcs[0][0] === "sp" ? "src" : "data-src"}="https://open.spotify.com/embed/artist/${a.sp}"></iframe></div>` : ""}</section>` : ""}
-        ${a.photos.length ? `<section id="photos"><div class="head"><h2>Photos</h2></div><div class="wall" style="--rh:${phone() ? (a.photos.length < 4 ? 260 : 170) : a.photos.length < 4 ? 540 : a.photos.length < 9 ? 380 : 290}px">${a.photos.map((p, k) => `<button type="button" class="ph ${k >= LIM.photos ? "x" : ""}" data-p="${k}" aria-label="Photo ${k + 1} of ${a.photos.length}"><img loading="lazy" src="${esc(media(p.url))}" alt=""></button>`).join("")}</div>
+        ${a.photos.length ? `<section id="photos"><div class="head lk"><h2>Photos</h2>${qs.has("looks") ? `<div class="src">${[["", "Original"], ["ink", "Ink"], ["silver", "Silver"], ["flower", "Flower light"]].map(([k, t]) => `<button type="button" data-look="${k}" class="${k === LOOK ? "on" : ""}">${t}</button>`).join("")}</div>` : ""}</div><div class="wall" style="--rh:${phone() ? (a.photos.length < 4 ? 260 : 170) : a.photos.length < 4 ? 540 : a.photos.length < 9 ? 380 : 290}px">${a.photos.map((p, k) => `<button type="button" class="ph ${k >= LIM.photos ? "x" : ""}" data-p="${k}" aria-label="Photo ${k + 1} of ${a.photos.length}"><img loading="lazy" src="${esc(media(p.url))}" alt=""></button>`).join("")}</div>
           ${a.photos.length > LIM.photos ? `<button type="button" class="btn line more" data-all>All ${a.photos.length} photos</button>` : ""}</section>` : ""}
         <section class="end"><h2>${n},<br>on your night.</h2><button type="button" class="btn" data-book>Book a date</button></section>
         ${a.links.length ? `<section style="padding-block:0"><div class="src" style="margin:0">${a.links.map(([l, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`).join("")}</div></section>` : ""}
@@ -383,9 +393,10 @@
       const txt = $(".txt", kit), bb = $("[data-bio]", kit); if (txt) { if (txt.scrollHeight <= txt.clientHeight + 4) { txt.classList.add("all"); bb.remove(); } else bb.onclick = () => { bb.textContent = txt.classList.toggle("all") ? "Read less" : "Read all"; }; }
       on("[data-all]", (b) => { b.closest("section").classList.add("all"); b.remove(); });
       on("[data-st]", (b) => { const s = $(".strip", b.closest("section")); s.scrollBy({ left: b.dataset.st * s.clientWidth * .7, behavior: "smooth" }); });
-      on(".src button", (b) => { $$(".src button", b.parentElement.parentElement).forEach((x) => x.classList.toggle("on", x === b)); $$("[data-pane]", kit).forEach((p) => { p.hidden = p.dataset.pane !== b.dataset.src; const f = $("iframe[data-src]", p); if (!p.hidden && f && !f.src) f.src = f.dataset.src; }); });
+      on(".src [data-src]", (b) => { $$(".src [data-src]", b.parentElement.parentElement).forEach((x) => x.classList.toggle("on", x === b)); $$("[data-pane]", kit).forEach((p) => { p.hidden = p.dataset.pane !== b.dataset.src; const f = $("iframe[data-src]", p); if (!p.hidden && f && !f.src) f.src = f.dataset.src; }); });
       $$(".lg", kit).forEach((s) => { const im = new Image(); im.onload = () => s.style.setProperty("--r", Math.min(2.8, im.naturalWidth / im.naturalHeight)); im.src = s.dataset.src; s.style.setProperty("--src", `url("${s.dataset.src}")`); });
       $$(".ph img", kit).forEach((im) => { const ok = () => im.naturalWidth && im.parentElement.style.setProperty("--r", (im.naturalWidth / im.naturalHeight).toFixed(3)); im.complete ? ok() : (im.onload = ok); });
+      looks(a); on("[data-look]", (b) => { LOOK = b.dataset.look; $$("[data-look]", kit).forEach((x) => x.classList.toggle("on", x === b)); looks(a); });
       on("[data-p]", (b) => viewer(a.photos.map((p) => ({ u: media(p.url) })), +b.dataset.p));
       on("[data-r]", (b) => viewer(a.reels.map((p) => ({ u: media(p.video_url), v: 1 })), +b.dataset.r));
 
@@ -501,6 +512,7 @@
       list.forEach(sort); row.innerHTML = list.map(slotHtml).join(""); $$(".slot").forEach((s, k) => wireSlot(s, list[k], k)); measure();
       // toutes les cartes arrivent debout, puis celle de l'artiste s'ouvre
       first = setTimeout(() => open(Math.max(0, i), false), calm || list.length < 2 ? 0 : list.length < 4 ? 950 : 1500 + Math.min(list.length, 12) * 65);
+      if (qs.has("looks")) setTimeout(() => $("#photos")?.scrollIntoView({ behavior: calm ? "instant" : "smooth" }), 2600);
     })();
   </script>
 </body>
