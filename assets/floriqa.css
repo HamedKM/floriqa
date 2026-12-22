@@ -1817,7 +1817,7 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .ax-hero { aspect-ratio: 16/10; max-height: none; width: 100%; }
 @media (max-width: 900px) { .ax-hero { aspect-ratio: 16/10; max-height: none; width: 100%; } }
 .ax-hero img { object-position: center; }
-.pg-edit .artist-photo.pg-photo { aspect-ratio: 16/10; }
+.pg-edit .artist-photo.pg-photo { aspect-ratio: 1; }
 /* page Artists : la colonne de l'artiste prend la largeur de la couverture (qui tient dans l'écran) — tout est aligné dessus */
 .ax { grid-template-columns: 250px minmax(0, 920px); justify-content: center; gap: 2.2rem; }
 .ax-page-in { width: 100%; max-width: max(520px, calc((100vh - var(--ax-top, 64px) - 7rem) * 1.6)); margin-inline: auto; }

@@ -216,7 +216,7 @@
     const wire = () => {
       on("[data-pen]", async (b) => {
         let [f] = await getFiles(b, "image", "image/*", false); if (!f) return;
-        f = await Floriqa.cropImage(f, { aspect: 16 / 10, maxSize: 2400, title: "Crop — page photo (same shape as on the artist page)" }); if (!f) return;
+        f = await Floriqa.cropImage(f, { aspect: 1, maxSize: 2400, title: "Crop — page photo (same shape as on the artist card)" }); if (!f) return;
         busy(true); const u = await o.upload(f); busy(false); if (u) { draft.photo_url = u; render(); }
       });
       on("[data-addlink]", async () => {
