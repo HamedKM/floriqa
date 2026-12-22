@@ -157,7 +157,7 @@
     .dock { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 40; width: min(620px, calc(100vw - 1.6rem)); display: flex; align-items: center; gap: .6rem; padding: .5rem; border-radius: 999px; background: var(--ink); color: var(--c); box-shadow: 0 12px 34px rgba(12,14,22,.35); transform: translate(-50%, 160%); visibility: hidden; transition: transform .5s var(--ease), visibility 0s .5s, background .5s, color .5s; }
     .dock.show { transform: translate(-50%, 0); visibility: visible; transition: transform .5s var(--ease), background .5s, color .5s; } .dock.night { background: var(--lit, #fff); color: var(--night); } .dock.night .disc, .dock.night .btn { background: var(--night); color: var(--lit, #fff); }
     .dock .play { flex: 1; gap: .7rem; } .dock .disc { width: 46px; background: var(--c); color: var(--ink); } .dock .bar::before { background: color-mix(in srgb, currentColor 25%, transparent); }
-    .dock .btn { background: var(--c); color: var(--ink); min-height: 46px; padding: 0 1.2rem; } .dock .rd { box-shadow: none; width: 38px; } .dock .rd + .rd { margin-left: -.6rem; } .dock .rd:hover { background: color-mix(in srgb, currentColor 18%, transparent); color: inherit; } .dock .rd[hidden] { display: none; } .dock > b { flex: 1; padding-left: 1rem; }
+    .dock .btn { background: var(--c); color: var(--ink); min-height: 46px; padding: 0 1.2rem; } .dock .rd { box-shadow: none; width: 38px; } /* précédent à gauche de la barre, suivant à droite */ .dock .pv { position: absolute; z-index: 1; left: 58px; top: 50%; transform: translateY(-50%); } .dock:has(.pv:not([hidden])) .play { gap: 46px; } .dock .rd:hover { background: color-mix(in srgb, currentColor 18%, transparent); color: inherit; } .dock .rd[hidden] { display: none; } .dock > b { flex: 1; padding-left: 1rem; }
 
     @media (max-width: 900px) {
       .scene { padding: 4.6rem 0 .4rem; min-height: 0; } .row { margin: 12px 0 26px; touch-action: pan-y; }
@@ -173,7 +173,7 @@
       .cine { grid-template-columns: 1fr; gap: 10px; } .screen { margin-inline: calc(var(--side) * -1); border-radius: 0; } .film { height: 74px; margin-inline: calc(var(--side) * -1); } .film > div { flex-direction: row; padding-inline: var(--side); overflow-x: auto; border-radius: 0; } .fr { height: 74px; }
       .rl { height: 390px; } .step { display: none; } .list { columns: 1; } .wall { gap: 8px; } .oth { flex-basis: 200px; height: 240px; }
       .vw .m { padding: 60px 0 20px; } .vw img, .vw video { border-radius: 0; max-height: calc(100dvh - 80px); } .vw video { height: auto; width: 100%; } .vw .pv, .vw .nx { display: none; }
-      .dock { gap: .45rem; } .dock .rd { width: 34px; height: 44px; } .dock .rd + .rd { margin-left: -.45rem; } .dock .btn { padding: 0 1rem; }
+      .dock { gap: .45rem; } .dock .rd { width: 34px; height: 44px; } .dock .pv { left: 56px; } .dock:has(.pv:not([hidden])) .play { gap: 40px; } .dock .btn { padding: 0 1rem; }
     }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; transition-delay: 0s !important; animation: none !important; } }
   </style>
