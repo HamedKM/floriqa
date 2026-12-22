@@ -265,7 +265,7 @@
         return { H, ow: A, h, sw: A, r: put([x, 0, A, h], grid(m, c, x, h + 10, A, th, gap)) };
       }
       if (m <= 3) { // debout, dans l'ordre
-        const ow = Math.min(H * 1.72, A - m * (150 + gap)), sl = m ? Math.min(240, (A - ow - gap * m) / m) : 0, h = Math.min(H, ow / 1.4), x0 = (W - ow - m * (sl + gap)) / 2, y = (H - h) / 2;
+        const ow = Math.min(H * 1.72, Math.max(H * 1.25, A - m * ([0, 240, 225, 205][m] + gap))), sl = m ? Math.min(240, (A - ow - gap * m) / m) : 0, h = Math.min(H, ow / 1.25), x0 = (W - ow - m * (sl + gap)) / 2, y = (H - h) / 2;
         let cx = x0; return { H, ow, h, sw: Math.min(h, ow * .57), r: list.map((_, i) => { const w = i === at ? ow : sl, q = [cx, y, w, h]; cx += w + gap; return q; }) };
       }
       let best; for (let k = 2; k <= 5; k++) { const c = Math.ceil(m / k), th = (H - gap * (k - 1)) / k, tw = Math.min(th * 1.06, (A - gap * c - H * 1.28) / c); if (tw < 60) continue; const v = Math.min(tw, th) ** 2 + tw * th * .1; if (!best || v > best.v) best = { v, c, th, tw }; }
@@ -278,7 +278,8 @@
       $$(".slot").forEach((s, i) => { const [x, y, w, h] = g.r[i], tall = h / w > 1.9 && i !== at; Object.assign(s.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" }); s.classList.toggle("tall", tall);
         if (i === at) return; const sp = $(".spine span", s), np = Math.max(8, Math.min(16, w * .075)), ns = Math.min(30, Math.max(11.5, Math.min(w * .135, h * .2))); s.style.setProperty("--rad", Math.max(12, Math.min(24, Math.min(w, h) * .11)) + "px"); s.style.setProperty("--np", np + "px"); s.style.setProperty("--ns", ns + "px");
         // un nom trop long est réduit pour tenir dans sa carte
-        sp.style.whiteSpace = ""; if (!tall) { const l = sp.offsetWidth, room = w - np * 2, k = ns * room / l; if (l > room) { if (k < 11.5 && sp.textContent.includes(" ")) sp.style.whiteSpace = "normal"; else s.style.setProperty("--ns", k + "px"); } } });
+        sp.style.whiteSpace = sp.style.fontSize = ""; if (tall) { const l = sp.offsetHeight, room = h * .46; if (l > room) sp.style.fontSize = parseFloat(getComputedStyle(sp).fontSize) * room / l + "px"; } // debout : le nom reste sous le visage
+        if (!tall) { const l = sp.offsetWidth, room = w - np * 2, k = ns * room / l; if (l > room) { if (k < 11.5 && sp.textContent.includes(" ")) sp.style.whiteSpace = "normal"; else s.style.setProperty("--ns", k + "px"); } } });
     }
     function measure() {
       const at = Math.max(cur, 0); place(at); const { ow } = plan(at);
