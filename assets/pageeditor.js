@@ -8,7 +8,7 @@
     extra_links: "Other links", photo_url: "Page photo", gallery: "Gallery", tracks: "Tracks", videos: "Videos" };
   const KEYS = Object.keys(LABELS);
   const clone = (x) => JSON.parse(JSON.stringify(x));
-  const fileTitle = (n) => n.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+  const fileTitle = (n) => n.replace(/\.[^.]+$/, "").replace(/_+/g, " ").replace(/(\S)-(?=\S)/g, "$1 ").replace(/\s+/g, " ").trim();
   const isVerticalVideo = (file) => new Promise((res) => {
     const v = document.createElement("video"); v.preload = "metadata";
     v.onloadedmetadata = () => { res(v.videoHeight > v.videoWidth); URL.revokeObjectURL(v.src); };
