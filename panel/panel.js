@@ -431,6 +431,7 @@ async function loadPresskit() {
           <div class="pg-req-what">${esc(sumReq(r))}</div>${r.requested_email && r.requested_email !== me.email ? `<div class="muted pg-req-by">by ${esc(r.requested_email)}</div>` : ""}</div>`).join("") || `<p class="muted">No requests yet.</p>`}</div>
     </div>`;
   // vignettes privées (fichiers du press kit et fichiers en attente)
+  Floriqa.pkVideos(pane, async (p) => ((await PKS.createSignedUrls(p, 3600)).data || []).map((d) => d.signedUrl));
   const imgs = $$("img[data-sign]", pane);
   if (imgs.length) PKS.createSignedUrls(imgs.map((i) => i.dataset.sign), 3600).then(({ data }) => (data || []).forEach((d, k) => { if (d.signedUrl) imgs[k].src = d.signedUrl; }));
   const submit = async (add, remove) => {

@@ -57,12 +57,21 @@
         ${Floriqa.pkCrumbs(cur === null ? "" : (fo ? `${Floriqa.pkFolderIcon(fo.name)} ${fo.name}` : "🗂️ Not in a folder"))}
         <div class="pks-grid">${cur === null
           ? folders.map((f) => Floriqa.pkFolderTile({ ...f, id: f.id || "none" }, f.n)).join("") || `<p class="muted pks-empty">No ${K.label} in the press kit yet.</p>`
-          : list.map((x) => `<div class="pks-item ${sel.has(x.id) ? "on" : ""}" data-id="${x.id}"><div class="pks-prev">${Floriqa.pkPrev(x)}</div><div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div></div>`).join("")}</div>`;
+          : list.map((x) => `<div class="pks-item ${sel.has(x.id) ? "on" : ""}" data-id="${x.id}"><div class="pks-prev">${Floriqa.pkPrev(x)}</div><div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div>
+            ${kind === "image" ? "" : `<button type="button" class="btn small pks-watch" data-watch>${kind === "video" ? "▶ Watch" : "▶ Listen"}</button>`}</div>`).join("")}</div>`;
+      if (kind === "video") Floriqa.pkVideos(box, (p) => pk.sign(p));
       const imgs = $$("img[data-sign]", box); if (imgs.length) pk.sign(imgs.map((i) => i.dataset.sign)).then((u) => u.forEach((x, k) => { if (x) imgs[k].src = x; }));
       $("[data-no]", box).onclick = () => done(null);
       $("[data-crumb]", box).onclick = () => { cur = null; draw(); };
       $$(".pks-folder", box).forEach((el) => el.onclick = () => { cur = el.dataset.folder === "none" ? "" : el.dataset.folder; draw(); });
-      $$(".pks-item", box).forEach((el) => el.onclick = () => { const id = el.dataset.id; if (!multiple) sel.clear(); sel.has(id) ? sel.delete(id) : sel.add(id); draw(); });
+      $$(".pks-item", box).forEach((el) => el.onclick = (e) => {
+        const id = el.dataset.id;
+        // « Watch » / « Listen » ouvre le fichier en grand (précédent / suivant), un clic ailleurs le sélectionne
+        if (e.target.closest("[data-watch]")) return Floriqa.previewList(list, list.findIndex((x) => x.id === id), async (f) => ({ url: (await pk.sign([f.preview_path || f.storage_path]))[0] }));
+        const had = sel.has(id); if (!multiple) sel.clear(); had ? sel.delete(id) : sel.add(id);
+        $$(".pks-item", box).forEach((y) => y.classList.toggle("on", sel.has(y.dataset.id)));
+        const ok = $("[data-ok]", box); ok.disabled = !sel.size; ok.textContent = sel.size ? `Add ${sel.size}` : "Add";
+      });
       $("[data-ok]", box).onclick = async () => {
         const b = $("[data-ok]", box); b.disabled = true; b.textContent = "Loading…";
         const out = [];
@@ -210,7 +219,7 @@
       return kind === "image" && !refs ? Promise.all(fl.map((f) => shrink(f))) : fl;
     };
     // un fichier du press kit n'est pas recopié : la page affiche le même fichier
-    const refUrl = (x, kind) => Floriqa.pkPublic(kind === "image" ? (x.preview_path || x.storage_path) : x.storage_path);
+    const refUrl = (x, kind) => Floriqa.pkPublic(kind === "audio" ? x.storage_path : (x.preview_path || x.storage_path));
     const refVertical = async (x) => { const [u] = await o.pressKit.sign([x.storage_path]).catch(() => []); if (!u) return false;
       return new Promise((r) => { const v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = () => r(v.videoHeight > v.videoWidth); v.onerror = () => r(false); v.src = u; }); };
     const wire = () => {

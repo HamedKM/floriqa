@@ -1841,3 +1841,7 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
   .ax-hero-t { padding: 3rem 1.1rem 1rem; }
   .ax-hero-t h1 { font-size: clamp(1.9rem, 9vw, 2.6rem); }
 }
+/* vignettes vidéo du press kit */
+.pks-prev .pkv-play { font-style: normal; transition: opacity .2s; }
+.pks-item:hover .pkv-play { opacity: 0; }
+.pks-watch { width: 100%; justify-content: center; margin-top: .4rem; }

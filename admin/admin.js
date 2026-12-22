@@ -884,6 +884,7 @@ const isVid = (x) => x.category === "video" || /\.(mp4|mov|m4v|webm)$/i.test(x.n
 const catOf = (f) => f.type.startsWith("image/") ? "photo" : f.type.startsWith("video/") ? "video" : f.type.startsWith("audio/") ? "audio"
   : /\.(pdf|pptx?|key|docx?)$/i.test(f.name) ? "presentation" : "other";
 async function signThumbs(root) {
+  Floriqa.pkVideos(root, async (p) => ((await PKS.createSignedUrls(p, 3600)).data || []).map((d) => d.signedUrl));
   const imgs = $$("img[data-sign]", root); if (!imgs.length) return;
   const { data } = await PKS.createSignedUrls(imgs.map((i) => i.dataset.sign), 3600);
   (data || []).forEach((d, k) => { if (d.signedUrl) imgs[k].src = d.signedUrl; });

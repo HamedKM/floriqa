@@ -1072,7 +1072,21 @@ window.Floriqa.pkCrumbs = (folderName, tools = "") => `<div class="pks-nav"><div
 window.Floriqa.pkPrev = (x) => {
   const esc = window.Floriqa.esc, img = x.category === "photo" || /\.(jpe?g|png|webp|heic|gif)$/i.test(x.name || ""), vid = x.category === "video" || /\.(mp4|mov|m4v|webm)$/i.test(x.name || "");
   return x.preview ? `<img src="${x.preview}" alt="">` : img ? `<img loading="lazy" data-sign="${esc(x.thumb_path || x.storage_path)}" alt="">`
+    : vid && x.storage_path ? `<video muted loop playsinline preload="metadata" data-vsign="${esc(x.preview_path || x.storage_path)}"></video><i class="pkv-play">▶</i>`
     : `<span>${vid ? "🎬" : x.category === "audio" || /\.(mp3|wav|aiff?|flac|m4a)$/i.test(x.name || "") ? "🎵" : /\.pdf$/i.test(x.name || "") ? "📄" : "📎"}</span>`;
+};
+
+// vignettes vidéo : une image de la vidéo, et lecture sans le son quand la souris passe dessus
+const pkVidUrls = new Map();
+window.Floriqa.pkVideos = async (box, sign) => {
+  const vs = [...box.querySelectorAll("video[data-vsign]")]; if (!vs.length) return;
+  const need = [...new Set(vs.map((v) => v.dataset.vsign))].filter((p) => !(pkVidUrls.get(p)?.t > Date.now() - 45 * 60e3));
+  if (need.length) { const u = await Promise.resolve(sign(need)).catch(() => []); need.forEach((p, i) => u?.[i] && pkVidUrls.set(p, { u: u[i], t: Date.now() })); }
+  vs.forEach((v) => {
+    const u = pkVidUrls.get(v.dataset.vsign)?.u, tile = v.closest(".pks-item"); if (!u) return;
+    v.src = u + "#t=1";
+    if (tile && matchMedia("(hover: hover)").matches) { tile.addEventListener("mouseenter", () => v.play().catch(() => {})); tile.addEventListener("mouseleave", () => v.pause()); }
+  });
 };
 
 // ---------- fichiers des press kits : OVH Object Storage (chemins « ovh/… ») ou ancien stockage ----------
