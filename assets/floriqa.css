@@ -1813,3 +1813,8 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .gd-title::before, .gd-item::before { display: none; }
 .gd-title, .gd-title span, .gd-t, .gd-logo small { color: #fff !important; background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; }
 .gd-mask { background: #fff !important; }
+/* photo de couverture : même forme (16:10) partout — page publique, ordinateur et téléphone, et aperçu de l'éditeur */
+.ax-hero { aspect-ratio: 16/10; max-height: none; width: min(100%, calc(62vh * 1.6)); margin-inline: auto; }
+@media (max-width: 900px) { .ax-hero { aspect-ratio: 16/10; max-height: none; width: 100%; } }
+.ax-hero img { object-position: center; }
+.pg-edit .artist-photo.pg-photo { aspect-ratio: 16/10; }
