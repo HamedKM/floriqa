@@ -1104,6 +1104,20 @@ window.Floriqa.pkLightAll = async (client, files, onDone) => {
   const w = async () => { while (q.length) { const f = q.shift(); if (await window.Floriqa.pkMakeLight(client, f)) onDone && onDone(f); } };
   await Promise.all([w(), w()]);
 };
+// lien public d'un fichier du press kit, pour l'afficher sur une page artiste sans le recopier :
+// la fonction floriqa-pk redirige vers le fichier chez OVH tant qu'il est utilisé sur une page publiée ou une demande en attente
+window.Floriqa.pkPublic = (path) => `${window.FLORIQA_CONFIG.supabaseUrl}/functions/v1/floriqa-pk?p=${encodeURI(path)}`;
+window.Floriqa.pkPathOf = (u) => { const m = /\/functions\/v1\/floriqa-pk\?p=(.+)$/.exec(String(u || "")); try { return m ? decodeURI(m[1]) : null; } catch { return null; } };
+// gros fichier d'une page artiste (plus de 45 Mo) : envoyé chez OVH, sans limite de taille, puis affiché par lien public
+window.Floriqa.pageUploadBig = async (client, artistId, file, dir) => {
+  const safe = file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80);
+  const path = `ovh/${artistId}/${dir}/page-${Date.now()}-${safe}`, mb = (n) => Math.round(n / 1048576);
+  let last = 0;
+  const { error } = await window.Floriqa.pkStore(client).upload(path, file, { contentType: file.type || undefined,
+    onProgress: (n) => { const p = Math.floor((n / file.size) * 10); if (p > last) { last = p; window.Floriqa.toast(`Uploading "${file.name}"… ${mb(n)} / ${mb(file.size)} MB`); } } });
+  if (error) { window.Floriqa.toast("Upload failed: " + error.message, "err"); return null; }
+  return window.Floriqa.pkPublic(path);
+};
 window.Floriqa.pkStore = (client) => {
   const sup = () => client.storage.from("floriqa-presskit"), isO = (p) => String(p || "").startsWith("ovh/");
   const fn = async (body) => { const { data, error } = await client.functions.invoke("floriqa-pk", { body }); if (error) throw error; return data || {}; };

@@ -1016,7 +1016,7 @@ function openPage(id, reqId) {
   $$("#pgDetail [data-rid]").forEach((el) => el.onclick = () => openPage(id, el.dataset.rid));
   if (reqId) showRequest(reqId);
   Floriqa.pageEditor($("#pgAdminEditor"), {
-    cur: Floriqa.pageOf(a), upload: (f) => uploadPublic(f, a.slug),
+    cur: Floriqa.pageOf(a), upload: (f) => (f.size > 45 * 1024 * 1024 ? Floriqa.pageUploadBig(sb, a.id, f, "page") : uploadPublic(f, a.slug)),
     pressKit: {
       load: async () => ({ folders: a.floriqa_presskit_folders || [], files: a.floriqa_presskit_files || [] }),
       sign: async (paths) => ((await PKS.createSignedUrls(paths, 3600)).data || []).map((d) => d.signedUrl),

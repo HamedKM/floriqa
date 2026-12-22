@@ -38,7 +38,7 @@
     $$("[data-s]", m).forEach((b) => b.onclick = () => done(b.dataset.s));
   });
   // fenêtre de choix dans le press kit : dossiers en vignettes, puis fichiers à cocher
-  const pickPressKit = (pk, kind, multiple) => new Promise(async (res) => {
+  const pickPressKit = (pk, kind, multiple, refs = false) => new Promise(async (res) => {
     const K = KINDS[kind];
     const w = document.createElement("div"); w.className = "confirm-overlay"; w.style.alignItems = "flex-start"; w.style.overflow = "auto";
     w.innerHTML = `<div class="card confirm-box pg-pkpick"><p class="muted">Loading the press kit…</p></div>`;
@@ -66,7 +66,7 @@
       $("[data-ok]", box).onclick = async () => {
         const b = $("[data-ok]", box); b.disabled = true; b.textContent = "Loading…";
         const out = [];
-        for (const x of files.filter((y) => sel.has(y.id))) { const f = await pk.file(x); if (f) out.push(f); }
+        for (const x of files.filter((y) => sel.has(y.id))) { if (refs) { out.push({ pkRef: x }); continue; } const f = await pk.file(x); if (f) out.push(f); }
         done(out);
       };
     };
@@ -116,7 +116,17 @@
       ...LINK_TYPES.filter(([k]) => draft[k]).map(([k, l]) => ({ key: k, label: l, url: draft[k] })),
       ...(draft.extra_links || []).map((x, i) => ({ extra: i, label: x.label, url: x.url })),
     ];
-    const videoBox = (v, cls) => `<div class="${cls} pg-del-wrap"><video controls preload="metadata" playsinline src="${esc(media(v.video_url))}"></video>
+    // fichiers affichés depuis le press kit : lien signé pour l'aperçu (le lien public ne marche qu'une fois la demande envoyée)
+    const signed = {}, want = new Set();
+    const disp = (u) => { const pth = Floriqa.pkPathOf(u); if (!pth || !o.pressKit?.sign) return media(u); if (signed[pth]) return signed[pth]; want.add(pth); return ""; };
+    const fetchSigned = async () => {
+      const ps = [...want].filter((x) => !(x in signed)); want.clear(); if (!ps.length) return;
+      ps.forEach((x) => (signed[x] = null));
+      const urls = await o.pressKit.sign(ps).catch(() => []); let got = false;
+      ps.forEach((x, i) => { if (urls[i]) { signed[x] = urls[i]; got = true; } });
+      if (got) render();
+    };
+    const videoBox = (v, cls) => `<div class="${cls} pg-del-wrap"><video controls preload="metadata" playsinline src="${esc(disp(v.video_url))}"></video>
         <button class="pg-x" data-vdel="${v.i}" title="Remove this video">Remove</button></div>`;
 
     const render = () => {
@@ -131,7 +141,7 @@
       pv.innerHTML = `
         <div class="artist-layout pg-edit">
           <aside class="artist-side">
-            <div class="artist-photo pg-photo">${d.photo_url ? `<img src="${esc(media(d.photo_url))}" alt="">` : `<div class="pg-empty">No photo yet</div>`}
+            <div class="artist-photo pg-photo">${d.photo_url ? `<img src="${esc(disp(d.photo_url))}" alt="">` : `<div class="pg-empty">No photo yet</div>`}
               <button class="pg-pen" data-pen title="Change the page photo">✎</button></div>
             <div class="btn-glass" style="cursor:default">Book ${esc(d.name)} now</div>
             <div class="pg-links">${links().map((l) => `<button class="pg-chip" ${l.key ? `data-lk="${l.key}"` : `data-lx="${l.extra}"`} title="Edit or remove">${esc(l.label)}</button>`).join("")}
@@ -151,17 +161,17 @@
             <div class="tracks glass">
               ${d.tracks.map((t, i) => `<div class="t"><div class="pg-row" style="justify-content:space-between;margin-bottom:.4rem"><strong style="margin:0">${esc(t.title)}</strong>
                 <span><button class="pg-x inline" data-tren="${i}">Rename</button><button class="pg-x inline" data-tdel="${i}">Remove</button></span></div>
-                <audio controls preload="none" src="${esc(media(t.audio_url))}"></audio></div>`).join("") || `<p class="muted">No tracks yet.</p>`}
+                <audio controls preload="none" src="${esc(disp(t.audio_url))}"></audio></div>`).join("") || `<p class="muted">No tracks yet.</p>`}
               <div class="pg-row" style="margin-top:1rem"><button class="btn small" data-addtrack>+ Add a track</button><button class="btn small" data-addvideo>+ Add a video</button>
-                <span class="muted" style="font-size:.82rem">MP3 or WAV, MP4 video · 50 MB max</span></div>
+                <span class="muted" style="font-size:.82rem">MP3 or WAV, MP4 video</span></div>
             </div>
             <div class="glass pg-gallery">
-              ${d.gallery.map((u, i) => `<div class="pg-del-wrap"><a href="${esc(media(u))}" target="_blank"><img loading="lazy" src="${esc(media(u))}" alt=""></a><button class="pg-x" data-gdel="${i}" title="Remove">×</button></div>`).join("")}
+              ${d.gallery.map((u, i) => `<div class="pg-del-wrap"><a href="${esc(disp(u))}" target="_blank"><img loading="lazy" src="${esc(disp(u))}" alt=""></a><button class="pg-x" data-gdel="${i}" title="Remove">×</button></div>`).join("")}
               <button class="pg-addph" data-addphoto>+<span>Add photos</span></button>
             </div>
           </section>
         </div>`;
-      wire();
+      wire(); fetchSigned();
     };
 
     const linkModal = (c0 = {}) => new Promise((res) => {
@@ -192,13 +202,17 @@
 
     const on = (sel, fn) => $$(sel, pv).forEach((b) => b.onclick = () => fn(b));
     // bouton « Add » : depuis l'ordinateur, ou depuis le press kit de l'artiste
-    const getFiles = async (btn, kind, accept, multiple) => {
+    const getFiles = async (btn, kind, accept, multiple, refs = false) => {
       const src = o.pressKit ? await sourceMenu(btn) : "pc";
       if (!src) return [];
       if (src === "pc") return pick(accept, multiple);
-      const fl = (await pickPressKit(o.pressKit, kind, multiple)) || [];
-      return kind === "image" ? Promise.all(fl.map((f) => shrink(f))) : fl;
+      const fl = (await pickPressKit(o.pressKit, kind, multiple, refs)) || [];
+      return kind === "image" && !refs ? Promise.all(fl.map((f) => shrink(f))) : fl;
     };
+    // un fichier du press kit n'est pas recopié : la page affiche le même fichier
+    const refUrl = (x, kind) => Floriqa.pkPublic(kind === "image" ? (x.preview_path || x.storage_path) : x.storage_path);
+    const refVertical = async (x) => { const [u] = await o.pressKit.sign([x.storage_path]).catch(() => []); if (!u) return false;
+      return new Promise((r) => { const v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = () => r(v.videoHeight > v.videoWidth); v.onerror = () => r(false); v.src = u; }); };
     const wire = () => {
       on("[data-pen]", async (b) => {
         let [f] = await getFiles(b, "image", "image/*", false); if (!f) return;
@@ -224,21 +238,24 @@
       on("[data-vdel]", (b) => { if (confirm("Remove this video from the page?")) { draft.videos.splice(+b.dataset.vdel, 1); render(); } });
       on("[data-gdel]", (b) => { draft.gallery.splice(+b.dataset.gdel, 1); render(); });
       on("[data-addtrack]", async (b) => {
-        const files = await getFiles(b, "audio", "audio/*", true); if (!files.length) return;
-        busy(true, `Uploading ${files.length} track${files.length > 1 ? "s" : ""}…`);
-        for (const f of files) { const u = await o.upload(f); if (u) draft.tracks.push({ title: fileTitle(f.name), audio_url: u }); }
+        const files = await getFiles(b, "audio", "audio/*", true, true); if (!files.length) return;
+        const up = files.filter((f) => !f.pkRef).length; if (up) busy(true, `Uploading ${up} track${up > 1 ? "s" : ""}…`);
+        for (const f of files) { if (f.pkRef) { draft.tracks.push({ title: fileTitle(f.pkRef.name), audio_url: refUrl(f.pkRef, "audio") }); continue; } const u = await o.upload(f); if (u) draft.tracks.push({ title: fileTitle(f.name), audio_url: u }); }
         busy(false); render();
       });
       on("[data-addvideo]", async (b) => {
-        const files = await getFiles(b, "video", "video/*", true); if (!files.length) return;
-        busy(true, "Uploading video…");
-        for (const f of files) { const vert = await isVerticalVideo(f); const u = await o.upload(f); if (u) draft.videos.push({ title: fileTitle(f.name), video_url: u, vertical: vert }); }
+        const files = await getFiles(b, "video", "video/*", true, true); if (!files.length) return;
+        if (files.some((f) => !f.pkRef)) busy(true, "Uploading video…");
+        for (const f of files) {
+          if (f.pkRef) { draft.videos.push({ title: fileTitle(f.pkRef.name), video_url: refUrl(f.pkRef, "video"), vertical: await refVertical(f.pkRef) }); continue; }
+          const vert = await isVerticalVideo(f); const u = await o.upload(f); if (u) draft.videos.push({ title: fileTitle(f.name), video_url: u, vertical: vert });
+        }
         busy(false); render();
       });
       on("[data-addphoto]", async (b) => {
-        const files = await getFiles(b, "image", "image/*", true); if (!files.length) return;
-        busy(true);
-        for (const f of files) { const u = await o.upload(f); if (u) draft.gallery.push(u); }
+        const files = await getFiles(b, "image", "image/*", true, true); if (!files.length) return;
+        if (files.some((f) => !f.pkRef)) busy(true);
+        for (const f of files) { if (f.pkRef) { draft.gallery.push(refUrl(f.pkRef, "image")); continue; } const u = await o.upload(f); if (u) draft.gallery.push(u); }
         busy(false); render();
       });
     };

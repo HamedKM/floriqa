@@ -299,7 +299,7 @@ async function loadPage() {
         </div>`).join("") || `<p class="muted">No requests yet.</p>`}</div>
     </div>`;
   const upload = async (file) => {
-    if (file.size > MAX) { toast(`"${file.name}" is larger than 50 MB.`, "err"); return null; }
+    if (file.size > 45 * 1024 * 1024) return Floriqa.pageUploadBig(sb, artist.id, file, "requests");
     const path = `requests/${artist.id}/${Date.now()}-${safeName(file.name)}`;
     const { error } = await sb.storage.from(PUB).upload(path, file, { contentType: file.type });
     if (error) { toast("Upload failed: " + error.message, "err"); return null; }
