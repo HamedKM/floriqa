@@ -780,6 +780,14 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .up-cur div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .up-warn { font-size: .78rem; color: #8a6412; margin: 0; }
 .up-panel .btn { align-self: flex-end; }
+/* file d'envoi : tous les fichiers, chacun avec son avancement */
+.uq { width: min(430px, calc(100vw - 2.4rem)); } .uq .up-h b { flex: 1; min-width: 0; } .uq-m { border: 0; background: rgba(34,58,92,.08); color: #223a5c; width: 28px; height: 28px; border-radius: 8px; font: inherit; font-weight: 700; cursor: pointer; align-self: center; }
+.uq-list { max-height: min(46vh, 420px); overflow: auto; overscroll-behavior: contain; margin: .15rem -.4rem 0 0; padding-right: .4rem; } .uq.small .uq-list, .uq.small .up-warn { display: none; }
+.uq-f { padding: .5rem 0; border-top: 1px solid rgba(26,31,41,.08); font-size: .82rem; } .uq-t { display: flex; align-items: center; gap: .5rem; } .uq-n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; } .uq-t b { font-variant-numeric: tabular-nums; color: #223a5c; }
+.uq-x { border: 0; background: none; color: #5d6675; cursor: pointer; font: inherit; padding: .1rem .3rem; } .uq-x:hover { color: #b3261e; } .uq-x[hidden] { display: none; }
+.uq-b { height: 5px; border-radius: 4px; background: rgba(34,58,92,.12); overflow: hidden; margin: .3rem 0 .2rem; } .uq-b i { display: block; height: 100%; width: 0; background: #223a5c; transition: width .3s; } .uq-s { color: #5d6675; font-size: .76rem; }
+.uq-f.wait .uq-b, .uq-f.wait b { opacity: .55; } .uq-f.done .uq-b i { background: #2e9e5b; } .uq-f.done b { color: #2e9e5b; } .uq-f.error .uq-b i, .uq-f.file .uq-b i { background: #c0392b; } .uq-f.error .uq-s, .uq-f.file .uq-s { color: #b3261e; } .uq-s button, .uq-s label { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: #223a5c; text-decoration: underline; cursor: pointer; }
+@media (max-width: 600px) { .uq { right: .6rem; left: .6rem; bottom: .6rem; width: auto; } }
 /* aperçu plein écran d'un fichier : précédent / suivant, télécharger, fermer */
 .pv-overlay { position: fixed; inset: 0; z-index: 800; background: rgba(10,12,18,.94); }
 .pv-body { position: absolute; inset: 1rem 1rem 4.6rem; display: flex; align-items: center; justify-content: center; gap: 1rem; }

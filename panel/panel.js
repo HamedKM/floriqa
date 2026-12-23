@@ -43,8 +43,16 @@ async function boot() {
   sw.value = me.artists[saved] ? saved : 0;
   sw.onchange = () => { sessionStorage.setItem("flq-artist", sw.value); selectArtist(); };
   selectArtist();
+  Floriqa.uploads.start(user.id, { req: { batch: pkRequested } }); // reprend les envois qui n'étaient pas finis
 }
 
+// fichiers arrivés : une seule demande pour tout le lot, envoyée à Floriqa (ou aux autres membres) pour validation
+async function pkRequested(js) {
+  const { error } = await sb.rpc("floriqa_pk_submit", { p_artist: js[0].artist_id, p_add: js.map((j) => ({ name: j.name, storage_path: j.path, size_bytes: j.size, category: j.meta.category, folder_id: j.meta.folder_id })), p_remove: [], p_note: null });
+  if (error) throw new Error(error.message);
+  toast("Sent for approval.");
+}
+addEventListener("floriqa-uploaded", (e) => { if (artist?.id === e.detail.artist_id && $("#mainTabs .tab.active")?.dataset.tab === "presskit") loadPresskit(); });
 function selectArtist() {
   artist = me.artists[+$("#artistSwitch").value] || null;
   const isMember = artist?.kind === "member";
@@ -462,16 +470,7 @@ async function loadPresskit() {
   const add = async (fileList, folderId) => {
     const list = [...fileList].filter((f) => f.size <= Floriqa.PK_MAX || (toast(`"${f.name}" is larger than 5 GB.`, "err"), false));
     if (!list.length) return;
-    const prog = $(`[data-prog="${folderId}"]`, pane), bar = $("i", prog); prog.classList.remove("hidden");
-    let done = 0; const up = [];
-    for (const f of list) {
-      const path = `ovh/${artist.id}/requests/${crypto.randomUUID()}-${safeName(f.name)}`;
-      const { error } = await PKS.upload(path, f, { contentType: f.type || "application/octet-stream", onProgress: (n) => { bar.style.width = Math.round((done + n / (f.size || 1)) / list.length * 100) + "%"; } });
-      if (error) toast(`Upload failed for "${f.name}": ${error.message}`, "err");
-      else up.push({ name: f.name, storage_path: path, size_bytes: f.size, category: pkCat(f), folder_id: folderId || null });
-      bar.style.width = Math.round(++done / list.length * 100) + "%";
-    }
-    if (up.length && !(await submit(up, []))) await PKS.remove(up.map((x) => x.storage_path));
+    await Floriqa.uploads.add("req", artist, list.map((f) => ({ file: f, meta: { category: pkCat(f), folder_id: folderId || null } })), (f) => `ovh/${artist.id}/requests/${crypto.randomUUID()}-${safeName(f.name)}`);
     loadPresskit();
   };
   $$(".pks-folder", pane).forEach((el) => el.onclick = () => { pkOpen = el.dataset.folder === "none" ? "" : el.dataset.folder; loadPresskit(); });

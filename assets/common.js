@@ -1173,9 +1173,9 @@ window.Floriqa.putPublic = async (client, bucket, path, file, onProgress) => {
 // send(file, onProgress) -> lien, ou lève une erreur
 window.Floriqa.uploadMany = async (title, files, send) => {
   const esc = window.Floriqa.esc, $ = (s) => w.querySelector(s), mb = (n) => n >= 1073741824 ? (n / 1073741824).toFixed(2) + " GB" : n >= 10485760 ? Math.round(n / 1048576) + " MB" : (n / 1048576).toFixed(1) + " MB";
-  const total = files.reduce((t, f) => t + f.size, 0) || 1, sent = files.map(() => 0), out = files.map(() => null), failed = [], current = new Set(), t0 = Date.now();
-  const w = document.createElement("div"); w.className = "up-panel";
-  w.innerHTML = `<div class="up-h"><b>${esc(title)}</b><span class="up-pct">0 %</span></div><div class="up-bar"><i></i></div><div class="up-line muted"></div><div class="up-cur"></div><p class="up-warn">Keep this tab open until the end.</p>`;
+  const total = files.reduce((t, f) => t + f.size, 0) || 1, sent = files.map(() => 0), out = files.map(() => null), failed = [], state = [], current = new Set(), t0 = Date.now();
+  const w = document.createElement("div"); w.className = "up-panel uq";
+  w.innerHTML = `<div class="up-h"><b>${esc(title)}</b><span class="up-pct">0 %</span></div><div class="up-bar"><i></i></div><div class="up-line muted"></div><div class="uq-list">${files.map((f, i) => `<div class="uq-f wait" data-i="${i}"><div class="uq-t"><span class="uq-n" title="${esc(f.name)}">${esc(f.name)}</span><b>0 %</b></div><div class="uq-b"><i></i></div><div class="uq-s">Waiting · ${mb(f.size)}</div></div>`).join("")}</div><p class="up-warn">Keep this tab open until the end.</p>`;
   document.body.appendChild(w);
   const stay = (e) => { e.preventDefault(); e.returnValue = ""; }; addEventListener("beforeunload", stay);
   let done = 0, next = 0;
@@ -1183,19 +1183,19 @@ window.Floriqa.uploadMany = async (title, files, send) => {
     const b = Math.min(total, sent.reduce((t, x) => t + x, 0)), p = Math.floor(b / total * 100), secs = (Date.now() - t0) / 1000, eta = b > 0 && secs > 5 && b < total ? Math.round((total - b) / (b / secs) / 60) : null;
     $(".up-pct").textContent = p + " %"; $(".up-bar i").style.width = p + "%";
     $(".up-line").textContent = `${done} of ${files.length} file${files.length > 1 ? "s" : ""} · ${mb(b)} of ${mb(total)}${eta != null ? ` · about ${eta < 1 ? "1 min" : eta + " min"} left` : ""}`;
-    $(".up-cur").innerHTML = [...current].map((i) => `<div class="up-f"><span>⬆ ${esc(files[i].name)}</span><b>${Math.min(100, Math.floor(sent[i] / (files[i].size || 1) * 100))} %</b></div>`).join("");
+    w.querySelectorAll(".uq-f").forEach((e, i) => { const f = files[i], on = current.has(i), st = state[i] || (on ? "send" : "wait"), q = st === "done" ? 100 : Math.min(99, Math.floor(sent[i] / (f.size || 1) * 100)); e.className = `uq-f ${st}`; e.querySelector("b").textContent = st === "done" ? "✓" : q + " %"; e.querySelector("i").style.width = q + "%"; e.querySelector(".uq-s").textContent = st === "done" ? mb(f.size) : st === "error" ? "Failed" : on ? (q >= 99 ? "Finishing…" : `${mb(sent[i])} of ${mb(f.size)}`) : `Waiting · ${mb(f.size)}`; });
   };
   paint();
   const worker = async () => { while (next < files.length) {
     const i = next++, f = files[i]; current.add(i); paint();
-    try { out[i] = await send(f, (n) => { sent[i] = Math.min(n, f.size); paint(); }); if (!out[i]) throw new Error("not sent"); } catch (e) { failed.push(`${f.name} (${e.message || e})`); }
+    try { out[i] = await send(f, (n) => { sent[i] = Math.min(n, f.size); paint(); }); if (!out[i]) throw new Error("not sent"); state[i] = "done"; } catch (e) { state[i] = "error"; failed.push(`${f.name} (${e.message || e})`); }
     current.delete(i); done++; sent[i] = f.size; paint();
   } };
   await Promise.all([worker(), worker(), worker()]);
   removeEventListener("beforeunload", stay); $(".up-warn").remove();
   const ok = files.length - failed.length;
   $(".up-h b").textContent = failed.length ? `Done — ${ok} of ${files.length} files uploaded` : `✓ Done — ${ok} file${ok > 1 ? "s" : ""} uploaded`;
-  if (failed.length) $(".up-cur").innerHTML = `<div style="color:#c0392b;white-space:normal">Failed (${failed.length}): ${failed.map(esc).join(", ")}</div>`;
+  if (failed.length) $(".up-line").textContent = `Failed (${failed.length}): ${failed.join(", ")}`;
   const c = document.createElement("button"); c.type = "button"; c.className = "btn small"; c.textContent = "Close"; c.onclick = () => w.remove(); w.appendChild(c);
   if (!failed.length) setTimeout(() => w.remove(), 6000);
   return out;

@@ -1,5 +1,4 @@
 // Floriqa — fichiers des press kits stockés chez OVH Object Storage (S3, Gravelines)
-// Liens signés pour envoyer / ouvrir / télécharger, suppression ; droits vérifiés pour chaque artiste.
 // Documents juridiques : le promoteur n'obtient que ses copies filigranées, téléchargements limités et enregistrés.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import "./scrub-core.js";
@@ -8,7 +7,7 @@ const SCRUB = (globalThis as any).FloriqaScrub;
 
 const ENDPOINT = "s3.gra.io.cloud.ovh.net", REGION = "gra", BUCKET = "floriqa-presskits";
 const AK = Deno.env.get("OVH_S3_ACCESS_KEY") || "", SK = Deno.env.get("OVH_S3_SECRET_KEY") || "";
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-floriqa-key", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-floriqa-key", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const enc = new TextEncoder();
@@ -22,7 +21,6 @@ async function signingKey(date: string) {
 }
 const stamp = () => { const d = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, ""); return { amz: d, date: d.slice(0, 8) }; };
 
-// lien pré-signé (GET ou PUT), valable `exp` secondes
 async function presign(method: string, key: string, exp: number, extra: Record<string, string> = {}) {
   const { amz, date } = stamp(), scope = `${date}/${REGION}/s3/aws4_request`;
   const q: Record<string, string> = { "X-Amz-Algorithm": "AWS4-HMAC-SHA256", "X-Amz-Credential": `${AK}/${scope}`, "X-Amz-Date": amz, "X-Amz-Expires": String(exp), "X-Amz-SignedHeaders": "host", ...extra };
@@ -32,7 +30,6 @@ async function presign(method: string, key: string, exp: number, extra: Record<s
   const sig = hex(await hmac(await signingKey(date), sts));
   return `https://${ENDPOINT}${keyPath(key)}?${qs}&X-Amz-Signature=${sig}`;
 }
-// requête signée côté serveur (suppression, réglage CORS du conteneur)
 async function s3(method: string, path: string, query: string, body = "", headers: Record<string, string> = {}) {
   const { amz, date } = stamp(), scope = `${date}/${REGION}/s3/aws4_request`, ph = await sha(body);
   const h: Record<string, string> = { host: ENDPOINT, "x-amz-content-sha256": ph, "x-amz-date": amz, ...Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v])) };
@@ -45,12 +42,22 @@ async function s3(method: string, path: string, query: string, body = "", header
     headers: { ...send, Authorization: `AWS4-HMAC-SHA256 Credential=${AK}/${scope}, SignedHeaders=${names.join(";")}, Signature=${sig}` } });
 }
 
-// « ovh/<artiste>/… » -> clé dans le conteneur + artiste
 const parse = (p: string) => { const m = /^ovh\/([0-9a-f-]{36})\/(.+)$/.exec(String(p || "")); return m && !p.includes("..") ? { key: `${m[1]}/${m[2]}`, artist: m[1], req: m[2].startsWith("requests/"), dir: m[2].split("/")[0] } : null; };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (!AK || !SK) return json({ error: "OVH storage keys are missing" }, 500);
+  // lien public stable pour les pages artistes : ?p=ovh/… → redirige vers le fichier chez OVH,
+  // seulement si ce fichier est utilisé sur une page artiste publiée ou dans une demande en attente
+  if (req.method === "GET") {
+    const p = new URL(req.url).searchParams.get("p") || "", pp = parse(p);
+    if (!pp) return new Response("Not found", { status: 404, headers: CORS });
+    const adm = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+    let ok = false;
+    for (const v of new Set([p, encodeURI(p)])) { const { data } = await adm.rpc("floriqa_pk_public_ok", { p_path: v }); if (data) { ok = true; break; } }
+    if (!ok) return new Response("Not found", { status: 404, headers: CORS });
+    return new Response(null, { status: 302, headers: { ...CORS, Location: await presign("GET", pp.key, 6 * 3600), "Cache-Control": "public, max-age=3600" } });
+  }
   let body: any; try { body = await req.json(); } catch { return json({ error: "bad request" }, 400); }
   const url = Deno.env.get("SUPABASE_URL")!, anon = Deno.env.get("SUPABASE_ANON_KEY")!;
   const fwd: Record<string, string> = {}; ["authorization", "x-floriqa-key"].forEach((k) => { const v = req.headers.get(k); if (v) fwd[k] = v; });
@@ -59,7 +66,6 @@ Deno.serve(async (req) => {
   const access: Record<string, string | null> = {};
   const can = async (artist: string) => { if (!(artist in access)) { const { data } = await asCaller.rpc("floriqa_pk_access", { p_artist: artist }); access[artist] = data || null; } return access[artist]; };
   const act = body.action;
-  // lien promoteur utilisé (clé secrète) + qui (adresse IP, appareil) : pour le journal des accès
   const token = req.headers.get("x-floriqa-key") || "";
   let link: any = undefined;
   const getLink = async () => { if (link === undefined) { const { data } = token ? await admin.from("floriqa_presskit_links").select("id, kind, artist_id, max_downloads").eq("token", token).maybeSingle() : { data: null }; link = data || null; } return link; };
@@ -71,13 +77,12 @@ Deno.serve(async (req) => {
     for (const it of (body.items || []).slice(0, 300)) {
       const p = parse(it.path); const a = p && await can(p.artist);
       const no = (why: string | null = null) => { out.push(null); reasons.push(why); };
-      // promoteur (lien actif) : seulement les fichiers validés ; artiste et équipe : tout son press kit ; Floriqa : tout
       if (!p || !a || (a === "key" && p.req)) { no(); continue; }
       const extra: Record<string, string> = {};
       if (it.download) extra["response-content-disposition"] = `attachment; filename*=UTF-8''${uri(String(it.download))}`;
       if (a === "key") {
         const L = await getLink(); if (!L || L.artist_id !== p.artist) { no(); continue; }
-        if (p.dir === "wm") { // documents juridiques : seulement les copies faites pour ce lien
+        if (p.dir === "wm") {
           if (L.kind !== "legal") { no(); continue; }
           const { data: c } = await admin.from("floriqa_pk_copies").select("file_id, name, floriqa_presskit_files(view_only)").eq("link_id", L.id).eq("path", it.path).maybeSingle();
           if (!c) { no(); continue; }
@@ -89,7 +94,6 @@ Deno.serve(async (req) => {
           } else await log(L, { file_id: c.file_id, name: c.name, action: "view" });
           out.push(await presign("GET", p.key, 900, extra)); reasons.push(null); continue;
         }
-        // press kit : le fichier lui-même, sa vignette ou sa version légère pour l'aperçu (jamais un document juridique)
         const col = p.dir === "previews" ? "preview_path" : p.dir === "thumbs" ? "thumb_path" : "storage_path";
         const { data: f } = await asCaller.from("floriqa_presskit_files").select("id, name").eq(col, it.path).maybeSingle();
         if (!f) { no(); continue; }
@@ -109,7 +113,7 @@ Deno.serve(async (req) => {
     for (const path of (body.paths || []).slice(0, 500)) {
       const p = parse(path), a = p && await can(p.artist);
       if (!p || !a || a === "key") continue;
-      if (a === "contact") { // l'artiste ne retire que ses envois pas encore validés
+      if (a === "contact") {
         if (!p.req) continue;
         const { count } = await admin.from("floriqa_presskit_files").select("id", { count: "exact", head: true }).eq("storage_path", path);
         if (count) continue;
@@ -118,13 +122,12 @@ Deno.serve(async (req) => {
     }
     return json({ removed: done });
   }
-  // un admin connecté, ou un jeton à usage unique déposé dans la base par Floriqa
   const staffOk = async () => {
     const { data: isAdmin } = await asCaller.rpc("floriqa_is_admin"); if (isAdmin) return true;
     if (!body.token) return false;
     const { data: t } = await admin.from("floriqa_pk_setup").delete().eq("token", String(body.token)).select(); return !!t?.length;
   };
-  if (act === "scrub") { // photos déjà en ligne : retirer GPS, téléphone… (sans toucher à l'image)
+  if (act === "scrub") {
     if (!(await staffOk())) return json({ error: "not allowed" }, 403);
     const t0 = Date.now(), res: any = { scanned: 0, cleaned: 0, videos: 0, errors: [] as string[], next: null as string | null };
     const one = async (name: string, get: () => Promise<Response>, put: (b: Uint8Array, type: string) => Promise<boolean>) => {
@@ -133,7 +136,7 @@ Deno.serve(async (req) => {
       const type = r.headers.get("content-type") || "", b = new Uint8Array(await r.arrayBuffer()), o = SCRUB.bytes(b, name, type);
       if (o) { if (await put(o, type || "image/jpeg")) res.cleaned++; else res.errors.push(`${name}: upload`); }
     };
-    if (body.where === "supabase") { // petits stockages Supabase (photos publiques des artistes, anciens fichiers)
+    if (body.where === "supabase") {
       for (const bucket of ["floriqa-public", "floriqa-presskit"]) {
         const objs: { name: string }[] = [], walk = async (pre: string, depth: number) => {
           const { data } = await admin.storage.from(bucket).list(pre, { limit: 1000 });
@@ -154,7 +157,7 @@ Deno.serve(async (req) => {
       const r = await s3("GET", "/" + BUCKET, q); const x = await r.text(); if (!r.ok) return json({ error: `list failed (${r.status})` }, 502);
       for (const m of x.matchAll(/<Key>([^<]*)<\/Key>/g)) {
         const k = m[1].replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'"), dir = k.split("/")[1];
-        if (["thumbs", "previews", "wm", "selftest"].includes(dir)) continue; // faites par le site : déjà sans informations cachées
+        if (["thumbs", "previews", "wm", "selftest"].includes(dir)) continue;
         if (/\.(mp4|mov|m4v)$/i.test(k)) { res.videos++; continue; }
         if (!/\.(jpe?g|png|webp)$/i.test(k)) continue;
         await one(k, async () => fetch(await presign("GET", k, 600)), async (b, type) => (await fetch(await presign("PUT", k, 600), { method: "PUT", body: b, headers: { "Content-Type": type } })).ok);
@@ -164,7 +167,7 @@ Deno.serve(async (req) => {
     } while (tok);
     return json(res);
   }
-  if (act === "unzip") { // un .zip du press kit -> ses fichiers, rangés dans le même dossier (le .zip est gardé)
+  if (act === "unzip") {
     const { data: z } = await admin.from("floriqa_presskit_files").select("*").eq("id", String(body.file_id || "")).maybeSingle();
     if (!z || !/\.zip$/i.test(z.name)) return json({ error: "not a zip file" }, 400);
     const p = parse(z.storage_path); if (!p) return json({ error: "bad path" }, 400);
@@ -181,7 +184,7 @@ Deno.serve(async (req) => {
       const name = full.split("/").pop()!.normalize("NFC");
       if (/\.zip$/i.test(name)) { skipped.push(name); continue; }
       const data = SCRUB.bytes(raw, name, mime(name)) || raw;
-      const safe = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-120);
+      const safe = name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-120);
       const path = `ovh/${p.artist}/${crypto.randomUUID()}-${safe}`;
       const put = await fetch(await presign("PUT", path.slice(4), 600), { method: "PUT", body: data, headers: { "Content-Type": mime(name) } });
       if (!put.ok) { skipped.push(name); continue; }
@@ -190,7 +193,7 @@ Deno.serve(async (req) => {
     }
     return json({ added, skipped });
   }
-  if (act === "usage") { // admin : espace utilisé dans le conteneur OVH
+  if (act === "usage") {
     const { data: isAdmin } = await asCaller.rpc("floriqa_is_admin"); if (!isAdmin) return json({ error: "not allowed" }, 403);
     let bytes = 0, files = 0, token = "", guard = 0; const byArtist: Record<string, number> = {};
     do {
@@ -204,13 +207,12 @@ Deno.serve(async (req) => {
     } while (token && ++guard < 100);
     return json({ bytes, files, byArtist });
   }
-  if (act === "setup") { // une fois : autoriser le site à envoyer / lire les fichiers depuis le navigateur
+  if (act === "setup") {
     if (!(await staffOk())) return json({ error: "not allowed" }, 403);
     const head = await s3("GET", "/" + BUCKET, "location=");
     const xml = `<CORSConfiguration><CORSRule><AllowedOrigin>https://floriqa.xyz</AllowedOrigin><AllowedOrigin>https://www.floriqa.xyz</AllowedOrigin><AllowedOrigin>https://hamedkm.github.io</AllowedOrigin><AllowedMethod>GET</AllowedMethod><AllowedMethod>PUT</AllowedMethod><AllowedMethod>HEAD</AllowedMethod><AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader><MaxAgeSeconds>3600</MaxAgeSeconds></CORSRule></CORSConfiguration>`;
     const md5 = await crypto.subtle.digest("MD5", enc.encode(xml)).then((b) => btoa(String.fromCharCode(...new Uint8Array(b)))).catch(() => "");
     const r = await s3("PUT", "/" + BUCKET, "cors=", xml, { "content-type": "application/xml", ...(md5 ? { "content-md5": md5 } : {}) });
-    // essai complet : envoi, lecture (nom accentué), suppression
     const k = `selftest/${Date.now()}.txt`, pu = await presign("PUT", k, 300);
     const p1 = await fetch(pu, { method: "PUT", body: "ok", headers: { "Content-Type": "text/plain" } });
     const g = await fetch(await presign("GET", k, 300, { "response-content-disposition": `attachment; filename*=UTF-8''${uri("tést vidéo.txt")}` }));
@@ -221,3 +223,4 @@ Deno.serve(async (req) => {
   }
   return json({ error: "unknown action" }, 400);
 });
+

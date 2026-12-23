@@ -143,6 +143,8 @@ async function boot() {
   Floriqa.mfaCard($("#account"), { required: true });
   mountInviteLink($("#account"));
   if (m.is_super) mountAgencySign();
+  Floriqa.uploads.start(user.id, { pk: { each: pkUploaded } }); // reprend les envois qui n'étaient pas finis
+  addEventListener("floriqa-uploaded", async (e) => { await loadArtists(); if (pkSel === e.detail.artist_id && $('[data-pane="presskit"]:not(.hidden)')) openPresskit(pkSel); });
   loadStorage();
   const qs = new URLSearchParams(location.search);
   if (qs.get("b")) showBooking(qs.get("b"));
@@ -473,7 +475,7 @@ async function loadArtists() {
   if (error) return toast("Could not load artists.", "err");
   artists = data.filter((a) => myArtist(a.id)).map((a) => ({ ...a, floriqa_presskits: Array.isArray(a.floriqa_presskits) ? a.floriqa_presskits[0] : a.floriqa_presskits }));
   $("#nArt").textContent = artists.length || "";
-  if (me.is_super) { clearTimeout(loadArtists.light); loadArtists.light = setTimeout(async () => { await Floriqa.lightAll(sb); Floriqa.soundAll?.(sb); }, 4000); } // images légères des pages publiques
+  if (me.is_super) { clearTimeout(loadArtists.light); loadArtists.light = setTimeout(async () => { await Floriqa.lightAll(sb); while (Floriqa.uploads?.busy()) await new Promise((r) => setTimeout(r, 5000)); Floriqa.soundAll?.(sb); }, 4000); } // images légères des pages publiques
   if ($("#pkList")) renderPresskitList();
   $("#arList").innerHTML = artists.map((a) => `
     <div class="list-item ${a.id === arSel ? "sel" : ""}" data-id="${a.id}">
@@ -892,48 +894,19 @@ async function signThumbs(root) {
   (data || []).forEach((d, k) => { if (d.signedUrl) imgs[k].src = d.signedUrl; });
 }
 async function uploadPk(a, files, folderId) { return uploadPkItems(a, files.map((f) => ({ file: f, folderId }))); }
-// envoi vers OVH avec une fenêtre de progression bien visible (fichier en cours, nombre, Go, %)
+// envoi vers OVH : la file d'envoi (assets/uploads.js) montre chaque fichier et reprend après une actualisation
 async function uploadPkItems(a, items) {
   items = items.filter((x) => x.file.size <= Floriqa.PK_MAX || (toast(`"${x.file.name}" is larger than 5 GB.`, "err"), false));
   if (!items.length) return;
-  const total = items.reduce((t, x) => t + x.file.size, 0) || 1, sent = new Map(), started = Date.now();
-  const w = document.createElement("div"); w.className = "up-panel";
-  w.innerHTML = `<div class="up-h"><b>Uploading to ${esc(a.name)}'s press kit</b><span class="up-pct">0 %</span></div>
-    <div class="up-bar"><i></i></div><div class="up-line muted"></div><div class="up-cur"></div>
-    <p class="up-warn">Keep this tab open until the end.</p>`;
-  document.body.appendChild(w);
-  const stay = (e) => { e.preventDefault(); e.returnValue = ""; }; window.addEventListener("beforeunload", stay);
-  let done = 0, ok = 0, failed = []; const current = new Set();
-  const paint = () => {
-    const bytes = [...sent.values()].reduce((t, x) => t + x, 0), p = Math.min(100, Math.floor(bytes / total * 100)), secs = (Date.now() - started) / 1000;
-    const eta = bytes > 0 && secs > 5 ? Math.round((total - bytes) / (bytes / secs) / 60) : null;
-    $(".up-pct", w).textContent = p + " %"; $(".up-bar i", w).style.width = p + "%";
-    $(".up-line", w).textContent = `${done} of ${items.length} files · ${mb(bytes)} of ${mb(total)}${eta != null ? ` · about ${eta < 1 ? "1 min" : eta + " min"} left` : ""}`;
-    $(".up-cur", w).innerHTML = [...current].map((n) => `<div>⬆ ${esc(n)}</div>`).join("");
-  };
-  paint();
-  const { data: last } = await sb.from("floriqa_presskit_files").select("sort").eq("artist_id", a.id).order("sort", { ascending: false }).limit(1);
-  let sort = last?.[0]?.sort || 0;
-  const queue = [...items];
-  const worker = async () => {
-    while (queue.length) {
-      const { file, folderId } = queue.shift(), mySort = ++sort;
-      current.add(file.name); paint();
-      const path = `ovh/${a.id}/${crypto.randomUUID()}-${safeName(file.name)}`;
-      const { error } = await PKS.upload(path, file, { contentType: file.type || "application/octet-stream", onProgress: (n) => { sent.set(file, n); paint(); } });
-      if (error) failed.push(`${file.name} (${error.message})`);
-      else { const { data: rec, error: e2 } = await sb.from("floriqa_presskit_files").insert({ artist_id: a.id, folder_id: folderId || null, category: catOf(file), name: file.name, storage_path: path, size_bytes: file.size, sort: mySort }).select().single();
-        if (e2) failed.push(file.name); else { ok++; if (/^image\//.test(file.type)) await Floriqa.pkMakeLight(sb, rec, file); } }
-      current.delete(file.name); ++done; sent.set(file, file.size); paint();
-    }
-  };
-  await Promise.all([worker(), worker(), worker()]); // 3 envois en même temps
-  window.removeEventListener("beforeunload", stay);
-  $(".up-warn", w).remove(); $(".up-cur", w).innerHTML = failed.length ? `<div style="color:#c0392b">Failed (${failed.length}): ${failed.map(esc).join(", ")}</div>` : "";
-  $(".up-h b", w).textContent = failed.length ? `Done — ${ok} of ${items.length} files uploaded` : `✓ Done — ${ok} file${ok > 1 ? "s" : ""} uploaded`;
-  const close = document.createElement("button"); close.className = "btn small"; close.textContent = "Close"; close.onclick = () => w.remove(); w.appendChild(close);
-  if (!failed.length) setTimeout(() => w.remove(), 8000);
-  toast(`${ok} of ${items.length} file(s) uploaded.`, ok === items.length ? "ok" : "err");
+  const { data: last } = await sb.from("floriqa_presskit_files").select("sort").eq("artist_id", a.id).order("sort", { ascending: false }).limit(1); let sort = last?.[0]?.sort || 0;
+  const r = await Floriqa.uploads.add("pk", a, items.map((x) => ({ file: x.file, meta: { folder_id: x.folderId || null, category: catOf(x.file), sort: ++sort } })), (f) => `ovh/${a.id}/${crypto.randomUUID()}-${safeName(f.name)}`);
+  if (r.ok) toast(`${r.ok} file${r.ok > 1 ? "s" : ""} uploaded.`);
+}
+// fichier arrivé chez OVH : on l'ajoute au press kit (une seule fois, même si la page a été actualisée à ce moment-là)
+async function pkUploaded(j, file) {
+  let { data: rec } = await sb.from("floriqa_presskit_files").select("*").eq("storage_path", j.path).maybeSingle();
+  if (!rec) { const r = await sb.from("floriqa_presskit_files").insert({ artist_id: j.artist_id, folder_id: j.meta.folder_id, category: j.meta.category, name: j.name, storage_path: j.path, size_bytes: j.size, sort: j.meta.sort }).select().single(); if (r.error) throw new Error(r.error.message); rec = r.data; }
+  if (/^image\//.test(j.type)) await Floriqa.pkMakeLight(sb, rec, file);
 }
 async function pkFile(x) {
   const { data, error } = await PKS.download(x.storage_path);
