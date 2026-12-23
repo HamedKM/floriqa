@@ -13,6 +13,7 @@ const DAW = /\.(als|alp|logicx|flp|ptx|rpp|cpr|song|bwproject|zip|rar|7z)$/i;
 const kindOf = (n) => (AUDIO.test(n) ? "audio" : DAW.test(n) ? "daw" : "other");
 const KIND = { audio: "🎧 Audio", daw: "🎛️ Project", other: "📎 File" };
 
+let pageEd = null; // modificateur de page ouvert
 let me = null, user = null, artist = null; // artist = currently selected {id,name,kind,...}
 
 // ---------- sign-in ----------
@@ -38,10 +39,17 @@ async function boot() {
   $("#auth").classList.add("hidden"); $("#app").classList.remove("hidden");
   const sw = $("#artistSwitch");
   sw.innerHTML = me.artists.map((a, i) => `<option value="${i}">${esc(a.name)}${a.kind === "team" ? " (team)" : ""}</option>`).join("");
-  sw.classList.toggle("hidden", me.artists.length < 2);
-  const saved = +sessionStorage.getItem("flq-artist") || 0;
-  sw.value = me.artists[saved] ? saved : 0;
-  sw.onchange = () => { sessionStorage.setItem("flq-artist", sw.value); selectArtist(); };
+  // une même adresse peut avoir plusieurs projets : ils sont tous là, en haut ; le dernier ouvert est retenu
+  let last = ""; try { last = localStorage.getItem("flq-project") || ""; } catch {}
+  sw.value = Math.max(0, me.artists.findIndex((a) => a.id === last));
+  const bar = $("#projects"); bar.hidden = me.artists.length < 2;
+  bar.innerHTML = `<span class="muted">My projects</span>` + me.artists.map((a, i) => `<button type="button" data-pj="${i}">${a.photo ? `<img src="${esc(media(a.photo))}" alt="">` : `<i>${esc((a.name || "?")[0])}</i>`}<b>${esc(a.name)}</b>${a.kind === "team" ? `<small>team</small>` : ""}</button>`).join("");
+  $$("[data-pj]", bar).forEach((b) => b.onclick = () => {
+    if (b.dataset.pj === sw.value) return;
+    if (pageEd?.changes().length && !confirm(`You have changes on ${artist.name}'s page that are not sent yet. Leave them?`)) return;
+    sw.value = b.dataset.pj; try { localStorage.setItem("flq-project", me.artists[+sw.value].id); } catch {}
+    selectArtist();
+  });
   selectArtist();
   Floriqa.uploads.start(user.id, { req: { batch: pkRequested } }); // reprend les envois qui n'étaient pas finis
 }
@@ -55,6 +63,9 @@ async function pkRequested(js) {
 addEventListener("floriqa-uploaded", (e) => { if (artist?.id === e.detail.artist_id && $("#mainTabs .tab.active")?.dataset.tab === "presskit") loadPresskit(); });
 function selectArtist() {
   artist = me.artists[+$("#artistSwitch").value] || null;
+  // on repart de zéro : rien de l'autre projet ne reste à l'écran
+  $$("[data-pj]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.pj === $("#artistSwitch").value));
+  bookings = []; bkSel = null; pageEd = null; $("#bkList").innerHTML = ""; $("#bkView").innerHTML = `<p class="muted">Select a booking.</p>`; $("#pagePane").innerHTML = ""; $("#pkPane").innerHTML = "";
   const isMember = artist?.kind === "member";
   $("#who").textContent = artist ? `${artist.person} · ${artist.kind === "member" ? "Artist" : "Team"}` : (me.admin_name || me.email) + " · Admin";
   // tabs: team = bookings + page ; artists = all ; admin without artist = rooms
@@ -88,9 +99,11 @@ const SCLASS = { new: "new", negotiating: "in_progress", awaiting_payment: "in_p
 let bookings = [], bkGroup = "negotiating", bkSel = null;
 
 async function loadBookings() {
+  const pj = artist.id;
   const { data } = await sb.from("floriqa_bookings")
     .select("id,created_at,status,artist_approval,event_days,artist_name,promoter,organization,event,venue,dates,city,country,fee,duration,perf_time,b2b,perf_type,description,lineup,transport,transport_details,accommodation,accommodation_details,hospitality,hospitality_details, floriqa_messages(count)")
     .eq("artist_id", artist.id).is("deleted_at", null).order("created_at", { ascending: false });
+  if (artist?.id !== pj) return; // projet changé entre-temps
   bookings = data || [];
   const url = Floriqa.bookingUrl(artist.name, artist.slug);
   $("#bkLinkBar").innerHTML = `<span class="grow">Booking form for <b>${esc(artist.name)}</b> — share it with promoters</span>
@@ -281,11 +294,12 @@ const show = (k, v) => {
 };
 
 async function loadPage() {
-  const pane = $("#pagePane");
+  const pane = $("#pagePane"), pj = artist.id;
   const [{ data: a }, { data: reqs }] = await Promise.all([
     sb.from("floriqa_artists").select("*, floriqa_artist_photos(url,sort), floriqa_tracks(title,audio_url,sort,on_card), floriqa_videos(title,video_url,vertical,sort)").eq("id", artist.id).single(),
     sb.from("floriqa_profile_requests").select("*").eq("artist_id", artist.id).order("created_at", { ascending: false }).limit(20),
   ]);
+  if (artist?.id !== pj) return;
   const cur = Floriqa.pageOf(a);
   const isMember = artist.kind === "member";
   const mode = a.edit_approval;
@@ -314,7 +328,7 @@ async function loadPage() {
     if (error) { toast("Upload failed: " + error.message, "err"); return null; }
     return sb.storage.from(PUB).getPublicUrl(path).data.publicUrl;
   };
-  Floriqa.pageEditor($("#pgEditor"), {
+  pageEd = Floriqa.pageEditor($("#pgEditor"), {
     cur, start, upload, pendingIncluded: mine.length > 0,
     pressKit: {
       load: async () => { const [{ data: folders }, { data: files }] = await Promise.all([
@@ -391,13 +405,14 @@ const pkIcon = (c) => c === "video" ? "🎬" : c === "audio" ? "🎵" : c === "p
 let pkArtist = null, pkOpen = null;
 // chaque ajout / retrait part tout de suite chez Floriqa pour validation (plus de bouton « Send for approval »)
 async function loadPresskit() {
-  const pane = $("#pkPane");
+  const pane = $("#pkPane"), pj = artist.id;
   if (pkArtist !== artist.id) { pkArtist = artist.id; pkOpen = null; }
   const [{ data: folders }, { data: files }, { data: reqs }] = await Promise.all([
     sb.from("floriqa_presskit_folders").select("*").eq("artist_id", artist.id).order("sort").order("name"),
     sb.from("floriqa_presskit_files").select("*").eq("artist_id", artist.id).order("sort"),
     sb.from("floriqa_presskit_requests").select("*").eq("artist_id", artist.id).order("created_at", { ascending: false }).limit(20),
   ]);
+  if (artist?.id !== pj) return;
   const open = (reqs || []).filter((r) => ["awaiting_artists", "pending_admin"].includes(r.status));
   const waitRemove = new Set(open.flatMap((r) => r.remove_ids || []));
   const waitAdd = open.flatMap((r) => (r.add_files || []).map((x) => ({ ...x, st: r.status })));
@@ -581,7 +596,7 @@ async function loadSettings() {
     const { error } = await sb.rpc("floriqa_set_edit_rule", { p_artist: id, p_mode: mode, p_approvers: approvers });
     if (error) return toast("Error: " + error.message, "err");
     toast("Saved.");
-    const { data } = await sb.rpc("floriqa_whoami"); me = data;
-    artist = me.artists[+$("#artistSwitch").value] || artist;
+    const { data } = await sb.rpc("floriqa_whoami"); if (data) me = data;
+    artist = me.artists.find((x) => x.id === artist.id) || artist;
   });
 }
