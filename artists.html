@@ -7,7 +7,7 @@
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1797964100" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1798020206" />
   <style>
     @property --k { syntax: "<number>"; inherits: true; initial-value: 0; }
     :root { --ease: cubic-bezier(.22,.8,.2,1); --night: #12110f; }
@@ -229,8 +229,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://w.soundcloud.com/player/api.js"></script>
   <script src="assets/qrcode.js"></script>
-  <script src="assets/config.js?v=1797964100"></script>
-  <script src="assets/common.js?v=1797964100"></script>
+  <script src="assets/config.js?v=1798020206"></script>
+  <script src="assets/common.js?v=1798020206"></script>
   <script>
     const { sb, esc, media, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Artists" });
@@ -265,7 +265,7 @@
     function sort(a) {
       const v = (a.floriqa_videos || []).slice().sort(by);
       a.films = v.filter((x) => !x.vertical); a.reels = v.filter((x) => x.vertical);
-      a.photos = (a.floriqa_artist_photos || []).slice().sort(by); a.tracks = (a.floriqa_tracks || []).slice().sort(by);
+      a.photos = (a.floriqa_artist_photos || []).slice().sort(by); a.tracks = (a.floriqa_tracks || []).slice().sort(by); a.lead = Math.max(0, a.tracks.findIndex((t) => t.on_card)); // le morceau de la carte
       a.labels = (a.floriqa_artist_labels || []).filter((l) => l.shown !== false).sort(by);
       a.links = [["Instagram", a.instagram], ["SoundCloud", a.soundcloud], ["Spotify", a.spotify], ["YouTube", a.youtube], ["Website", a.website], ...(a.extra_links || []).map((x) => [x.label, x.url])].filter((l) => http(l[1]));
       a.sp = (a.spotify || "").match(/artist\/(\w+)/)?.[1]; a.sc = http(a.soundcloud) ? a.soundcloud : "";
@@ -285,7 +285,7 @@
           <div class="shot">${a.pic ? `<img crossorigin="anonymous" src="${esc(a.pic)}" alt="${n}">` : ""}</div>
           <div class="info" inert><h1>${n}</h1>${on ? `<p class="lb">${esc(on)}</p>` : ""}
             <div class="idx">${a.chapters.filter((c) => c[0] !== "about").map((c) => `<button type="button" data-ch="${c[0]}">${count(c)}</button>`).join("")}</div>
-            ${a.tracks.length || a.sc ? playBtn(a.tracks[0]?.title || "Listen to " + a.name) : ""}
+            ${a.tracks.length || a.sc ? playBtn(a.tracks[a.lead]?.title || "Listen to " + a.name) : ""}
             <div class="acts"><button type="button" class="btn" data-flip>Book a date</button><button type="button" class="btn line" data-share>Share</button></div></div>
           ${guest ? `<span class="for">For ${esc(guest)}</span>` : ""}
           <button type="button" class="spine" aria-label="Open ${n}"><span>${n}</span></button><i class="glare"></i>
@@ -565,7 +565,7 @@
     /* ---------- lecture : les morceaux de la page, sinon SoundCloud ---------- */
     const au = new Audio(); au.preload = "none";
     function setupPlayer(a, slot) {
-      dock.innerHTML = a.tracks.length || a.sc ? `${playBtn(a.tracks[0]?.title || a.name)}${[["pv", "Previous", "l"], ["nx", "Next", "r"]].map(([c, t, i]) => `<button type="button" class="rd ${c}" aria-label="${t} track"${a.tracks.length > 1 ? "" : " hidden"}>${ARR[i]}</button>`).join("")}<button type="button" class="btn" data-bk>Book</button>` : `<b>${esc(a.name)}</b><button type="button" class="btn" data-bk>Book</button>`;
+      dock.innerHTML = a.tracks.length || a.sc ? `${playBtn(a.tracks[a.lead]?.title || a.name)}${[["pv", "Previous", "l"], ["nx", "Next", "r"]].map(([c, t, i]) => `<button type="button" class="rd ${c}" aria-label="${t} track"${a.tracks.length > 1 ? "" : " hidden"}>${ARR[i]}</button>`).join("")}<button type="button" class="btn" data-bk>Book</button>` : `<b>${esc(a.name)}</b><button type="button" class="btn" data-bk>Book</button>`;
       $("[data-bk]", dock).onclick = () => { scrollTo({ top: 0, behavior: calm ? "instant" : "smooth" }); flip(true); };
       const btns = [...$$(".play", slot), ...$$(".play", dock)], state = (y) => { btns.forEach((b) => b.classList.toggle("playing", y)); kit.classList.toggle("sound", y); if (y) { hush(); dim(); } };
       const prog = (p) => document.documentElement.style.setProperty("--p", p || 0), title = (t) => btns.forEach((b) => $("b", b).textContent = t);
@@ -576,9 +576,9 @@
         au.onplay = () => state(true); au.onpause = () => state(false); au.onended = () => go(k + 1);
         au.ontimeupdate = () => { if (k < 0) return; prog(au.currentTime / au.duration); $(".d", rows[k]).textContent = `${mmss(au.currentTime)} / ${mmss(au.duration)}`; };
         // aller à un endroit du morceau (0 = début, 1 = fin) ; si le morceau n'est pas encore chargé, dès qu'il l'est
-        const jump = (f) => { if (k < 0) return go(0, f); if (!isFinite(au.duration)) want = f; else { au.currentTime = au.duration * Math.min(f, .995); prog(f); } if (au.paused) au.play().catch(() => {}); };
+        const jump = (f) => { if (k < 0) return go(a.lead, f); if (!isFinite(au.duration)) want = f; else { au.currentTime = au.duration * Math.min(f, .995); prog(f); } if (au.paused) au.play().catch(() => {}); };
         au.onloadedmetadata = () => { if (want != null) { const f = want; want = null; jump(f); } };
-        player = { toggle: () => k < 0 ? go(0) : au.paused ? au.play() : au.pause(), stop: () => au.pause(), seek: jump, live: () => k >= 0 };
+        player = { toggle: () => k < 0 ? go(a.lead) : au.paused ? au.play() : au.pause(), stop: () => au.pause(), seek: jump, live: () => k >= 0 };
         // dans la liste : l'icône met en pause, un clic ailleurs sur la ligne en cours avance ou recule à cet endroit
         const spot = (r, e) => { const b = r.getBoundingClientRect(); return (e.clientX - b.left - 44) / (b.width - 44); };
         rows.forEach((r, x) => {
@@ -587,7 +587,7 @@
           r.onpointerleave = () => r.classList.remove("aim");
           r.onkeydown = (e) => { const d = { ArrowRight: 10, ArrowLeft: -10 }[e.key]; if (x === k && d && isFinite(au.duration)) { e.preventDefault(); jump(Math.max(0, au.currentTime + d) / au.duration); } };
         });
-        $(".nx", dock).onclick = () => go(k + 1); $(".pv", dock).onclick = () => go(Math.max(k, 0) - 1);
+        $(".nx", dock).onclick = () => go((k < 0 ? a.lead : k) + 1); $(".pv", dock).onclick = () => go((k < 0 ? a.lead : k) - 1);
       } else if (a.sc && window.SC?.Widget) {
         const w = SC.Widget($("#sc")), E = SC.Widget.Events, my = cur; let y = false, want = null, live = false; const clean = (t) => t.replace(/\s*\[[^\]]*\]/g, "").trim() || t, name = () => w.getCurrentSound((s) => s?.title && my === cur && title(clean(s.title)));
         w.bind(E.READY, () => { name(); w.getSounds((l) => { if (my !== cur || !(l?.length > 1)) return; $(".pv", dock).hidden = $(".nx", dock).hidden = false; $(".pv", dock).onclick = () => w.prev(); $(".nx", dock).onclick = () => w.next(); }); }); w.bind(E.PLAY, () => { y = live = true; state(true); name(); if (want != null) { const f = want; want = null; w.getDuration((d) => w.seekTo(d * f)); } }); w.bind(E.PAUSE, () => { y = false; state(false); }); w.bind(E.FINISH, () => { y = false; state(false); }); w.bind(E.PLAY_PROGRESS, (e) => prog(e.relativePosition));
@@ -616,7 +616,7 @@
     new IntersectionObserver(([e]) => dock.classList.toggle("show", !e.isIntersecting && cur >= 0 && scrollY > 50), { threshold: .12 }).observe(row);
 
     (async () => {
-      const SEL = "id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links,supported_by,sort, floriqa_tracks(title,audio_url,sort), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort), floriqa_artist_labels(name,logo_url,sort,shown)";
+      const SEL = "id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links,supported_by,sort, floriqa_tracks(title,audio_url,sort,on_card), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort), floriqa_artist_labels(name,logo_url,sort,shown)";
       const { data, error } = await sb.from("floriqa_artists").select(SEL).eq("published", true).order("sort").order("name");
       if (error) { $("#msg").textContent = "The artists could not load. Please refresh."; return; }
       list = data || [];

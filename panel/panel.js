@@ -264,7 +264,7 @@ const RCLASS = { awaiting_artists: "new", pending_admin: "in_progress", approved
 let draft = null;
 
 const show = (k, v) => {
-  if (k === "tracks") return (v || []).length ? v.map((t) => `<div>🎧 ${esc(t.title)}</div>`).join("") : "—";
+  if (k === "tracks") return (v || []).length ? v.map((t) => `<div>🎧 ${esc(t.title)}${t.card ? " · on the card" : ""}</div>`).join("") : "—";
   if (k === "videos") return (v || []).length ? v.map((t) => `<div>🎬 ${esc(t.title || "Video")}${t.vertical ? " (vertical)" : ""}</div>`).join("") : "—";
   if (k === "extra_links") return (v || []).length ? v.map((t) => `<div>${esc(t.label)} — <a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.url)}</a></div>`).join("") : "—";
   if (k === "gallery") return (v || []).length ? `<div class="gal">${v.map((u) => `<img src="${esc(media(u))}">`).join("")}</div>` : "—";
@@ -275,7 +275,7 @@ const show = (k, v) => {
 async function loadPage() {
   const pane = $("#pagePane");
   const [{ data: a }, { data: reqs }] = await Promise.all([
-    sb.from("floriqa_artists").select("*, floriqa_artist_photos(url,sort), floriqa_tracks(title,audio_url,sort), floriqa_videos(title,video_url,vertical,sort)").eq("id", artist.id).single(),
+    sb.from("floriqa_artists").select("*, floriqa_artist_photos(url,sort), floriqa_tracks(title,audio_url,sort,on_card), floriqa_videos(title,video_url,vertical,sort)").eq("id", artist.id).single(),
     sb.from("floriqa_profile_requests").select("*").eq("artist_id", artist.id).order("created_at", { ascending: false }).limit(20),
   ]);
   const cur = Floriqa.pageOf(a);
@@ -315,6 +315,8 @@ async function loadPage() {
       sign: async (paths) => ((await PKS.createSignedUrls(paths, 3600)).data || []).map((d) => d.signedUrl),
       file: async (x) => { const { data, error } = await PKS.download(x.storage_path); if (error || !data) { toast(`Could not load "${x.name}".`, "err"); return null; } return new File([data], x.name, { type: data.type || "" }); },
     },
+    about: async () => ({ supported_by: a.supported_by, labels: ((await sb.from("floriqa_artist_labels").select("name,logo_url,sort,shown").eq("artist_id", artist.id).order("sort")).data || []).filter((l) => l.shown !== false) }),
+    aboutNote: "To change your supporters and labels, write to your Floriqa Agent.",
     publicUrl: `../artist.html?a=${a.slug}`,
     nameNote: "To change your artist name, write to your Floriqa Agent.",
     onSend: async (changed) => {

@@ -7,12 +7,71 @@
   const LABELS = { tagline: "Tagline", bio: "Biography", instagram: "Instagram", spotify: "Spotify", soundcloud: "SoundCloud", youtube: "YouTube", website: "Website",
     extra_links: "Other links", photo_url: "Page photo", gallery: "Gallery", tracks: "Tracks", videos: "Videos" };
   const KEYS = Object.keys(LABELS);
+  // même composition que la page publique (artists.html) ; les tailles suivent la largeur du cadre
+  document.head.appendChild(Object.assign(document.createElement("style"), { textContent: String.raw`
+.pe { container-type: inline-size; --ease: cubic-bezier(.22,.8,.2,1); --c: #cfd6dc; --ink: #14130f; --soft: rgba(20,19,15,.18); --lit: #fff; --night: #12110f; color: var(--ink); border-radius: 26px; overflow: clip; background: linear-gradient(160deg, #97a5ab, #a9a5ad 60%, #b9a39d); }
+.pe h1, .pe h2 { font-weight: 700; margin: 0; } .pe button { font: inherit; color: inherit; } .pe :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+.pe-top { padding: 3cqw 3cqw 3.6cqw; --u: .94cqw; }
+.pe-card { position: relative; height: 54cqw; border-radius: 24px; overflow: hidden; background: var(--c); color: var(--ink); box-shadow: 0 18px 40px rgba(12,14,22,.3); }
+.pe-shot { position: absolute; left: 0; top: 0; bottom: 0; width: 56%; } .pe-shot > img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; display: block; }
+.pe-shot::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 76%, var(--c) 99%); pointer-events: none; }
+.pe-shot .none { height: 100%; display: grid; place-items: center; background: rgba(0,0,0,.12); font-weight: 600; } .pe-shot .pe-ed { position: absolute; z-index: 1; left: 16px; bottom: 16px; }
+.pe-info { position: absolute; top: 0; bottom: 0; left: 51.5%; right: 0; display: flex; flex-direction: column; padding: calc(var(--u) * 3.2) calc(var(--u) * 3.4) calc(var(--u) * 3) calc(var(--u) * 1.6); }
+.pe-info h1 { font-size: calc(var(--u) * 10.4); line-height: .92; letter-spacing: -.055em; white-space: nowrap; } .pe-lb { margin-top: calc(var(--u) * 1.4); font-weight: 500; font-size: max(.85rem, var(--u) * 1.55); line-height: 1.35; }
+.pe-idx { margin: auto 0; display: flex; flex-wrap: wrap; gap: .1rem calc(var(--u) * 1.9); } .pe-idx button { border: 0; background: none; padding: .3rem 0; cursor: pointer; font-weight: 700; letter-spacing: -.035em; font-size: max(1rem, var(--u) * 2.15); } .pe-idx button:hover { text-decoration: underline; text-underline-offset: 5px; } .pe sup { font-size: .6em; font-weight: 600; margin-left: .2em; line-height: 0; }
+.pe-play { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; min-width: 0; } .pe-disc { width: 50px; height: 50px; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: var(--c) !important; display: grid; place-items: center; cursor: pointer; } .pe-disc svg { width: 38%; fill: currentColor; }
+.pe .pa, .pe .playing .pl { display: none; } .pe .playing .pa { display: block; }
+.pe-tt { min-width: 0; } .pe-tt b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .95rem; } .pe-tt i { display: block; height: 4px; border-radius: 4px; margin: .4rem 0; background: linear-gradient(currentColor, currentColor) 0 / calc(var(--p, 0) * 100%) 100% no-repeat, var(--soft); } .pe-tt button { border: 0; background: none; padding: 0; font-size: .82rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pe-acts { display: flex; gap: .6rem; margin-top: 1rem; }
+.pe-b { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 1.3rem; border-radius: 999px; border: 0; background: var(--fg, var(--ink)); color: var(--bg, var(--c)) !important; font-weight: 700; white-space: nowrap; } .pe-b.line { background: none; color: var(--fg, var(--ink)) !important; box-shadow: inset 0 0 0 2px currentColor; } .pe-acts .pe-b:first-child { flex: 1; }
+button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
+.pe-ed { display: inline-flex; align-items: center; gap: .4rem; min-height: 38px; padding: 0 1rem; border: 0; border-radius: 999px; background: #fff; color: #14130f !important; font-weight: 700 !important; font-size: .88rem !important; cursor: pointer; box-shadow: 0 2px 12px rgba(0,0,0,.22); } .pe-ed:hover { background: #14130f; color: #fff !important; }
+.pe-kit { --bg: var(--c); --fg: var(--ink); --hair: var(--soft); background: var(--bg); color: var(--fg); border-radius: 30px 30px 0 0; overflow: clip; }
+.pe-tabs { display: flex; gap: 1.5rem; padding: 1.1rem 3.6cqw .7rem; flex-wrap: wrap; } .pe-tabs button { border: 0; background: none; padding: .3rem 0; font-weight: 700; cursor: pointer; } .pe-tabs button:hover { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 3px; }
+.pe section { padding: clamp(2rem, 5cqw, 4.4rem) 3.6cqw; scroll-margin-top: 9.5rem; } .pe section.night { --bg: var(--night); --fg: var(--lit); --hair: rgba(255,255,255,.2); background: var(--bg); color: var(--fg); }
+.pe .night + .night { padding-top: 0; }
+.pe-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.4rem; } .pe h2 { font-size: clamp(2.1rem, 6cqw, 4.2rem); letter-spacing: -.055em; line-height: .95; }
+.pe-note { font-size: .88rem; font-weight: 500; line-height: 1.45; opacity: .78; }
+.pe-lead { font-size: clamp(1.5rem, 4.3cqw, 3.2rem); line-height: 1.08; letter-spacing: -.04em; font-weight: 700; text-wrap: pretty; } .pe-about { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem 5cqw; margin-top: 2rem; align-items: start; } .pe-about p { line-height: 1.6; } .pe-about p + p { margin-top: 1rem; }
+.pe-who b { display: block; margin-bottom: .5rem; } .pe-who p.n { font-size: clamp(1.2rem, 2.6cqw, 2rem); line-height: 1.14; letter-spacing: -.035em; font-weight: 700; margin-bottom: 1.6rem; } .pe-logos { display: flex; flex-wrap: wrap; align-items: center; gap: 1.1rem 2rem; margin-bottom: 1rem; } .pe-logos i { height: 52px; aspect-ratio: var(--r, 1.4); background: var(--fg); -webkit-mask: var(--src) center / contain no-repeat; mask: var(--src) center / contain no-repeat; } .pe-logos span { font-size: 1.25rem; font-weight: 700; }
+.pe .pe-in { width: 100%; padding: .8rem 1rem; margin: .35rem 0 1rem; border: 2px solid var(--fg); border-radius: 14px; background: #fff; color: #14130f; font: inherit; line-height: 1.55; } .pe textarea.pe-in { min-height: 260px; resize: vertical; }
+.pe-row { display: flex; gap: .7rem; align-items: center; flex-wrap: wrap; }
+.pe-stage { position: relative; height: 34cqw; margin-bottom: 1.6rem; } .pe-stage .side { position: absolute; top: 17%; height: 66%; width: 36cqw; object-fit: cover; filter: saturate(.55) brightness(.6); -webkit-mask: linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent); mask: linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent); } .pe-stage .side.l { left: -3.6cqw; } .pe-stage .side.r { right: -3.6cqw; }
+.pe-stage .main { position: absolute; left: 50%; top: 0; height: 100%; aspect-ratio: 16/9; transform: translateX(-50%); border-radius: 22px; background: #000; object-fit: contain; box-shadow: 0 16px 50px rgba(0,0,0,.5); }
+.pe-films { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 12px; } .pe-reels { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(170px, 46%), 1fr)); gap: 14px; }
+.pe-v { position: relative; border-radius: 14px; overflow: hidden; background: #26241f; } .pe-films .pe-v { aspect-ratio: 16/9; } .pe-films .pe-v video { pointer-events: none; } .pe-reels .pe-v { aspect-ratio: 9/16; border-radius: 20px; } .pe-v video { width: 100%; height: 100%; object-fit: cover; display: block; } .pe-v.on::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 4px var(--lit); pointer-events: none; }
+.pe-n { position: absolute; left: 2.9rem; top: .72rem; padding: .1rem .55rem; border-radius: 99px; background: rgba(0,0,0,.6); color: #fff; font-size: .78rem; font-weight: 700; pointer-events: none; }
+.pe-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; padding: .6rem; border: 2px dashed currentColor; border-radius: 14px; background: none; cursor: pointer; font-weight: 700 !important; font-size: .92rem !important; line-height: 1.2; } .pe-add b { font-size: 1.9rem; line-height: 1; font-weight: 500; } .pe-add:hover { background: var(--fg); color: var(--bg) !important; } .pe-films .pe-add { aspect-ratio: 16/9; } .pe-reels .pe-add { aspect-ratio: 9/16; border-radius: 20px; } .pe-wide { flex-direction: row; width: 100%; min-height: 62px; margin-top: 1rem; gap: .7rem; }
+.pe-src { display: flex; gap: .5rem; flex-wrap: wrap; } .pe-src > * { display: inline-flex; align-items: center; min-height: 42px; padding: 0 1.1rem; border: 0; border-radius: 999px; background: none; box-shadow: inset 0 0 0 2px var(--fg); font-weight: 700 !important; font-size: .93rem; } .pe-src button { cursor: pointer; } .pe-src button:hover, .pe-src .on { background: var(--fg); color: var(--bg) !important; } .pe-src .plus { box-shadow: none; border: 2px dashed currentColor; }
+.pe-tr { position: relative; display: grid; grid-template-columns: auto 34px minmax(0, 1fr) auto auto; gap: .5rem; align-items: center; min-height: 60px; border-bottom: 1px solid var(--hair); font-weight: 600; background: var(--bg); } .pe-tr .go { width: 34px; height: 44px; border: 0; background: none; padding: 0; cursor: pointer; display: grid; place-items: center; } .pe-tr .go svg { width: 15px; fill: currentColor; } .pe-tr .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pe-tr.now::after { content: ""; position: absolute; left: 0; bottom: -1px; height: 3px; width: calc(100% * var(--p, 0)); background: currentColor; pointer-events: none; }
+.pe-pick { display: inline-flex; align-items: center; gap: .5rem; padding: .45rem .8rem .45rem .6rem; border-radius: 99px; cursor: pointer; font-size: .88rem; white-space: nowrap; box-shadow: inset 0 0 0 1.5px var(--hair); } .pe .pe-pick input { appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 0; padding: 0; background: none !important; color: inherit !important; border: 2px solid currentColor !important; border-radius: 6px; display: grid; place-items: center; cursor: pointer; } .pe-pick input:checked::after { content: "✓"; font-size: .85rem; font-weight: 800; line-height: 1; } .pe-pick:has(:checked) { background: var(--fg); color: var(--bg); box-shadow: none; }
+.pe-mini { display: flex; gap: .3rem; } .pe-mini button { border: 0; background: none; padding: .45rem .5rem; border-radius: 8px; font-size: .85rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } .pe-mini button:hover { background: var(--hair); }
+.pe-wall { display: flex; flex-wrap: wrap; gap: 12px; --rh: 210px; } .pe-ph { position: relative; flex: var(--r, 1) 1 calc(var(--r, 1) * var(--rh)); max-width: calc(var(--r, 1) * var(--rh) * 1.6); aspect-ratio: var(--r, 1); border-radius: 14px; overflow: hidden; background: var(--hair); } .pe-ph img { width: 100%; height: 100%; object-fit: cover; display: block; } .pe-wall .pe-add { flex: 1 1 190px; max-width: 320px; min-height: var(--rh); }
+.pe-end { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1.5rem; }
+.pe .pg-grip { position: absolute; color: #fff; } .pe-tr .pg-grip { position: static; background: none; color: inherit; } .pe [data-card] { cursor: grab; } .pe .pg-x { z-index: 2; color: #fff; font-size: .78rem; font-weight: 600; } .pe .pg-drag { z-index: 30; box-shadow: 0 18px 44px rgba(0,0,0,.45); } .pe-tr.pg-drag { border-radius: 12px; }
+.pg-bar.card.pe-bar, body.app .pg-stage .pg-bar.card.pe-bar { position: sticky; top: 5rem; z-index: 40; margin-bottom: 1rem; } body.app .pg-stage .pg-bar.card.pe-bar { background: rgba(38,45,58,.94); }
+@container (max-width: 640px) {
+  .pe-card { height: auto; } .pe-shot { position: relative; width: 100%; height: 92cqw; } .pe-shot::after { background: linear-gradient(transparent 76%, var(--c) 99%); } .pe-info { position: relative; left: 0; padding: 0 1.2rem 1.3rem; } .pe-info h1 { font-size: 17cqw; } .pe-idx { margin: 1rem 0; }
+  .pe section, .pe-tabs { padding-inline: 1.2rem; } .pe-about { grid-template-columns: 1fr; } .pe-stage { height: 52cqw; } .pe-stage .side { display: none; } .pe-wall { --rh: 130px; }
+  .pe-tr { grid-template-columns: auto 34px minmax(0, 1fr); padding: .5rem 0; } .pe-tr .pe-pick { grid-column: 2 / -1; justify-self: start; } .pe-tr .pe-mini { grid-column: 2 / -1; } .pe-tr .pg-grip { width: 44px; height: 44px; }
+}
+` }));
+  const PL = `<svg class="pl" viewBox="0 0 20 20"><path d="M5 2l13 8-13 8z"/></svg><svg class="pa" viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg>`;
+  // couleur de la page : le fond de la photo, et l'encre la plus lisible dessus (même calcul que la page publique)
+  const dress = (el, src) => new Promise((res) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onerror = () => res(null); im.src = src; im.onload = () => { try {
+    const n = 48, c = document.createElement("canvas"); c.width = c.height = n; const x = c.getContext("2d"); x.drawImage(im, 0, 0, n, n); const d = x.getImageData(0, 0, n, n).data, bins = {};
+    for (let j = 0; j < n * .7; j++) for (let i = n - 9; i < n; i++) { const k = (j * n + i) * 4, b = bins[[d[k] >> 5, d[k + 1] >> 5, d[k + 2] >> 5]] ||= [0, 0, 0, 0]; b[0]++; b[1] += d[k]; b[2] += d[k + 1]; b[3] += d[k + 2]; }
+    const b = Object.values(bins).sort((p, q) => q[0] - p[0])[0], rgb = b.slice(1).map((v) => Math.round(v / b[0]));
+    const L = rgb.map((v) => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0), light = L > .19;
+    for (const [k, v] of [["--c", `rgb(${rgb})`], ["--ink", light ? "#14130f" : "#fff"], ["--soft", light ? "rgba(20,19,15,.2)" : "rgba(255,255,255,.28)"], ["--lit", L > .3 ? `rgb(${rgb})` : "#fff"]]) el.style.setProperty(k, v);
+  } catch {} res(); }; });
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const fileTitle = (n) => n.replace(/\.[^.]+$/, "").replace(/_+/g, " ").replace(/(\S)-(?=\S)/g, "$1 ").replace(/\s+/g, " ").trim();
   const isVerticalVideo = (file) => new Promise((res) => {
     const v = document.createElement("video"); v.preload = "metadata";
     v.onloadedmetadata = () => { res(v.videoHeight > v.videoWidth); URL.revokeObjectURL(v.src); };
-    v.onerror = () => res(false); v.src = URL.createObjectURL(file);
+    v.onerror = () => res(null); v.src = URL.createObjectURL(file);
   });
   const pick = (accept, multiple = false) => new Promise((res) => {
     const i = document.createElement("input"); i.type = "file"; i.accept = accept; i.multiple = multiple;
@@ -155,7 +214,7 @@
       name: a.name, tagline: a.tagline, bio: a.bio, instagram: a.instagram, spotify: a.spotify, soundcloud: a.soundcloud, youtube: a.youtube, website: a.website,
       extra_links: a.extra_links || [], photo_url: a.photo_url || a.card_url || null, card_url: a.card_url,
       gallery: (a.floriqa_artist_photos || []).sort(by).map((p) => p.url),
-      tracks: (a.floriqa_tracks || []).sort(by).map((t) => ({ title: t.title, audio_url: t.audio_url })),
+      tracks: (a.floriqa_tracks || []).sort(by).map((t) => ({ ...(t.on_card ? { card: true } : {}), title: t.title, audio_url: t.audio_url })),
       videos: (a.floriqa_videos || []).sort(by).map((v) => ({ title: v.title, video_url: v.video_url, vertical: v.vertical })),
     };
   }
@@ -167,7 +226,7 @@
     let editingText = false;
     const changes = () => KEYS.filter((k) => JSON.stringify(draft[k] ?? null) !== JSON.stringify(cur[k] ?? null));
     root.innerHTML = `
-      <div class="pg-bar card">
+      <div class="pg-bar card pe-bar">
         <div class="grow"><b>${o.title || "Your page, as it appears on floriqa.xyz"}</b><div class="muted pg-state"></div></div>
         ${o.publicUrl ? `<a class="btn small" target="_blank" href="${esc(o.publicUrl)}">View public page ↗</a>` : ""}
         ${o.extraButtons || ""}
@@ -197,8 +256,33 @@
       ps.forEach((x, i) => { if (urls[i]) { signed[x] = urls[i]; got = true; } });
       if (got) render();
     };
-    const videoBox = (v, cls) => `<div class="${cls} pg-del-wrap" data-card="${v.i}">${GRIP}<video controls preload="metadata" playsinline src="${esc(disp(v.video_url))}"></video>
-        <button class="pg-x" data-vdel="${v.i}" title="Remove this video">Remove</button></div>`;
+    // l'écoute : un seul morceau à la fois, sur la carte ou dans la liste
+    const au = new Audio(); let playing = null, film = null, about = null;
+    const cardAt = () => Math.max(0, draft.tracks.findIndex((t) => t.card));
+    const paintPlay = () => { const y = !au.paused, t = draft.tracks[cardAt()];
+      $$(".pe-tr", pv).forEach((x) => { const now = draft.tracks[+x.dataset.card]?.audio_url === playing; x.classList.toggle("now", now); x.classList.toggle("playing", now && y); });
+      $(".pe-play", pv)?.classList.toggle("playing", y && t?.audio_url === playing); };
+    au.onplay = au.onpause = paintPlay; au.onended = () => { playing = null; pv.style.setProperty("--p", 0); paintPlay(); };
+    au.ontimeupdate = () => { if (!pv.isConnected) return au.pause(); pv.style.setProperty("--p", au.currentTime / au.duration || 0); };
+    const listen = (t) => { if (!t) return; if (playing === t.audio_url) return au.paused ? au.play().catch(() => {}) : au.pause();
+      const u = disp(t.audio_url); if (!u) return toast("Still loading, try again in a second."); playing = t.audio_url; pv.style.setProperty("--p", 0); au.src = u; au.play().catch(() => toast("This track could not be played.", "err")); };
+    // carte du haut et cases à cocher, quand le morceau choisi change
+    const paintCard = () => { const k = cardAt(), t = draft.tracks[k]; const b = $(".pe-tt b", pv); if (b && t) b.textContent = t.title;
+      $$(".pe-tr", pv).forEach((x) => { $("[data-tcard]", x).checked = +x.dataset.card === k; }); paintPlay(); };
+    const at = (u, t) => u && !u.includes("#") ? `${u}#t=${t}` : u; // montre une image de la vidéo au lieu d'un cadre noir
+    const videoCard = (v, n) => `<div class="pe-v ${film === v.video_url ? "on" : ""}" data-card="${v.i}">${GRIP}<video ${v.vertical ? "controls" : "muted"} preload="metadata" playsinline src="${esc(at(disp(v.video_url), .5))}"></video><span class="pe-n">${n + 1}</span>
+        <button type="button" class="pg-x" data-vdel="${v.i}" title="Remove this video">Remove</button></div>`;
+    // le film choisi en grand, ses voisins de chaque côté, comme sur la page
+    const paintStage = () => { const st = $(".pe-stage", pv), F = draft.videos.filter((v) => !v.vertical); if (!st || !F.length) return; let k = F.findIndex((v) => v.video_url === film); if (k < 0) k = 0; film = F[k].video_url;
+      const u = (d) => esc(at(disp(F[(k + d + F.length) % F.length].video_url), d ? .5 : .1));
+      st.innerHTML = `${F.length > 1 ? `<video class="side l" muted preload="metadata" src="${u(-1)}"></video><video class="side r" muted preload="metadata" src="${u(1)}"></video>` : ""}<video class="main" controls playsinline preload="metadata" src="${u(0)}"></video>`;
+      $$(".pe-films [data-card]", pv).forEach((c) => c.classList.toggle("on", draft.videos[+c.dataset.card].video_url === film)); };
+    const paintWho = () => { const w = $(".pe-who", pv); if (!w || !about) return; const L = about.labels || [];
+      w.innerHTML = `${about.supported_by ? `<b>Supported by</b><p class="n">${esc(about.supported_by)}</p>` : ""}${L.length ? `<b>Released on</b><div class="pe-logos">${L.map((l) => l.logo_url ? `<i role="img" aria-label="${esc(l.name)}" data-src="${esc(new URL(media(l.logo_url), location.href).href)}"></i>` : `<span>${esc(l.name)}</span>`).join("")}</div>` : ""}${o.aboutNote ? `<p class="pe-note">${o.aboutNote}</p>` : ""}`;
+      $$("i[data-src]", w).forEach((x) => { const im = new Image(); im.onload = () => x.style.setProperty("--r", Math.min(2.8, im.naturalWidth / im.naturalHeight)); im.src = x.dataset.src; x.style.setProperty("--src", `url("${x.dataset.src}")`); });
+      if (L.length) $(".pe-lb", pv).textContent = L.map((l) => l.name).join(", "); };
+    let dressed = null;
+    const paintColour = () => { const u = draft.photo_url && disp(draft.photo_url); if (u && u !== dressed) { dressed = u; dress(pv, u).then((x) => x === null && dress(pv, media(draft.photo_url))); } };
 
     // état de la barre du haut : ce qui a changé, et le bouton d'envoi
     const paintBar = () => {
@@ -213,39 +297,46 @@
     const render = () => {
       const d = draft, vids = d.videos.map((v, i) => ({ ...v, i }));
       paintBar();
+      const F = vids.filter((v) => !v.vertical), R = vids.filter((v) => v.vertical), ck = cardAt(), sup = (n) => n ? `<sup>${n}</sup>` : "";
+      const t = (d.bio || "").trim(), m = t.match(/^[\s\S]*?[.!?](?=\s|$)/), lead = m ? m[0].trim() : t, rest = m ? t.slice(m[0].length).trim() : "";
+      const idx = [["films", "Films", F.length], ["reels", "Reels", R.length], ["music", "Music", d.tracks.length], ["photos", "Photos", d.gallery.length]];
+      const off = `<p class="pe-note">Not shown on the site while it is empty.</p>`;
+      pv.className = "pg-preview pe pg-edit"; pv.style.minHeight = pv.offsetHeight + "px"; // la page ne saute pas pendant qu'on la redessine
       pv.innerHTML = `
-        <div class="artist-layout pg-edit">
-          <aside class="artist-side">
-            <div class="artist-photo pg-photo">${d.photo_url ? `<img src="${esc(disp(d.photo_url))}" alt="">` : `<div class="pg-empty">No photo yet</div>`}
-              <button class="pg-pen" data-pen title="Change the page photo">✎</button></div>
-            <div class="btn-glass" style="cursor:default">Book ${esc(d.name)} now</div>
-            <div class="pg-links">${links().map((l) => `<button class="pg-chip" ${l.key ? `data-lk="${l.key}"` : `data-lx="${l.extra}"`} title="Edit or remove">${esc(l.label)}</button>`).join("")}
-              <button class="pg-chip pg-plus" data-addlink title="Add a link">+</button></div>
-            <div data-sort="videos">${vids.filter((v) => v.vertical).map((v) => videoBox(v, "video-v")).join("")}</div>
-          </aside>
-          <section>
-            <div class="artist-head"><h1>${esc(d.name)}</h1>
-              ${editingText ? `<input type="text" data-ed="tag" class="pg-in" placeholder="Tagline (e.g. labels, collectives)" value="${esc(d.tagline || "")}">` : `<p class="tag">${esc(d.tagline || "")}</p>`}</div>
-            ${editingText
-              ? `<div class="artist-bio glass"><textarea data-ed="bio" class="pg-in" style="min-height:260px" placeholder="Biography">${esc(d.bio || "")}</textarea>
-                  <div class="pg-row"><button class="btn primary small" data-edok>Done</button><button class="btn small" data-edno>Cancel</button>
-                  ${o.nameNote ? `<span class="muted" style="font-size:.85rem">${o.nameNote}</span>` : ""}</div></div>`
-              : `${d.bio ? `<div class="artist-bio glass">${esc(d.bio)}</div>` : `<div class="artist-bio glass muted">No biography yet.</div>`}
-                 <div class="pg-row" style="margin:-.4rem 0 1rem"><button class="btn small" data-edtext>✎ Edit tagline & bio</button></div>`}
-            <div class="pg-vids" data-sort="videos">${vids.filter((v) => !v.vertical).map((v) => videoBox(v, "video-h")).join("")}</div>
-            <div class="tracks glass">
-              <div data-sort="tracks">${d.tracks.map((t, i) => `<div class="t" data-card="${i}"><div class="pg-row" style="justify-content:space-between;margin-bottom:.4rem">${GRIP}<strong style="margin:0;flex:1">${esc(t.title)}</strong>
-                <span><button class="pg-x inline" data-tren="${i}">Rename</button><button class="pg-x inline" data-tdel="${i}">Remove</button></span></div>
-                <audio controls preload="none" src="${esc(disp(t.audio_url))}"></audio></div>`).join("") || `<p class="muted">No tracks yet.</p>`}</div>
-              <div class="pg-row" style="margin-top:1rem"><button class="btn small" data-addtrack>+ Add a track</button><button class="btn small" data-addvideo>+ Add a video</button>
-                <span class="muted" style="font-size:.82rem">MP3 or WAV, MP4 video</span></div>
-            </div>
-            <div class="glass pg-gallery" data-sort="gallery">
-              ${d.gallery.map((u, i) => `<div class="pg-del-wrap" data-card="${i}">${GRIP}<a href="${esc(disp(u))}" target="_blank"><img loading="lazy" src="${esc(disp(u))}" alt=""></a><button class="pg-x" data-gdel="${i}" title="Remove">×</button></div>`).join("")}
-              <button class="pg-addph" data-addphoto>+<span>Add photos</span></button>
-            </div>
-          </section>
+        <div class="pe-top"><div class="pe-card">
+          <div class="pe-shot">${d.photo_url ? `<img src="${esc(disp(d.photo_url))}" alt="">` : `<div class="none">No photo yet</div>`}<button type="button" class="pe-ed" data-pen>✎ Change photo</button></div>
+          <div class="pe-info"><h1>${esc(d.name)}</h1><p class="pe-lb">${esc(d.tagline || "")}</p>
+            <div class="pe-idx">${idx.map(([k, l, n]) => `<button type="button" data-to="${k}">${l}${sup(n)}</button>`).join("")}</div>
+            <div class="pe-play"><button type="button" class="pe-disc" data-cplay aria-label="Play or pause">${PL}</button><div class="pe-tt"><b>${esc(d.tracks[ck]?.title || (d.soundcloud ? "Plays from SoundCloud" : "No track yet"))}</b><i></i><button type="button" data-to="music">${d.tracks.length ? "Choose this track in Music" : "Add a track in Music"}</button></div></div>
+            <div class="pe-acts"><span class="pe-b">Book a date</span><span class="pe-b line">Share</span></div></div>
+        </div></div>
+        <div class="pe-kit">
+          <nav class="pe-tabs"><button type="button" data-to="about">About</button>${idx.map(([k, l, n]) => `<button type="button" data-to="${k}">${l}${sup(n)}</button>`).join("")}</nav>
+          <section data-sec="about">${editingText
+            ? `<label><b>Tagline</b> <span class="pe-note">shown on the card when the artist has no label</span><input type="text" data-ed="tag" class="pe-in" placeholder="e.g. labels, collectives" value="${esc(d.tagline || "")}"></label>
+               <label><b>Biography</b> <span class="pe-note">the first sentence is shown in large letters</span><textarea data-ed="bio" class="pe-in" placeholder="Biography">${esc(d.bio || "")}</textarea></label>
+               <div class="pe-row"><button type="button" class="pe-b" data-edok>Done</button><button type="button" class="pe-b line" data-edno>Cancel</button>${o.nameNote ? `<span class="pe-note">${o.nameNote}</span>` : ""}</div>`
+            : `<p class="pe-lead">${lead ? esc(lead) : "No biography yet."}</p>
+               <div class="pe-about"><div>${rest ? rest.split(/\n\s*\n/).map((p) => `<p>${esc(p)}</p>`).join("") : ""}<div style="margin-top:1.2rem"><button type="button" class="pe-ed" data-edtext>✎ Edit tagline and bio</button></div></div><div class="pe-who"></div></div>`}</section>
+          <section class="night" data-sec="films"><div class="pe-head"><h2>Films</h2><span class="pe-note">16:9 · the first one opens the page · drag to reorder</span></div>
+            ${F.length ? `<div class="pe-stage"></div>` : off}
+            <div class="pe-films" data-sort="videos">${F.map(videoCard).join("")}<button type="button" class="pe-add" data-addvideo="h"><b>+</b>Add a film</button></div></section>
+          <section class="night" data-sec="reels"><div class="pe-head"><h2>Reels</h2><span class="pe-note">9:16 · drag to reorder</span></div>${R.length ? "" : off}
+            <div class="pe-reels" data-sort="videos">${R.map(videoCard).join("")}<button type="button" class="pe-add" data-addvideo="v"><b>+</b>Add a reel</button></div></section>
+          <section data-sec="music"><div class="pe-head"><h2>Music</h2>${d.tracks.length ? `<span class="pe-note">Tick the track that plays on the card at the top</span>` : ""}</div>
+            ${d.soundcloud || d.spotify ? `<div class="pe-src" style="margin-bottom:1rem">${d.tracks.length ? `<span class="on">Tracks</span>` : ""}${d.soundcloud ? `<span>SoundCloud</span>` : ""}${d.spotify ? `<span>Spotify</span>` : ""}</div>` : ""}
+            <div data-sort="tracks">${d.tracks.map((x, i) => `<div class="pe-tr" data-card="${i}">${GRIP}<button type="button" class="go" data-tplay="${i}" aria-label="Play or pause">${PL}</button><span class="t" title="${esc(x.title)}">${esc(x.title)}</span>
+              <label class="pe-pick"><input type="checkbox" data-tcard="${i}" ${i === ck ? "checked" : ""}>On the card</label>
+              <span class="pe-mini"><button type="button" data-tren="${i}">Rename</button><button type="button" data-tdel="${i}">Remove</button></span></div>`).join("")}</div>
+            <button type="button" class="pe-add pe-wide" data-addtrack><b>+</b>Add a track</button></section>
+          <section data-sec="photos"><div class="pe-head"><h2>Photos</h2><span class="pe-note">${d.gallery.length ? "Drag to reorder · the site adds the flower light over them" : ""}</span></div>${d.gallery.length ? "" : off}
+            <div class="pe-wall" data-sort="gallery">${d.gallery.map((u, i) => `<div class="pe-ph" data-card="${i}">${GRIP}<img loading="lazy" src="${esc(disp(u))}" alt=""><button type="button" class="pg-x" data-gdel="${i}">Remove</button></div>`).join("")}<button type="button" class="pe-add" data-addphoto><b>+</b>Add photos</button></div></section>
+          <section class="pe-end"><h2>${esc(d.name)},<br>on your night.</h2><span class="pe-b">Book a date</span></section>
+          <section style="padding-top:0"><div class="pe-src">${links().map((l) => `<button type="button" ${l.key ? `data-lk="${l.key}"` : `data-lx="${l.extra}"`} title="Edit or remove">✎ ${esc(l.label)}</button>`).join("")}<button type="button" class="plus" data-addlink>+ Add a link</button></div></section>
         </div>`;
+      $$(".pe-ph img", pv).forEach((im) => { const f = () => im.naturalWidth && im.parentElement.style.setProperty("--r", (im.naturalWidth / im.naturalHeight).toFixed(3)); im.complete ? f() : im.onload = f; });
+      d.tracks.forEach((x) => disp(x.audio_url)); // liens d'écoute préparés d'avance
+      paintStage(); paintWho(); paintColour(); paintPlay(); requestAnimationFrame(() => { pv.style.minHeight = ""; });
       wire(); fetchSigned();
     };
 
@@ -286,16 +377,21 @@
     };
     // un fichier du press kit n'est pas recopié : la page affiche le même fichier
     const refUrl = (x, kind) => Floriqa.pkPublic(kind === "audio" ? x.storage_path : (x.preview_path || x.storage_path));
-    const refVertical = async (x) => { const [u] = await o.pressKit.sign([x.storage_path]).catch(() => []); if (!u) return false;
-      return new Promise((r) => { const v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = () => r(v.videoHeight > v.videoWidth); v.onerror = () => r(false); v.src = u; }); };
+    const refVertical = async (x) => { const [u] = await o.pressKit.sign([x.storage_path]).catch(() => []); if (!u) return null;
+      return new Promise((r) => { const v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = () => r(v.videoHeight > v.videoWidth); v.onerror = () => r(null); v.src = u; }); };
     const wire = () => {
       // nouvel ordre : les cartes sont déjà à leur place, on range la liste et on renumérote sans tout recharger
       $$("[data-sort]", pv).forEach((box) => sortCards(box, (order) => {
         const key = box.dataset.sort, slots = [...order].sort((a, b) => a - b), old = [...draft[key]];
         order.forEach((from, k) => { draft[key][slots[k]] = old[from]; });
-        $$(":scope > [data-card]", box).forEach((c, k) => { c.dataset.card = slots[k]; for (const n of ["gdel", "vdel", "tdel", "tren"]) { const b = $(`[data-${n}]`, c); if (b) b.dataset[n] = slots[k]; } });
-        paintBar();
+        $$(":scope > [data-card]", box).forEach((c, k) => { c.dataset.card = slots[k]; for (const n of ["gdel", "vdel", "tdel", "tren", "tplay", "tcard"]) { const b = $(`[data-${n}]`, c); if (b) b.dataset[n] = slots[k]; } });
+        paintBar(); if (key === "tracks") paintCard(); if (key === "videos") { $$("[data-sort=videos]", pv).forEach((b) => $$(":scope > [data-card] .pe-n", b).forEach((x, k) => { x.textContent = k + 1; })); paintStage(); }
       }));
+      on("[data-to]", (b) => $(`[data-sec=${b.dataset.to}]`, pv).scrollIntoView({ behavior: "smooth", block: "start" }));
+      on("[data-cplay]", () => listen(draft.tracks[cardAt()])); on("[data-tplay]", (b) => listen(draft.tracks[+b.dataset.tplay]));
+      // un seul morceau sur la carte : en cocher un décoche l'autre
+      on("[data-tcard]", (b) => { const k = +b.dataset.tcard; draft.tracks = draft.tracks.map((t, i) => ({ ...(i === k ? { card: true } : {}), title: t.title, audio_url: t.audio_url })); paintCard(); paintBar(); });
+      on(".pe-films [data-card]", (c) => { film = draft.videos[+c.dataset.card].video_url; paintStage(); });
       on("[data-pen]", async (b) => {
         let [f] = await getFiles(b, "image", "image/*", false); if (!f) return;
         f = await Floriqa.cropImage(f, { aspect: 1, maxSize: 2400, title: "Crop — page photo (same shape as on the artist card)" }); if (!f) return;
@@ -317,7 +413,7 @@
       on("[data-edno]", () => { editingText = false; render(); });
       on("[data-tdel]", (b) => { if (confirm(`Remove "${draft.tracks[+b.dataset.tdel].title}" from the page?`)) { draft.tracks.splice(+b.dataset.tdel, 1); render(); } });
       on("[data-tren]", async (b) => { const t = draft.tracks[+b.dataset.tren], n = await Floriqa.promptBox({ title: "Rename the track", label: "Track title", value: t.title, ok: "Rename", required: true }); if (n && n.trim()) { t.title = n.trim().slice(0, 120); render(); } });
-      on("[data-vdel]", (b) => { if (confirm("Remove this video from the page?")) { draft.videos.splice(+b.dataset.vdel, 1); render(); } });
+      on("[data-vdel]", (b) => { event?.stopPropagation(); if (confirm("Remove this video from the page?")) { draft.videos.splice(+b.dataset.vdel, 1); render(); } });
       on("[data-gdel]", (b) => { draft.gallery.splice(+b.dataset.gdel, 1); render(); });
       on("[data-addtrack]", async (b) => {
         const files = await getFiles(b, "audio", "audio/*", true, true); if (!files.length) return;
@@ -326,12 +422,15 @@
         render();
       });
       on("[data-addvideo]", async (b) => {
+        const want = b.dataset.addvideo === "v"; let moved = 0;
         const files = await getFiles(b, "video", "video/*", true, true); if (!files.length) return;
         const up = await sendAll(files, "video");
         for (const f of files) {
-          if (f.pkRef) { draft.videos.push({ title: fileTitle(f.pkRef.name), video_url: refUrl(f.pkRef, "video"), vertical: await refVertical(f.pkRef) }); continue; }
-          const vert = await isVerticalVideo(f); const u = up.get(f); if (u) draft.videos.push({ title: fileTitle(f.name), video_url: u, vertical: vert });
+          // la vidéo va dans la bande qui correspond à son format, même si l'autre bouton a été cliqué
+          const vert = (f.pkRef ? await refVertical(f.pkRef) : await isVerticalVideo(f)) ?? want, u = f.pkRef ? refUrl(f.pkRef, "video") : up.get(f); if (!u) continue;
+          draft.videos.push({ title: fileTitle(f.pkRef ? f.pkRef.name : f.name), video_url: u, vertical: vert }); if (vert !== want) moved++;
         }
+        if (moved) toast(want ? `${moved > 1 ? moved + " videos are" : "This video is"} horizontal: added to Films.` : `${moved > 1 ? moved + " videos are" : "This video is"} vertical: added to Reels.`);
         render();
       });
       on("[data-addphoto]", async (b) => {
@@ -350,6 +449,8 @@
       if (!ok) bar.send.disabled = false;
     };
     render();
+    // soutiens et labels : affichés comme sur la page, réglés ailleurs
+    Promise.resolve(o.about?.()).then((x) => { about = x || null; paintWho(); }).catch(() => {});
     return { get draft() { return draft; }, changes };
   }
   Object.assign(Floriqa, { pageEditor, pageOf, PAGE_LABELS: LABELS });

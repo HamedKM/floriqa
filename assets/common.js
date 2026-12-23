@@ -103,7 +103,7 @@
         <div class="artist-head${c("tagline")}"><h1>${esc(d.name || "")}</h1><p class="tag">${esc(d.tagline || "")}</p></div>
         <div class="${c("bio")}">${d.bio ? `<div class="artist-bio glass">${esc(d.bio)}</div>` : ""}</div>
         <div class="${c("videos")}">${vids.filter((v) => !v.vertical).map((v) => video(v, "video-h")).join("")}</div>
-        <div class="${c("tracks")}">${tracks.length ? `<div class="tracks glass">${tracks.map((t) => `<div class="t"><strong>${esc(t.title)}</strong><audio controls preload="none" src="${esc(media(t.audio_url))}"></audio></div>`).join("")}</div>` : ""}</div>
+        <div class="${c("tracks")}">${tracks.length ? `<div class="tracks glass">${tracks.map((t) => `<div class="t"><strong>${esc(t.title)}${t.card ? " · on the card" : ""}</strong><audio controls preload="none" src="${esc(media(t.audio_url))}"></audio></div>`).join("")}</div>` : ""}</div>
         <div class="${c("gallery")}">${gallery.length ? `<div class="glass" style="padding:1rem;margin-top:1rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.6rem">${gallery.map((u) => `<div style="aspect-ratio:1;border-radius:8px;overflow:hidden"><img loading="lazy" src="${esc(media(u))}" style="width:100%;height:100%;object-fit:cover" alt=""></div>`).join("")}</div>` : ""}</div>
       </section>
     </div>`;
