@@ -1486,14 +1486,55 @@ Ce press kit vous est transmis uniquement pour votre événement. Les photos et 
 const pkCur = {}, pkPick = new Set();
 const PK_ACCEPT = "image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.key,.zip";
 // renomme le fichier lui-même sur le serveur (et partout où il est utilisé) ; l'extension ne change pas
-async function renamePk(x, refresh) {
+// noms automatiques d'un dossier : « code » + 1, 2, 3… Un trou est repris par les derniers numéros ; un fichier renommé à la main garde son nom
+const pkCode = (v) => { const c = String(v || "").replace(/[\/:]+/g, ".").replace(/[\\*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80).trim(); return c ? (/[-_.]$/.test(c) ? c : c + "-") : null; };
+const pkExt = (n) => (/\.[A-Za-z0-9]{1,5}$/.exec(n) || [""])[0], pkBase = (n) => n.slice(0, n.length - pkExt(n).length);
+const pkNum = (code, x) => { const b = pkBase(x.name); return b.startsWith(code) && /^[1-9]\d*$/.test(b.slice(code.length)) ? +b.slice(code.length) : 0; };
+function pkPlan(code, files) {
+  const num = (x) => pkNum(code, x);
+  const taken = new Set(files.filter((x) => x.custom_name).map(num).filter(Boolean)), auto = files.filter((x) => !x.custom_name), slots = [];
+  for (let n = 1; slots.length < auto.length; n++) if (!taken.has(n)) slots.push(n);
+  const free = new Set(slots), late = [];
+  for (const x of auto) { const n = num(x); if (n && free.has(n)) free.delete(n); else late.push(x); }
+  late.sort((x, y) => (num(x) || Infinity) - (num(y) || Infinity) || x.sort - y.sort || x.name.localeCompare(y.name, undefined, { numeric: true }));
+  return [...free].map((n, i) => ({ x: late[i], name: code + n + pkExt(late[i].name) }));
+}
+const pkNaming = new Set(), pkNameBad = new Set();
+async function pkAutoNames(a, files, redraw) {
+  if (pkNaming.has(a.id)) return; pkNaming.add(a.id); let w = null;
+  const run = async () => {
+    while (Floriqa.uploads?.busy()) await new Promise((r) => setTimeout(r, 3000)); // les envois d'abord
+    for (let turn = 0; turn < 5; turn++) {
+      const [{ data: fo }, { data: fi }] = await Promise.all([sb.from("floriqa_presskit_folders").select("id, name, code").eq("artist_id", a.id).not("code", "is", null), sb.from("floriqa_presskit_files").select("id, name, storage_path, folder_id, custom_name, sort").eq("artist_id", a.id)]);
+      const todo = (fo || []).flatMap((f) => pkPlan(f.code, (fi || []).filter((x) => x.folder_id === f.id))).filter((t) => t.x.storage_path.startsWith("ovh/") && !pkNameBad.has(t.x.id));
+      if (!todo.length) { // affichage dans l'ordre des numéros, partout
+        const mv = (fo || []).flatMap((f) => (fi || []).filter((x) => x.folder_id === f.id).map((x) => [x, pkNum(f.code, x)])).filter(([x, n]) => n && x.sort !== n); if (!mv.length) return;
+        await Promise.all(mv.map(([x, n]) => sb.from("floriqa_presskit_files").update({ sort: n }).eq("id", x.id)));
+        mv.forEach(([x, n]) => { const l = files.find((y) => y.id === x.id); if (l) l.sort = n; }); files.sort((x, y) => x.sort - y.sort || x.name.localeCompare(y.name)); return redraw();
+      }
+      if (!w) { w = document.createElement("div"); w.className = "up-panel"; w.innerHTML = `<div class="up-h"><b>Renaming the files</b><span class="up-pct"></span></div><div class="up-bar"><i></i></div><div class="up-line muted"></div><p class="up-warn">If you leave, it continues the next time you open this press kit.</p>`; Floriqa.dock(w, "names"); }
+      let done = 0; const q = [...todo], show = (t) => { $(".up-pct", w).textContent = `${done} / ${todo.length}`; $(".up-bar i", w).style.width = done / todo.length * 100 + "%"; if (t) $(".up-line", w).textContent = t; }; show();
+      const lane = async () => { while (q.length) { const t = q.shift(); show(`${t.x.name} → ${t.name}`);
+        const { data, error } = await sb.functions.invoke("floriqa-pkup", { body: { action: "rename", path: t.x.storage_path, id: t.x.id, name: t.name } });
+        if (error || !data?.ok) { pkNameBad.add(t.x.id); console.warn("rename", t.x.name, data?.error || error); } else { const l = files.find((y) => y.id === t.x.id); if (l) { l.name = data.name; l.storage_path = data.path; } }
+        done++; show(); } };
+      await Promise.all([lane(), lane(), lane()]); redraw();
+    }
+  };
+  try { navigator.locks ? await navigator.locks.request("floriqa-names-" + a.id, run) : await run(); } catch (e) { console.warn("names", e); }
+  finally { w?.remove(); pkNaming.delete(a.id); }
+  const bad = files.filter((x) => pkNameBad.has(x.id)).length; if (w && bad) toast(`${bad} file${bad > 1 ? "s" : ""} could not be renamed. Refresh the page to try again.`, "err"); else if (w) toast("Files renamed.");
+}
+async function renamePk(x, refresh, code) {
   const ext = (/\.[A-Za-z0-9]{1,5}$/.exec(x.name) || [""])[0], base = x.name.slice(0, x.name.length - ext.length);
-  let n = await Floriqa.promptBox({ title: "Rename the file", text: `The file itself is renamed: promoters download it with this name.${ext ? ` It stays a <b>${esc(ext)}</b> file.` : ""}`, label: "File name", value: base, ok: "Rename", required: true });
+  let n = await Floriqa.promptBox({ title: "Rename the file", text: `The file itself is renamed: promoters download it with this name.${ext ? ` It stays a <b>${esc(ext)}</b> file.` : ""}${code ? ` It keeps this name whatever the folder's numbering. Leave it empty to go back to the automatic name.` : ""}`, label: "File name", value: base, ok: "Rename", required: !code });
   if (n == null) return; n = n.trim(); if (ext && n.toLowerCase().endsWith(ext.toLowerCase())) n = n.slice(0, -ext.length).trim();
-  if (!n || n === base) return;
-  toast("Renaming…");
+  const own = (v) => sb.from("floriqa_presskit_files").update({ custom_name: v }).eq("id", x.id);
+  if (!n) { if (x.custom_name) { const { error } = await own(false); if (error) return toast("Error: " + error.message, "err"); refresh(); } return; }
+  if (n === base) return;
+  toast("Renaming…"); const was = !!x.custom_name; await own(true); // nom choisi à la main : le numérotage n'y touche plus
   const { data, error } = await sb.functions.invoke("floriqa-pkup", { body: { action: "rename", path: x.storage_path, id: x.id, name: n + ext } });
-  if (error || !data?.ok) { let m = data?.error; try { m ||= (await error.context.json()).error; } catch {} return toast("Could not rename: " + (m || error?.message || "error"), "err"); }
+  if (error || !data?.ok) { let m = data?.error; try { m ||= (await error.context.json()).error; } catch {} await own(was); return toast("Could not rename: " + (m || error?.message || "error"), "err"); }
   toast(`Renamed: ${data.name}`); refresh();
 }
 function mountPkStudio(a, folders, files, refresh) {
@@ -1516,6 +1557,7 @@ function mountPkStudio(a, folders, files, refresh) {
       ${Floriqa.pkCrumbs(cur ? (fo ? `${Floriqa.pkFolderIcon(fo.name)} ${fo.name}` : "🗂️ Not in a folder") : "",
         cur ? `<label class="btn small primary">＋ Add files<input type="file" multiple hidden data-add accept="${PK_ACCEPT}"></label>`
           : `<button class="btn small" type="button" data-fnew>＋ New folder</button><label class="btn small">📁 Import a folder from your computer<input type="file" data-dir webkitdirectory multiple hidden></label>`)}
+      ${fo ? `<form class="pks-code" data-code><label for="pksCode">Name of the files in this folder</label><input id="pksCode" type="text" maxlength="80" value="${esc(fo.code || "")}" placeholder="e.g. ${esc(`${a.name} Video 16.9-`)}"><button class="btn small primary" type="submit">Apply</button><span class="muted" data-codex></span></form>` : ""}
       ${cur && list.length ? `<div class="pks-bar"><span><b>${n}</b> selected · <a href="#" data-all>${n === list.length ? "Unselect all" : "Select all"}</a></span><span class="grow"></span>
         <button class="btn small" type="button" data-bmove ${n ? "" : "disabled"}>📁 Move</button><button class="btn small" type="button" data-bdl ${n ? "" : "disabled"}>⤓ Download</button><button class="btn small danger" type="button" data-bdel ${n ? "" : "disabled"}>Delete</button></div>` : ""}
       ${!cur ? (() => { // deux blocs : 1 · press kit (lien press kit), 2 · documents légaux (lien documents légaux)
@@ -1525,13 +1567,14 @@ function mountPkStudio(a, folders, files, refresh) {
           <h4 class="pks-block">2 · Legal documents</h4><div class="pks-grid">${lgF.map(tile).join("") || `<p class="muted pks-empty">No folder yet.</p>`}</div>`;
       })() : `<div class="pks-grid" ${cur !== "none" ? `data-drop="${cur}"` : ""}>
         ${list.map((x) => `<div class="pks-item ${pkPick.has(x.id) ? "on" : ""}" data-id="${x.id}" title="Click to open">
-            <div class="pks-prev">${Floriqa.pkPrev(x)}</div><div class="pks-nrow"><div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div><button type="button" class="pks-ren" data-ren title="Rename the file" aria-label="Rename ${esc(x.name)}">✎</button></div><div class="muted pks-size">${fmtSize(x.size_bytes)}</div>${fo?.legal ? lgTools(x) : ""}
+            <div class="pks-prev">${Floriqa.pkPrev(x)}</div><div class="pks-nrow"><div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div><button type="button" class="pks-ren" data-ren title="Rename the file" aria-label="Rename ${esc(x.name)}">✎</button></div><div class="muted pks-size">${fmtSize(x.size_bytes)}${fo?.code && x.custom_name ? " · own name" : ""}</div>${fo?.legal ? lgTools(x) : ""}
             <button class="pks-pick" type="button" data-pick title="Select">${pkPick.has(x.id) ? "✓" : ""}</button></div>`).join("")
           + (cur !== "none" ? `<label class="pks-drop"><b>＋</b>Drop photos, videos or music here<u>or choose files</u><input type="file" multiple hidden data-add accept="${PK_ACCEPT}"></label>` : list.length ? "" : `<p class="muted pks-empty">Empty.</p>`)}
       </div>`}`;
     signThumbs(box); wire(list);
   };
   // documents juridiques : zones masquées, consultation seule, date d'expiration
+  const redraw = () => { if (box.isConnected && !box.contains(document.activeElement?.closest?.("input[type=text], input[type=date]"))) draw(); };
   const lgTools = (x) => { const e = Floriqa.expiryState(x.expires_on), n = (x.mask || []).length;
     return `<div class="pks-lg">
       <button type="button" class="lg-b ${n ? "on" : ""}" data-lgmask title="Black out details the promoter does not need">▦ ${n ? `${n} hidden` : "Hide zones"}</button>
@@ -1544,6 +1587,14 @@ function mountPkStudio(a, folders, files, refresh) {
       $("[data-lgview]", z).onclick = async () => { const { error } = await sb.from("floriqa_presskit_files").update({ view_only: !x.view_only }).eq("id", x.id); if (error) return toast("Error: " + error.message, "err"); x.view_only = !x.view_only; toast(x.view_only ? "View only: promoters can look at it but not download it." : "Promoters can download a watermarked copy."); draw(); };
       $("[data-lgexp]", z).onchange = async (e) => { const v = e.target.value || null; const { error } = await sb.from("floriqa_presskit_files").update({ expires_on: v }).eq("id", x.id); if (error) return toast("Error: " + error.message, "err"); x.expires_on = v; toast(v ? `Expiry date saved: ${Floriqa.fmtDay(v)}.` : "Expiry date removed."); draw(); };
     });
+    const cf = $("[data-code]", box); if (cf) {
+      const inp = $("input", cf), fo = folders.find((f) => f.id === cur), ex = () => { const c = pkCode(inp.value), e = pkExt(list[0]?.name || ""); $("[data-codex]", cf).textContent = c ? `${c}1${e}, ${c}2${e}, ${c}3${e}…` : "Empty: the files keep their names."; };
+      inp.oninput = ex; ex();
+      cf.onsubmit = async (e) => { e.preventDefault(); const c = pkCode(inp.value), n = c ? pkPlan(c, list).length : 0;
+        if (n && !confirm(`Rename ${n} file${n > 1 ? "s" : ""} of "${fo.name}" to ${c}1, ${c}2…?\n\nFiles you renamed yourself keep their name.`)) return;
+        const { error } = await sb.from("floriqa_presskit_folders").update({ code: c }).eq("id", fo.id); if (error) return toast("Error: " + error.message, "err");
+        fo.code = c; list.forEach((x) => pkNameBad.delete(x.id)); draw(); if (!n) toast(c ? "Saved." : "No automatic name for this folder any more."); pkAutoNames(a, files, redraw); };
+    }
     $("[data-crumb]", box).onclick = () => go(null);
     $$(".pks-folder", box).forEach((el) => el.onclick = async (e) => {
       const f = folders.find((x) => x.id === el.dataset.folder);
@@ -1604,7 +1655,7 @@ function mountPkStudio(a, folders, files, refresh) {
     $$(".pks-item", box).forEach((el) => el.onclick = async (e) => {
       const x = list.find((y) => y.id === el.dataset.id);
       // la case en haut à droite sélectionne ; un clic ailleurs sur la vignette ouvre l'aperçu (précédent / suivant)
-      if (e.target.closest("[data-ren]")) return renamePk(x, refresh);
+      if (e.target.closest("[data-ren]")) return renamePk(x, refresh, folders.find((f) => f.id === cur)?.code);
       if (e.target.closest("[data-pick]")) { pkPick.has(x.id) ? pkPick.delete(x.id) : pkPick.add(x.id); draw(); return; }
       Floriqa.previewList(list, list.indexOf(x), async (f) => {
         const [{ data }, { data: dl }] = await Promise.all([PKS.createSignedUrl(f.preview_path || f.storage_path, 3600), PKS.createSignedUrl(f.storage_path, 3600, { download: f.name })]);
@@ -1638,4 +1689,5 @@ function mountPkStudio(a, folders, files, refresh) {
     };
   };
   draw();
+  pkAutoNames(a, files, redraw);
 }
