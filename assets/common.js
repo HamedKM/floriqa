@@ -1143,7 +1143,7 @@ window.Floriqa.lightAll = async (client) => {
         const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); if (film) { im.removeAttribute("src"); im.load(); }
         const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", film ? .74 : .8)); if (!blob) continue;
         const path = `light/${key.replace(/[^A-Za-z0-9._-]+/g, "_")}.jpg`;
-        if ((await pub.upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: true })).error) continue;
+        const sent = await pub.upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" }); if (sent.error && !/exists|duplicate/i.test(sent.error.message || "")) { console.warn("light image", path, sent.error); continue; }
         await client.from("floriqa_light").upsert({ key, url: pub.getPublicUrl(path).data.publicUrl, w: c.width, h: c.height });
       } catch {} // la page montre alors le fichier d'origine
     }

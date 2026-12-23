@@ -9,7 +9,7 @@
   let dbp = null;
   const db = () => dbp ||= new Promise((ok, no) => { const r = indexedDB.open("floriqa-uploads", 1); r.onupgradeneeded = () => { r.result.createObjectStore("jobs", { keyPath: "id" }); r.result.createObjectStore("files"); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }).catch((e) => { dbp = null; throw e; });
   const tx = async (st, mode, fn) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction(st, mode), q = fn(t.objectStore(st)); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error || new Error("storage")); }); };
-  const KEEP = ["id", "user", "kind", "batch", "artist_id", "artist_name", "name", "type", "size", "path", "upload", "part", "meta", "added", "step", "sent", "error", "whole"];
+  const KEEP = ["id", "user", "kind", "batch", "artist_id", "artist_name", "name", "type", "size", "path", "upload", "part", "meta", "added", "step", "sent", "error", "whole", "off"];
   const save = (j) => tx("jobs", "readwrite", (s) => s.put(Object.fromEntries(KEEP.map((k) => [k, j[k]])))).catch(() => {});
   const forget = async (j) => { mem.delete(j.id); for (const st of ["jobs", "files"]) await tx(st, "readwrite", (s) => s.delete(j.id)).catch(() => {}); };
 
@@ -22,7 +22,9 @@
 
   // ---------- fenêtre ----------
   const row = (j) => { const e = document.createElement("div"); e.className = "uq-f"; e.dataset.id = j.id; e.innerHTML = `<div class="uq-t"><span class="uq-n" title="${esc(j.name)}">${esc(j.name)}</span><b></b><button type="button" class="uq-x" aria-label="Cancel ${esc(j.name)}" title="Cancel">✕</button></div><div class="uq-b"><i></i></div><div class="uq-s"></div>`;
-    e.querySelector(".uq-x").onclick = () => cancel(j); return e; };
+    e.querySelector(".uq-x").onclick = () => j.step === "done" ? clear(j) : cancel(j); return e; };
+  // fichier arrivé : retiré de la liste seulement (il reste dans le press kit et dans le total)
+  const clear = (j) => { j.off = true; if (list().some((x) => x.step !== "done")) save(j); show(); };
   function paint() {
     const all = list(); if (!all.length) { box?.remove(); box = null; return; }
     if (!box) { box = document.createElement("div"); box.className = "up-panel uq"; box.setAttribute("role", "status"); box.innerHTML = `<div class="up-h"><b></b><span class="up-pct"></span></div><div class="up-bar"><i></i></div><div class="up-line muted"></div><div class="uq-list"></div><p class="up-warn"></p>`;
@@ -32,10 +34,10 @@
     $(".up-h b").textContent = left.length ? `Uploading to ${who.length === 1 ? `${who[0]}'s press kit` : `${who.length} press kits`}` : bad.length ? `${bad.length} file${bad.length > 1 ? "s" : ""} to check` : `✓ Done — ${ok} file${ok > 1 ? "s" : ""} uploaded`;
     $(".up-pct").textContent = pc + " %"; $(".up-bar i").style.width = pc + "%";
     $(".up-line").textContent = `${ok} of ${all.length} file${all.length > 1 ? "s" : ""} · ${size(got)} of ${size(total)}${eta != null ? ` · about ${eta < 1 ? "1 min" : eta < 90 ? eta + " min" : Math.round(eta / 60) + " h"} left` : ""}`;
-    const L = $(".uq-list"); [...L.children].forEach((e) => jobs.has(e.dataset.id) || e.remove());
-    for (const j of all) {
+    const L = $(".uq-list"); [...L.children].forEach((e) => (jobs.has(e.dataset.id) && !jobs.get(e.dataset.id).off) || e.remove());
+    for (const j of all) { if (j.off) continue;
       const e = [...L.children].find((x) => x.dataset.id === j.id) || L.appendChild(row(j)), p = j.step === "done" ? 100 : Math.min(99, Math.floor(Math.min(j.sent || 0, j.size) / (j.size || 1) * 100));
-      e.className = `uq-f ${j.step}`; e.querySelector("b").textContent = j.step === "done" ? "✓" : p + " %"; e.querySelector(".uq-b i").style.width = p + "%"; e.querySelector(".uq-x").hidden = ["done", "finish"].includes(j.step);
+      e.className = `uq-f ${j.step}`; e.querySelector("b").textContent = j.step === "done" ? "✓" : p + " %"; e.querySelector(".uq-b i").style.width = p + "%"; const x = e.querySelector(".uq-x"), t = j.step === "done" ? "Remove from this list" : "Cancel"; x.hidden = j.step === "finish"; if (x.title !== t) { x.title = t; x.setAttribute("aria-label", `${t}: ${j.name}`); }
       const s = e.querySelector(".uq-s"), txt = { wait: `Waiting · ${size(j.size)}`, send: j.net ? "Connection lost, trying again…" : `${size(j.sent || 0)} of ${size(j.size)}`, finish: "Finishing…", sent: "Received", done: size(j.size), other: `Uploading in another tab · ${size(j.size)}`, error: `Failed: ${j.error || "error"}`, file: "The browser could not keep this file. Choose it again to continue." }[j.step] || "";
       if (s.dataset.k !== j.step + txt) { s.dataset.k = j.step + txt; s.textContent = txt;
         if (j.step === "error") { const b = document.createElement("button"); b.type = "button"; b.textContent = "Try again"; b.onclick = async () => { j.error = null; const only = j.meta?.up && kinds[j.kind]?.batch; j.step = only ? "sent" : "wait"; await save(j); only ? settle(j) : pump(); }; s.append(" ", b); }
@@ -107,7 +109,7 @@
     const w = waits.get(j.batch), res = { ok: b.filter((x) => x.step === "done").length, bad: b.filter((x) => ["error", "file"].includes(x.step)).length };
     if (w) { waits.delete(j.batch); w(res); } else if (res.ok) dispatchEvent(new CustomEvent("floriqa-uploaded", { detail: { kind: j.kind, artist_id: j.artist_id } }));
     if (!list().some((x) => x.step !== "done")) { // tout est arrivé : la fenêtre le dit, puis s'efface
-      for (const x of list()) await forget(x); t0 = 0; clearTimeout(hideT); show(); hideT = setTimeout(() => { if (list().every((x) => x.step === "done")) { jobs.clear(); show(); } }, 8000); }
+      for (const x of list()) await forget(x); t0 = 0; dispatchEvent(new Event("floriqa-uploads-done")); clearTimeout(hideT); show(); hideT = setTimeout(() => { if (list().every((x) => x.step === "done")) { jobs.clear(); show(); } }, 8000); }
   }
   async function cancel(j) {
     if (j.step === "other") return F.toast("This file is uploading in another tab: cancel it there.", "err"); if ((j.sent || 0) > 0 && !confirm(`Cancel the upload of "${j.name}"?`)) return;

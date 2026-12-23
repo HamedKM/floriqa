@@ -476,7 +476,8 @@ async function loadArtists() {
   if (error) return toast("Could not load artists.", "err");
   artists = data.filter((a) => myArtist(a.id)).map((a) => ({ ...a, floriqa_presskits: Array.isArray(a.floriqa_presskits) ? a.floriqa_presskits[0] : a.floriqa_presskits }));
   $("#nArt").textContent = artists.length || "";
-  if (me.is_super) { clearTimeout(loadArtists.light); loadArtists.light = setTimeout(async () => { await Floriqa.lightAll(sb); while (Floriqa.uploads?.busy()) await new Promise((r) => setTimeout(r, 5000)); Floriqa.soundAll?.(sb); }, 4000); } // images légères des pages publiques
+  if (me.is_super) { clearTimeout(loadArtists.light); loadArtists.light = setTimeout(async () => { const free = async () => { while (Floriqa.uploads?.busy()) await new Promise((r) => setTimeout(r, 5000)); }; await free(); await Floriqa.filmAll?.(sb); await Floriqa.lightAll(sb); await free(); Floriqa.soundAll?.(sb); }, 4000); } // images légères des pages publiques
+  if (me.is_super && !loadArtists.films) { loadArtists.films = true; addEventListener("floriqa-uploads-done", async () => { await Floriqa.filmAll?.(sb); Floriqa.lightAll(sb); }); } // vidéos qui viennent d'arriver
   if ($("#pkList")) renderPresskitList();
   $("#arList").innerHTML = artists.map((a) => `
     <div class="list-item ${a.id === arSel ? "sel" : ""}" data-id="${a.id}">

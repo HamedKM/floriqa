@@ -265,7 +265,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/qrcode.js"></script>
   <script src="assets/config.js?v=1798020206"></script>
-  <script src="assets/common.js?v=1798036589"></script>
+  <script src="assets/common.js?v=1798042486"></script>
   <script>
     const { sb, esc, media, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Artists" });
@@ -536,7 +536,7 @@
       const settle = (ms, force) => { clearTimeout(fullT); if (!onIt && !force) return; $(".screen", cine)?.classList.remove("leave"); fullT = setTimeout(() => $(".screen", cine)?.classList.add("full"), ms); }; // l'image se complète
       // attend que la vidéo ait vraiment une image à montrer avant de retirer la vignette ; les 2 secondes comptent à partir de là
       const shown = (i, fn) => { const go = () => { if (i !== k || !cine.isConnected) return; if (main.readyState < 2) return setTimeout(go, 60); fn(); settle(2000); }; go(); };
-      const near = () => $$(".fr", cine).forEach((b) => { if (Math.abs(b._d) === 1) { const v = $("video", b); if (!v) return; load(v); if (!phone()) v.preload = "auto"; } }); // voisins prêts à partir
+      const near = () => main.readyState < 3 ? main.addEventListener("canplay", near, { once: true }) : $$(".fr", cine).forEach((b) => { if (Math.abs(b._d) === 1) { const v = $("video", b); if (!v) return; load(v); if (!phone()) v.preload = "auto"; } }); // voisins prêts à partir, une fois que le film du centre est servi
       const spot = (d) => { const q = Math.min(Math.abs(d), 3), g = Math.sign(d); return `translateX(calc(var(--fW) * ${g * TX[q]})) perspective(1500px) rotateY(${-g * RY[q]}deg) scale(${SC[q]})`; };
       const fan = () => {
         if (!cine) return; const scr = $(".screen", cine), n = a.films.length; cine.classList.add("fan"); clearTimeout(fanT);
