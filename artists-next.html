@@ -118,7 +118,8 @@
     /* films : un écran, et la pellicule à côté */
     .cine { display: grid; grid-template-columns: minmax(0, 1fr) 216px; gap: 14px; } .cine.solo { grid-template-columns: 1fr; }
     .screen { position: relative; aspect-ratio: 16/9; border-radius: 20px; overflow: hidden; background: #000; } .screen video { width: 100%; height: 100%; object-fit: contain; display: block; }
-    .snd { position: absolute; left: 18px; bottom: 18px; min-height: 48px; padding: 0 1.3rem; border: 0; border-radius: 999px; background: #fff; color: #12110f; font-weight: 700; cursor: pointer; }
+    .snd { position: absolute; left: 18px; bottom: 18px; display: grid; place-items: center; width: 58px; height: 58px; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,.14); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); color: #fff; cursor: pointer; transition: transform .25s var(--ease), background .25s, color .25s; } .snd[hidden] { display: none; } .snd svg { width: 38px; height: 38px; display: block; }
+    @media (hover: hover) { .snd:hover { transform: scale(1.12); background: var(--lit, #fff); color: #12110f; } }
     .film { position: relative; min-height: 0; } .film > div { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; scrollbar-width: none; border-radius: 14px; }
     .fr { position: relative; flex: none; aspect-ratio: 16/9; border: 0; padding: 0; border-radius: 12px; overflow: hidden; background: #26241f; cursor: pointer; } .fr video, .rl video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
     /* ordinateur : carrousel sans fin, le film choisi en grand au centre, les autres plus petits de chaque côté */
@@ -227,6 +228,8 @@
     const qs = new URLSearchParams(location.search), guest = (qs.get("for") || "").trim().slice(0, 40);
     const by = (x, y) => (x.sort ?? 0) - (y.sort ?? 0), http = (u) => /^https?:\/\//i.test(u || ""), phone = () => innerWidth <= 900;
     const mmss = (s) => isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "";
+    // enceinte de studio, coupée
+    const MONITOR = `<svg viewBox="0 0 40 40" aria-hidden="true"><mask id="mon"><rect width="40" height="40" fill="#fff"/><path d="M5 5 35 35" stroke="#000" stroke-width="5" stroke-linecap="round"/></mask><g mask="url(#mon)"><rect x="7.5" y="2.5" width="25" height="35" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="26" cy="9" r="2.6" fill="currentColor"/><path fill="currentColor" fill-rule="evenodd" d="M20 14.2a9.6 9.6 0 1 0 0 19.2 9.6 9.6 0 0 0 0-19.2Zm0 6.2a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8Z"/></g><path d="M5 5 35 35" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
     const ARR = { l: `<svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg>`, r: `<svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg>`, x: `<svg viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>` };
     const PLAY = `<svg class="i pl" viewBox="0 0 20 20"><path d="M5 2l13 8-13 8z"/></svg>`, DISC = `<span class="disc">${PLAY}<svg class="i pa" viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></span>`;
     const playBtn = (t) => `<button type="button" class="play" aria-label="Play or pause">${DISC}<span class="tt"><b>${esc(t)}</b><span class="bar"><i></i></span></span></button>`;
@@ -400,7 +403,7 @@
           <div class="who">${a.supported_by ? `<b class="k">Supported by</b><p class="names">${esc(a.supported_by)}</p>` : ""}
           ${a.labels.length ? `<b class="k">Released on</b><div class="logos">${a.labels.map((l) => l.logo_url ? `<span class="lg" role="img" aria-label="${esc(l.name)}" data-src="${esc(new URL(media(l.logo_url), location.href).href)}"></span>` : `<span class="lt">${esc(l.name)}</span>`).join("")}</div>` : ""}</div></div></section>` : ""}
         ${a.films.length ? `<section id="films" data-night><div class="head"><h2>Films</h2></div>
-          <div class="cine ${a.films.length > 1 ? "" : "solo"}"><div class="screen"><video id="main" muted playsinline preload="none"></video><button type="button" class="snd">Play with sound</button></div>
+          <div class="cine ${a.films.length > 1 ? "" : "solo"}"><div class="screen"><video id="main" muted playsinline preload="none"></video><button type="button" class="snd" aria-label="Play with sound" title="Play with sound">${MONITOR}</button></div>
           ${a.films.length > 1 ? `<div class="film"><div>${a.films.map((f, k) => `<button type="button" class="fr" data-f="${k}" aria-label="Film ${k + 1} of ${a.films.length}">${vid(f.video_url)}</button>`).join("")}</div></div>` : ""}</div></section>` : ""}
         ${a.reels.length ? `<section id="reels" data-night><div class="head"><h2>Reels</h2>${steps}</div><div class="strip">${a.reels.map((f, k) => `<button type="button" class="rl" data-r="${k}" aria-label="Reel ${k + 1} of ${a.reels.length}">${vid(f.video_url)}<svg viewBox="0 0 20 20"><path d="M5 2l13 8-13 8z"/></svg></button>`).join("")}</div></section>` : ""}
         ${srcs.length ? `<section id="music"><div class="head"><h2>Music</h2></div>
