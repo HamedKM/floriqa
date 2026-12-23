@@ -82,7 +82,7 @@
 
   @media (max-width: 900px) {
     .bg.d { display: none; } .bg.m { display: block; } header { padding: 18px 16px 0; }
-    .sheet { width: calc(100% - 20px); margin: 14px 10px 26px; min-height: calc(100svh - 118px); }
+    .sheet { width: calc(100% - 20px); margin: 14px 10px 0; min-height: calc(100svh - 86px - env(safe-area-inset-bottom)); }
     .top { padding: 16px 18px 0; gap: 12px; } .fl { width: 66px; height: 66px; } .cap { font-size: .95rem; } .skip { font-size: .9rem; }
     .view { grid-template-columns: 1fr; gap: 26px; padding: 18px 18px 24px; align-content: start; } h1 { font-size: clamp(2.35rem, 11vw, 3.1rem); } .tx p { font-size: 1.06rem; margin-top: .9rem; }
     .first .show, .own .show { order: -1; } .pic { aspect-ratio: 16/8; } .view { gap: 20px; } .pick .show { order: 0; } .pc { font-size: 9.5rem; } .why { margin-top: 18px; min-height: 5.9em; font-size: 1.06rem; }
@@ -90,6 +90,18 @@
     .free svg { width: 250px; } .bloom svg { width: 190px; } .end .show { order: -1; }
     nav { position: sticky; bottom: 0; margin: auto 8px 8px; padding: 8px; border-radius: 99px; z-index: 3; background: rgba(250,248,248,.9); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); bottom: calc(12px + env(safe-area-inset-bottom)); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.8), 0 12px 24px -8px rgba(36,40,66,.35); } nav .go { flex: 1; }
     form input { font-size: 16px; } .end + nav { position: static; width: max-content; margin-left: 12px; background: none; box-shadow: none; }
+    /* téléphone : chaque étape tient dans l'écran, rien ne passe sous la barre du bas */
+    body { padding-bottom: calc(16px + env(safe-area-inset-bottom)); } header { padding-top: 14px; } .sheet { margin-top: 10px; } .top { padding-top: 12px; } .fl { width: 54px; height: 54px; }
+    .view { gap: 16px; padding: 12px 18px 20px; } h1 { font-size: clamp(2.1rem, 9.6vw, 2.8rem); } .tx p { font-size: 1.02rem; line-height: 1.42; margin-top: .7rem; }
+    .page .ph { height: 84px; } .page .in { margin-top: 12px; padding-bottom: 16px; } .page .tb { margin: 8px 0 12px; } .page .lk { padding: 11px 18px; font-size: .94rem; } .ck { margin-top: .9rem; } .ck li { padding: 8px 0; font-size: 1rem; line-height: 1.32; }
+    .rail { margin-top: 18px; } .rail button { padding-top: 10px; } .say { margin-top: 10px; font-size: 1rem; line-height: 1.38; min-height: 2.76em; } .tick { padding: 16px 18px; min-height: 0; } .tick .st { font-size: 1.75rem; } .tick .ex { margin-bottom: 4px; } .tick dl { gap: 9px 14px; padding-top: 14px; } .tick dd { font-size: 1rem; }
+    .pc { font-size: 7rem; } .why { margin-top: 14px; font-size: 1rem; line-height: 1.4; min-height: 5.6em; } .op { margin-top: .9rem; } .op button { padding: 11px 15px; font-size: .97rem; }
+    .big { margin-bottom: 12px; } .big b { font-size: 3.6rem; } .free svg { width: 210px; }
+    .page .ph { height: 64px; }
+    /* contenu plus haut que l'écran : les images se resserrent, le texte reste lisible */
+    .tight .pic { aspect-ratio: auto; height: 88px; } .tight .page .ph { height: 30px; } .tight .page h2 { font-size: 2.3rem; } .tight h1 { font-size: clamp(1.75rem, 8vw, 2.2rem); } .tight .ck li { padding: 6px 0; font-size: .97rem; } .tight .tx p { font-size: 1rem; line-height: 1.36; margin-top: .55rem; }
+    .tight.view { gap: 12px; padding-top: 8px; padding-bottom: 14px; } .tight .dots { width: 78%; } .tight .big b { font-size: 3rem; } .tight .pc { font-size: 5rem; } .tight .op button { padding: 9px 14px; } .tight .rail { margin-top: 12px; } .tight .tick { padding: 13px 16px; } .tight .free svg { width: 150px; }
+    nav { padding: 6px; } .go { min-height: 52px; } .bk { width: 52px; height: 52px; }
   }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } .free .away { animation: none; } }
 </style>
@@ -112,7 +124,10 @@
   const sb = Floriqa.sb, INV = (q.get("i") || "").slice(0, 40), LK = "fqj_" + (INV || "open"); let who = (q.get("name") || "").trim().slice(0, 60), invEmail = "", sent = false, typed = {}; const slugOf = () => who.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   // un nom long rapetisse pour tenir dans sa carte ; très long, il passe à la ligne
   const fit = () => $$(".page h2").forEach((h) => { h.style.cssText = ""; const base = parseFloat(getComputedStyle(h).fontSize), k = h.clientWidth / h.scrollWidth; if (k >= 1) return; const px = base * k * .98; h.style.fontSize = Math.max(px, 26) + "px"; if (px < 26) { h.style.whiteSpace = "normal"; h.style.overflowWrap = "anywhere"; } });
-  addEventListener("resize", fit); document.fonts?.ready.then(fit);
+  const snug = () => { const v = $(".view"); v.classList.remove("tight"); if (innerWidth > 900 || v.classList.contains("end")) return; const sh = $(".sheet"); if (sh.offsetHeight > parseFloat(getComputedStyle(sh).minHeight) + 3) v.classList.add("tight");
+    // place restante : rendue à l'image
+    const im = $(".pic, .page .ph", v), tx = $(".tx", v); if (im) im.style.height = ""; if (!im || !v.classList.contains("tight")) return; const free = v.getBoundingClientRect().bottom - tx.getBoundingClientRect().bottom - 24; if (free > 6) im.style.height = Math.min(im.offsetHeight + free, im.matches(".pic") ? 170 : 104) + "px"; };
+  addEventListener("resize", () => { snug(); fit(); }); document.fonts?.ready.then(() => { snug(); fit(); });
   let lang = q.get("lang") === "fr" ? "fr" : q.get("lang") === "en" ? "en" : (navigator.language || "").startsWith("fr") ? "fr" : "en", at = 0, stage = 0, deal = 0, mine = false, timer = 0;
   const PET = ["#d9c9f2", "#b6e0e6", "#ffd0b8", "#c0d5fa", "#fbe2a0", "#f6c6d6", "#f3f0ff"];
   const T = {
@@ -182,7 +197,7 @@
   function show(k, how) {
     clearInterval(timer); const dir = how || (k >= at ? "to" : "back"); at = k; const L = TX(), s = L.s[k], [vis, cls = "", more = ""] = VIEW[k](L), v = $(".view"); document.documentElement.lang = lang;
     v.className = `view ${cls}`; void v.offsetWidth; if (how !== "still") v.classList.add(dir);
-    v.innerHTML = `<div class="tx">${k === 0 && who ? `<h1>${s[0]} ${esc(who)}.<br>${s[1]}</h1>` : `<h1>${s[1]}</h1>`}${s[2].map((p) => `<p>${p}</p>`).join("")}${more}</div><div class="show">${vis}</div>`; fit();
+    v.innerHTML = `<div class="tx">${k === 0 && who ? `<h1>${s[0]} ${esc(who)}.<br>${s[1]}</h1>` : `<h1>${s[1]}</h1>`}${s[2].map((p) => `<p>${p}</p>`).join("")}${more}</div><div class="show">${vis}</div>`; snug(); fit();
     $(".cap").innerHTML = `${s[0]}<span>${k + 1} ${L.of} ${N}</span>`;
     $$(".pt").forEach((p, i) => { p.classList.toggle("done", i <= k); p.classList.toggle("now", i === k); p.setAttribute("aria-label", `${i + 1}. ${L.s[i][0]}`); i === k ? p.setAttribute("aria-current", "step") : p.removeAttribute("aria-current"); });
     $(".bk").hidden = !k; $(".bk").setAttribute("aria-label", L.back); $("nav .go").textContent = k ? L.next : L.start; $("nav .go").style.display = k === N - 1 ? "none" : ""; $(".skip").textContent = L.skip; $(".skip").classList.toggle("off", !k || k === N - 1);
