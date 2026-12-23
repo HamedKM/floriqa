@@ -110,7 +110,7 @@
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], q = new URLSearchParams(location.search);
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const sb = Floriqa.sb, INV = (q.get("i") || "").slice(0, 40), LK = "fqj_" + (INV || "open"); let who = (q.get("name") || "").trim().slice(0, 60), invEmail = "", sent = false, typed = {}; const slugOf = () => who.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-");
-  let lang = q.get("lang") === "fr" ? "fr" : q.get("lang") === "en" ? "en" : (navigator.language || "").startsWith("fr") ? "fr" : "en", at = 0, stage = 0, deal = 2, timer = 0;
+  let lang = q.get("lang") === "fr" ? "fr" : q.get("lang") === "en" ? "en" : (navigator.language || "").startsWith("fr") ? "fr" : "en", at = 0, stage = 0, deal = 0, mine = false, timer = 0;
   const PET = ["#d9c9f2", "#b6e0e6", "#ffd0b8", "#c0d5fa", "#fbe2a0", "#f6c6d6", "#f3f0ff"];
   const T = {
     fr: { of: "sur", next: "Suivant", start: "C'est parti", back: "Retour", skip: "Je suis intéressé(e)", you: "Ton nom",
@@ -164,14 +164,16 @@
     $(".bk").hidden = !k; $(".bk").setAttribute("aria-label", L.back); $("nav .go").textContent = k ? L.next : L.start; $("nav .go").style.display = k === N - 1 ? "none" : ""; $(".skip").textContent = L.skip; $(".skip").classList.toggle("off", !k || k === N - 1);
     $$("[data-l]").forEach((b) => b.classList.toggle("on", b.dataset.l === lang));
     if (k === 3) { if (how !== "still") stage = 0; paintStage(); if (!matchMedia("(prefers-reduced-motion: reduce)").matches) timer = setInterval(() => { stage < 3 ? (stage++, paintStage()) : clearInterval(timer); }, 2600); }
-    if (k === 4) paintDeal(0);
+    if (k === 4) { // commence par la première option, montre les suivantes toutes les 2 secondes, puis laisse la main ; un clic de l'artiste arrête tout
+      if (how !== "still") { deal = 0; mine = false; } paintDeal();
+      if (!mine && !matchMedia("(prefers-reduced-motion: reduce)").matches) timer = setInterval(() => { if (deal >= 2) return clearInterval(timer); const a = [0, 10, 15][deal]; deal++; paintDeal(a); if (deal >= 2) clearInterval(timer); }, 2000); }
     if (how !== "still" && scrollY > 60) scrollTo({ top: 0, behavior: "instant" });
   }
   const go = (d) => { const k = Math.max(0, Math.min(N - 1, at + d)); if (k !== at) show(k); };
   $("nav .go").onclick = () => go(1); $(".bk").onclick = () => go(-1); $(".skip").onclick = () => show(N - 1);
   $$("[data-l]").forEach((b) => b.onclick = () => { lang = b.dataset.l; show(at, "still"); });
   $$(".pt").forEach((p) => { p.onclick = () => +p.dataset.k !== at && show(+p.dataset.k); p.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); p.onclick(); } }; });
-  $(".view").onclick = (e) => { const s = e.target.closest("[data-st]"), o = e.target.closest("[data-op]"); if (s) { clearInterval(timer); stage = +s.dataset.st; paintStage(); } if (o) { const a = [0, 10, 15][deal]; deal = +o.dataset.op; paintDeal(a); } };
+  $(".view").onclick = (e) => { const s = e.target.closest("[data-st]"), o = e.target.closest("[data-op]"); if (s) { clearInterval(timer); stage = +s.dataset.st; paintStage(); } if (o) { clearInterval(timer); mine = true; const a = [0, 10, 15][deal]; deal = +o.dataset.op; paintDeal(a); } };
   addEventListener("input", (e) => { if (e.target.name) typed[e.target.name] = e.target.value; });
   addEventListener("submit", async (e) => {
     e.preventDefault(); const F = e.target, f = T[lang].f, g = (k, d) => (F[k] ? F[k].value.trim() : d), name = g("name", who), contact = g("contact", invEmail), say = (t, x) => { $(".msg").textContent = t; x?.focus(); };
