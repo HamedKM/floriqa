@@ -109,7 +109,10 @@
 <script>
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], q = new URLSearchParams(location.search);
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const sb = Floriqa.sb, INV = (q.get("i") || "").slice(0, 40), LK = "fqj_" + (INV || "open"); let who = (q.get("name") || "").trim().slice(0, 60), invEmail = "", sent = false, typed = {}; const slugOf = () => who.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-");
+  const sb = Floriqa.sb, INV = (q.get("i") || "").slice(0, 40), LK = "fqj_" + (INV || "open"); let who = (q.get("name") || "").trim().slice(0, 60), invEmail = "", sent = false, typed = {}; const slugOf = () => who.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  // un nom long rapetisse pour tenir dans sa carte ; très long, il passe à la ligne
+  const fit = () => $$(".page h2").forEach((h) => { h.style.cssText = ""; const base = parseFloat(getComputedStyle(h).fontSize), k = h.clientWidth / h.scrollWidth; if (k >= 1) return; const px = base * k * .98; h.style.fontSize = Math.max(px, 26) + "px"; if (px < 26) { h.style.whiteSpace = "normal"; h.style.overflowWrap = "anywhere"; } });
+  addEventListener("resize", fit); document.fonts?.ready.then(fit);
   let lang = q.get("lang") === "fr" ? "fr" : q.get("lang") === "en" ? "en" : (navigator.language || "").startsWith("fr") ? "fr" : "en", at = 0, stage = 0, deal = 0, mine = false, timer = 0;
   const PET = ["#d9c9f2", "#b6e0e6", "#ffd0b8", "#c0d5fa", "#fbe2a0", "#f6c6d6", "#f3f0ff"];
   const T = {
@@ -179,7 +182,7 @@
   function show(k, how) {
     clearInterval(timer); const dir = how || (k >= at ? "to" : "back"); at = k; const L = TX(), s = L.s[k], [vis, cls = "", more = ""] = VIEW[k](L), v = $(".view"); document.documentElement.lang = lang;
     v.className = `view ${cls}`; void v.offsetWidth; if (how !== "still") v.classList.add(dir);
-    v.innerHTML = `<div class="tx">${k === 0 && who ? `<h1>${s[0]} ${esc(who)}.<br>${s[1]}</h1>` : `<h1>${s[1]}</h1>`}${s[2].map((p) => `<p>${p}</p>`).join("")}${more}</div><div class="show">${vis}</div>`;
+    v.innerHTML = `<div class="tx">${k === 0 && who ? `<h1>${s[0]} ${esc(who)}.<br>${s[1]}</h1>` : `<h1>${s[1]}</h1>`}${s[2].map((p) => `<p>${p}</p>`).join("")}${more}</div><div class="show">${vis}</div>`; fit();
     $(".cap").innerHTML = `${s[0]}<span>${k + 1} ${L.of} ${N}</span>`;
     $$(".pt").forEach((p, i) => { p.classList.toggle("done", i <= k); p.classList.toggle("now", i === k); p.setAttribute("aria-label", `${i + 1}. ${L.s[i][0]}`); i === k ? p.setAttribute("aria-current", "step") : p.removeAttribute("aria-current"); });
     $(".bk").hidden = !k; $(".bk").setAttribute("aria-label", L.back); $("nav .go").textContent = k ? L.next : L.start; $("nav .go").style.display = k === N - 1 ? "none" : ""; $(".skip").textContent = L.skip; $(".skip").classList.toggle("off", !k || k === N - 1);
