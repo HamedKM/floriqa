@@ -1049,6 +1049,7 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .bl-card { margin: 0 0 1rem; padding: 1rem 1.1rem 1.1rem; border-radius: 16px; background: rgba(127,127,127,.06); border: 1px solid rgba(127,127,127,.15); }
 .bl-card h4 { margin: 0 0 .7rem; font-size: 1rem; }
 .bl-sub { margin-top: .4rem; padding: .7rem .8rem; border-radius: 12px; background: rgba(255,255,255,.45); border: 1px solid rgba(127,127,127,.12); }
+.bl-sub.solo { margin: 0; padding: 0; background: none; border: 0; } .bl-sub[data-mate] { margin-top: .7rem; } .bl-mh { display: flex; justify-content: space-between; align-items: center; gap: .6rem; }
 .bl-sub + .bl-sub { margin-top: .7rem; }
 .bl-subh { font-weight: 600; font-size: .88rem; margin-bottom: .4rem; }
 .bl-sub[hidden] { display: none; }

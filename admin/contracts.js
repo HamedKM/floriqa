@@ -205,9 +205,18 @@ function removeClauseDialog(S, added) {
 
 // ---------- fiche artiste : facturation ----------
 const F_flag = (c) => /^[A-Z]{2}$/.test(c || "") ? String.fromCodePoint(...[...c].map((x) => 127397 + x.charCodeAt(0))) : "";
+const MATE = [["legal_name", "Real name (contract)"], ["profession", "Profession (e.g. DJ / Producteur)"], ["id_number", "CIN / passport n°"], ["id_date", "Issued on"], ["ministry_no", "Ministry of Culture registration n° (if applicable)"], ["ministry_date", "Registration date"]];
+const billPeople = (b) => [b, ...(Array.isArray(b?.members) ? b.members : [])].filter(Boolean);
+// visa : chaque membre du groupe voyage avec son propre passeport ; on garde le cas le plus strict
+async function groupVisa(bill, dest) {
+  const all = (await Promise.all(billPeople(bill).map(async (p) => ({ p, v: await visaCheck(p.nationalities || [], dest) })))).filter((x) => x.v);
+  if (!all.length) return null;
+  const rank = (v) => v.needed ? 3 : v.needed === null ? 2 : v.warn ? 1 : 0;
+  return { ...[...all].sort((x, y) => rank(y.v) - rank(x.v))[0].v, all, who: billPeople(bill) };
+}
 async function mountBilling(box, a) {
   const b = (await getBilling(a.id)) || { profession: "DJ / Producteur", residence_country: "Tunisie", residence_code: "TN", currency: "TND", nationalities: ["TN"] };
-  const missing = !b.legal_name || !(b.rib || b.iban);
+  const missing = billPeople(b).some((x) => !x.legal_name) || !(b.rib || b.iban);
   const nats = (b.nationalities || []).map((c) => countryName(c)).join(", ");
   const F = (k, l) => `<label class="field"><span>${l}</span><input type="text" name="${k}" value="${esc(b[k] ?? (k === "billing_line" ? `${a.name}${a.tagline ? ` (${a.tagline})` : ""}` : ""))}"></label>`;
   const L = Object.fromEntries(BILL_FIELDS);
@@ -220,9 +229,13 @@ async function mountBilling(box, a) {
     <datalist id="ctyList">${COUNTRIES.map((x) => `<option value="${esc(x.en)}">`).join("")}</datalist>
     <form id="blForm">
       <section class="bl-card"><h4>🎧 Artist</h4>
-        <div class="row2">${F("legal_name", b.payee_kind === "company" ? "Artist's real name (contract)" : L.legal_name).replace("<span>", '<span data-lnl>')}${F("profession", L.profession)}${F("id_number", L.id_number)}${F("id_date", L.id_date)}
-          ${F("ministry_no", L.ministry_no)}${F("ministry_date", L.ministry_date)}${F("billing_line", L.billing_line)}
-          <label class="field"><span>Nationality / nationalities (comma separated)</span><input type="text" name="nats" list="ctyList" value="${esc(nats)}" placeholder="Tunisia, France"></label></div></section>
+        <div class="bl-sub" data-first><div class="bl-subh" data-h1></div><p class="muted" data-hint style="font-size:.82rem;margin:-.2rem 0 .6rem" hidden>The person who contacted us. If they wrote for the whole group, put here the details of one of its members.</p>
+          <div class="row2">${F("legal_name", b.payee_kind === "company" ? "Artist's real name (contract)" : L.legal_name).replace("<span>", '<span data-lnl>')}${F("profession", L.profession)}${F("id_number", L.id_number)}${F("id_date", L.id_date)}
+          ${F("ministry_no", L.ministry_no)}${F("ministry_date", L.ministry_date)}
+          <label class="field"><span>Nationality / nationalities (comma separated)</span><input type="text" name="nats" list="ctyList" value="${esc(nats)}" placeholder="Tunisia, France"></label></div></div>
+        <div data-mates></div>
+        <button class="btn small" type="button" data-madd style="margin:.7rem 0 .9rem">＋ Add a co-artist (duo, trio, group)</button>
+        <div class="row2">${F("billing_line", L.billing_line)}</div></section>
       <section class="bl-card"><h4>🏠 Residence</h4>
         <div class="bl-res"><span>${F_flag(rc)} <b>${esc(a.residence_city ? `${a.residence_city}, ` : "")}${esc(countryName(rc))}</b></span></div></section>
       <section class="bl-card"><h4>💳 Payment of the fee</h4>
@@ -238,6 +251,21 @@ async function mountBilling(box, a) {
   if (typeof mountAgreement === "function") mountAgreement($("[data-agree]", box), a, b);
   $$("#blForm [name=payee_kind]", box).forEach((r) => r.onchange = () => { const co = $("#blForm [name=payee_kind]:checked", box).value === "company";
     $("#blForm [data-co]", box).hidden = !co; $("#blForm [data-lnl]", box).textContent = co ? "Artist's real name (contract)" : L.legal_name; });
+  // duo, trio, groupe : une fiche par personne
+  const mates = $("[data-mates]", box), blank = { profession: "DJ / Producteur", nationalities: [] };
+  const relabel = () => { const L2 = $$("[data-mate]", mates); $("[data-h1]", box).textContent = L2.length ? "Artist 1 · first contact" : ""; $("[data-h1]", box).hidden = !L2.length; $("[data-hint]", box).hidden = !L2.length; $("[data-first]", box).classList.toggle("solo", !L2.length);
+    L2.forEach((m, i) => { $("[data-hn]", m).textContent = `Artist ${i + 2}`; }); };
+  const addMate = (m, focus) => {
+    const d = document.createElement("div"); d.className = "bl-sub"; d.dataset.mate = "";
+    d.innerHTML = `<div class="bl-subh bl-mh"><span data-hn></span><button type="button" class="btn small danger" data-mdel>Remove</button></div><div class="row2">${MATE.map(([k, l]) => `<label class="field"><span>${l}</span><input type="text" data-k="${k}" value="${esc(m[k] || "")}" ${/_date$/.test(k) ? 'placeholder="jj-mm-aaaa" inputmode="numeric" maxlength="10" autocomplete="off"' : ""}></label>`).join("")}
+      <label class="field"><span>Nationality / nationalities (comma separated)</span><input type="text" data-k="nats" list="ctyList" value="${esc((m.nationalities || []).map((c) => countryName(c)).join(", "))}" placeholder="Tunisia, France"></label></div>`;
+    $$('[data-k$="_date"]', d).forEach((i) => { i.oninput = () => Floriqa.dateType(i); });
+    d.addEventListener("input", (e) => e.target.classList.remove("bad"));
+    $("[data-mdel]", d).onclick = () => { const n = $('[data-k="legal_name"]', d).value.trim(); if (n && !confirm(`Remove ${n} from this group?`)) return; d.remove(); relabel(); };
+    mates.appendChild(d); relabel(); if (focus) $("input", d).focus();
+  };
+  (Array.isArray(b.members) ? b.members : []).forEach((m) => addMate(m)); relabel();
+  $("[data-madd]", box).onclick = () => addMate(blank, true);
   // dates au format jj-mm-aaaa : tirets ajoutés en tapant, date vérifiée à l'enregistrement
   const DATE_F = ["id_date", "ministry_date"];
   DATE_F.forEach((k) => { const i = $(`#blForm [name=${k}]`, box); if (!i) return;
@@ -258,6 +286,17 @@ async function mountBilling(box, a) {
     const codes = natList.map(codeOf);
     if (codes.some((x) => !x)) return toast(`Unknown country: ${natList[codes.indexOf(null)]}`, "err");
     row.nationalities = codes;
+    row.members = [];
+    for (const d of $$("[data-mate]", mates)) {
+      const m = {}, inp = (k) => $(`[data-k="${k}"]`, d), bad = (k, t) => { const i = inp(k); i.classList.add("bad"); i.focus(); return toast(`${$("[data-hn]", d).textContent}: ${t}`, "err"); };
+      $$(".bad", d).forEach((i) => i.classList.remove("bad")); MATE.forEach(([k]) => { m[k] = inp(k).value.trim() || null; });
+      const ns = inp("nats").value.split(/[,;]+/).map((x) => x.trim()).filter(Boolean), cs = ns.map(codeOf);
+      if (!m.legal_name) return bad("legal_name", "fill in the real name, or remove this artist.");
+      for (const k of ["id_date", "ministry_date"]) { const er = m[k] ? Floriqa.dateErr(m[k]) : ""; if (er) return bad(k, { format: "write the date jj-mm-aaaa (e.g. 23-10-2024).", invalid: "this date does not exist.", future: "this date is in the future.", old: "check the year." }[er]); }
+      if (cs.some((x) => !x)) return bad("nats", `unknown country: ${ns[cs.indexOf(null)]}`);
+      m.nationalities = cs; row.members.push(m);
+    }
+    if (row.members.length && !row.legal_name) { const i = $("#blForm [name=legal_name]", box); i.classList.add("bad"); i.focus(); return toast("Artist 1: fill in the real name.", "err"); }
     row.residence_code = a.residence_code || "TN";
     row.residence_country = countryName(row.residence_code, "fr");
     const { error } = await sb.from("floriqa_artist_billing").upsert(row);
@@ -292,8 +331,8 @@ async function mountAlerts(box, b) {
   if (b.hold_until) { const exp = new Date(b.hold_until) < today; out.push([exp ? "err" : "info", `⏳ Date on hold until ${fmtDay(b.hold_until)}${exp ? " — expired" : ""}`]); }
   const dest = b.country_code || codeOf(b.country);
   if (bill && dest && dest !== (bill.residence_code || "TN")) {
-    const v = await visaCheck(bill.nationalities || [], dest);
-    if (v) out.push([v.needed ? "err" : v.warn ? "info" : "ok", `🛂 ${flag(v.passport)} ${esc(countryName(v.passport))} passport → ${flag(dest)} ${esc(countryName(dest))}: <b>${esc(v.label)}</b>${v.needed ? " — visa needed (indication only: check with the embassy)" : ""}`]);
+    const gv = await groupVisa(bill, dest);
+    for (const { p, v } of gv?.all || []) out.push([v.needed ? "err" : v.warn ? "info" : "ok", `🛂 ${gv.who.length > 1 && p.legal_name ? `<b>${esc(p.legal_name)}</b> · ` : ""}${flag(v.passport)} ${esc(countryName(v.passport))} passport → ${flag(dest)} ${esc(countryName(dest))}: <b>${esc(v.label)}</b>${v.needed ? " — visa needed (indication only: check with the embassy)" : ""}`]);
   } else if (!bill && b.artist_id) out.push(["info", "🛂 Add the artist's nationalities in Artists → Billing &amp; contract to get the visa check."]);
   const color = { err: "rgba(220,60,80,.12)", info: "rgba(34,58,92,.07)", ok: "rgba(40,160,90,.1)" };
   box.innerHTML = out.map(([k, t]) => `<div style="padding:.5rem .7rem;border-radius:8px;margin-bottom:.4rem;background:${color[k]};font-size:.88rem">${t}</div>`).join("");
@@ -416,8 +455,8 @@ async function dealData(b) {
   if (Array.isArray(saved.perf_choice)) d.performances = d.performances.map((p, i) => saved.perf_choice[i] ? { ...p, type: saved.perf_choice[i] } : p);
   if (d.arrival_minutes == null || d.arrival_minutes === "") d.arrival_minutes = 60;
   if (d.meals == null) d.meals = 1;
-  if (!saved.travel) d.travel = d.international ? { by: "promoter", mode: "tickets", means: ["plane"], travelers: 1, class: "économique", baggage: "" }
-    : d.transport?.by === "promoter" ? { by: "promoter", mode: "tickets", means: ["car"], travelers: 1 } : { by: "artist" };
+  if (!saved.travel) d.travel = d.international ? { by: "promoter", mode: "tickets", means: ["plane"], travelers: billPeople(bill).length || 1, class: "économique", baggage: "" }
+    : d.transport?.by === "promoter" ? { by: "promoter", mode: "tickets", means: ["car"], travelers: billPeople(bill).length || 1 } : { by: "artist" };
   if (d.travel.by === "promoter" && !d.travel.means) d.travel.means = d.international ? ["plane"] : ["car"];
   if (d.meal_value == null) d.meal_value = saved.meal_buyout ?? base.meal_buyout ?? "";
   d.lang = d.fee_currency === "TND" ? "fr" : "en"; // français + TND seulement si l'artiste réside en Tunisie et joue en Tunisie ; sinon anglais + euros
@@ -1155,7 +1194,7 @@ async function prefill(b, a, bill) {
   // même pays que la résidence de l'artiste : devise du pays ; sinon euros
   const cur = Floriqa.dealCurrency(dest, home), offer = parseFee(b.fee);
   const intl = !!dest && dest !== home;
-  const v = intl ? await visaCheck(bill.nationalities || [], dest) : null;
+  const v = intl ? await groupVisa(bill, dest) : null;
   const rate = await eurRate(cur);
   const conv = offer.cur === cur ? offer.amount : await feeInArtistCur(b.fee, cur);
   return {
@@ -1167,8 +1206,8 @@ async function prefill(b, a, bill) {
     show_eur: false, eur_rate: rate ? String(Math.round(rate * 10000) / 10000) : "", rate_date: new Date().toLocaleDateString("fr-FR"),
     deposit_pct: 50, deposit_days: 7, balance_method: "le jour de la performance, avant le début de celle-ci",
     guests: 2, passes: 2, drink_tickets: 4, meal_buyout: cur === "TND" ? "40 TND" : "", cancel_days: 10,
-    international: intl, visa_needed: !!v?.needed, visa_note: v?.needed ? `${countryName(v.passport, "fr")} → ${countryName(dest, "fr")}` : "", visa_days: 45,
-    travel: { by: "promoter", travelers: 1, class: "économique", baggage: "" },
+    international: intl, visa_needed: !!v?.needed, visa_note: v?.needed ? `${[...new Set(v.all.filter((x) => x.v.needed).map((x) => countryName(x.v.passport, "fr")))].join(", ")} → ${countryName(dest, "fr")}` : "", visa_days: 45,
+    travel: { by: "promoter", travelers: billPeople(bill).length || 1, class: "économique", baggage: "" },
     transport: { by: b.transport ? "promoter" : "artist", details: b.transport_details || "" },
     accommodation: { by: b.accommodation || intl ? "promoter" : "artist", details: b.accommodation_details || "" },
     hospitality: b.hospitality ? (b.hospitality_details || "") : "",
