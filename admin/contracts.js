@@ -226,7 +226,6 @@ async function mountBilling(box, a) {
       <section class="bl-card"><h4>🏠 Residence</h4>
         <div class="bl-res"><span>${F_flag(rc)} <b>${esc(a.residence_city ? `${a.residence_city}, ` : "")}${esc(countryName(rc))}</b></span></div></section>
       <section class="bl-card"><h4>💳 Payment of the fee</h4>
-        <div class="toolbar" data-same hidden style="margin:.1rem 0 .7rem;flex-wrap:wrap;gap:.4rem"></div>
         <div class="lg-modes" style="margin:.1rem 0 .6rem"><label class="lg-mode"><input type="radio" name="payee_kind" value="individual" ${b.payee_kind !== "company" ? "checked" : ""}><span>👤 The artist (individual)</span></label>
           <label class="lg-mode"><input type="radio" name="payee_kind" value="company" ${b.payee_kind === "company" ? "checked" : ""}><span>🏢 The artist's company</span></label></div>
         <div class="bl-sub" data-co ${b.payee_kind === "company" ? "" : "hidden"}><div class="bl-subh">🏢 Company</div><div class="row2">
@@ -239,14 +238,6 @@ async function mountBilling(box, a) {
   if (typeof mountAgreement === "function") mountAgreement($("[data-agree]", box), a, b);
   $$("#blForm [name=payee_kind]", box).forEach((r) => r.onchange = () => { const co = $("#blForm [name=payee_kind]:checked", box).value === "company";
     $("#blForm [data-co]", box).hidden = !co; $("#blForm [data-lnl]", box).textContent = co ? "Artist's real name (contract)" : L.legal_name; });
-  // même société et même compte qu'un autre artiste : remplit le formulaire, rien n'est enregistré avant « Save »
-  sb.from("floriqa_artist_billing").select("artist_id, company_name, company_tax_id, company_address, bank_holder, bank_name, rib, iban, bic, floriqa_artists(name)").eq("payee_kind", "company").neq("artist_id", a.id).then(({ data }) => {
-    const el = $("[data-same]", box), SAME = ["company_name", "company_tax_id", "company_address", "bank_holder", "bank_name", "rib", "iban", "bic"], v = (x) => String(x || "").replace(/\s+/g, "").toUpperCase();
-    const src = (data || []).filter((x) => x.company_name && v(x.rib).length === 20 && !SAME.every((k) => v(x[k]) === v(b[k]))); if (!el || !src.length) return;
-    el.innerHTML = src.map((x, i) => `<button type="button" class="btn small" data-i="${i}">⧉ Same company and bank account as ${esc(x.floriqa_artists?.name || "another artist")}</button>`).join(""); el.hidden = false;
-    $$("[data-i]", el).forEach((bt) => bt.onclick = () => { const x = src[+bt.dataset.i], rd = $('#blForm [name=payee_kind][value="company"]', box); rd.checked = true; rd.onchange();
-      SAME.forEach((k) => { $(`#blForm [name=${k}]`, box).value = x[k] || ""; }); toast("Filled in. Check it, then press Save billing & contract settings."); });
-  });
   // dates au format jj-mm-aaaa : tirets ajoutés en tapant, date vérifiée à l'enregistrement
   const DATE_F = ["id_date", "ministry_date"];
   DATE_F.forEach((k) => { const i = $(`#blForm [name=${k}]`, box); if (!i) return;
