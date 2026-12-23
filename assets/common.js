@@ -1176,7 +1176,7 @@ window.Floriqa.uploadMany = async (title, files, send) => {
   const total = files.reduce((t, f) => t + f.size, 0) || 1, sent = files.map(() => 0), out = files.map(() => null), failed = [], state = [], current = new Set(), t0 = Date.now();
   const w = document.createElement("div"); w.className = "up-panel uq";
   w.innerHTML = `<div class="up-h"><b>${esc(title)}</b><span class="up-pct">0 %</span></div><div class="up-bar"><i></i></div><div class="up-line muted"></div><div class="uq-list">${files.map((f, i) => `<div class="uq-f wait" data-i="${i}"><div class="uq-t"><span class="uq-n" title="${esc(f.name)}">${esc(f.name)}</span><b>0 %</b></div><div class="uq-b"><i></i></div><div class="uq-s">Waiting · ${mb(f.size)}</div></div>`).join("")}</div><p class="up-warn">Keep this tab open until the end.</p>`;
-  document.body.appendChild(w);
+  window.Floriqa.dock(w, "page");
   const stay = (e) => { e.preventDefault(); e.returnValue = ""; }; addEventListener("beforeunload", stay);
   let done = 0, next = 0;
   const paint = () => {
@@ -1599,3 +1599,13 @@ window.Floriqa.previewList = (items, index, getUrls) => {
   const go = () => { scan(document); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1) { if (n.matches?.(SEL)) add(n); scan(n); } }))).observe(document.body, { childList: true, subtree: true }); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go();
 })();
+
+// fenêtres de progression : empilées en bas à droite ; « – » les réduit en pastille, un clic sur la pastille les rouvre (choix retenu)
+window.Floriqa.dock = (w, key) => {
+  let d = document.getElementById("upDock"); if (!d) { d = document.createElement("div"); d.id = "upDock"; document.body.appendChild(d); }
+  const k = "floriqa-mini-" + key, b = document.createElement("button"); b.type = "button"; b.className = "uq-m";
+  const set = (on) => { w.classList.toggle("mini", on); b.textContent = on ? "+" : "–"; b.title = on ? "Open" : "Reduce"; b.setAttribute("aria-label", b.title); b.setAttribute("aria-expanded", String(!on)); try { on ? localStorage.setItem(k, "1") : localStorage.removeItem(k); } catch {} };
+  w.querySelector(".up-h").appendChild(b); let was = false; try { was = !!localStorage.getItem(k); } catch {}
+  set(was); w.addEventListener("click", (e) => { if (w.classList.contains("mini")) set(false); else if (e.target === b) set(true); });
+  d.appendChild(w); return w;
+};

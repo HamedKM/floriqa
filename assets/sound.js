@@ -48,7 +48,7 @@
       for (const x of so.filter((y) => !used.has(y.key))) { if (!(await client.from("floriqa_sound").delete().eq("key", x.key)).error && x.url) await store.remove([F.pkPathOf(x.url)]); }
       const todo = []; for (const x of ar.filter((a) => a.published).flatMap(all)) { x.k = F.lightKey(x.u); if (!has.has(x.k)) { has.add(x.k); todo.push(x); } }
       if (!todo.length) return;
-      w = document.createElement("div"); w.className = "up-panel"; w.innerHTML = `<div class="up-h"><b>Levelling the sound</b><span class="up-pct"></span></div><div class="up-bar"><i></i></div><div class="up-line muted"></div><p class="up-warn">Same loudness for every track and video. You can keep working: just leave this tab open.</p>`; document.body.appendChild(w);
+      w = document.createElement("div"); w.className = "up-panel"; w.innerHTML = `<div class="up-h"><b>Levelling the sound</b><span class="up-pct"></span></div><div class="up-bar"><i></i></div><div class="up-line muted"></div><p class="up-warn">Same loudness for every track and video. You can keep working: just leave this tab open.</p>`; F.dock(w, "sound");
       addEventListener("beforeunload", stay); let bad = 0;
       for (const [i, x] of todo.entries()) {
         w.querySelector(".up-pct").textContent = `${i + 1} / ${todo.length}`; w.querySelector(".up-bar i").style.width = i / todo.length * 100 + "%"; w.querySelector(".up-line").textContent = x.n || "";

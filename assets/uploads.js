@@ -15,7 +15,7 @@
 
   const jobs = new Map(), mem = new Map(), waits = new Map(), kinds = {}, bc = "BroadcastChannel" in window ? new BroadcastChannel("floriqa-uploads") : null;
   // étapes : wait (en attente), send, finish, sent (reçu, demande du lot à faire), done, error, file (fichier à rechoisir), other (dans un autre onglet)
-  let user = null, box = null, small = false, t0 = 0, b0 = 0, hideT = 0;
+  let user = null, box = null, t0 = 0, b0 = 0, hideT = 0;
   const store = () => F.pkStore(F.sb), call = async (body) => { const { data, error } = await F.sb.functions.invoke(body.action.startsWith("mp_") ? "floriqa-pkup" : "floriqa-pk", { body }); if (error) { const e = new Error(error.message || "server"); e.status = error.context?.status; throw e; } return data || {}; };
   const list = () => [...jobs.values()].sort((a, b) => a.added - b.added), live = (j) => !["done", "error", "file"].includes(j.step);
   const tell = (j, type = "at") => bc?.postMessage({ type, id: j.id, user, sent: j.sent, step: j.step });
@@ -25,8 +25,8 @@
     e.querySelector(".uq-x").onclick = () => cancel(j); return e; };
   function paint() {
     const all = list(); if (!all.length) { box?.remove(); box = null; return; }
-    if (!box) { box = document.createElement("div"); box.className = "up-panel uq"; box.setAttribute("role", "status"); box.innerHTML = `<div class="up-h"><b></b><span class="up-pct"></span><button type="button" class="uq-m" aria-label="Show or hide the files">–</button></div><div class="up-bar"><i></i></div><div class="up-line muted"></div><div class="uq-list"></div><p class="up-warn"></p>`;
-      box.querySelector(".uq-m").onclick = () => { small = !small; box.classList.toggle("small", small); box.querySelector(".uq-m").textContent = small ? "+" : "–"; }; document.body.appendChild(box); }
+    if (!box) { box = document.createElement("div"); box.className = "up-panel uq"; box.setAttribute("role", "status"); box.innerHTML = `<div class="up-h"><b></b><span class="up-pct"></span></div><div class="up-bar"><i></i></div><div class="up-line muted"></div><div class="uq-list"></div><p class="up-warn"></p>`;
+      F.dock(box, "uploads"); }
     const $ = (s) => box.querySelector(s), total = all.reduce((t, j) => t + j.size, 0) || 1, got = all.reduce((t, j) => t + Math.min(j.sent || 0, j.size), 0), left = all.filter(live), bad = all.filter((j) => ["error", "file"].includes(j.step)), ok = all.filter((j) => j.step === "done").length, who = [...new Set(all.map((j) => j.artist_name))];
     const pc = left.length ? Math.min(99, Math.floor(got / total * 100)) : bad.length ? Math.floor(got / total * 100) : 100, sec = (now() - t0) / 1000, sp = t0 && sec > 5 ? (got - b0) / sec : 0, eta = sp > 0 && left.length ? Math.round(left.reduce((t, j) => t + j.size - Math.min(j.sent || 0, j.size), 0) / sp / 60) : null;
     $(".up-h b").textContent = left.length ? `Uploading to ${who.length === 1 ? `${who[0]}'s press kit` : `${who.length} press kits`}` : bad.length ? `${bad.length} file${bad.length > 1 ? "s" : ""} to check` : `✓ Done — ${ok} file${ok > 1 ? "s" : ""} uploaded`;
