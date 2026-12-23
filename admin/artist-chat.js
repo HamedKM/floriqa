@@ -12,7 +12,7 @@
     const w = document.createElement("div");
     w.className = "confirm-overlay"; w.style.zIndex = "450";
     w.innerHTML = `<div class="card ac-box"><div class="ac-top"><h3 class="grow">💬 ${esc(artist.name)}</h3><button class="btn small" data-x>Close</button></div>
-      <div class="ac-grid"><aside class="ac-side"></aside><section class="ac-main"></section></div></div>`;
+      <div class="ac-chat"><aside class="ac-side"></aside><section class="ac-main"></section></div></div>`;
     document.body.appendChild(w);
     const side = w.querySelector(".ac-side"), main = w.querySelector(".ac-main");
     const close = () => { w.remove(); if (typeof artistChatBadge === "function") artistChatBadge(artist.id); };

@@ -1152,7 +1152,7 @@ input.bad { outline: 2px solid #ff7a7a; outline-offset: 1px; }
 .ac-box { width: min(1100px, 100%); max-height: calc(100vh - 2rem); display: flex; flex-direction: column; padding: 1rem 1.2rem; }
 .ac-top { display: flex; align-items: center; gap: .6rem; margin-bottom: .6rem; }
 .ac-top h3 { margin: 0; }
-.ac-grid { display: grid; grid-template-columns: 280px 1fr; gap: 1rem; min-height: 0; flex: 1; overflow: hidden; }
+.ac-chat { display: grid; grid-template-columns: 280px 1fr; gap: 1rem; min-height: 0; flex: 1; overflow: hidden; }
 .ac-side { display: flex; flex-direction: column; gap: .5rem; overflow: auto; border-right: 1px solid rgba(127,127,127,.2); padding-right: .8rem; }
 .ac-new { width: 100%; }
 .ac-tabs { display: flex; gap: .3rem; }
@@ -1169,7 +1169,7 @@ input.bad { outline: 2px solid #ff7a7a; outline-offset: 1px; }
 .ac-to { display: flex; flex-wrap: wrap; gap: .3rem .8rem; align-items: center; font-size: .88rem; }
 .ac-warn { background: #fff7d6; padding: .6rem .8rem; border-radius: 10px; }
 .ac-empty { text-align: center; padding: 3rem 1rem; }
-@media (max-width: 760px) { .ac-grid { grid-template-columns: 1fr; } .ac-side { border-right: 0; padding-right: 0; max-height: 30vh; } }
+@media (max-width: 760px) { .ac-chat { grid-template-columns: 1fr; } .ac-side { border-right: 0; padding-right: 0; max-height: 30vh; } }
 .ac-mail { display: inline-block; font-size: .78rem; font-weight: 700; background: #c0392b; color: #fff; border-radius: 999px; padding: .05rem .45rem; margin-left: .2rem; vertical-align: middle; }
 .ac-mail.hidden { display: none; }
 .ar-vis { display: inline-flex; align-items: center; gap: .5rem; font-size: .88rem; font-weight: 600; margin-right: .4rem; cursor: pointer; }
