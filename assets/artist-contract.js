@@ -13,10 +13,10 @@
     const stage = f.stage_name || "…", legal = f.legal_name || "…";
     const res = f.residence_code ? country(f.residence_code, L) : (f.residence_country || "…");
     // pièce d'identité : CIN pour un artiste tunisien, sinon passeport ; avec sa date de délivrance
-    const num = (f.id_number || "").trim(), issued = (f.id_date || "").trim(), cin = f.id_kind ? f.id_kind === "cin" : isTN(f);
-    const id = num ? (cin
+    const idOf = (x) => { const num = (x.id_number || "").trim(), issued = (x.id_date || "").trim(), cin = x.id_kind ? x.id_kind === "cin" : isTN(x); return num ? (cin
       ? T(`, titulaire de la CIN n° **${num}**${issued ? ` délivrée le ${issued}` : ""}`, `, holder of national ID card no. **${num}**${issued ? ` issued on ${issued}` : ""}`)
-      : T(`, titulaire du passeport n° **${num}**${issued ? ` délivré le ${issued}` : ""}`, `, holder of passport no. **${num}**${issued ? ` issued on ${issued}` : ""}`)) : "";
+      : T(`, titulaire du passeport n° **${num}**${issued ? ` délivré le ${issued}` : ""}`, `, holder of passport no. **${num}**${issued ? ` issued on ${issued}` : ""}`)) : ""; };
+    const id = idOf(f), mates = (Array.isArray(f.members) ? f.members : []).filter((x) => String(x?.legal_name || "").trim()), group = mates.length > 0;
     const B = [], h = (t) => B.push({ h: t }), p = (t) => B.push({ p: t });
 
     B.push({ title: T("CONTRAT DE REPRÉSENTATION ARTISTE – FLORIQA", "ARTIST REPRESENTATION AGREEMENT – FLORIQA"), label: T("CONTRAT N°", "AGREEMENT NO."), number: o.number || "" });
@@ -24,12 +24,18 @@
     h(T("Parties", "Parties"));
     p(T("**L'Agence** : Société MineBeat, exerçant l'activité d'agence de booking sous le nom Floriqa, sise Rue des Martyrs, Imm Ben Hassine, 5ème étage, Sousse 4000, Tunisie, matricule fiscal n° 1673584/L/A/M/000, représentée par M. Hamed Khalil Maaref, Gérant.",
       "**The Agency**: Société MineBeat, operating a booking agency under the name Floriqa, located at Rue des Martyrs, Imm Ben Hassine, 5th floor, Sousse 4000, Tunisia, tax ID 1673584/L/A/M/000, represented by Mr. Hamed Khalil Maaref, Manager."));
-    p(T(`**L'Artiste** : le projet artistique **${stage}**, représenté par son membre référent **${legal}**${id}, résidant en **${res}**.`,
-      `**The Artist**: the artistic project **${stage}**, represented by its lead member **${legal}**${id}, residing in **${res}**.`));
+    if (group) {
+      p(T(`**L'Artiste** : le projet artistique **${stage}**, basé en **${res}** et composé de :`, `**The Artist**: the artistic project **${stage}**, based in **${res}** and made up of:`));
+      B.push({ ul: [T(`**${legal}**${id}, membre référent`, `**${legal}**${id}, lead member`), ...mates.map((x) => `**${x.legal_name.trim()}**${idOf(x)}`)] });
+    } else p(T(`**L'Artiste** : **${legal}**${id}, résidant en **${res}**, connu(e) sous le nom d'artiste **${stage}**.`,
+      `**The Artist**: **${legal}**${id}, residing in **${res}**, known under the artist name **${stage}**.`));
     if (co) p(T(`**Artiste payé via sa société** : l'Agence représente la société de l'Artiste, **${f.company_name || "…"}**, matricule fiscal n° **${f.company_tax_id || "…"}**, sise **${f.company_address || "…"}**, qui représente l'Artiste. Dans ce contrat, « l'Artiste » désigne alors l'Artiste et sa société.`,
       `**Artist paid through their company**: the Agency represents the Artist's company, **${f.company_name || "…"}**, tax ID **${f.company_tax_id || "…"}**, located at **${f.company_address || "…"}**, which represents the Artist. In this agreement, "the Artist" then means the Artist and their company.`));
-    p(co ? T("Pour un projet à plusieurs membres, le membre référent donne les accords au nom du projet.", "For a project with several members, the lead member gives approvals on behalf of the project.")
-      : T("Pour un projet à plusieurs membres, le membre référent donne les accords au nom du projet et encaisse les cachets.", "For a project with several members, the lead member gives approvals on behalf of the project and receives the fees."));
+    if (group) {
+      p(co ? T(`Dans ce contrat, « l'Artiste » désigne tous les membres ensemble. Le membre référent, **${legal}**, donne les accords au nom du groupe. Le partage de l'argent entre les membres ne concerne pas l'Agence.`, `In this agreement, "the Artist" means all the members together. The lead member, **${legal}**, gives approvals on behalf of the group. How the money is shared between the members does not concern the Agency.`)
+        : T(`Dans ce contrat, « l'Artiste » désigne tous les membres ensemble. Le membre référent, **${legal}**, donne les accords au nom du groupe et encaisse les cachets. Le partage de l'argent entre les membres ne concerne pas l'Agence.`, `In this agreement, "the Artist" means all the members together. The lead member, **${legal}**, gives approvals on behalf of the group and receives the fees. How the money is shared between the members does not concern the Agency.`));
+      p(T("Si un membre quitte ou rejoint le groupe, l'Artiste prévient l'Agence, qui met ce contrat à jour.", "If a member leaves or joins the group, the Artist informs the Agency, which updates this agreement."));
+    }
 
     h(T("Article 1 — Rôle de l'Agence", "Article 1 — Role of the Agency"));
     p(T("**1.1** L'Agence représente l'Artiste : elle cherche des dates, négocie avec les promoteurs, suit les paiements et assure sa promotion (site floriqa.xyz, press kit, prospection).", "**1.1** The Agency represents the Artist: it looks for dates, negotiates with promoters, follows up on payments and promotes the Artist (floriqa.xyz, press kit, prospecting)."));
@@ -103,15 +109,17 @@
     p(T("**9.1** L'Artiste reste un professionnel indépendant.", "**9.1** The Artist remains an independent professional."));
     p(T("**9.2** Si l'Agence met à jour ce contrat, elle le présente à l'Artiste ; s'il ne l'accepte pas, il peut quitter l'Agence selon l'article 2.", "**9.2** If the Agency updates this agreement, it presents the update to the Artist; if the Artist does not accept it, the Artist may leave the Agency under Article 2."));
     p(T("**9.3** Droit tunisien. À défaut d'accord amiable, les tribunaux de Sousse sont compétents.", "**9.3** Tunisian law applies. Failing an amicable settlement, the courts of Sousse have jurisdiction."));
-    if (o.code) p(T(`Contrat n° **${o.number || ""}**, code de contrôle **${o.code}** : ce numéro et ce code figurent en bas de chaque page. L'Artiste paraphe chaque page et signe la dernière.`,
-      `Agreement no. **${o.number || ""}**, control code **${o.code}**: this number and code appear at the bottom of every page. The Artist initials every page and signs the last one.`));
+    if (o.code) p(T(`Contrat n° **${o.number || ""}**, code de contrôle **${o.code}** : ce numéro et ce code figurent en bas de chaque page. ${group ? "Le membre référent paraphe chaque page et tous les membres signent à la fin" : "L'Artiste paraphe chaque page et signe la dernière"}.`,
+      `Agreement no. **${o.number || ""}**, control code **${o.code}**: this number and code appear at the bottom of every page. ${group ? "The lead member initials every page and all the members sign at the end" : "The Artist initials every page and signs the last one"}.`));
     p(T(`Fait le **${stamp(date, L)}**.`, `Done on **${stamp(date, L)}**.`));
 
     B.push({ sign: [
       { title: T("Pour l'Agence (Société MineBeat)", "For the Agency (Société MineBeat)"), signed: !!o.signedBy, images: o.images || {}, lines: [T("Hamed Khalil Maaref, Gérant", "Hamed Khalil Maaref, Manager"),
         o.signedBy ? T(`Signé par ${o.signedBy} le ${stamp(date, L)}`, `Signed by ${o.signedBy} on ${stamp(date, L)}`) : T("Signature et cachet", "Signature and stamp")] },
-      { title: T("Pour l'Artiste", "For the Artist"), signed: false, lines: [legal, co ? `${f.company_name || ""}` : "", T("« Lu et approuvé », date et signature", "\"Read and approved\", date and signature")] },
+      { title: group ? T("Pour l'Artiste — membre référent", "For the Artist — lead member") : T("Pour l'Artiste", "For the Artist"), signed: false, lines: [legal, co ? `${f.company_name || ""}` : "", T("« Lu et approuvé », date et signature", "\"Read and approved\", date and signature")] },
     ] });
+    // groupe : une case de signature par membre, deux par ligne
+    for (let i = 0; i < mates.length; i += 2) B.push({ sign: [0, 1].map((k) => mates[i + k]).map((x) => x ? { title: T("Pour l'Artiste — membre", "For the Artist — member"), signed: false, lines: [x.legal_name.trim(), T("« Lu et approuvé », date et signature", "\"Read and approved\", date and signature")] } : { none: true }) });
     return B;
   }
   // code de contrôle : empreinte du texte du contrat (sans signature ni cachet), 8 caractères

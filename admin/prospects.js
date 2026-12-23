@@ -559,7 +559,7 @@ async function mountProspectConvo(p) {
           <div class="pc-tos">${addr.map((x, i) => { const bk = c.bMails.map((m) => m.toLowerCase()).includes(x);
             return `<label class="pc-to"><input type="checkbox" data-to="${esc(x)}" ${i === 0 && !lastTo.length || lastTo.includes(x) ? "checked" : ""}><span class="pc-tick"></span><span class="pc-to-m">${esc(x)}</span><span class="pc-to-s ${bk ? "b" : ""}">${bk ? "★★★" : "★★"}</span></label>`; }).join("")}</div></div>
         <div class="pc-sec"><div class="pc-lbl">Artists to highlight <span>· tap in the order you want them shown</span></div>
-          <div class="pc-chips">${(artists || []).filter((x) => x.published !== false).map((x) => { const ph = x.card_url || x.photo_url;
+          <div class="pc-chips">${(artists || []).filter((x) => x.published !== false).map((x) => { const ph = x.photo_url || x.card_url;
             return `<button type="button" class="pc-art" data-art="${x.id}"><span class="pc-av">${ph ? `<img src="${esc(Floriqa.media(ph))}" alt="">` : esc((x.name || "?")[0])}<i></i></span>${esc(x.name)}</button>`; }).join("")}</div>
           <label class="pc-switch"><input type="checkbox" data-rest><span class="pc-sw"></span>Promote the other artists too, after these</label>
           <div class="pc-hint" data-arthint>None chosen: the e-mail talks about Floriqa in general.</div></div>

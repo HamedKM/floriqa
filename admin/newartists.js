@@ -48,7 +48,12 @@
     { t: "Contract sent", done: !!j.contract?.sent_at, d: j.contract?.sent_at ? `${when(j.contract.sent_at)} · signed by Floriqa` : "" },
     { t: "Signed contract back", done: !!back(j, msgs).length || !!j.artist_id, d: back(j, msgs).length ? `file received ${when(back(j, msgs).at(-1).created_at)} — check it` : j.artist_id ? "done" : "" },
   ];
-  const missing = (j) => { const f = j.form || {}; return FIELDS.filter((x) => !LATER.includes(x[0]) && applies(x, f) && !String(f[x[0]] ?? "").trim()); };
+  const missing = (j) => { const f = j.form || {}; return FIELDS.filter((x) => !LATER.includes(x[0]) && applies(x, f) && !String(f[x[0]] ?? "").trim()).concat(j.kind === "group" ? mateMissing(j) : []); };
+  // groupe : nom, nationalité et pièce d'identité de chaque membre (le premier est le référent, dans les champs du formulaire)
+  const MK = [["legal_name", "Real name (as on the ID)"], ["nationalities", "Nationality / nationalities"], ["id_number", "CIN / passport n°"], ["id_date", "Issued on"]];
+  const mates = (j) => Array.isArray(j.form?.members) ? j.form.members : [];
+  const mateMissing = (j) => { const M = mates(j); if (!M.length) return [["members", "Other members", "Les autres membres du groupe : nom complet, nationalité, numéro et date de délivrance de la pièce d'identité de chacun ?", "The other members of the group: full name, nationality, ID number and issue date of each?"]];
+    return M.flatMap((m, i) => { const n = MK.filter(([k]) => !String(m[k] || "").trim()); return n.length ? [["member" + i, `Member ${i + 2}`, `Membre ${i + 2}${m.legal_name ? ` (${m.legal_name})` : ""} : nom complet, nationalité, numéro et date de délivrance de sa pièce d'identité ?`, `Member ${i + 2}${m.legal_name ? ` (${m.legal_name})` : ""}: full name, nationality, ID number and issue date?`]] : []; }); };
 
   // ---------- liste ----------
   async function load(openId) {
@@ -65,7 +70,7 @@
     const shown = list.filter((j) => (filter === "all" || (filter === "open" ? !["signed", "declined"].includes(j.status) : j.status === filter))
       && (!q || `${j.name} ${j.email || ""} ${j.contact || ""}`.toLowerCase().includes(q)));
     $("#naList").innerHTML = shown.map((j) => { const st = ST[j.status] || ST.new; return `<div class="ar-item na-item ${cur?.id === j.id ? "active" : ""}" data-j="${j.id}">
-      <div class="grow"><b>${esc(j.name)}</b>${unread(j) ? ` <span class="na-dot" title="New reply">●</span>` : ""}<div class="muted" style="font-size:.8rem">${esc(j.email || j.phone || j.contact || "")}</div>
+      <div class="grow"><b>${esc(j.name)}</b>${j.kind === "group" ? ` <span title="Group">👥</span>` : ""}${unread(j) ? ` <span class="na-dot" title="New reply">●</span>` : ""}<div class="muted" style="font-size:.8rem">${esc(j.email || j.phone || j.contact || "")}</div>
         <div class="muted" style="font-size:.75rem">${when(j.created_at)}</div></div><span class="badge ${st[0]}">${st[1]}</span></div>`; }).join("") || `<p class="muted" style="padding:1rem">No artist here yet. Artists who click “I'm interested” on their invitation page appear in this list. You can also add one by hand with “+ New artist”.</p>`;
     $$("[data-j]", $("#naList")).forEach((el) => el.onclick = () => open(el.dataset.j));
   }
@@ -107,6 +112,8 @@
         <section class="na-col">
           <h3>📝 Integration form ${miss.length ? `<span class="badge in_progress">${miss.length} missing</span>` : `<span class="badge accepted">Complete</span>`}</h3>
           <form data-form class="na-form">
+            <div class="bl-card"><div class="bl-subh">🎤 Project</div><div class="na-kind"><label><input type="radio" name="_kind" value="solo" ${j.kind === "group" ? "" : "checked"}> 👤 Solo</label><label><input type="radio" name="_kind" value="group" ${j.kind === "group" ? "checked" : ""}> 👥 Group (duo, trio, band)</label></div>
+              <p class="muted" style="font-size:.82rem;margin:.4rem 0 0">It decides the form the artist sees and the contract.</p></div>
             <div class="bl-card"><div class="bl-subh">💳 Paid as</div>
               <div class="na-kind"><label><input type="radio" name="payee_kind" value="individual" ${f.payee_kind === "individual" ? "checked" : ""}> 👤 In their own name</label><label><input type="radio" name="payee_kind" value="company" ${f.payee_kind === "company" ? "checked" : ""}> 🏢 Through their company</label></div>
               <div data-co ${f.payee_kind === "company" ? "" : "hidden"} class="row2">${inp("company_name")}${inp("company_tax_id")}${inp("company_address")}</div></div>
@@ -118,10 +125,12 @@
               <label class="field"><span>Country of residence</span><select name="residence_code"><option value="">—</option>${CTRY().map((x) => `<option value="${x.c}" ${f.residence_code === x.c ? "selected" : ""}>${esc(x.en)}</option>`).join("")}</select></label>
               ${inp("residence_city")}${inp("nationalities", (f.nationalities || "").split(",").filter(Boolean).map((c) => cName(c)).join(", "), "Tunisia, France")}${inp("id_number")}${inp("id_date", null, "jj-mm-aaaa")}</div>
               <p class="muted" style="font-size:.82rem;margin:.2rem 0 0">${(f.nationalities || "").split(",").includes("TN") ? "Tunisian: CIN number and issue date." : "Not Tunisian: passport number and issue date."}</p></div>
+            <div class="bl-card" data-group ${j.kind === "group" ? "" : "hidden"}><div class="bl-subh">👥 Other members</div><p class="muted" style="font-size:.82rem;margin:-.2rem 0 .6rem">The person above is the lead member (approvals${f.payee_kind === "company" ? "" : " and payments"}). Everyone appears in the contract and signs it.</p>
+              <div data-mates></div><button class="btn small" type="button" data-madd>＋ Add a member</button></div>
             <button class="btn primary" type="submit">Save the form</button>
           </form>
           <h3 style="margin-top:1.2rem">✍️ Contract Artist ↔ Agency</h3>
-          <div class="bl-card"><p class="muted" style="margin:0">${f.payee_kind === "company" ? "🏢 Contract with the artist's company (artist paid through their company)." : f.payee_kind === "individual" ? "👤 Contract with the artist in their own name." : "Choose first how the artist is paid (own name or company): it decides which contract is used."}</p>
+          <div class="bl-card"><p class="muted" style="margin:0">${j.kind === "group" ? `👥 Group of ${mates(j).length + 1}: every member is named and signs. ` : ""}${f.payee_kind === "company" ? "🏢 Contract with the artist's company (artist paid through their company)." : f.payee_kind === "individual" ? "👤 Contract with the artist in their own name." : "Choose first how the artist is paid (own name or company): it decides which contract is used."}</p>
             ${j.contract?.sent_at ? `<p style="margin:.5rem 0 0">✓ Sent ${when(j.contract.sent_at)} — n° ${esc(j.contract.number || "")}, ${j.contract.lang === "fr" ? "French" : "English"}, already signed by Floriqa. <a href="#" class="na-att" data-path="${esc(j.contract.path || "")}">📎 Open the PDF sent</a></p>
               <p class="muted" style="margin:.3rem 0 0">The artist sends it back signed by replying to the e-mail: the file appears in the conversation.</p>` : ""}
             <div class="toolbar" style="margin-top:.6rem"><button class="btn small ${j.contract?.sent_at ? "" : "primary"}" data-ctprev ${f.payee_kind ? "" : "disabled"}>👁 Preview${j.contract?.sent_at ? " / send a new version" : " and send the contract"}</button><span class="grow"></span>
@@ -157,6 +166,12 @@
     // formulaire
     const form = $("[data-form]", box);
     $$("[name=payee_kind]", form).forEach((r) => r.onchange = () => { const co = r.value === "company"; $("[data-co]", form).hidden = !co; });
+    const mbox = $("[data-mates]", form), addMate = (m = {}, focus) => { const d = document.createElement("div"); d.className = "bl-sub"; d.dataset.mate = ""; d.style.marginBottom = ".7rem";
+      d.innerHTML = `<div class="bl-subh bl-mh"><span data-hn></span><button type="button" class="btn small danger" data-mdel>Remove</button></div><div class="row2">${MK.map(([k, l]) => { const v = k === "nationalities" ? String(m[k] || "").split(",").filter(Boolean).map((c) => cName(c)).join(", ") : m[k] || ""; return `<label class="field ${v ? "" : "na-miss"}"><span>${l}</span><input type="text" data-k="${k}" value="${esc(v)}" ${k === "id_date" ? 'placeholder="jj-mm-aaaa" inputmode="numeric" maxlength="10"' : k === "nationalities" ? 'placeholder="Tunisia, France"' : ""}></label>`; }).join("")}</div>`;
+      const dt = $('[data-k="id_date"]', d); dt.oninput = () => Floriqa.dateType(dt); $("[data-mdel]", d).onclick = () => { d.remove(); num(); }; mbox.appendChild(d); num(); if (focus) $("input", d).focus(); },
+      num = () => $$("[data-mate] [data-hn]", mbox).forEach((x, i) => { x.textContent = `Member ${i + 2}`; });
+    mates(j).forEach((m) => addMate(m)); $("[data-madd]", form).onclick = () => addMate({}, true);
+    $$("[name=_kind]", form).forEach((r) => r.onchange = () => { $("[data-group]", form).hidden = r.value !== "group"; if (r.value === "group" && !$("[data-mate]", mbox)) addMate(); });
     if (form.id_date) { form.id_date.inputMode = "numeric"; form.id_date.maxLength = 10; form.id_date.oninput = () => Floriqa.dateType(form.id_date); }
     form.onsubmit = async (e) => {
       e.preventDefault();
@@ -171,7 +186,12 @@
       { const er = nf.id_date ? Floriqa.dateErr(nf.id_date) : ""; if (er) { form.id_date.classList.add("bad"); form.id_date.focus(); return toast({ format: "Dates must be written jj-mm-aaaa (e.g. 23-10-2024).", invalid: "This date does not exist — check the day and the month (jj-mm-aaaa).", future: "This date is in the future — please check it.", old: "Please check the year of this date." }[er], "err"); } }
       const email = String(fd.get("_email") || "").trim().toLowerCase(), phoneV = String(fd.get("_phone") || "").trim();
       if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("This e-mail address doesn't look right.", "err");
-      const { error } = await sb.from("floriqa_join_requests").update({ form: nf, email: email || null, phone: phoneV || null, updated_at: new Date().toISOString() }).eq("id", j.id);
+      const kind = fd.get("_kind") === "group" ? "group" : "solo";
+      if (kind === "group") { nf.members = [];
+        for (const d of $$("[data-mate]", mbox)) { const m = {}; MK.forEach(([k]) => { m[k] = $(`[data-k="${k}"]`, d).value.trim(); }); if (!Object.values(m).some(Boolean)) continue;
+          const er = m.id_date ? Floriqa.dateErr(m.id_date) : ""; if (er) { const i = $('[data-k="id_date"]', d); i.classList.add("bad"); i.focus(); return toast(`${$("[data-hn]", d).textContent}: check the date (jj-mm-aaaa).`, "err"); }
+          m.nationalities = m.nationalities.split(",").map((s) => s.trim()).filter(Boolean).map((s) => (typeof codeOf === "function" ? codeOf(s) : null) || s.toUpperCase().slice(0, 2)).join(","); m.id_kind = m.nationalities.split(",").includes("TN") ? "cin" : "passport"; nf.members.push(m); } }
+      const { error } = await sb.from("floriqa_join_requests").update({ form: nf, kind, email: email || null, phone: phoneV || null, updated_at: new Date().toISOString() }).eq("id", j.id);
       if (error) return toast("Error: " + error.message, "err");
       toast("Form saved."); load();
     };
@@ -225,6 +245,7 @@
   // ---------- contrat Artiste ↔ Agence : aperçu, puis envoi par e-mail en PDF déjà signé par Floriqa ----------
   function contractDialog(j) {
     const f = { ...(j.form || {}) }; if (!f.stage_name) f.stage_name = j.name;
+    const group = j.kind === "group"; f.members = group ? mates(j).filter((m) => String(m.legal_name || "").trim()) : [];
     const v = (j.contract?.version || 0) + 1;
     const number = `ART-${new Date().getFullYear()}-${j.id.slice(0, 4).toUpperCase()}${v > 1 ? `-v${v}` : ""}`;
     const meX = (typeof me !== "undefined" && me) || {};
@@ -238,7 +259,7 @@
     w.className = "confirm-overlay"; w.style.alignItems = "flex-start"; w.style.overflow = "auto"; w.style.zIndex = "500";
     w.innerHTML = `<div style="width:min(860px,100%);margin:2rem auto">
       <div class="toolbar" style="justify-content:flex-end;margin-bottom:.6rem;gap:.5rem;display:flex;flex-wrap:wrap;align-items:center">
-        <span class="grow" style="color:#fff"><b>${f.payee_kind === "company" ? "🏢 Artist through their company" : "👤 Artist in their own name"}</b> · n° ${esc(number)}</span>
+        <span class="grow" style="color:#fff"><b>${f.payee_kind === "company" ? "🏢 Artist through their company" : "👤 Artist in their own name"}${group ? ` · 👥 group of ${f.members.length + 1}` : ""}</b> · n° ${esc(number)}</span>
         <select data-lg><option value="en">English</option><option value="fr">Français</option></select>
         <button class="btn" data-close>Close</button><button class="btn" data-pdf>Download PDF</button>
         <button class="btn primary" data-send ${j.email ? "" : "disabled title=\"No e-mail address for this artist\""}>✍️ Send it signed by Floriqa</button></div>
@@ -263,6 +284,7 @@
     w.querySelector("[data-send]").onclick = async (e) => {
       const bt = e.currentTarget;
       if (!String(f.id_number || "").trim() || !String(f.id_date || "").trim()) return toast("The contract needs the artist's ID document: fill in the CIN / passport number and its issue date in the form first.", "err");
+      if (group) { const mm = mateMissing(j); if (mm.length) return toast(`The contract needs every member's details: ${mm.map((x) => x[1]).join(", ")}.`, "err"); }
       if (!confirm(`Send this contract to ${j.email}, already signed by Floriqa?`)) return;
       bt.disabled = true; bt.textContent = "Sending…";
       try {
@@ -271,7 +293,9 @@
         const up = await sb.storage.from("floriqa-contracts").upload(path, blob, { contentType: "application/pdf" });
         if (up.error) throw up.error;
         const fr = lang === "fr", who = f.legal_name ? f.legal_name.split(" ")[0] : j.name;
-        const body = fr
+        const body = group ? (fr
+          ? `Bonjour ${who},\n\nVoici le contrat de représentation de ${f.stage_name} avec Floriqa (n° ${number}), déjà signé de notre côté.\n\nPour le valider :\n1. Lisez-le attentivement, tous ensemble ;\n2. Le membre référent paraphe chaque page (en bas, à côté de « Paraphe ») ;\n3. Chaque membre signe dans sa case à la fin, avec la mention « Lu et approuvé » et la date ;\n4. Renvoyez-le-nous en répondant à cet e-mail (PDF signé, scan ou photo bien lisible de chaque page).\n\nSi vous avez une question sur un point du contrat, répondez simplement à cet e-mail.\n\nÀ très vite,`
+          : `Hello ${who},\n\nHere is the representation agreement of ${f.stage_name} with Floriqa (no. ${number}), already signed on our side.\n\nTo validate it:\n1. Read it carefully, all together;\n2. The lead member initials every page (at the bottom, next to "Initials");\n3. Each member signs in their own box at the end, with "Read and approved" and the date;\n4. Send it back by replying to this e-mail (signed PDF, scan or clear photo of every page).\n\nIf you have a question about any point of the agreement, just reply to this e-mail.\n\nTalk soon,`) : fr
           ? `Bonjour ${who},\n\nVoici ton contrat de représentation avec Floriqa (n° ${number}), déjà signé de notre côté.\n\nPour le valider :\n1. Lis-le attentivement ;\n2. Paraphe chaque page (en bas, à côté de « Paraphe ») et signe la dernière, avec la mention « Lu et approuvé » et la date ;\n3. Renvoie-le-nous en répondant à cet e-mail (PDF signé, scan ou photo bien lisible de chaque page).\n\nSi tu as une question sur un point du contrat, réponds simplement à cet e-mail.\n\nÀ très vite,`
           : `Hello ${who},\n\nHere is your representation agreement with Floriqa (no. ${number}), already signed on our side.\n\nTo validate it:\n1. Read it carefully;\n2. Initial every page (at the bottom, next to "Initials") and sign the last one, with "Read and approved" and the date;\n3. Send it back by replying to this e-mail (signed PDF, scan or clear photo of every page).\n\nIf you have a question about any point of the agreement, just reply to this e-mail.\n\nTalk soon,`;
         const { data: { user: u } } = await sb.auth.getUser();
@@ -281,7 +305,7 @@
         if (!r.data?.ok) throw new Error(r.data?.error || r.error?.message || "e-mail not sent");
         const now = new Date().toISOString();
         await sb.from("floriqa_join_requests").update({ status: "contract_sent", updated_at: now,
-          contract: { number, code, date: date0, version: v, lang, kind: f.payee_kind, path, name, sent_at: now, sent_by: signer, previous: j.contract ? [...(j.contract.previous || []), { number: j.contract.number, path: j.contract.path, sent_at: j.contract.sent_at }] : [] } }).eq("id", j.id);
+          contract: { number, code, date: date0, version: v, lang, kind: f.payee_kind, people: f.members.length + 1, path, name, sent_at: now, sent_by: signer, previous: j.contract ? [...(j.contract.previous || []), { number: j.contract.number, path: j.contract.path, sent_at: j.contract.sent_at }] : [] } }).eq("id", j.id);
         toast(`Contract sent to ${j.email}.`); close(); load(j.id);
       } catch (err) { toast("Not sent: " + (err?.message || err), "err"); bt.disabled = false; bt.textContent = "✍️ Send it signed by Floriqa"; }
     };
@@ -294,7 +318,7 @@
       <h3>New artist</h3><p class="muted" style="margin:.4rem 0 1rem">No invitation is sent. Only the name is needed now: you can complete the rest afterwards, or send them the form.</p>
       <label class="field"><span>Artist name *</span><input type="text" name="name" maxlength="120" autocomplete="off"></label>
       <div class="row2"><label class="field"><span>E-mail</span><input type="email" name="email" maxlength="200" autocomplete="off"></label><label class="field"><span>Phone / WhatsApp</span><input type="text" name="phone" maxlength="60" autocomplete="off"></label>
-        <label class="field"><span>Instagram</span><input type="text" name="instagram" maxlength="300" autocomplete="off"></label><label class="field"><span>Language of the form</span><select name="lang"><option value="en">English</option><option value="fr">French</option></select></label></div>
+        <label class="field"><span>Instagram</span><input type="text" name="instagram" maxlength="300" autocomplete="off"></label><label class="field"><span>Project</span><select name="kind"><option value="solo">Solo</option><option value="group">Group (duo, trio, band)</option></select></label><label class="field"><span>Language of the form</span><select name="lang"><option value="en">English</option><option value="fr">French</option></select></label></div>
       <p class="na-dup" role="alert" hidden style="margin:.2rem 0 0;color:#b5651d"></p>
       <div class="toolbar" style="justify-content:flex-end;margin-top:1rem"><button type="button" class="btn" data-no>Cancel</button><button class="btn primary" data-yes>Add the artist</button></div></form>`;
     const F = $("form", w), dup = $(".na-dup", w), key = (e) => { if (e.key === "Escape") close(); }, close = () => { w.remove(); document.removeEventListener("keydown", key); }; let sure = "";
@@ -308,7 +332,7 @@
       const low = (s) => String(s || "").trim().toLowerCase(), here = list.find((j) => low(j.name) === low(name) || (email && low(j.email) === email)), there = (typeof artists !== "undefined" ? artists : []).find((a) => low(a.name) === low(name));
       if ((here || there) && sure !== name + email) { sure = name + email; dup.textContent = here ? `${here.name} is already in New Artists (${(ST[here.status] || ST.new)[1]}).` : `${there.name} is already in Artists.`; dup.hidden = false; b.textContent = "Add anyway"; return; }
       b.disabled = true; const now = new Date().toISOString(), form = { stage_name: name, ...(g("instagram") ? { instagram: g("instagram") } : {}) };
-      const { data, error } = await sb.from("floriqa_join_requests").insert({ name, contact: email || (phone.length > 2 ? phone : "Added by hand"), email: email || null, phone: phone || null, lang: g("lang"), form, status: "talking", notified_at: now, added_by: meX.display_name || "Floriqa" }).select("id").single();
+      const { data, error } = await sb.from("floriqa_join_requests").insert({ name, contact: email || (phone.length > 2 ? phone : "Added by hand"), email: email || null, phone: phone || null, lang: g("lang"), kind: g("kind"), form, status: "talking", notified_at: now, added_by: meX.display_name || "Floriqa" }).select("id").single();
       if (error) { b.disabled = false; return toast("Error: " + error.message, "err"); }
       close(); toast(`${name} added.`); if (!["open", "talking", "all"].includes(filter)) { filter = "open"; $("#naFilter").value = "open"; } q = ""; $("#naSearch").value = ""; load(data.id);
     };
@@ -370,7 +394,7 @@ window.agreementVerify = (ct, cands, artistName) => new Promise((resolve) => {
     const n1 = ours.pages.length, n2 = theirs.pages.length, fr = ct.lang === "fr";
     const checks = [["pages", `Same number of pages (sent: ${n1}, received: ${n2})`],
       ...(ct.code ? [["code", `Every page shows agreement n° ${ct.number} and the code ${ct.code}`]] : []),
-      ["initials", "Every page is initialled by the artist"], ["sign", `The last page is signed, dated, with “${fr ? "Lu et approuvé" : "Read and approved"}”`],
+      ["initials", `Every page is initialled by the ${ct.people > 1 ? "lead member" : "artist"}`], ["sign", `${ct.people > 1 ? `All ${ct.people} members signed at the end, each with the date and` : "The last page is signed, dated,"} with “${fr ? "Lu et approuvé" : "Read and approved"}”`],
       ["clean", "Nothing crossed out, added or covered, on any page (use “Reveal”)"]];
     let i = 0, reveal = false; const ck = {};
     const img = (cv) => cv ? `<img src="${cv.toDataURL("image/jpeg", .8)}" alt="">` : `<div class="vf-none">No page</div>`;

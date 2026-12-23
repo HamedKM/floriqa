@@ -26,22 +26,23 @@ $$("[data-logout]").forEach((b) => b.addEventListener("click", async () => { awa
 function mountInviteLink(box) {
   const card = document.createElement("div"); card.className = "card"; box.prepend(card);
   card.innerHTML = `<h3 style="margin-bottom:.3rem">🌸 Artist invitation page</h3>
-    <p class="muted" style="margin-bottom:.8rem">The page that presents Floriqa to an artist you want to sign (“Hello …, on aime ce que tu fais”). Create a personal link with the artist's name. With their e-mail, it is already filled in when they say they are interested, and you can send them the invitation by e-mail from here. A deleted link stops showing the name.</p>
+    <p class="muted" style="margin-bottom:.8rem">The page that presents Floriqa to an artist you want to sign. Create a personal link with the artist's name, and choose <b>Solo</b> or <b>Group</b>: the page, the form and the contract adapt (for a group, the details of each member). With their e-mail, it is already filled in when they say they are interested, and you can send them the invitation by e-mail from here. A deleted link stops showing the name.</p>
     <form class="toolbar" data-iv-form style="align-items:flex-end;flex-wrap:wrap"><label class="field" style="margin:0;flex:1;min-width:180px"><span>Artist name</span><input type="text" name="n" maxlength="60" required placeholder="e.g. Nova"></label>
       <label class="field" style="margin:0;flex:1;min-width:200px"><span>E-mail (optional)</span><input type="email" name="e" maxlength="200" placeholder="artist@example.com"></label>
+      <label class="field" style="margin:0"><span>Project</span><select name="k"><option value="solo" selected>👤 Solo</option><option value="group">👥 Group (duo, trio, band)</option></select></label>
       <label class="field" style="margin:0"><span>Language</span><select name="l"><option value="en" selected>English</option><option value="fr">French</option><option value="">Automatic (their phone / computer)</option></select></label>
       <button class="btn primary" type="submit">Create the link</button></form>
     <div data-iv-list style="margin-top:.8rem"></div>`;
   const list = card.querySelector("[data-iv-list]"), url = (r) => `${SITE}welcome-y1ipazi2m3de.html?i=${r.id}`;
   // e-mail d'invitation : français, anglais, ou les deux quand la langue est automatique
   const inviteText = (r) => {
-    const fr = `Bonjour ${r.name},
+    const gr = r.kind === "group", fr = `Bonjour ${r.name},
 
 Suite à notre échange, voici le lien pour finaliser notre collaboration :
 
 ${url(r)}
 
-Ça prend quelques minutes : une courte présentation de Floriqa, puis un formulaire avec les informations nécessaires pour préparer ton contrat.
+Ça prend quelques minutes : une courte présentation de Floriqa, puis un formulaire avec les informations nécessaires pour préparer ${gr ? "votre contrat. Une seule personne le remplit pour tout le groupe, avec les informations de chaque membre (pièces d'identité comprises)" : "ton contrat"}.
 
 À très vite,`;
     const en = `Hello ${r.name},
@@ -50,7 +51,7 @@ Following our conversation, here is the link to finalise our collaboration:
 
 ${url(r)}
 
-It takes a few minutes: a short presentation of Floriqa, then a form with the details we need to prepare your contract.
+It takes a few minutes: a short presentation of Floriqa, then a form with the details we need to prepare your contract.${gr ? " One person fills it in for the whole group, with the details of each member (including their IDs)." : ""}
 
 Talk soon,`;
     if (r.lang === "fr") return { subject: `${r.name}, pour finaliser notre collaboration`, text: fr };
@@ -61,7 +62,7 @@ Talk soon,`;
     const { data, error } = await sb.from("floriqa_invite_links").select("*").order("created_at", { ascending: false });
     if (error) { list.innerHTML = `<p class="muted">Error: ${esc(error.message)}</p>`; return; }
     list.innerHTML = (data || []).map((r) => `<div class="file-row" data-iv="${esc(r.id)}" style="align-items:center">
-      <div class="grow"><b>${esc(r.name)}</b>${r.email ? ` <span class="muted">· ${esc(r.email)}</span>` : ""} <span class="muted">· ${r.lang ? r.lang.toUpperCase() : "auto"} · created ${new Date(r.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · ${r.sent_at ? `✉️ sent ${new Date(r.sent_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}${r.sent_count > 1 ? ` (${r.sent_count}×)` : ""} · ` : ""}${r.opens ? `opened ${r.opens} time${r.opens > 1 ? "s" : ""}, last ${new Date(r.last_open).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}` : "not opened yet"}</span>
+      <div class="grow"><b>${esc(r.name)}</b> <span class="muted">· ${r.kind === "group" ? "👥 Group" : "👤 Solo"}</span>${r.email ? ` <span class="muted">· ${esc(r.email)}</span>` : ""} <span class="muted">· ${r.lang ? r.lang.toUpperCase() : "auto"} · created ${new Date(r.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · ${r.sent_at ? `✉️ sent ${new Date(r.sent_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}${r.sent_count > 1 ? ` (${r.sent_count}×)` : ""} · ` : ""}${r.opens ? `opened ${r.opens} time${r.opens > 1 ? "s" : ""}, last ${new Date(r.last_open).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}` : "not opened yet"}</span>
         <div class="iv-link" style="margin-top:.3rem">${esc(url(r))}</div></div>
       <div class="actions"><button class="btn small primary" data-iv-copy>Copy</button>${r.email ? `<button class="btn small" data-iv-mail>✉️ ${r.sent_at ? "Send again" : "Send by e-mail"}</button>` : ""}<a class="btn small" target="_blank" rel="noopener" href="${esc(url(r))}">Open ↗</a><button class="btn small danger" data-iv-del>Delete</button></div></div>`).join("") || `<p class="muted">No link yet.</p>`;
     list.querySelectorAll("[data-iv]").forEach((row) => { const r = data.find((x) => x.id === row.dataset.iv);
@@ -101,9 +102,9 @@ Talk soon,`;
   card.querySelector("[data-iv-form]").onsubmit = async (e) => {
     e.preventDefault(); const f = e.target, n = f.n.value.trim(); if (!n) return;
     const em = f.e.value.trim().toLowerCase(); if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return toast("This e-mail address doesn't look right.", "err");
-    const { data, error } = await sb.from("floriqa_invite_links").insert({ name: n, lang: f.l.value || null, email: em || null }).select().single();
+    const { data, error } = await sb.from("floriqa_invite_links").insert({ name: n, kind: f.k.value, lang: f.l.value || null, email: em || null }).select().single();
     if (error) return toast("Error: " + error.message, "err");
-    f.reset(); Floriqa.copyText(url(data)); toast(`Link for ${n} created and copied.`); paint();
+    f.reset(); Floriqa.copyText(url(data)); toast(`${data.kind === "group" ? "Group" : "Solo"} link for ${n} created and copied.`); paint();
   };
   paint();
 }
@@ -480,7 +481,7 @@ async function loadArtists() {
   $("#arList").innerHTML = artists.map((a) => `
     <div class="list-item ${a.id === arSel ? "sel" : ""}" data-id="${a.id}">
       <div style="display:flex;gap:.7rem;align-items:center">
-        ${(a.card_url || a.photo_url) ? `<img class="thumb" src="${esc(media(a.card_url || a.photo_url))}" alt="">` : `<div class="thumb"></div>`}
+        ${(a.photo_url || a.card_url) ? `<img class="thumb" src="${esc(media(a.photo_url || a.card_url))}" alt="">` : `<div class="thumb"></div>`}
         <div><b>${esc(a.name)}</b> <span class="ac-mail hidden" data-mail="${a.id}" title="The artist replied: open “Contact the artist”"></span><div class="muted">${esc(a.tagline || "")}${a.floriqa_contacts?.length ? "" : " · no contact"}${managersOf(a.id).length ? "" : " · no Floriqa Agent"}</div></div>
       </div>
       ${a.published ? "" : `<span class="badge">Hidden</span>`}
@@ -530,7 +531,7 @@ $("#arNew").addEventListener("click", () => { arSel = null; $$("#arList .list-it
 // ordre des artistes : les mêmes cartes sur toutes les fiches ; il vaut aussi pour la page publique
 function mountOrder(box, a) {
   if (!box) return;
-  const draw = () => { box.innerHTML = artists.map((x, i) => { const u = x.card_url || x.photo_url; return `<div class="ar-card ${x.id === a.id ? "me" : ""} ${x.published ? "" : "off"}" data-card="${i}">${Floriqa.GRIP}
+  const draw = () => { box.innerHTML = artists.map((x, i) => { const u = x.photo_url || x.card_url; return `<div class="ar-card ${x.id === a.id ? "me" : ""} ${x.published ? "" : "off"}" data-card="${i}">${Floriqa.GRIP}
     <div class="ar-card-i">${u ? `<img src="${esc(media(u))}" alt="" draggable="false">` : `<span>${esc((x.name || "?")[0])}</span>`}</div><b title="${esc(x.name)}">${esc(x.name)}</b>${x.published ? "" : `<small>Hidden</small>`}</div>`; }).join(""); };
   draw();
   Floriqa.sortCards(box, async (order) => {
@@ -567,8 +568,8 @@ function artistForm(a) {
         <button class="btn small" type="button" id="arBookCopy">Copy booking link</button>
         <button class="btn small primary" type="button" id="arChat" title="Write to the artist by e-mail and see your past discussions">💬 Contact the artist<span data-n></span></button>`}</div>
     ${isNew ? "" : `<div class="ar-photo">
-      <div class="ar-photo-img">${a.card_url ? `<img src="${esc(media(a.card_url))}" alt="">` : `<span>${esc((a.name || "?")[0])}</span>`}</div>
-      <div class="ar-photo-txt"><b>Photo on the artists page</b><div class="ar-photo-btns"><label class="btn small">${a.card_url ? "Replace the photo" : "Upload a photo"}<input type="file" accept="image/*" data-up="card_url" hidden></label><button class="btn small" type="button" data-pkpick="card_url">From press kit…</button></div></div></div>
+      <div class="ar-photo-img">${a.photo_url || a.card_url ? `<img src="${esc(media(a.photo_url || a.card_url))}" alt="">` : `<span>${esc((a.name || "?")[0])}</span>`}</div>
+      <div class="ar-photo-txt"><b>Main photo (artists page and everywhere else)</b><div class="ar-photo-btns"><label class="btn small">${a.photo_url || a.card_url ? "Replace the photo" : "Upload a photo"}<input type="file" accept="image/*" data-up="card_url" hidden></label><button class="btn small" type="button" data-pkpick="card_url">From press kit…</button></div></div></div>
     ${me.is_super && artists.length > 1 ? `<div class="ar-order"><b>Order on the artists page</b><p class="muted">Drag the cards. The order is saved at once, for the public page and everywhere else.</p><div class="ar-cards" data-order></div></div>` : ""}`}
     <form id="arForm">
       <div class="row2">
@@ -689,11 +690,10 @@ function artistForm(a) {
     if (!file) return;
     toast("Uploading…");
     const url = await uploadPublic(file, a.slug); if (!url) return;
-    const old = a.card_url, patch = { card_url: url };
-    if (!a.photo_url || a.photo_url === old) patch.photo_url = url; // page photo follows until the artist picks their own
+    const old = a.photo_url || a.card_url, patch = { photo_url: url, card_url: url }; // une seule photo, partout
     const { error } = await sb.from("floriqa_artists").update(patch).eq("id", a.id);
     if (error) return toast("Error: " + error.message, "err");
-    if (old && old !== a.photo_url) await removePublic(old); toast("Photo updated."); loadArtists();
+    if (old && !photos.some((p) => p.url === old)) await removePublic(old); toast("Photo updated."); loadArtists();
   }));
   if ($("#arDel")) $("#arDel").onclick = async () => {
     if (!confirm(`Delete ${a.name} with all tracks, videos, photos, contacts and private files? This cannot be undone.`)) return;
@@ -724,11 +724,10 @@ function artistForm(a) {
     if (!cropped) return;
     toast("Uploading…");
     const url = await uploadPublic(cropped, a.slug); if (!url) return;
-    const old = a.card_url, patch = { card_url: url };
-    if (!a.photo_url || a.photo_url === old) patch.photo_url = url; // page photo follows until the artist picks their own
+    const old = a.photo_url || a.card_url, patch = { photo_url: url, card_url: url }; // une seule photo, partout
     const { error } = await sb.from("floriqa_artists").update(patch).eq("id", a.id);
     if (error) return toast("Error: " + error.message, "err");
-    if (old && old !== a.photo_url) await removePublic(old); toast("Photo updated."); loadArtists();
+    if (old && !photos.some((p) => p.url === old)) await removePublic(old); toast("Photo updated."); loadArtists();
   });
 }
 
@@ -747,7 +746,7 @@ function renderPresskitList() {
   $("#pkList").innerHTML = artists.filter((a) => !q || a.name.toLowerCase().includes(q)).map((a) => `
     <div class="list-item ${a.id === pkSel ? "sel" : ""}" data-id="${a.id}">
       <div style="display:flex;gap:.7rem;align-items:center">
-        ${(a.card_url || a.photo_url) ? `<img class="thumb" src="${esc(media(a.card_url || a.photo_url))}" alt="">` : `<div class="thumb"></div>`}
+        ${(a.photo_url || a.card_url) ? `<img class="thumb" src="${esc(media(a.photo_url || a.card_url))}" alt="">` : `<div class="thumb"></div>`}
         <div><b>${esc(a.name)}</b> <span class="ac-mail hidden" data-mail="${a.id}" title="The artist replied: open “Contact the artist”"></span><div class="muted">${(a.floriqa_presskit_files || []).length} file(s)${a.floriqa_presskits ? (a.floriqa_presskits.enabled === false ? " · off" : "") : " · not activated"}</div></div></div>
       ${pkReqs.filter((r) => r.artist_id === a.id && r.status === "pending_admin").length ? `<span class="badge in_progress">${pkReqs.filter((r) => r.artist_id === a.id && r.status === "pending_admin").length}</span>` : ""}</div>`).join("") || `<p class="muted">No artist.</p>`;
   $$("#pkList .list-item").forEach((el) => el.onclick = () => openPresskit(el.dataset.id));
@@ -1001,7 +1000,7 @@ function renderRequests() {
   $("#rqList").innerHTML = list.length ? list.map((a) => `
     <div class="list-item ${a.id === pgSel ? "sel" : ""}" data-id="${a.id}">
       <div style="display:flex;gap:.7rem;align-items:center">
-        ${(a.card_url || a.photo_url) ? `<img class="thumb" src="${esc(media(a.card_url || a.photo_url))}" alt="">` : `<div class="thumb"></div>`}
+        ${(a.photo_url || a.card_url) ? `<img class="thumb" src="${esc(media(a.photo_url || a.card_url))}" alt="">` : `<div class="thumb"></div>`}
         <div><b>${esc(a.name)}</b> <span class="ac-mail hidden" data-mail="${a.id}" title="The artist replied: open “Contact the artist”"></span><div class="muted">${n(a.id, "pending_admin") ? `${n(a.id, "pending_admin")} request(s) waiting for you` : n(a.id, "awaiting_artists") ? "Request waiting for the artists" : "No waiting request"}</div></div></div>
       ${n(a.id, "pending_admin") ? `<span class="badge in_progress">${n(a.id, "pending_admin")}</span>` : ""}</div>`).join("") : `<p class="muted">Nothing here.</p>`;
   $$("#rqList .list-item").forEach((el) => el.onclick = () => openPage(el.dataset.id));

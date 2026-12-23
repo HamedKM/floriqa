@@ -138,6 +138,27 @@
       op: ["You find the gig yourself", "You find the gig, we handle it for you", "We find the gig for you"], why: ["You're free to handle it without us. We take nothing.", "We take 10% of the fee, and you get all the agency's benefits.", "We take 15% of the fee. We may also discuss some fees with the promoter."],
       f: ["E-mail or WhatsApp number", "Your Instagram (optional)", "I'm interested", "Thank you! We'll get back to you very soon.", "Your artist name", "Sending…", "Please add your artist name.", "Please add a way to reach you (e-mail or WhatsApp).", "See our artists", "Something went wrong. Please try again, or write to us at management@floriqa.xyz."] },
   };
+  // lien « groupe » : les mêmes étapes, adressées à tout le monde
+  const G = {
+    fr: { you: "Votre nom",
+      s: [["Bonjour", "On aime ce que vous faites.", ["Floriqa est une agence de booking. On contacte uniquement des projets dont le son correspond à notre direction artistique, et c'est votre cas.", "On ne va pas se présenter comme une grande agence. On démarre, et on ne contacte que les artistes en qui on croit vraiment."]],
+        ["L'objectif", "On cherche des dates pour votre groupe.", ["On contacte des clubs, des festivals et des promoteurs qui bookent déjà des artistes dans la même direction musicale que la nôtre.", "Être sur Floriqa, c'est être proposés à eux."]],
+        ["Votre espace", "Votre propre espace sur Floriqa.", []], ["Un booking arrive", "Tout se passe sous vos yeux.", []], ["Votre choix", "On gère uniquement ce que vous voulez.", []],
+        ["Aucun engagement", "Vous restez libres, toujours.", ["Rien n'est engageant. Demandez à partir quand vous voulez, on vous retire tout de suite.", "Si un jour une autre agence peut faire plus pour votre carrière, on vous encouragera à y aller."]],
+        ["La suite", "Intéressés ?", ["Un court formulaire s'ouvrira. Une seule personne le remplit pour tout le groupe, avec les informations de chaque membre.", "Gardez la pièce d'identité de chacun à portée de main."]]],
+      skip: "On est intéressés", ck: ["Un compte pour chaque membre du groupe.", "Votre page, votre presskit et vos documents, mis en place avec vous.", "Un lien de booking au nom du groupe, pour les promoteurs.", "Un accès pour votre équipe : manager, agent…"],
+      say: ["Un promoteur envoie une demande, ou un club qu'on a contacté dit oui.", "Vous suivez tout depuis votre panel artiste et vous pouvez nous laisser des notes privées.", "On envoie le contrat et on récupère l'avance. Vous gardez le dernier mot.", "Vous recevez la feuille de route : horaires, transport, hôtel, contact."],
+      op: ["Vous trouvez le gig par vous-mêmes", "Vous trouvez le gig, on le gère pour vous", "On trouve le gig pour vous"], why: ["Vous êtes libres de le gérer sans notre intervention. On ne touche rien.", "On touche 10 % du cachet, et vous bénéficiez de tous les avantages de l'agence.", "On touche 15 % du cachet. Il est aussi possible qu'on discute certains frais avec le promoteur."],
+      f: ["E-mail ou numéro WhatsApp de la personne à contacter", "L'Instagram du groupe (facultatif)", "On est intéressés", "Merci ! On revient vers vous très vite.", "Le nom du groupe", "Envoi…", "Indiquez le nom du groupe.", "Indiquez un moyen de vous joindre (e-mail ou WhatsApp).", "Voir nos artistes", "Un problème est survenu. Réessayez, ou écrivez-nous à management@floriqa.xyz."] },
+    en: { you: "Your name",
+      s: [["Hello", "We love what you all do.", ["Floriqa is a booking agency. We only reach out to projects whose sound matches our artistic direction, and yours does.", "We won't pretend to be a big agency. We're just starting, and we only reach out to artists we truly believe in."]],
+        ["The goal", "We look for gigs for your group.", T.en.s[1][2]], ["Your space", "Your own space on Floriqa.", []], T.en.s[3], T.en.s[4], T.en.s[5],
+        ["Next step", "Interested?", ["A short form will open. One person fills it in for the whole group, with the details of each member.", "Have everyone's ID at hand."]]],
+      skip: "We're interested", ck: ["An account for each member of the group.", "Your page, your press kit and your documents, set up with you.", "A booking link with the group's name, for promoters.", "Access for your team: manager, agent…"],
+      op: ["You find the gig yourselves", "You find the gig, we handle it for you", "We find the gig for you"],
+      f: ["E-mail or WhatsApp number of the contact person", "The group's Instagram (optional)", "We're interested", T.en.f[3], "Your group's name", T.en.f[5], "Please add your group's name.", T.en.f[7], T.en.f[8], T.en.f[9]] },
+  };
+  let group = q.get("t") === "group"; const TX = () => group ? { ...T[lang], ...G[lang] } : T[lang];
   const N = 7, P = "M0 -4 C-19 -17 -18 -38 0 -48 C18 -38 19 -17 0 -4Z", petal = (k, inner) => `<g transform="rotate(${k * 360 / N})">${inner}</g>`;
   // chaque pétale est taillé dans la vraie fleur
   const CUT = [[-62, -62, 12], [-86, -70, -20], [-112, -84, 30], [-74, -88, 60], [-132, -78, -10], [-52, -80, -35], [-100, -62, 80]];
@@ -153,10 +174,10 @@
     () => [`<div class="free"><svg viewBox="-80 -80 170 150" aria-hidden="true">${Array.from({ length: N }, (_, k) => k === 1 ? "" : petal(k, leaf(k))).join("")}<g class="away">${petal(1, leaf(1))}</g><circle r="4" fill="#fff"/></svg></div>`],
     (L) => [`<div class="bloom"><svg viewBox="-50 -50 100 100" aria-hidden="true">${Array.from({ length: N }, (_, k) => petal(k, `<g class="p" style="--k:${k}">${leaf(k)}</g>`)).join("")}</svg><b>${esc(who || "Floriqa")}</b></div>`, "end", sent ? `<p class="done">${L.f[3]}</p><p><a class="go lk2" href="artists.html">${L.f[8]}</a></p>` : `<form novalidate>${who && invEmail ? "" : `<label>${L.f[4]}<input name="name" maxlength="120" autocomplete="off" value="${esc(typed.name ?? who)}"></label><label>${L.f[0]}<input name="contact" maxlength="200" autocomplete="email" value="${esc(typed.contact ?? invEmail)}"></label>`}<label>${L.f[1]}<input name="links" maxlength="500" autocomplete="off" value="${esc(typed.links ?? "")}"></label><button class="go">${L.f[2]}</button><p class="msg" role="alert"></p></form><p class="see"><a href="artists.html" target="_blank" rel="noopener">${L.f[8]}</a></p>`],
   ];
-  const paintStage = () => { const L = T[lang]; if (!$(".tick")) return; $(".tick .st").textContent = L.st[stage]; $(".say").textContent = L.say[stage]; $$(".rail button").forEach((b, i) => { b.classList.toggle("ok", i <= stage); b.classList.toggle("on", i === stage); b.setAttribute("aria-pressed", i === stage); }); $$(".tick dd").forEach((d, i) => d.classList.toggle("no", [0, 0, 2, 3][i] > stage)); };
-  const paintDeal = (n0) => { const L = T[lang], to = [0, 10, 15][deal], el = $(".pc span"); if (!el) return; $$(".op button").forEach((b, i) => b.setAttribute("aria-pressed", i === deal)); $(".why").textContent = L.why[deal]; const a = n0 ?? to, t0 = performance.now(); cancelAnimationFrame(paintDeal.r); (function f(t) { const k = Math.min(1, Math.max(0, (t - t0) / 420)); el.textContent = Math.round(a + (to - a) * (1 - (1 - k) ** 3)); if (k < 1) paintDeal.r = requestAnimationFrame(f); })(t0); };
+  const paintStage = () => { const L = TX(); if (!$(".tick")) return; $(".tick .st").textContent = L.st[stage]; $(".say").textContent = L.say[stage]; $$(".rail button").forEach((b, i) => { b.classList.toggle("ok", i <= stage); b.classList.toggle("on", i === stage); b.setAttribute("aria-pressed", i === stage); }); $$(".tick dd").forEach((d, i) => d.classList.toggle("no", [0, 0, 2, 3][i] > stage)); };
+  const paintDeal = (n0) => { const L = TX(), to = [0, 10, 15][deal], el = $(".pc span"); if (!el) return; $$(".op button").forEach((b, i) => b.setAttribute("aria-pressed", i === deal)); $(".why").textContent = L.why[deal]; const a = n0 ?? to, t0 = performance.now(); cancelAnimationFrame(paintDeal.r); (function f(t) { const k = Math.min(1, Math.max(0, (t - t0) / 420)); el.textContent = Math.round(a + (to - a) * (1 - (1 - k) ** 3)); if (k < 1) paintDeal.r = requestAnimationFrame(f); })(t0); };
   function show(k, how) {
-    clearInterval(timer); const dir = how || (k >= at ? "to" : "back"); at = k; const L = T[lang], s = L.s[k], [vis, cls = "", more = ""] = VIEW[k](L), v = $(".view"); document.documentElement.lang = lang;
+    clearInterval(timer); const dir = how || (k >= at ? "to" : "back"); at = k; const L = TX(), s = L.s[k], [vis, cls = "", more = ""] = VIEW[k](L), v = $(".view"); document.documentElement.lang = lang;
     v.className = `view ${cls}`; void v.offsetWidth; if (how !== "still") v.classList.add(dir);
     v.innerHTML = `<div class="tx">${k === 0 && who ? `<h1>${s[0]} ${esc(who)}.<br>${s[1]}</h1>` : `<h1>${s[1]}</h1>`}${s[2].map((p) => `<p>${p}</p>`).join("")}${more}</div><div class="show">${vis}</div>`;
     $(".cap").innerHTML = `${s[0]}<span>${k + 1} ${L.of} ${N}</span>`;
@@ -176,13 +197,13 @@
   $(".view").onclick = (e) => { const s = e.target.closest("[data-st]"), o = e.target.closest("[data-op]"); if (s) { clearInterval(timer); stage = +s.dataset.st; paintStage(); } if (o) { clearInterval(timer); mine = true; const a = [0, 10, 15][deal]; deal = +o.dataset.op; paintDeal(a); } };
   addEventListener("input", (e) => { if (e.target.name) typed[e.target.name] = e.target.value; });
   addEventListener("submit", async (e) => {
-    e.preventDefault(); const F = e.target, f = T[lang].f, g = (k, d) => (F[k] ? F[k].value.trim() : d), name = g("name", who), contact = g("contact", invEmail), say = (t, x) => { $(".msg").textContent = t; x?.focus(); };
+    e.preventDefault(); const F = e.target, f = TX().f, g = (k, d) => (F[k] ? F[k].value.trim() : d), name = g("name", who), contact = g("contact", invEmail), say = (t, x) => { $(".msg").textContent = t; x?.focus(); };
     if (!name) return say(f[6], F.name); if (contact.length < 3) return say(f[7], F.contact);
     const b = F.querySelector("button"); b.disabled = true; b.textContent = f[5]; say("");
     // formulaire déjà commencé sur cet appareil : on y retourne
     let mine = ""; try { mine = localStorage.getItem(LK) || ""; } catch {}
     if (/^[a-f0-9]{32}$/.test(mine)) { location.href = `artist-form.html?k=${mine}&lang=${lang}`; return; }
-    const id = crypto.randomUUID(), { error } = await sb.from("floriqa_join_requests").insert({ id, name, contact, links: g("links") || null, message: null, lang, invite_id: INV || null });
+    const id = crypto.randomUUID(), { error } = await sb.from("floriqa_join_requests").insert({ id, name, contact, links: g("links") || null, message: null, lang, invite_id: INV || null, kind: group ? "group" : "solo" });
     if (error) { b.disabled = false; b.textContent = f[2]; return say(f[9]); }
     Floriqa.mail({ type: "join", id });
     // on l'emmène directement au formulaire (pas d'e-mail séparé)
@@ -198,7 +219,7 @@
   // lien personnel créé dans l'admin (?i=…) : nom de l'artiste et langue ; un lien supprimé redevient la page générale
   if (INV) sb.rpc("floriqa_invite_open", { p_id: INV }).then(({ data }) => {
     if (!data) return; if (data.done) { location.replace("artists.html"); return; } // formulaire déjà envoyé
-    who = String(data.name || "").slice(0, 60); invEmail = String(data.email || "").slice(0, 200); if (data.lang === "fr" || data.lang === "en") lang = data.lang; show(at, "still");
+    who = String(data.name || "").slice(0, 60); invEmail = String(data.email || "").slice(0, 200); if (data.lang === "fr" || data.lang === "en") lang = data.lang; group = data.kind === "group"; show(at, "still");
   });
 </script>
 </body>
