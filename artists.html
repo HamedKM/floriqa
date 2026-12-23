@@ -388,10 +388,10 @@
     /* ================= la salle de presse ================= */
     // essai de styles photo ; réglages de lumière mesurés sur les photos de Saray, pour ramener les photos sombres et claires au même niveau
     // lumière mesurée photo par photo (début du nom du fichier) ; les autres prennent un réglage moyen
-    let spread = null; const LV = { "8f248a21": [0.97, 1.39], "c1c38be7": [1.99, 0.95], "95aedb54": [0.98, 1.08], "004cc863": [1.31, 1.04], "b2205527": [1.86, 0.97], "565f8ca6": [0.98, 1.75], "86fbd293": [1.02, 1.17], "c2bb4dc1": [1.99, 0.95], "846072f2": [1.02, 1.82], "f0ddbecd": [1.54, 1.24], "c01efca6": [1.12, 1.2], "754152c2": [0.97, 1.13], "94d7e682": [1.9, 1.0], "ca7a2791": [2.02, 0.94], "4aeea532": [1.75, 1.09], "f14207f4": [1.1, 1.73], "0b5a82ff": [1.25, 1.5], "91ca789b": [1.96, 0.97] };
+    let spread = null; const LV = { "17977010": [0.74, 1], "8f248a21": [0.97, 1.39], "c1c38be7": [1.99, 0.95], "95aedb54": [0.98, 1.08], "004cc863": [1.31, 1.04], "b2205527": [1.86, 0.97], "565f8ca6": [0.98, 1.75], "86fbd293": [1.02, 1.17], "c2bb4dc1": [1.99, 0.95], "846072f2": [1.02, 1.82], "f0ddbecd": [1.54, 1.24], "c01efca6": [1.12, 1.2], "754152c2": [0.97, 1.13], "94d7e682": [1.9, 1.0], "ca7a2791": [2.02, 0.94], "4aeea532": [1.75, 1.09], "f14207f4": [1.1, 1.73], "0b5a82ff": [1.25, 1.5], "91ca789b": [1.96, 0.97] };
     function looks(a) {
       spread?.disconnect(); const w = $(".wall", kit); if (!w) return; w.classList.add("look");
-      $$(".ph", w).forEach((p, k) => { const [b, c] = LV[a.photos[k]?.url.match(/([0-9a-f]{8})-[^/]*$/)?.[1]] || [1.1, 1.15]; p.style.setProperty("--lb", 1 + (b - 1) * .7); p.style.setProperty("--lk", 1 + (c - 1) * .7);
+      $$(".ph", w).forEach((p, k) => { const [b, c] = LV[a.photos[k]?.url.match(/([^\/=]{8})[^\/]*$/)?.[1]] || [1.1, 1.15]; p.style.setProperty("--lb", 1 + (b - 1) * .7); p.style.setProperty("--lk", 1 + (c - 1) * .7);
         if ($(".tru", p)) return; for (const n of ["tone", "hi", "lo"]) p.append(Object.assign(document.createElement("i"), { className: n })); p.append(Object.assign(document.createElement("i"), { className: "fl" }), Object.assign(document.createElement("i"), { className: "gr" }), Object.assign(new Image(), { className: "tru", alt: "", loading: "lazy", src: $("img", p).src })); });
       spread = new ResizeObserver(() => flower(w)); spread.observe(w); flower(w);
     }
