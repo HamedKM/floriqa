@@ -217,6 +217,19 @@
       .vw .m { padding: 60px 0 20px; } .vw img, .vw video { border-radius: 0; max-height: calc(100dvh - 80px); } .vw video { height: auto; width: 100%; } .vw .pv, .vw .nx { display: none; }
       .dock { gap: .45rem; } .dock .rd { width: 34px; height: 44px; } .dock .pv { left: 56px; } .dock:has(.pv:not([hidden])) .play { gap: 40px; } .dock .btn { padding: 0 1rem; }
     }
+    /* téléphone : un jeu de cartes à balayer. La carte et tout son contenu ne font qu'un, les voisines dépassent de chaque côté */
+    .dots { display: none; }
+    @media (max-width: 900px) {
+      .scene { padding-bottom: 0; } .row.deck { margin-bottom: 0; } .deck .slot { transition: none; }
+      .slot .face, .deck .slot:not(.open) .face { border-radius: 26px 26px 0 0; }
+      .deck .shot { width: 100%; height: calc(100% - var(--ih, 300px) + 40px); transition: none; } .deck .shot::after, .deck .info { opacity: 1; transform: none; transition: none; } .deck .spine { background: none; transition: none; } .deck .spine span { opacity: 0; } .deck .slot.in { animation-name: rise2; }
+      @keyframes rise2 { from { opacity: 0; transform: translateY(40px); } }
+      /* le bas de chaque voisine continue à côté du contenu, puis s'efface */
+      .deck .slot::after { content: ""; position: absolute; z-index: 1; left: 0; right: 0; top: calc(100% - 2px); height: 60svh; background: var(--c); -webkit-mask: linear-gradient(#000 40%, transparent); mask: linear-gradient(#000 40%, transparent); pointer-events: none; } .deck .slot.open::after { display: none; }
+      .kit { margin: -1px 26px 1.2rem; border-radius: 0 0 26px 26px; overflow: clip; z-index: 3; } .kit .tabs { border-radius: 0; } .kit .tabs::before { content: ""; position: absolute; left: var(--side); right: var(--side); top: 0; height: 1px; background: var(--hair); } .kit #about { touch-action: pan-y; padding-top: 1.8rem; } .kit.ghost { position: absolute; margin: 0; height: 110svh; overflow: hidden; pointer-events: none; z-index: 2; }
+      .dots { position: fixed; z-index: 39; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); translate: -50% 0; display: flex; padding: 0 8px; border-radius: 99px; background: rgba(20,19,15,.9); transition: opacity .3s, visibility .3s; } .dots.off { opacity: 0; visibility: hidden; }
+      .dots button { border: 0; background: none; padding: 12px 5px; cursor: pointer; } .dots i { display: block; width: 8px; height: 8px; border-radius: 9px; background: rgba(255,255,255,.42); transition: width .35s var(--ease), background .35s; } .dots .on i { width: 26px; background: #fff; }
+    }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; transition-delay: 0s !important; animation: none !important; } }
   </style>
 </head>
@@ -225,6 +238,7 @@
     <div class="scene"><div class="row" id="row"><p id="msg">Loading…</p></div></div>
     <div class="kit" id="kit" hidden></div>
   </main>
+  <nav class="dots off" id="dots" aria-label="Artists"></nav>
   <div class="dock" id="dock"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://w.soundcloud.com/player/api.js"></script>
@@ -308,15 +322,12 @@
     function plan(at) {
       const W = document.documentElement.clientWidth, n = list.length, m = n - 1, P = phone(), pad = P ? 14 : 24, gap = P ? 8 : n > 5 ? 11 : 14, A = Math.min(W - pad * 2, 1720), x = (W - A) / 2;
       const H = P ? Math.max(560, Math.min(780, innerHeight - 128)) : Math.max(430, Math.min(780, innerHeight - 228));
+      if (P) { const w = W - 52, h = Math.max(520, Math.min(740, innerHeight - 190)); at = Math.max(at, 0); return { H: h, ow: w, h, sw: w, step: w + 8, r: list.map((_, i) => [26 + (i - at) * (w + 8), 0, w, h]) }; } // téléphone : côte à côte
       if (at < 0) { // le mur
         let best; for (let rw = 1; rw <= (P ? 9 : 4); rw++) { const c = Math.ceil(n / rw), th0 = (H - gap * (rw - 1)) / rw, tw = Math.min((A - gap * (c - 1)) / c, th0 * (P ? 2 : 1.08)), th = Math.min(th0, tw * 1.7), k = Math.min(tw, th) ** 2 * (P ? 1 : 1) + tw * th * .2; if (tw > 40 && (!best || k > best.k)) best = { k, c, rw, tw, th }; }
         const y = (H - best.th * best.rw - gap * (best.rw - 1)) / 2; return { H, ow: 0, r: grid(n, best.c, x, y, A, best.th, gap, false, best.tw) };
       }
       const put = (o, others) => list.map((_, i) => i === at ? o : others[i < at ? i : i - 1]);
-      if (P) {
-        const c = m <= 4 ? Math.max(m, 1) : m <= 10 ? Math.ceil(m / 2) : Math.ceil(m / 3), k = m ? Math.ceil(m / c) : 0, th = m <= 2 ? 104 : m <= 4 ? 92 : k === 2 ? 76 : 60, mh = k ? k * th + (k - 1) * gap + 10 : 0, h = H - mh;
-        return { H, ow: A, h, sw: A, r: put([x, 0, A, h], grid(m, c, x, h + 10, A, th, gap)) };
-      }
       if (m <= 3) { // debout, dans l'ordre
         const ow = Math.min(H * 1.72, A - m * (118 + gap), Math.max(H * 1.25, A - m * ([0, 240, 225, 205][m] + gap))), sl = m ? Math.min(240, (A - ow - gap * m) / m) : 0, h = Math.min(H, ow / 1.25), x0 = (W - ow - m * (sl + gap)) / 2, y = (H - h) / 2;
         let cx = x0; return { H, ow, h, sw: Math.min(h, ow * .57), r: list.map((_, i) => { const w = i === at ? ow : sl, q = [cx, y, w, h]; cx += w + gap; return q; }) };
@@ -327,9 +338,9 @@
       return { H, ow, h: H, sw: Math.min(H, ow * .56), r: put([x0, 0, ow, H], grid(m, best.c, x0 + ow + gap, 0, mw, best.th, gap)) };
     }
     function place(at) {
-      const g = plan(at); row.style.setProperty("--H", g.H + "px"); if (at >= 0) { row.style.setProperty("--ow", g.ow + "px"); row.style.setProperty("--sw", g.sw + "px"); }
+      const g = plan(at); row.classList.toggle("deck", phone()); row.style.setProperty("--H", g.H + "px"); if (at >= 0) { row.style.setProperty("--ow", g.ow + "px"); row.style.setProperty("--sw", g.sw + "px"); }
       $$(".slot").forEach((s, i) => { const [x, y, w, h] = g.r[i], tall = h / w > 1.9 && i !== at; Object.assign(s.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" }); s.classList.toggle("tall", tall);
-        if (i === at) return; const sp = $(".spine span", s), np = Math.max(8, Math.min(16, w * .075)), ns = Math.min(30, Math.max(11.5, Math.min(w * .135, h * .2))); s.style.setProperty("--rad", Math.max(12, Math.min(24, Math.min(w, h) * .11)) + "px"); s.style.setProperty("--np", np + "px"); s.style.setProperty("--ns", ns + "px");
+        if (i === at || phone()) return; const sp = $(".spine span", s), np = Math.max(8, Math.min(16, w * .075)), ns = Math.min(30, Math.max(11.5, Math.min(w * .135, h * .2))); s.style.setProperty("--rad", Math.max(12, Math.min(24, Math.min(w, h) * .11)) + "px"); s.style.setProperty("--np", np + "px"); s.style.setProperty("--ns", ns + "px");
         // un nom trop long est réduit pour tenir dans sa carte
         sp.style.whiteSpace = sp.style.fontSize = ""; if (tall) { const l = sp.offsetHeight, room = h * .46; if (l > room) sp.style.fontSize = parseFloat(getComputedStyle(sp).fontSize) * room / l + "px"; } // debout : le nom reste sous le visage
         if (!tall) { const l = sp.offsetWidth, room = w - np * 2, k = ns * room / l; if (l > room) { if (k < 11.5 && sp.textContent.includes(" ")) sp.style.whiteSpace = "normal"; else s.style.setProperty("--ns", k + "px"); } } });
@@ -375,13 +386,26 @@
 
     function open(i, user) {
       if (i === cur) return; clearTimeout(first);
+      const from = cur, deck = phone() && from >= 0, dx = drag, far = deck && scrollY > row.offsetHeight * .9; drag = 0; let ghost = null;
+      // téléphone : l'ancien contenu part avec son ancienne carte, pendant que le nouveau arrive avec la sienne
+      $$(".ghost").forEach((g) => g.remove());
+      if (deck && !far && !calm) { ghost = kit.cloneNode(true); ghost.removeAttribute("id"); ghost.inert = true; ghost.classList.add("ghost"); [...ghost.children].slice(3).forEach((x) => x.remove()); $$("[id]", ghost).forEach((x) => x.removeAttribute("id")); $$("iframe, video", ghost).forEach((x) => x.remove());
+        Object.assign(ghost.style, { top: kit.offsetTop + "px", left: "26px", width: kit.offsetWidth + "px", translate: "" }); }
+      if (deck) kit.style.transition = dock.style.transition = "none";
       const slots = $$(".slot"), a = list[i]; if (cur >= 0) flip(false);
       player?.stop(); hush = dim = () => {}; cur = i;
       slots.forEach((s, k) => { s.classList.toggle("open", k === i); $(".info", s).inert = k !== i; $(".spine", s).inert = k === i; });
       place(i); wear(a); kitOf(a); setupPlayer(a, slots[i]);
       document.title = `${a.name} – Floriqa`;
-      if (user) { const u = new URL(location.href); u.searchParams.set("a", a.slug); history.replaceState(null, "", u.href.replace(/%2C/g, ",")); if (scrollY > 40) scrollTo({ top: 0, behavior: calm ? "instant" : "smooth" }); }
+      if (user) { const u = new URL(location.href); u.searchParams.set("a", a.slug); history.replaceState(null, "", u.href.replace(/%2C/g, ",")); if (deck ? far : scrollY > 40) scrollTo({ top: 0, behavior: calm || deck ? "instant" : "smooth" }); }
+      paintDots();
+      if (deck) { const D = (i - from) * plan(i).step, o = { duration: 460, easing: "cubic-bezier(.22,.8,.2,1)" }; [...slots, kit].forEach((x) => { x.style.translate = ""; if (!calm) x.animate([{ translate: `${D + dx}px 0` }, { translate: "0px 0" }], o); });
+        if (ghost) { kit.after(ghost); ghost.animate([{ translate: `${dx}px 0` }, { translate: `${-D}px 0` }], { ...o, fill: "forwards" }).onfinish = () => ghost.remove(); }
+        requestAnimationFrame(() => { kit.style.transition = dock.style.transition = ""; }); }
     }
+    const dots = $("#dots"); let drag = 0;
+    const paintDots = () => { if (dots.children.length !== list.length) { dots.innerHTML = list.length > 1 ? list.map((a, i) => `<button type="button" aria-label="${esc(a.name)}"><i></i></button>`).join("") : ""; $$("button", dots).forEach((b, i) => b.onclick = () => open(i, true)); }
+      $$("button", dots).forEach((b, i) => { b.classList.toggle("on", i === cur); b.toggleAttribute("aria-current", i === cur); }); };
     const step = (d) => list.length > 1 && open((cur + d + list.length) % list.length, true);
     const goto = (id) => $("#" + id)?.scrollIntoView({ behavior: calm ? "instant" : "smooth" });
 
@@ -610,10 +634,19 @@
 
     /* ---------- gestes ---------- */
     addEventListener("keydown", (e) => { if (e.target.closest("input, .strip") || $(".vw") || $(".flipped") || scrollY > innerHeight / 2) return; if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1); });
-    let sx = 0, sy = 0; row.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
-    row.addEventListener("touchend", (e) => { if (e.target.closest(".back, .tt")) return; const x = e.changedTouches[0].clientX - sx, y = e.changedTouches[0].clientY - sy; if (Math.abs(x) > 50 && Math.abs(x) > Math.abs(y) * 1.5) { const d = x < 0 ? 1 : -1; if (list[cur + d]) open(cur + d, true); } }, { passive: true });
+    // au doigt : la carte et son contenu suivent le geste, puis la voisine prend la place
+    let sx = 0, sy = 0, st = 0, way = 0; const main_ = $("main"), shift = (x) => { drag = x; [...$$(".slot"), kit].forEach((e) => { e.style.translate = x ? `${x}px 0` : ""; }); };
+    main_.addEventListener("touchstart", (e) => { way = phone() && list.length > 1 && cur >= 0 && e.touches.length === 1 && e.target.closest("#row, #about") && !e.target.closest(".back, .tt") ? 1 : 0; sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = e.timeStamp; }, { passive: true });
+    main_.addEventListener("touchmove", (e) => { if (!way) return; const x = e.touches[0].clientX - sx, y = e.touches[0].clientY - sy; if (way === 1) { if (Math.hypot(x, y) < 9) return; if (Math.abs(x) < Math.abs(y) * 1.2) { way = 0; return; } way = 2; }
+      shift(list[cur + (x < 0 ? 1 : -1)] ? x : x * .22); }, { passive: true }); // au bout, la carte résiste
+    const drop = (e) => { if (way !== 2) { way = 0; return; } way = 0; const x = drag, d = x < 0 ? 1 : -1, fast = Math.abs(x) / Math.max(1, e.timeStamp - st) > .35 && Math.abs(x) > 24;
+      if (e.type === "touchend" && list[cur + d] && (fast || Math.abs(x) > innerWidth * .24)) return open(cur + d, true);
+      shift(0); if (!calm) [...$$(".slot"), kit].forEach((q) => q.animate([{ translate: `${x}px 0` }, { translate: "0px 0" }], { duration: 300, easing: "cubic-bezier(.22,.8,.2,1)" })); };
+    main_.addEventListener("touchend", drop); main_.addEventListener("touchcancel", drop);
     let rw = innerWidth; addEventListener("resize", () => { if (phone() && innerWidth === rw) return; rw = innerWidth; list.length && measure(); });
-    new IntersectionObserver(([e]) => dock.classList.toggle("show", !e.isIntersecting && cur >= 0 && scrollY > 50), { threshold: .12 }).observe(row);
+    new IntersectionObserver(([e]) => { const y = !e.isIntersecting && cur >= 0 && scrollY > 50; dock.classList.toggle("show", y); dots.classList.toggle("off", e.intersectionRatio < .6 || list.length < 2);
+      // revenu à la carte sur téléphone : le contenu reprend la couleur de la carte
+      if (phone() && e.intersectionRatio >= .6) { kit.classList.remove("night"); dock.classList.remove("night"); $$(".tabs button", kit).forEach((b) => b.classList.toggle("on", b.dataset.ch === "about")); $(".tabs", kit)?.scrollTo({ left: 0 }); } }, { threshold: [.12, .6] }).observe(row);
 
     (async () => {
       const SEL = "id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links,supported_by,sort, floriqa_tracks(title,audio_url,sort,on_card), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort), floriqa_artist_labels(name,logo_url,sort,shown)";
@@ -629,6 +662,7 @@
       if (!list.length) { $("#msg").textContent = "Artists coming soon."; return; }
       list.forEach(sort); row.innerHTML = list.map(slotHtml).join(""); $$(".slot").forEach((s, k) => wireSlot(s, list[k], k)); measure();
       // toutes les cartes arrivent debout, puis celle de l'artiste s'ouvre
+      if (phone()) { open(Math.max(0, i), false); return dots.classList.toggle("off", list.length < 2); }
       first = setTimeout(() => open(Math.max(0, i), false), calm || list.length < 2 ? 0 : list.length < 4 ? 950 : 1500 + Math.min(list.length, 12) * 65);
     })();
   </script>
