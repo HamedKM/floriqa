@@ -48,6 +48,15 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
 .pe-pick { display: inline-flex; align-items: center; gap: .5rem; padding: .45rem .8rem .45rem .6rem; border-radius: 99px; cursor: pointer; font-size: .88rem; white-space: nowrap; box-shadow: inset 0 0 0 1.5px var(--hair); } .pe .pe-pick input { appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 0; padding: 0; background: none !important; color: inherit !important; border: 2px solid currentColor !important; border-radius: 6px; display: grid; place-items: center; cursor: pointer; } .pe-pick input:checked::after { content: "✓"; font-size: .85rem; font-weight: 800; line-height: 1; } .pe-pick:has(:checked) { background: var(--fg); color: var(--bg); box-shadow: none; }
 .pe-mini { display: flex; gap: .3rem; } .pe-mini button { border: 0; background: none; padding: .45rem .5rem; border-radius: 8px; font-size: .85rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } .pe-mini button:hover { background: var(--hair); }
 .pe-wall { display: flex; flex-wrap: wrap; gap: 12px; --rh: 210px; } .pe-ph { position: relative; flex: var(--r, 1) 1 calc(var(--r, 1) * var(--rh)); max-width: calc(var(--r, 1) * var(--rh) * 1.6); aspect-ratio: var(--r, 1); border-radius: 14px; overflow: hidden; background: var(--hair); } .pe-ph img { width: 100%; height: 100%; object-fit: cover; display: block; } .pe-wall .pe-add { flex: 1 1 190px; max-width: 320px; min-height: var(--rh); }
+/* envoi en cours : la vignette du fichier, assombrie, avec le pourcentage et une barre */
+.pe-up { position: relative; overflow: hidden; border-radius: 14px; background: #26241f; color: #fff; display: grid; place-items: center; } .pe-films .pe-up { aspect-ratio: 16/9; } .pe-reels .pe-up { aspect-ratio: 9/16; border-radius: 20px; } .pe-wall .pe-up { flex: 0 1 210px; min-height: var(--rh); }
+.pe-up img, .pe-up video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .38; } .pe-up > div { position: relative; width: 82%; text-align: center; display: grid; gap: .45rem; justify-items: center; } .pe-up b { font-size: 1.35rem; font-variant-numeric: tabular-nums; } .pe-up small { font-size: .8rem; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pe-up u { display: block; width: 100%; height: 6px; border-radius: 6px; background: linear-gradient(#fff, #fff) 0 / calc(var(--w, 0) * 100%) 100% no-repeat, rgba(255,255,255,.3); transition: background-size .25s; }
+.pe-spin { width: 26px; height: 26px; border: 3px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: pe-turn .8s linear infinite; } @keyframes pe-turn { to { rotate: 1turn; } }
+.pe-up.row { min-height: 60px; margin-top: 8px; border-radius: 12px; place-items: stretch; } .pe-up.row > div { width: auto; padding: 0 1rem; grid-template-columns: auto minmax(0, 1fr) minmax(80px, 30%) 4rem; align-items: center; gap: .9rem; text-align: left; } .pe-up.row small { justify-self: start; font-size: .95rem; } .pe-up.row b { font-size: 1rem; text-align: right; }
+.pe-shot .pe-up { position: absolute; inset: 0; border-radius: 0; background: rgba(20,19,15,.45); z-index: 2; }
+/* fichier ajouté, en attente de son image */
+.pe .busy::before { content: ""; position: absolute; z-index: 1; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px; border: 3px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: pe-turn .8s linear infinite; pointer-events: none; } .pe .busy.pe-ph { background: #26241f; }
 .pe-end { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1.5rem; }
 .pe .pg-grip { position: absolute; color: #fff; } .pe-tr .pg-grip { position: static; background: none; color: inherit; } .pe [data-card] { cursor: grab; } .pe .pg-x { z-index: 2; color: #fff; font-size: .78rem; font-weight: 600; } .pe .pg-drag { z-index: 30; box-shadow: 0 18px 44px rgba(0,0,0,.45); } .pe-tr.pg-drag { border-radius: 12px; }
 .pg-bar.card.pe-bar, body.app .pg-stage .pg-bar.card.pe-bar { position: sticky; top: 5rem; z-index: 40; margin-bottom: 1rem; } body.app .pg-stage .pg-bar.card.pe-bar { background: rgba(38,45,58,.94); }
@@ -236,11 +245,20 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
     const bar = { state: $(".pg-state", root), send: $(".pg-send", root) }, pv = $(".pg-preview", root);
     // envoi avec la fenêtre de progression ; pas de publication tant que des fichiers partent encore
     let sending = 0;
-    const sendAll = async (files, what) => {
+    // ce qui part en ce moment, affiché à sa place dans la page (zone : films, reels, tracks, photos ou cover)
+    const ADD = { films: "[data-addvideo=h]", reels: "[data-addvideo=v]", tracks: "[data-addtrack]", photos: "[data-addphoto]", cover: "[data-pen]" };
+    let out = [], outN = 0;
+    const upTile = (x) => { const t = x.f.type || "", pic = x.zone === "tracks" ? "" : /^image/.test(t) ? `<img src="${x.url}" alt="">` : /^video/.test(t) ? `<video muted playsinline preload="metadata" src="${x.url}#t=0.5"></video>` : "", pc = Math.floor(x.p * 100);
+      return `<div class="pe-up ${x.zone === "tracks" ? "row" : ""}" data-up="${x.id}" role="status" style="--w:${x.p}">${pic}<div><span class="pe-spin"></span>${x.zone === "tracks" ? `<small>${esc(x.f.name)}</small><u></u><b>${pc} %</b>` : `<b>${pc} %</b><u></u><small>${esc(x.f.name)}</small>`}</div></div>`; };
+    const upTiles = (zone) => out.filter((x) => x.zone === zone).map(upTile).join("");
+    const upPaint = (x, n) => { x.p = Math.min(1, n / (x.f.size || 1)); const el = $(`[data-up="${x.id}"]`, pv); if (!el) return; el.style.setProperty("--w", x.p); $("b", el).textContent = x.p >= 1 ? "Finishing…" : Math.floor(x.p * 100) + " %"; };
+    const sendAll = async (files, what, zoneOf) => {
       const local = files.filter((f) => !f.pkRef); if (!local.length) return new Map();
       sending++; paintBar();
-      try { const urls = await Floriqa.uploadMany(`Uploading ${local.length} ${what}${local.length > 1 ? "s" : ""}`, local, (f, p) => o.upload(f, p)); return new Map(local.map((f, i) => [f, urls[i]])); }
-      finally { sending--; paintBar(); }
+      const mine = local.map((f) => ({ f, id: ++outN, zone: typeof zoneOf === "function" ? zoneOf(f) : zoneOf, p: 0, url: URL.createObjectURL(f) })); out.push(...mine);
+      mine.forEach((x) => $(ADD[x.zone], pv)?.insertAdjacentHTML("beforebegin", upTile(x)));
+      try { const urls = await Floriqa.uploadMany(`Uploading ${local.length} ${what}${local.length > 1 ? "s" : ""}`, local, (f, p) => { const x = mine[local.indexOf(f)]; return o.upload(f, (n) => { p(n); upPaint(x, n); }); }); return new Map(local.map((f, i) => [f, urls[i]])); }
+      finally { sending--; out = out.filter((x) => !mine.includes(x)); mine.forEach((x) => { URL.revokeObjectURL(x.url); $(`[data-up="${x.id}"]`, pv)?.remove(); }); paintBar(); }
     };
     const links = () => [
       ...LINK_TYPES.filter(([k]) => draft[k]).map(([k, l]) => ({ key: k, label: l, url: draft[k] })),
@@ -301,10 +319,11 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
       const t = (d.bio || "").trim(), m = t.match(/^[\s\S]*?[.!?](?=\s|$)/), lead = m ? m[0].trim() : t, rest = m ? t.slice(m[0].length).trim() : "";
       const idx = [["films", "Films", F.length], ["reels", "Reels", R.length], ["music", "Music", d.tracks.length], ["photos", "Photos", d.gallery.length]];
       const off = `<p class="pe-note">Not shown on the site while it is empty.</p>`;
+      const typed = editingText && $("[data-ed=bio]", pv) ? [$("[data-ed=tag]", pv).value, $("[data-ed=bio]", pv).value] : null;
       pv.className = "pg-preview pe pg-edit"; pv.style.minHeight = pv.offsetHeight + "px"; // la page ne saute pas pendant qu'on la redessine
       pv.innerHTML = `
         <div class="pe-top"><div class="pe-card">
-          <div class="pe-shot">${d.photo_url ? `<img src="${esc(disp(d.photo_url))}" alt="">` : `<div class="none">No photo yet</div>`}<button type="button" class="pe-ed" data-pen>✎ Change photo</button></div>
+          <div class="pe-shot">${d.photo_url ? `<img src="${esc(disp(d.photo_url))}" alt="">` : `<div class="none">No photo yet</div>`}${upTiles("cover")}<button type="button" class="pe-ed" data-pen>✎ Change photo</button></div>
           <div class="pe-info"><h1>${esc(d.name)}</h1><p class="pe-lb">${esc(d.tagline || "")}</p>
             <div class="pe-idx">${idx.map(([k, l, n]) => `<button type="button" data-to="${k}">${l}${sup(n)}</button>`).join("")}</div>
             <div class="pe-play"><button type="button" class="pe-disc" data-cplay aria-label="Play or pause">${PL}</button><div class="pe-tt"><b>${esc(d.tracks[ck]?.title || (d.soundcloud ? "Plays from SoundCloud" : "No track yet"))}</b><i></i><button type="button" data-to="music">${d.tracks.length ? "Choose this track in Music" : "Add a track in Music"}</button></div></div>
@@ -320,20 +339,22 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
                <div class="pe-about"><div>${rest ? rest.split(/\n\s*\n/).map((p) => `<p>${esc(p)}</p>`).join("") : ""}<div style="margin-top:1.2rem"><button type="button" class="pe-ed" data-edtext>✎ Edit tagline and bio</button></div></div><div class="pe-who"></div></div>`}</section>
           <section class="night" data-sec="films"><div class="pe-head"><h2>Films</h2><span class="pe-note">16:9 · the first one opens the page · drag to reorder</span></div>
             ${F.length ? `<div class="pe-stage"></div>` : off}
-            <div class="pe-films" data-sort="videos">${F.map(videoCard).join("")}<button type="button" class="pe-add" data-addvideo="h"><b>+</b>Add a film</button></div></section>
+            <div class="pe-films" data-sort="videos">${F.map(videoCard).join("")}${upTiles("films")}<button type="button" class="pe-add" data-addvideo="h"><b>+</b>Add a film</button></div></section>
           <section class="night" data-sec="reels"><div class="pe-head"><h2>Reels</h2><span class="pe-note">9:16 · drag to reorder</span></div>${R.length ? "" : off}
-            <div class="pe-reels" data-sort="videos">${R.map(videoCard).join("")}<button type="button" class="pe-add" data-addvideo="v"><b>+</b>Add a reel</button></div></section>
+            <div class="pe-reels" data-sort="videos">${R.map(videoCard).join("")}${upTiles("reels")}<button type="button" class="pe-add" data-addvideo="v"><b>+</b>Add a reel</button></div></section>
           <section data-sec="music"><div class="pe-head"><h2>Music</h2>${d.tracks.length ? `<span class="pe-note">Tick the track that plays on the card at the top</span>` : ""}</div>
             ${d.soundcloud || d.spotify ? `<div class="pe-src" style="margin-bottom:1rem">${d.tracks.length ? `<span class="on">Tracks</span>` : ""}${d.soundcloud ? `<span>SoundCloud</span>` : ""}${d.spotify ? `<span>Spotify</span>` : ""}</div>` : ""}
             <div data-sort="tracks">${d.tracks.map((x, i) => `<div class="pe-tr" data-card="${i}">${GRIP}<button type="button" class="go" data-tplay="${i}" aria-label="Play or pause">${PL}</button><span class="t" title="${esc(x.title)}">${esc(x.title)}</span>
               <label class="pe-pick"><input type="checkbox" data-tcard="${i}" ${i === ck ? "checked" : ""}>On the card</label>
               <span class="pe-mini"><button type="button" data-tren="${i}">Rename</button><button type="button" data-tdel="${i}">Remove</button></span></div>`).join("")}</div>
-            <button type="button" class="pe-add pe-wide" data-addtrack><b>+</b>Add a track</button></section>
+            ${upTiles("tracks")}<button type="button" class="pe-add pe-wide" data-addtrack><b>+</b>Add a track</button></section>
           <section data-sec="photos"><div class="pe-head"><h2>Photos</h2><span class="pe-note">${d.gallery.length ? "Drag to reorder · the site adds the flower light over them" : ""}</span></div>${d.gallery.length ? "" : off}
-            <div class="pe-wall" data-sort="gallery">${d.gallery.map((u, i) => `<div class="pe-ph" data-card="${i}">${GRIP}<img loading="lazy" src="${esc(disp(u))}" alt=""><button type="button" class="pg-x" data-gdel="${i}">Remove</button></div>`).join("")}<button type="button" class="pe-add" data-addphoto><b>+</b>Add photos</button></div></section>
+            <div class="pe-wall" data-sort="gallery">${d.gallery.map((u, i) => `<div class="pe-ph" data-card="${i}">${GRIP}<img loading="lazy" src="${esc(disp(u))}" alt=""><button type="button" class="pg-x" data-gdel="${i}">Remove</button></div>`).join("")}${upTiles("photos")}<button type="button" class="pe-add" data-addphoto><b>+</b>Add photos</button></div></section>
           <section class="pe-end"><h2>${esc(d.name)},<br>on your night.</h2><span class="pe-b">Book a date</span></section>
           <section style="padding-top:0"><div class="pe-src">${links().map((l) => `<button type="button" ${l.key ? `data-lk="${l.key}"` : `data-lx="${l.extra}"`} title="Edit or remove">✎ ${esc(l.label)}</button>`).join("")}<button type="button" class="plus" data-addlink>+ Add a link</button></div></section>
         </div>`;
+      if (typed && $("[data-ed=bio]", pv)) { $("[data-ed=tag]", pv).value = typed[0]; $("[data-ed=bio]", pv).value = typed[1]; }
+      $$(".pe-v video, .pe-ph img", pv).forEach((m) => { const c = m.parentElement, off = () => c.classList.remove("busy"); if (m.tagName === "IMG" ? m.complete && m.naturalWidth : m.readyState > 0) return; c.classList.add("busy"); m.addEventListener(m.tagName === "IMG" ? "load" : "loadedmetadata", off); if (m.getAttribute("src")) m.addEventListener("error", off); });
       $$(".pe-ph img", pv).forEach((im) => { const f = () => im.naturalWidth && im.parentElement.style.setProperty("--r", (im.naturalWidth / im.naturalHeight).toFixed(3)); im.complete ? f() : im.onload = f; });
       d.tracks.forEach((x) => disp(x.audio_url)); // liens d'écoute préparés d'avance
       paintStage(); paintWho(); paintColour(); paintPlay(); requestAnimationFrame(() => { pv.style.minHeight = ""; });
@@ -395,7 +416,7 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
       on("[data-pen]", async (b) => {
         let [f] = await getFiles(b, "image", "image/*", false); if (!f) return;
         f = await Floriqa.cropImage(f, { aspect: 1, maxSize: 2400, title: "Crop — page photo (same shape as on the artist card)" }); if (!f) return;
-        const u = (await sendAll([f], "photo")).get(f); if (u) { draft.photo_url = u; render(); }
+        const u = (await sendAll([f], "photo", "cover")).get(f); if (u) { draft.photo_url = u; render(); }
       });
       on("[data-addlink]", async () => {
         const r = await linkModal(); if (!r) return;
@@ -417,17 +438,20 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
       on("[data-gdel]", (b) => { draft.gallery.splice(+b.dataset.gdel, 1); render(); });
       on("[data-addtrack]", async (b) => {
         const files = await getFiles(b, "audio", "audio/*", true, true); if (!files.length) return;
-        const up = await sendAll(files, "track");
+        const up = await sendAll(files, "track", "tracks");
         for (const f of files) { if (f.pkRef) { draft.tracks.push({ title: fileTitle(f.pkRef.name), audio_url: refUrl(f.pkRef, "audio") }); continue; } const u = up.get(f); if (u) draft.tracks.push({ title: fileTitle(f.name), audio_url: u }); }
         render();
       });
       on("[data-addvideo]", async (b) => {
         const want = b.dataset.addvideo === "v"; let moved = 0;
         const files = await getFiles(b, "video", "video/*", true, true); if (!files.length) return;
-        const up = await sendAll(files, "video");
+        // format lu avant l'envoi : le chargement s'affiche déjà dans la bonne bande
+        const prep = files.map((f) => { $(ADD[want ? "reels" : "films"], pv)?.insertAdjacentHTML("beforebegin", `<div class="pe-up"><div><span class="pe-spin"></span><small>${esc(f.pkRef ? f.pkRef.name : f.name)}</small></div></div>`); return $(ADD[want ? "reels" : "films"], pv)?.previousElementSibling; });
+        const verts = new Map(await Promise.all(files.map(async (f) => [f, (f.pkRef ? await refVertical(f.pkRef) : await isVerticalVideo(f)) ?? want]))); prep.forEach((x) => x?.remove());
+        const up = await sendAll(files, "video", (f) => verts.get(f) ? "reels" : "films");
         for (const f of files) {
           // la vidéo va dans la bande qui correspond à son format, même si l'autre bouton a été cliqué
-          const vert = (f.pkRef ? await refVertical(f.pkRef) : await isVerticalVideo(f)) ?? want, u = f.pkRef ? refUrl(f.pkRef, "video") : up.get(f); if (!u) continue;
+          const vert = verts.get(f), u = f.pkRef ? refUrl(f.pkRef, "video") : up.get(f); if (!u) continue;
           draft.videos.push({ title: fileTitle(f.pkRef ? f.pkRef.name : f.name), video_url: u, vertical: vert }); if (vert !== want) moved++;
         }
         if (moved) toast(want ? `${moved > 1 ? moved + " videos are" : "This video is"} horizontal: added to Films.` : `${moved > 1 ? moved + " videos are" : "This video is"} vertical: added to Reels.`);
@@ -435,7 +459,7 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
       });
       on("[data-addphoto]", async (b) => {
         const files = await getFiles(b, "image", "image/*", true, true); if (!files.length) return;
-        const up = await sendAll(files, "photo");
+        const up = await sendAll(files, "photo", "photos");
         for (const f of files) { if (f.pkRef) { draft.gallery.push(refUrl(f.pkRef, "image")); continue; } const u = up.get(f); if (u) draft.gallery.push(u); }
         render();
       });
