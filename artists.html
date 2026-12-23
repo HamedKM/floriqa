@@ -218,7 +218,7 @@
       .dock { gap: .45rem; } .dock .rd { width: 34px; height: 44px; } .dock .pv { left: 56px; } .dock:has(.pv:not([hidden])) .play { gap: 40px; } .dock .btn { padding: 0 1rem; }
     }
     /* téléphone : un jeu de cartes à balayer. La carte et tout son contenu ne font qu'un, les voisines dépassent de chaque côté */
-    .dots { display: none; }
+    .wa { display: none; }
     @media (max-width: 900px) {
       .scene { padding-bottom: 0; } .row.deck { margin-bottom: 0; } .deck .slot { transition: none; }
       .slot .face, .deck .slot:not(.open) .face { border-radius: 26px 26px 0 0; }
@@ -226,19 +226,24 @@
       @keyframes rise2 { from { opacity: 0; transform: translateY(40px); } }
       /* le bas de chaque voisine continue à côté du contenu, puis s'efface */
       .deck .slot::after { content: ""; position: absolute; z-index: 1; left: 0; right: 0; top: calc(100% - 2px); height: 60svh; background: var(--c); -webkit-mask: linear-gradient(#000 40%, transparent); mask: linear-gradient(#000 40%, transparent); pointer-events: none; } .deck .slot.open::after { display: none; }
-      .kit { margin: -1px 26px 1.2rem; border-radius: 0 0 26px 26px; overflow: clip; z-index: 3; } .kit .tabs { border-radius: 0; } .kit .tabs::before { content: ""; position: absolute; left: var(--side); right: var(--side); top: 0; height: 1px; background: var(--hair); } .kit #about { touch-action: pan-y; padding-top: 1.8rem; } .kit.ghost { position: absolute; margin: 0; height: 110svh; overflow: hidden; pointer-events: none; z-index: 2; }
-      .dots { position: fixed; z-index: 39; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); translate: -50% 0; display: flex; padding: 0 8px; border-radius: 99px; background: rgba(20,19,15,.9); transition: opacity .3s, visibility .3s; } .dots.off { opacity: 0; visibility: hidden; }
-      .dots button { border: 0; background: none; padding: 12px 5px; cursor: pointer; } .dots i { display: block; width: 8px; height: 8px; border-radius: 9px; background: rgba(255,255,255,.42); transition: width .35s var(--ease), background .35s; } .dots .on i { width: 26px; background: #fff; }
+      .kit { margin: -1px 26px 1.2rem; border-radius: 0 0 26px 26px; overflow: clip; z-index: 3; } /* le sommaire est déjà sur la carte : celui-ci ne se montre qu'en haut de l'écran, une fois la carte passée */
+      .kit .tabs { border-radius: 0; height: 54px; margin-bottom: -54px; padding-block: 0; align-items: center; justify-content: space-between; gap: .4rem; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; } .kit.past .tabs { opacity: 1; visibility: visible; } .kit .tabs button { font-size: .92rem; }
+      .kit #about { touch-action: pan-y; padding-top: 1.7rem; } .kit #about::before { content: ""; position: absolute; left: var(--side); right: var(--side); top: 0; height: 1px; background: var(--hair); } .kit.ghost { position: absolute; margin: 0; height: 110svh; overflow: hidden; pointer-events: none; z-index: 2; }
+      /* tous les artistes en vignettes au-dessus des cartes */
+      .wa:not(:empty) { display: grid; gap: 8px; margin: 0 26px; grid-template-columns: repeat(var(--wc, 2), 1fr); grid-auto-rows: calc(var(--wh, 104px) * var(--wz, 1)); }
+      .wa button { position: relative; border: 0; padding: 0; border-radius: 18px; overflow: hidden; background: var(--c, #cfd6dc); cursor: pointer; } .wa button:first-child { grid-column: span var(--w1, 1); } .wa img { width: 100%; height: 100%; object-fit: cover; object-position: center 24%; display: block; }
+      .wa button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(transparent 45%, rgba(10,10,12,.62)); box-shadow: inset 0 0 0 0 #fff; transition: box-shadow .25s; } .wa .on::after { box-shadow: inset 0 0 0 3px #fff; }
+      .wa b { position: absolute; z-index: 1; left: 12px; right: 8px; bottom: 9px; text-align: left; color: #fff; font-size: var(--wf, 1.1rem); line-height: 1.1; letter-spacing: -.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     }
+    @media (min-width: 600px) and (max-width: 900px) { .wa { --wz: 1.5; } }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; transition-delay: 0s !important; animation: none !important; } }
   </style>
 </head>
 <body>
   <main>
-    <div class="scene"><div class="row" id="row"><p id="msg">Loading…</p></div></div>
+    <div class="scene"><nav class="wa" id="wa" aria-label="Artists"></nav><div class="row" id="row"><p id="msg">Loading…</p></div></div>
     <div class="kit" id="kit" hidden></div>
   </main>
-  <nav class="dots off" id="dots" aria-label="Artists"></nav>
   <div class="dock" id="dock"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://w.soundcloud.com/player/api.js"></script>
@@ -319,10 +324,13 @@
     const rows = (n, cols) => { const k = Math.ceil(n / cols); return Array.from({ length: k }, (_, i) => Math.floor(n / k) + (i < n % k ? 1 : 0)); };
     // une grille : les artistes sont répartis également entre les lignes, étirées pour remplir la largeur
     const grid = (n, cols, x, y, w, th, gap, fill = true, tw0 = 0) => rows(n, cols).flatMap((c, j) => { const tw = fill ? (w - gap * (c - 1)) / c : tw0, x0 = fill ? x : x + (w - tw * c - gap * (c - 1)) / 2; return Array.from({ length: c }, (_, i) => [x0 + i * (tw + gap), y + j * (th + gap), tw, th]); });
+    const slots = () => $$(".slot:not(.echo)"), home = () => phone() ? Math.max(0, row.getBoundingClientRect().top + scrollY - 14) : 0; // haut de la carte
+    // téléphone : écart entre deux artistes sur la boucle, par le chemin le plus court
+    const ring = (i, at) => { const n = list.length, d = ((i - at) % n + n) % n; return d > n / 2 ? d - n : d; };
     function plan(at) {
       const W = document.documentElement.clientWidth, n = list.length, m = n - 1, P = phone(), pad = P ? 14 : 24, gap = P ? 8 : n > 5 ? 11 : 14, A = Math.min(W - pad * 2, 1720), x = (W - A) / 2;
       const H = P ? Math.max(560, Math.min(780, innerHeight - 128)) : Math.max(430, Math.min(780, innerHeight - 228));
-      if (P) { const w = W - 52, h = Math.max(520, Math.min(740, innerHeight - 190)); at = Math.max(at, 0); return { H: h, ow: w, h, sw: w, step: w + 8, r: list.map((_, i) => [26 + (i - at) * (w + 8), 0, w, h]) }; } // téléphone : côte à côte
+      if (P) { const w = W - 52, h = Math.max(520, Math.min(740, innerHeight - 190)); at = Math.max(at, 0); return { H: h, ow: w, h, sw: w, step: w + 8, r: list.map((_, i) => [26 + ring(i, at) * (w + 8), 0, w, h]) }; } // téléphone : côte à côte
       if (at < 0) { // le mur
         let best; for (let rw = 1; rw <= (P ? 9 : 4); rw++) { const c = Math.ceil(n / rw), th0 = (H - gap * (rw - 1)) / rw, tw = Math.min((A - gap * (c - 1)) / c, th0 * (P ? 2 : 1.08)), th = Math.min(th0, tw * 1.7), k = Math.min(tw, th) ** 2 * (P ? 1 : 1) + tw * th * .2; if (tw > 40 && (!best || k > best.k)) best = { k, c, rw, tw, th }; }
         const y = (H - best.th * best.rw - gap * (best.rw - 1)) / 2; return { H, ow: 0, r: grid(n, best.c, x, y, A, best.th, gap, false, best.tw) };
@@ -339,21 +347,28 @@
     }
     function place(at) {
       const g = plan(at); row.classList.toggle("deck", phone()); row.style.setProperty("--H", g.H + "px"); if (at >= 0) { row.style.setProperty("--ow", g.ow + "px"); row.style.setProperty("--sw", g.sw + "px"); }
-      $$(".slot").forEach((s, i) => { const [x, y, w, h] = g.r[i], tall = h / w > 1.9 && i !== at; Object.assign(s.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" }); s.classList.toggle("tall", tall);
+      slots().forEach((s, i) => { const [x, y, w, h] = g.r[i], tall = h / w > 1.9 && i !== at; Object.assign(s.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" }); s.classList.toggle("tall", tall);
         if (i === at || phone()) return; const sp = $(".spine span", s), np = Math.max(8, Math.min(16, w * .075)), ns = Math.min(30, Math.max(11.5, Math.min(w * .135, h * .2))); s.style.setProperty("--rad", Math.max(12, Math.min(24, Math.min(w, h) * .11)) + "px"); s.style.setProperty("--np", np + "px"); s.style.setProperty("--ns", ns + "px");
         // un nom trop long est réduit pour tenir dans sa carte
         sp.style.whiteSpace = sp.style.fontSize = ""; if (tall) { const l = sp.offsetHeight, room = h * .46; if (l > room) sp.style.fontSize = parseFloat(getComputedStyle(sp).fontSize) * room / l + "px"; } // debout : le nom reste sous le visage
         if (!tall) { const l = sp.offsetWidth, room = w - np * 2, k = ns * room / l; if (l > room) { if (k < 11.5 && sp.textContent.includes(" ")) sp.style.whiteSpace = "normal"; else s.style.setProperty("--ns", k + "px"); } } });
     }
+    // la boucle n'a pas de bout : quand il y a peu d'artistes, des copies de cartes remplissent les places vides de chaque côté
+    function echoes(at) {
+      $$(".echo", row).forEach((e) => e.remove()); const n = list.length; if (!phone() || n < 2 || n > 4) return; const g = plan(at), all = slots();
+      for (const p of [-2, -1, 1, 2]) { const i = ((at + p) % n + n) % n; if (ring(i, at) === p) continue;
+        const e = all[i].cloneNode(true); e.classList.add("echo"); e.classList.remove("open", "in"); e.style.translate = ""; $(".back", e).remove(); $(".bcard", e).classList.remove("flipped"); $(".info", e).inert = true; e.setAttribute("aria-hidden", "true");
+        e.style.left = 26 + p * g.step + "px"; const sp = $(".spine", e); sp.inert = false; sp.tabIndex = -1; sp.onclick = () => open(i, true, p); row.append(e); }
+    }
     function measure() {
       const at = Math.max(cur, 0); place(at); const { ow } = plan(at);
-      $$(".slot").forEach((s) => { const t = $("h1", s), box = $(".info", s); t.style.fontSize = ""; const cs = getComputedStyle(box), room = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      slots().forEach((s) => { const t = $("h1", s), box = $(".info", s); t.style.fontSize = ""; const cs = getComputedStyle(box), room = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
         t.style.fontSize = Math.min(phone() ? Math.min(92, innerHeight * .105) : ow * .165, parseFloat(getComputedStyle(t).fontSize) * room * .98 / t.offsetWidth) + "px"; s.style.setProperty("--ih", box.offsetHeight + "px"); });
-      if (cur < 0) place(-1);
+      if (cur < 0) place(-1); else echoes(cur);
     }
 
     function flip(on) {
-      const s = $$(".slot")[cur], c = $(".bcard", s); c.classList.toggle("flipped", on); $(".front", s).inert = on; $(".back", s).inert = !on;
+      const s = slots()[cur], c = $(".bcard", s); c.classList.toggle("flipped", on); $(".front", s).inert = on; $(".back", s).inert = !on;
       if (on && hover) setTimeout(() => $(".fields input", s).focus({ preventScroll: true }), 700);
     }
     const share = async (a) => { try { if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: a.name, url: linkOf(a) }); else { await navigator.clipboard.writeText(linkOf(a)); toast("Link copied"); } } catch {} };
@@ -362,11 +377,11 @@
       const card = $(".bcard", s), img = $(".shot img", s);
       s.addEventListener("animationend", (e) => e.target === s && s.classList.remove("in"));
       if (img) {
-        const ok = () => { a.rgb = tint(img); dress(s, a.rgb); if (cur === i) wear(a); };
+        const ok = () => { a.rgb = tint(img); [s, ...$$(`.echo[data-i="${i}"]`)].forEach((x) => dress(x, a.rgb)); if (cur === i) wear(a); };
         img.complete && img.naturalWidth ? ok() : (img.onload = ok);
         img.onerror = () => { img.onerror = null; img.removeAttribute("crossorigin"); img.src = a.pic; };
       }
-      $(".spine", s).onclick = () => open(i, true);
+      $(".spine", s).onclick = () => open(i, true, phone() ? ring(i, cur) : 0);
       $$("[data-flip]", s).forEach((b) => b.onclick = () => flip(!card.classList.contains("flipped")));
       $$("[data-share]", s).forEach((b) => b.onclick = () => share(a));
       $$("[data-ch]", s).forEach((b) => b.onclick = () => goto(b.dataset.ch));
@@ -384,29 +399,33 @@
     }
     const wear = (a) => { dress(kit, a.rgb); dress(dock, a.rgb); };
 
-    function open(i, user) {
+    function open(i, user, way) {
       if (i === cur) return; clearTimeout(first);
-      const from = cur, deck = phone() && from >= 0, dx = drag, far = deck && scrollY > row.offsetHeight * .9; drag = 0; let ghost = null;
+      const from = cur, deck = phone() && from >= 0, dx = drag, far = deck && row.getBoundingClientRect().bottom < 90; drag = 0; let ghost = null;
       // téléphone : l'ancien contenu part avec son ancienne carte, pendant que le nouveau arrive avec la sienne
       $$(".ghost").forEach((g) => g.remove());
       if (deck && !far && !calm) { ghost = kit.cloneNode(true); ghost.removeAttribute("id"); ghost.inert = true; ghost.classList.add("ghost"); [...ghost.children].slice(3).forEach((x) => x.remove()); $$("[id]", ghost).forEach((x) => x.removeAttribute("id")); $$("iframe, video", ghost).forEach((x) => x.remove());
         Object.assign(ghost.style, { top: kit.offsetTop + "px", left: "26px", width: kit.offsetWidth + "px", translate: "" }); }
       if (deck) kit.style.transition = dock.style.transition = "none";
-      const slots = $$(".slot"), a = list[i]; if (cur >= 0) flip(false);
+      const all = slots(), a = list[i]; if (cur >= 0) flip(false);
       player?.stop(); hush = dim = () => {}; cur = i;
-      slots.forEach((s, k) => { s.classList.toggle("open", k === i); $(".info", s).inert = k !== i; $(".spine", s).inert = k === i; });
-      place(i); wear(a); kitOf(a); setupPlayer(a, slots[i]);
+      all.forEach((s, k) => { s.classList.toggle("open", k === i); $(".info", s).inert = k !== i; $(".spine", s).inert = k === i; });
+      place(i); wear(a); kitOf(a); setupPlayer(a, all[i]);
       document.title = `${a.name} – Floriqa`;
-      if (user) { const u = new URL(location.href); u.searchParams.set("a", a.slug); history.replaceState(null, "", u.href.replace(/%2C/g, ",")); if (deck ? far : scrollY > 40) scrollTo({ top: 0, behavior: calm || deck ? "instant" : "smooth" }); }
-      paintDots();
-      if (deck) { const D = (i - from) * plan(i).step, o = { duration: 460, easing: "cubic-bezier(.22,.8,.2,1)" }; [...slots, kit].forEach((x) => { x.style.translate = ""; if (!calm) x.animate([{ translate: `${D + dx}px 0` }, { translate: "0px 0" }], o); });
+      if (user) { const u = new URL(location.href); u.searchParams.set("a", a.slug); history.replaceState(null, "", u.href.replace(/%2C/g, ",")); if (deck ? far : scrollY > 40) scrollTo({ top: home(), behavior: calm || deck ? "instant" : "smooth" }); }
+      paintWall(); echoes(i);
+      if (deck) { const D = (way || ring(i, from)) * plan(i).step, o = { duration: 460, easing: "cubic-bezier(.22,.8,.2,1)" }; [...$$(".slot"), kit].forEach((x) => { x.style.translate = ""; if (!calm) x.animate([{ translate: `${D + dx}px 0` }, { translate: "0px 0" }], o); });
         if (ghost) { kit.after(ghost); ghost.animate([{ translate: `${dx}px 0` }, { translate: `${-D}px 0` }], { ...o, fill: "forwards" }).onfinish = () => ghost.remove(); }
         requestAnimationFrame(() => { kit.style.transition = dock.style.transition = ""; }); }
     }
-    const dots = $("#dots"); let drag = 0;
-    const paintDots = () => { if (dots.children.length !== list.length) { dots.innerHTML = list.length > 1 ? list.map((a, i) => `<button type="button" aria-label="${esc(a.name)}"><i></i></button>`).join("") : ""; $$("button", dots).forEach((b, i) => b.onclick = () => open(i, true)); }
-      $$("button", dots).forEach((b, i) => { b.classList.toggle("on", i === cur); b.toggleAttribute("aria-current", i === cur); }); };
-    const step = (d) => list.length > 1 && open((cur + d + list.length) % list.length, true);
+    // les vignettes : contour blanc sur l'artiste ouvert ; en toucher une ouvre sa carte, et y descend si elle est coupée par l'écran
+    const wall = $("#wa"); let drag = 0;
+    const paintWall = () => { const n = list.length; if (n < 2) return;
+      if (!wall.children.length) { const c = n < 3 || n === 4 || n === 5 ? 2 : 3, m = n % c; for (const [k, v] of [["--wc", c], ["--w1", n > c && m ? c - m + 1 : 1], ["--wh", (n === 2 ? 168 : n === 3 ? 140 : n === 4 ? 118 : n === 5 ? 106 : 96) + "px"], ["--wf", c === 3 ? ".95rem" : "1.1rem"]]) wall.style.setProperty(k, v);
+        wall.innerHTML = list.map((a) => `<button type="button">${a.pic ? `<img src="${esc(a.pic)}" alt="">` : ""}<b>${esc(a.name)}</b></button>`).join("");
+        $$("button", wall).forEach((b, i) => b.onclick = () => { open(i, true); if ($(".info .acts", slots()[i]).getBoundingClientRect().bottom > innerHeight - 8) scrollTo({ top: home(), behavior: calm ? "instant" : "smooth" }); }); }
+      $$("button", wall).forEach((b, i) => { b.classList.toggle("on", i === cur); i === cur ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current"); }); };
+    const step = (d) => list.length > 1 && open((cur + d + list.length) % list.length, true, d);
     const goto = (id) => $("#" + id)?.scrollIntoView({ behavior: calm ? "instant" : "smooth" });
 
     /* ================= la salle de presse ================= */
@@ -462,7 +481,7 @@
       watch.forEach((w) => w.disconnect()); watch = [];
       const on = (s, fn) => $$(s, kit).forEach((b) => b.onclick = () => fn(b));
       on("[data-ch]", (b) => goto(b.dataset.ch)); on("[data-o]", (b) => open(+b.dataset.o, true));
-      on("[data-book]", () => { scrollTo({ top: 0, behavior: calm ? "instant" : "smooth" }); flip(true); });
+      on("[data-book]", () => { scrollTo({ top: home(), behavior: calm ? "instant" : "smooth" }); flip(true); });
       on("[data-copy]", async () => { try { await navigator.clipboard.writeText(a.bio); toast("Bio copied"); } catch {} });
       const txt = $(".txt", kit), bb = $("[data-bio]", kit); if (txt) { if (txt.scrollHeight <= txt.clientHeight + 4) { txt.classList.add("all"); bb.remove(); } else bb.onclick = () => { bb.textContent = txt.classList.toggle("all") ? "Read less" : "Read all"; }; }
       on("[data-all]", (b) => { b.closest("section").classList.add("all"); b.remove(); });
@@ -591,7 +610,7 @@
     const au = new Audio(); au.preload = "none";
     function setupPlayer(a, slot) {
       dock.innerHTML = a.tracks.length || a.sc ? `${playBtn(a.tracks[a.lead]?.title || a.name)}${[["pv", "Previous", "l"], ["nx", "Next", "r"]].map(([c, t, i]) => `<button type="button" class="rd ${c}" aria-label="${t} track"${a.tracks.length > 1 ? "" : " hidden"}>${ARR[i]}</button>`).join("")}<button type="button" class="btn" data-bk>Book</button>` : `<b>${esc(a.name)}</b><button type="button" class="btn" data-bk>Book</button>`;
-      $("[data-bk]", dock).onclick = () => { scrollTo({ top: 0, behavior: calm ? "instant" : "smooth" }); flip(true); };
+      $("[data-bk]", dock).onclick = () => { scrollTo({ top: home(), behavior: calm ? "instant" : "smooth" }); flip(true); };
       const btns = [...$$(".play", slot), ...$$(".play", dock)], state = (y) => { btns.forEach((b) => b.classList.toggle("playing", y)); kit.classList.toggle("sound", y); if (y) { hush(); dim(); } };
       const prog = (p) => document.documentElement.style.setProperty("--p", p || 0), title = (t) => btns.forEach((b) => $("b", b).textContent = t);
       prog(0); state(false); player = null; au.onplay = au.onpause = au.ontimeupdate = au.onended = au.onloadedmetadata = null;
@@ -639,13 +658,14 @@
     let sx = 0, sy = 0, st = 0, way = 0; const main_ = $("main"), shift = (x) => { drag = x; [...$$(".slot"), kit].forEach((e) => { e.style.translate = x ? `${x}px 0` : ""; }); };
     main_.addEventListener("touchstart", (e) => { way = phone() && list.length > 1 && cur >= 0 && e.touches.length === 1 && e.target.closest("#row, #about") && !e.target.closest(".back, .tt") ? 1 : 0; sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = e.timeStamp; }, { passive: true });
     main_.addEventListener("touchmove", (e) => { if (!way) return; const x = e.touches[0].clientX - sx, y = e.touches[0].clientY - sy; if (way === 1) { if (Math.hypot(x, y) < 9) return; if (Math.abs(x) < Math.abs(y) * 1.2) { way = 0; return; } way = 2; }
-      shift(list[cur + (x < 0 ? 1 : -1)] ? x : x * .22); }, { passive: true }); // au bout, la carte résiste
+      shift(x); }, { passive: true });
     const drop = (e) => { if (way !== 2) { way = 0; return; } way = 0; const x = drag, d = x < 0 ? 1 : -1, fast = Math.abs(x) / Math.max(1, e.timeStamp - st) > .35 && Math.abs(x) > 24;
-      if (e.type === "touchend" && list[cur + d] && (fast || Math.abs(x) > innerWidth * .24)) return open(cur + d, true);
+      if (e.type === "touchend" && (fast || Math.abs(x) > innerWidth * .24)) return step(d);
       shift(0); if (!calm) [...$$(".slot"), kit].forEach((q) => q.animate([{ translate: `${x}px 0` }, { translate: "0px 0" }], { duration: 300, easing: "cubic-bezier(.22,.8,.2,1)" })); };
     main_.addEventListener("touchend", drop); main_.addEventListener("touchcancel", drop);
     let rw = innerWidth; addEventListener("resize", () => { if (phone() && innerWidth === rw) return; rw = innerWidth; list.length && measure(); });
-    new IntersectionObserver(([e]) => { const y = !e.isIntersecting && cur >= 0 && scrollY > 50; dock.classList.toggle("show", y); dots.classList.toggle("off", e.intersectionRatio < .6 || list.length < 2);
+    new IntersectionObserver(([e]) => { dock.classList.toggle("show", !e.isIntersecting && cur >= 0 && scrollY > 50 && e.boundingClientRect.top < 0);
+      kit.classList.toggle("past", e.intersectionRatio < .12 && e.boundingClientRect.top < 0);
       // revenu à la carte sur téléphone : le contenu reprend la couleur de la carte
       if (phone() && e.intersectionRatio >= .6) { kit.classList.remove("night"); dock.classList.remove("night"); $$(".tabs button", kit).forEach((b) => b.classList.toggle("on", b.dataset.ch === "about")); $(".tabs", kit)?.scrollTo({ left: 0 }); } }, { threshold: [.12, .6] }).observe(row);
 
@@ -661,9 +681,9 @@
       // page pas encore publiée (aperçu depuis l'admin) : on l'ajoute si on a le droit de la voir
       if (want && i < 0) { const { data: one } = await sb.from("floriqa_artists").select(SEL).eq("slug", want).maybeSingle(); if (one) { list.push(one); i = list.length - 1; } }
       if (!list.length) { $("#msg").textContent = "Artists coming soon."; return; }
-      list.forEach(sort); row.innerHTML = list.map(slotHtml).join(""); $$(".slot").forEach((s, k) => wireSlot(s, list[k], k)); measure();
+      list.forEach(sort); row.innerHTML = list.map(slotHtml).join(""); slots().forEach((s, k) => wireSlot(s, list[k], k)); measure();
       // toutes les cartes arrivent debout, puis celle de l'artiste s'ouvre
-      if (phone()) { open(Math.max(0, i), false); return dots.classList.toggle("off", list.length < 2); }
+      if (phone()) { open(Math.max(0, i), false); return; }
       first = setTimeout(() => open(Math.max(0, i), false), calm || list.length < 2 ? 0 : list.length < 4 ? 950 : 1500 + Math.min(list.length, 12) * 65);
     })();
   </script>
