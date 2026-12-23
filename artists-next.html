@@ -121,14 +121,24 @@
     .film { position: relative; min-height: 0; } .film > div { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; scrollbar-width: none; border-radius: 14px; }
     .fr { position: relative; flex: none; aspect-ratio: 16/9; border: 0; padding: 0; border-radius: 12px; overflow: hidden; background: #26241f; cursor: pointer; } .fr video, .rl video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
     /* ordinateur : carrousel sans fin, le film choisi en grand au centre, les autres plus petits de chaque côté */
-    #films .head { position: relative; z-index: 1; }
+    #films .head { position: relative; z-index: 13; pointer-events: none; }
     .fan { display: block; position: relative; width: 100vw; left: 50%; margin-left: -50vw; height: var(--fH); user-select: none; -webkit-user-select: none; touch-action: pan-y; }
-    .fan .screen, .fan .fr { position: absolute; top: 0; left: calc(50% - var(--fW) / 2); width: var(--fW); height: 100%; aspect-ratio: auto; border-radius: 20px; }
-    .fan .screen { z-index: 10; transition: opacity .25s; box-shadow: 0 20px 60px rgba(0,0,0,.55); } .fan .screen.off { opacity: 0; pointer-events: none; transition-duration: .12s; }
-    .fan .film, .fan .film > div { position: static; display: block; overflow: visible; } .fan .fr { z-index: calc(9 - var(--ad)); transform: translateX(calc(var(--fW) * var(--tx))) perspective(1500px) rotateY(var(--ry)) scale(var(--sc)); opacity: var(--op); transition: transform .6s var(--ease), opacity .45s; box-shadow: 0 14px 40px rgba(0,0,0,.5); } .fan .fr.far { pointer-events: none; } .fan .fr.jump { transition: none; }
+    .fan .screen, .fan .fr { position: absolute; top: 0; left: calc(50% - var(--fW) / 2); width: var(--fW); height: 100%; aspect-ratio: auto; border-radius: 0; }
+    .fan .screen { z-index: 10; transition: opacity .25s; } .fan .screen.off { opacity: 0; pointer-events: none; transition-duration: .12s; }
+    .fan .film, .fan .film > div { position: static; display: block; overflow: visible; } .fan .fr { z-index: calc(9 - var(--ad)); transform: translateX(calc(var(--fW) * var(--tx))) perspective(1500px) rotateY(var(--ry)) scale(var(--sc)); opacity: var(--op); transition: transform .7s var(--ease), opacity .45s; } .fan .fr.far { pointer-events: none; } .fan .fr.jump { transition: none; }
     .fan .fr::after { border-radius: inherit; background: rgba(0,0,0,calc(var(--ad) * .24)); } .fan .fr.on::after { box-shadow: none; } .fan .fr:hover::after { background: rgba(0,0,0,.05); }
-    .fan .halo { position: absolute; z-index: 0; inset: -9% 8%; width: 84%; height: 118%; filter: blur(70px) saturate(1.5); opacity: .36; pointer-events: none; } .turn2 { display: none; } .cine:not(.fan) .halo { display: none; }
-    .fan .turn2 { display: grid; place-items: center; position: absolute; z-index: 12; top: 50%; left: calc(50% + var(--fW) / 2 * var(--d)); width: 58px; height: 58px; margin: -29px 0 0 -29px; border: 0; border-radius: 50%; background: var(--lit, #fff); color: #12110f; cursor: pointer; transition: transform .25s var(--ease); } .fan .turn2:hover { transform: scale(1.1); } .turn2 svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+    /* la pièce : la lumière du film remplit la largeur et éclaire une grande fleur, qui tourne avec le carrousel */
+    .room { display: none; } .fan .room { display: block; position: absolute; z-index: 0; left: 0; right: 0; top: -230px; bottom: -190px; overflow: hidden; pointer-events: none; isolation: isolate; -webkit-mask: linear-gradient(transparent 9%, #000 44%, #000 66%, transparent 97%); mask: linear-gradient(transparent 9%, #000 44%, #000 66%, transparent 97%); }
+    .halo { position: absolute; inset: -12%; width: 124%; height: 124%; filter: blur(64px) saturate(1.9) contrast(1.15) brightness(.92); opacity: .72; }
+    .bloomb { position: absolute; left: 50%; top: 50%; width: max(1500px, 118vw); aspect-ratio: 16/9; margin: calc(max(1500px, 118vw) * -.369) 0 0 calc(max(1500px, 118vw) * -.544); transform-origin: 54.4% 65.6%; background: url(images/flower-light.webp) 0 0 / 100% 100%; mix-blend-mode: color-dodge; opacity: .5; transform: translate(calc(var(--mx, 0) * -26px), calc(var(--my, 0) * -18px)) rotate(var(--rot, 0deg)); transition: transform 1.3s var(--ease); }
+    .fan .screen, .fan .fr { --e: 7%; background: none; box-shadow: none; -webkit-mask: linear-gradient(90deg, transparent, #000 var(--e), #000 calc(100% - var(--e)), transparent), linear-gradient(transparent, #000 var(--e2, 11%), #000 calc(100% - var(--e3, 11%)), transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 var(--e), #000 calc(100% - var(--e)), transparent), linear-gradient(transparent, #000 var(--e2, 11%), #000 calc(100% - var(--e3, 11%)), transparent); mask-composite: intersect; }
+    .fan .screen video { object-fit: cover; } .fan .fr { --e: 14%; } .fan .fr video { filter: saturate(.55) brightness(.75); transition: filter .5s; } .fan .fr:hover video { filter: none; } .fan .fr.on.lit { opacity: 0; transition: opacity .3s .5s; }
+    .fan .snd { left: 9%; bottom: 15%; } .fan .screen.loud { --e3: 1.5%; }
+    /* passage : la fleur s'ouvre vers le spectateur et le nouveau film apparaît dans son sillage */
+    .petal { display: none; } .fan .petal { --z: calc(var(--fW) * 1.15); display: block; position: absolute; z-index: 11; left: 50%; top: 50%; width: var(--z); aspect-ratio: 16/9; margin: calc(var(--z) * -.369) 0 0 calc(var(--z) * -.544); transform-origin: 54.4% 65.6%; background: url(images/flower-light.webp) 0 0 / 100% 100%; filter: brightness(1.25) saturate(1.35); mix-blend-mode: screen; opacity: 0; pointer-events: none; }
+    .fan.open .petal { animation: petal 1.5s cubic-bezier(.35,.1,.35,1); } .fan.open .screen video { -webkit-mask: radial-gradient(closest-side, #000 58%, transparent) center / calc(var(--fW) * 2.6) calc(var(--fW) * 2.6) no-repeat; mask: radial-gradient(closest-side, #000 58%, transparent) center / calc(var(--fW) * 2.6) calc(var(--fW) * 2.6) no-repeat; animation: wake 1.35s cubic-bezier(.5,.05,.3,1) backwards; }
+    @keyframes petal { 0% { opacity: 0; transform: scale(.08) rotate(-70deg); } 18% { opacity: 1; } 55% { opacity: .9; } 100% { opacity: 0; transform: scale(2.2) rotate(18deg); } } @keyframes wake { from { -webkit-mask-size: 0px 0px; mask-size: 0px 0px; } }
+    .turn2 { display: none; } .fan .turn2 { display: grid; place-items: center; position: absolute; z-index: 12; top: 50%; left: calc(50% + var(--fW) / 2 * var(--d)); width: 58px; height: 58px; margin: -29px 0 0 -29px; border: 0; border-radius: 50%; background: rgba(255,255,255,.14); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); color: #fff; cursor: pointer; transition: transform .25s var(--ease), background .25s, color .25s; } .fan .turn2:hover { transform: scale(1.12); background: var(--lit, #fff); color: #12110f; } .fan .turn2:focus-visible { outline-color: #fff; } .turn2 svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
     .fr::after { content: ""; position: absolute; inset: 0; border-radius: 12px; background: rgba(0,0,0,.42); transition: background .25s, box-shadow .25s; } .fr:hover::after { background: rgba(0,0,0,.12); } .fr.on::after { background: none; box-shadow: inset 0 0 0 4px var(--lit, #fff); }
 
     /* reels : une bande de téléphones */
@@ -428,25 +438,27 @@
         $$(".tabs button", kit).forEach((b) => { const y = b.dataset.ch === s.id; b.classList.toggle("on", y); if (y) { const t = b.parentElement; t.scrollTo({ left: b.offsetLeft - t.clientWidth / 2 + b.offsetWidth / 2, behavior: "smooth" }); } }); }, { rootMargin: "-45% 0px -54% 0px" });
 
       // films : l'écran joue sans le son dès qu'il est visible, puis enchaîne
-      const main = $("#main"), snd = $(".snd", kit), cine = $(".cine", kit); let k = 0, fanT = 0, fanK = -1;
+      const main = $("#main"), snd = $(".snd", kit), cine = $(".cine", kit); let k = 0, fanT = 0, fanK = -1, rot = 0;
       // place chaque film selon sa distance au film du centre ; la file est une boucle
       const fan = () => {
         if (!cine) return; const on = !phone(), scr = $(".screen", cine), n = a.films.length; cine.classList.toggle("fan", on); clearTimeout(fanT); if (!on) return scr.classList.remove("off");
         const w = Math.min(Math.max(340, innerHeight - 312) * 16 / 9, innerWidth * (n > 1 ? .56 : .8)); cine.style.setProperty("--fW", w + "px"); cine.style.setProperty("--fH", w * 9 / 16 + "px");
         $$(".fr", cine).forEach((b, i) => { let d = ((i - k) % n + n) % n; if (d > n / 2) d -= n; const ad = Math.abs(d), sg = Math.sign(d), far = ad > 2, jump = b._d !== undefined && Math.abs(b._d - d) > n / 2; b._d = d; b.classList.toggle("jump", jump); b.classList.toggle("far", far); b.tabIndex = far ? -1 : 0;
           for (const [p, v] of [["--ad", Math.min(ad, 3)], ["--tx", sg * [0, .525, .735, .84][Math.min(ad, 3)]], ["--ry", -sg * [0, 34, 40, 42][Math.min(ad, 3)] + "deg"], ["--sc", [1, .62, .46, .36][Math.min(ad, 3)]], ["--op", far ? 0 : 1]]) b.style.setProperty(p, v); });
-        if (fanK >= 0 && fanK !== k && !calm) { scr.classList.add("off"); fanT = setTimeout(() => scr.classList.remove("off"), 600); } else scr.classList.remove("off"); fanK = k;
+        const land = () => { scr.classList.remove("off"); cine.classList.remove("open"); void scr.offsetWidth; if (!calm) cine.classList.add("open"); $(".fr.on", cine)?.classList.add("lit"); };
+        if (fanK !== k) { $$(".fr", cine).forEach((b) => b.classList.remove("lit")); if (fanK >= 0) { let d = ((k - fanK) % n + n) % n; if (d > n / 2) d -= n; rot -= d * 32; cine.style.setProperty("--rot", rot + "deg"); if (!calm) { scr.classList.add("off"); fanT = setTimeout(land, 430); } else land(); } } else if (scr.classList.contains("off")) fanT = setTimeout(land, 300); fanK = k;
       };
       if (cine) {
-        const halo = Object.assign(document.createElement("canvas"), { className: "halo", width: 32, height: 18 }), hx = halo.getContext("2d"); cine.prepend(halo);
-        const lit = setInterval(() => { if (!halo.isConnected) return clearInterval(lit); if (!phone() && main.readyState >= 2 && !main.paused) { hx.globalAlpha = .18; hx.drawImage(main, 0, 0, 32, 18); } }, 90);
+        const halo = Object.assign(document.createElement("canvas"), { className: "halo", width: 32, height: 18 }), hx = halo.getContext("2d"), room = Object.assign(document.createElement("div"), { className: "room" }); room.append(halo, Object.assign(document.createElement("i"), { className: "bloomb" })); cine.prepend(room); cine.append(Object.assign(document.createElement("i"), { className: "petal" }));
+        if (hover && !calm) cine.addEventListener("pointermove", (e) => { cine.style.setProperty("--mx", (e.clientX / innerWidth - .5) * 2); cine.style.setProperty("--my", (e.clientY / innerHeight - .5) * 2); }, { passive: true });
+        const lit = setInterval(() => { if (!halo.isConnected) return clearInterval(lit); if (!phone() && main.readyState >= 2 && !main.paused) { hx.globalAlpha = .14; hx.drawImage(main, 0, 0, 32, 18); } }, 90);
         const ro = new ResizeObserver(() => fan()); ro.observe(kit); watch.push(ro);
       }
       if (main) {
         let loud = false, seen = false;
         const go = (i, play = true) => { k = (i + a.films.length) % a.films.length; main.src = media(a.films[k].video_url); if (play) main.play().catch(() => {}); fan();
           $$(".fr", kit).forEach((b, x) => { b.classList.toggle("on", x === k); if (x === k && phone()) { const p = b.parentElement; p.scrollTo({ top: b.offsetTop - p.clientHeight / 2 + b.offsetHeight / 2, left: b.offsetLeft - p.clientWidth / 2 + b.offsetWidth / 2, behavior: "smooth" }); } }); };
-        const sound = () => { loud = true; main.muted = false; main.controls = true; snd.hidden = true; player?.stop(); };
+        const sound = () => { loud = true; $(".screen", kit).classList.add("loud"); main.muted = false; main.controls = true; snd.hidden = true; player?.stop(); };
         snd.onclick = () => { sound(); main.currentTime = 0; main.play().catch(() => {}); };
         on("[data-f]", (b) => { sound(); go(+b.dataset.f); });
         // tourner : flèches, clic sur un film de côté, glissé, pavé tactile ou clavier
@@ -461,7 +473,7 @@
         }
         fan(); main.onended = () => a.films.length > 1 ? go(k + 1) : main.play();
         main.onplay = () => loud && player?.stop();
-        eye([$(".screen", kit)], (_, i) => { if (i && !seen) { seen = true; go(0, !calm); } else if (i && !loud && !calm) main.play().catch(() => {}); else if (!i) main.pause(); }, { threshold: .4 });
+        eye([$(".screen", kit)], (_, i) => { if (i && !seen) { seen = true; go(0, !calm); $(".fr.on", kit)?.classList.add("lit"); } else if (i && !loud && !calm) main.play().catch(() => {}); else if (!i) main.pause(); }, { threshold: .4 });
       }
       // reels : s'animent au passage de la souris ; sur téléphone, celui du milieu
       const live = (b, y) => { const v = $("video", b); b.classList.toggle("live", y); if (y) { load(v); v.play().catch(() => {}); } else v.pause(); };
