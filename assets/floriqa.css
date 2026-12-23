@@ -1034,6 +1034,13 @@ body.app.light .pg-addph { color: #223a5c; border-color: rgba(34,58,92,.35); bac
 .ar-photo-img { width: 112px; height: 112px; flex: none; border-radius: 18px; overflow: hidden; background: rgba(127,127,127,.15); display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,.15); }
 .ar-photo-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ar-photo-img span { font-size: 2.4rem; font-weight: 700; opacity: .4; }
+.ar-order { margin: 0 0 1.2rem; padding: .9rem; border-radius: 16px; background: rgba(127,127,127,.07); border: 1px solid rgba(127,127,127,.15); } .ar-order p { margin: .15rem 0 .7rem; font-size: .85rem; }
+.ar-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: .7rem; }
+.ar-card { position: relative; padding: .4rem; border-radius: 14px; background: #fff; color: #1a1f29; box-shadow: 0 3px 12px rgba(20,30,50,.1); border: 2px solid transparent; cursor: grab; user-select: none; -webkit-user-select: none; } .ar-card.me { border-color: #223a5c; }
+.ar-card-i { aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: rgba(127,127,127,.15); display: grid; place-items: center; } .ar-card-i img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; } .ar-card-i span { font-size: 2rem; font-weight: 700; opacity: .4; }
+.ar-card b { display: block; margin: .4rem .15rem .1rem; font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ar-card.off .ar-card-i { opacity: .5; } .ar-card small { position: absolute; top: .7rem; right: .7rem; padding: .12rem .45rem; border-radius: 999px; background: rgba(20,24,32,.75); color: #fff; font-size: .68rem; font-weight: 600; }
+.ar-card .pg-grip { width: 28px; height: 28px; font-size: .85rem; top: .65rem; left: .65rem; } .ar-card.pg-drag { z-index: 30; box-shadow: 0 18px 44px rgba(0,0,0,.35); }
+.pks-nrow { display: flex; align-items: center; gap: .25rem; margin-top: .35rem; } .pks-nrow .pks-name { flex: 1; min-width: 0; margin: 0; } .pks-ren { flex: none; border: 0; background: none; color: inherit; opacity: .55; cursor: pointer; font-size: .9rem; padding: .15rem .3rem; border-radius: 6px; } .pks-ren:hover, .pks-ren:focus-visible { opacity: 1; background: rgba(127,127,127,.18); }
 .ar-photo-txt { display: flex; flex-direction: column; gap: .55rem; }
 .ar-photo-btns { display: flex; gap: .45rem; flex-wrap: wrap; }
 .row2[hidden] { display: none; }

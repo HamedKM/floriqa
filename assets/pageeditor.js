@@ -480,5 +480,5 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
     Promise.resolve(o.about?.()).then((x) => { about = x || null; paintWho(); }).catch(() => {});
     return { get draft() { return draft; }, changes };
   }
-  Object.assign(Floriqa, { pageEditor, pageOf, PAGE_LABELS: LABELS });
+  Object.assign(Floriqa, { pageEditor, pageOf, sortCards, GRIP, PAGE_LABELS: LABELS });
 })();

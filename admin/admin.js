@@ -527,6 +527,23 @@ async function removePublic(url) {
 $("#arSearch").addEventListener("input", (e) => { const q = e.target.value.trim().toLowerCase(); $$("#arList .list-item").forEach((el) => { el.style.display = !q || el.textContent.toLowerCase().includes(q) ? "" : "none"; }); });
 $("#arNew").addEventListener("click", () => { arSel = null; $$("#arList .list-item").forEach((x) => x.classList.remove("sel")); artistForm(null); });
 
+// ordre des artistes : les mêmes cartes sur toutes les fiches ; il vaut aussi pour la page publique
+function mountOrder(box, a) {
+  if (!box) return;
+  const draw = () => { box.innerHTML = artists.map((x, i) => { const u = x.card_url || x.photo_url; return `<div class="ar-card ${x.id === a.id ? "me" : ""} ${x.published ? "" : "off"}" data-card="${i}">${Floriqa.GRIP}
+    <div class="ar-card-i">${u ? `<img src="${esc(media(u))}" alt="" draggable="false">` : `<span>${esc((x.name || "?")[0])}</span>`}</div><b title="${esc(x.name)}">${esc(x.name)}</b>${x.published ? "" : `<small>Hidden</small>`}</div>`; }).join(""); };
+  draw();
+  Floriqa.sortCards(box, async (order) => {
+    const was = artists.map((x) => [x, x.sort]); artists = order.map((i) => artists[i]);
+    const ch = artists.map((x, k) => [x, k + 1]).filter(([x, s]) => x.sort !== s); ch.forEach(([x, s]) => { x.sort = s; });
+    const res = await Promise.all(ch.map(([x, s]) => sb.from("floriqa_artists").update({ sort: s }).eq("id", x.id).select("id"))), bad = res.some((r) => r.error || !r.data?.length);
+    if (bad) { was.forEach(([x, s]) => { x.sort = s; }); artists = was.map(([x]) => x); await Promise.all(was.map(([x, s]) => sb.from("floriqa_artists").update({ sort: s }).eq("id", x.id))); }
+    draw(); const L = $("#arList"); artists.forEach((x) => { const li = L.querySelector(`.list-item[data-id="${x.id}"]`); if (li) L.appendChild(li); });
+    if ($("#pkList")) renderPresskitList();
+    toast(bad ? "The order could not be saved." : "Order saved.", bad ? "err" : "ok");
+  });
+}
+
 function artistForm(a) {
   const isNew = !a;
   a = a || { name: "", slug: "", tagline: "", bio: "", published: true, sort: (artists.at(-1)?.sort || 0) + 1 };
@@ -551,7 +568,8 @@ function artistForm(a) {
         <button class="btn small primary" type="button" id="arChat" title="Write to the artist by e-mail and see your past discussions">💬 Contact the artist<span data-n></span></button>`}</div>
     ${isNew ? "" : `<div class="ar-photo">
       <div class="ar-photo-img">${a.card_url ? `<img src="${esc(media(a.card_url))}" alt="">` : `<span>${esc((a.name || "?")[0])}</span>`}</div>
-      <div class="ar-photo-txt"><b>Photo on the artists page</b><div class="ar-photo-btns"><label class="btn small">${a.card_url ? "Replace the photo" : "Upload a photo"}<input type="file" accept="image/*" data-up="card_url" hidden></label><button class="btn small" type="button" data-pkpick="card_url">From press kit…</button></div></div></div>`}
+      <div class="ar-photo-txt"><b>Photo on the artists page</b><div class="ar-photo-btns"><label class="btn small">${a.card_url ? "Replace the photo" : "Upload a photo"}<input type="file" accept="image/*" data-up="card_url" hidden></label><button class="btn small" type="button" data-pkpick="card_url">From press kit…</button></div></div></div>
+    ${me.is_super && artists.length > 1 ? `<div class="ar-order"><b>Order on the artists page</b><p class="muted">Drag the cards. The order is saved at once, for the public page and everywhere else.</p><div class="ar-cards" data-order></div></div>` : ""}`}
     <form id="arForm">
       <div class="row2">
         <label class="field"><span>Name (solo, duo, trio, band…)</span><input type="text" name="name" required value="${esc(a.name)}"></label>
@@ -562,7 +580,6 @@ function artistForm(a) {
           </label>
         <label class="field"><span>City of residence</span><input type="text" name="residence_city" value="${esc(a.residence_city || "")}" placeholder="e.g. Tunis">
           </label>
-        <label class="field"><span>Order on the artists page</span><input type="number" name="sort" value="${a.sort}"></label>
         <input type="hidden" name="published" value="${a.published ? "1" : "0"}">
       </div>
       <label class="field"><span>Supported by (well-known artists)</span><input type="text" name="supported_by" value="${esc(a.supported_by || "")}" placeholder="e.g. Solomun, Âme, Tale Of Us"></label>
@@ -610,6 +627,7 @@ function artistForm(a) {
 
     `}`;
 
+  if (!isNew) mountOrder($("#arDetail [data-order]"), a);
   if (!isNew) mountBilling($("#blBox"), a);
   if (!isNew) mountLabels($("#lbBox"), a);
   const form = $("#arForm");
@@ -618,7 +636,7 @@ function artistForm(a) {
     e.preventDefault();
     const fd = new FormData(form);
     const g = (k) => (fd.get(k) || "").toString().trim() || null;
-    const row = { name: g("name"), slug: slugify(g("slug") || ""), sort: +fd.get("sort") || 0, published: fd.get("published") === "1", residence_code: fd.get("residence_code") || "TN", residence_city: g("residence_city") || null, supported_by: g("supported_by"), perf_types: PERF_TYPES.filter((t) => fd.getAll("perf_types").includes(t)) };
+    const row = { name: g("name"), slug: slugify(g("slug") || ""), ...(isNew ? { sort: a.sort } : {}), published: fd.get("published") === "1", residence_code: fd.get("residence_code") || "TN", residence_city: g("residence_city") || null, supported_by: g("supported_by"), perf_types: PERF_TYPES.filter((t) => fd.getAll("perf_types").includes(t)) };
     if (!row.perf_types.length) return toast("Choose at least one type of performance.", "err");
     const q = isNew ? sb.from("floriqa_artists").insert(row).select().single() : sb.from("floriqa_artists").update(row).eq("id", a.id).select().single();
     const { data, error } = await q;
@@ -1467,6 +1485,17 @@ Ce press kit vous est transmis uniquement pour votre événement. Les photos et 
 // racine : un dossier = une vignette ; dossier ouvert : les fichiers en grille, sélection, déplacer / télécharger / supprimer
 const pkCur = {}, pkPick = new Set();
 const PK_ACCEPT = "image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.key,.zip";
+// renomme le fichier lui-même sur le serveur (et partout où il est utilisé) ; l'extension ne change pas
+async function renamePk(x, refresh) {
+  const ext = (/\.[A-Za-z0-9]{1,5}$/.exec(x.name) || [""])[0], base = x.name.slice(0, x.name.length - ext.length);
+  let n = await Floriqa.promptBox({ title: "Rename the file", text: `The file itself is renamed: promoters download it with this name.${ext ? ` It stays a <b>${esc(ext)}</b> file.` : ""}`, label: "File name", value: base, ok: "Rename", required: true });
+  if (n == null) return; n = n.trim(); if (ext && n.toLowerCase().endsWith(ext.toLowerCase())) n = n.slice(0, -ext.length).trim();
+  if (!n || n === base) return;
+  toast("Renaming…");
+  const { data, error } = await sb.functions.invoke("floriqa-pkup", { body: { action: "rename", path: x.storage_path, id: x.id, name: n + ext } });
+  if (error || !data?.ok) { let m = data?.error; try { m ||= (await error.context.json()).error; } catch {} return toast("Could not rename: " + (m || error?.message || "error"), "err"); }
+  toast(`Renamed: ${data.name}`); refresh();
+}
 function mountPkStudio(a, folders, files, refresh) {
   const box = $("#pkStudio"); if (!box) return;
   Floriqa.pkLightAll(sb, files, (f) => { // la vignette affichée passe sur la petite version
@@ -1496,7 +1525,7 @@ function mountPkStudio(a, folders, files, refresh) {
           <h4 class="pks-block">2 · Legal documents</h4><div class="pks-grid">${lgF.map(tile).join("") || `<p class="muted pks-empty">No folder yet.</p>`}</div>`;
       })() : `<div class="pks-grid" ${cur !== "none" ? `data-drop="${cur}"` : ""}>
         ${list.map((x) => `<div class="pks-item ${pkPick.has(x.id) ? "on" : ""}" data-id="${x.id}" title="Click to open">
-            <div class="pks-prev">${Floriqa.pkPrev(x)}</div><div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div><div class="muted pks-size">${fmtSize(x.size_bytes)}</div>${fo?.legal ? lgTools(x) : ""}
+            <div class="pks-prev">${Floriqa.pkPrev(x)}</div><div class="pks-nrow"><div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div><button type="button" class="pks-ren" data-ren title="Rename the file" aria-label="Rename ${esc(x.name)}">✎</button></div><div class="muted pks-size">${fmtSize(x.size_bytes)}</div>${fo?.legal ? lgTools(x) : ""}
             <button class="pks-pick" type="button" data-pick title="Select">${pkPick.has(x.id) ? "✓" : ""}</button></div>`).join("")
           + (cur !== "none" ? `<label class="pks-drop"><b>＋</b>Drop photos, videos or music here<u>or choose files</u><input type="file" multiple hidden data-add accept="${PK_ACCEPT}"></label>` : list.length ? "" : `<p class="muted pks-empty">Empty.</p>`)}
       </div>`}`;
@@ -1575,6 +1604,7 @@ function mountPkStudio(a, folders, files, refresh) {
     $$(".pks-item", box).forEach((el) => el.onclick = async (e) => {
       const x = list.find((y) => y.id === el.dataset.id);
       // la case en haut à droite sélectionne ; un clic ailleurs sur la vignette ouvre l'aperçu (précédent / suivant)
+      if (e.target.closest("[data-ren]")) return renamePk(x, refresh);
       if (e.target.closest("[data-pick]")) { pkPick.has(x.id) ? pkPick.delete(x.id) : pkPick.add(x.id); draw(); return; }
       Floriqa.previewList(list, list.indexOf(x), async (f) => {
         const [{ data }, { data: dl }] = await Promise.all([PKS.createSignedUrl(f.preview_path || f.storage_path, 3600), PKS.createSignedUrl(f.storage_path, 3600, { download: f.name })]);
