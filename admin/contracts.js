@@ -206,6 +206,10 @@ function removeClauseDialog(S, added) {
 // ---------- fiche artiste : facturation ----------
 const F_flag = (c) => /^[A-Z]{2}$/.test(c || "") ? String.fromCodePoint(...[...c].map((x) => 127397 + x.charCodeAt(0))) : "";
 const MATE = [["legal_name", "Real name (contract)"], ["profession", "Profession (e.g. DJ / Producteur)"], ["id_number", "CIN / passport n°"], ["id_date", "Issued on"], ["ministry_no", "Ministry of Culture registration n° (if applicable)"], ["ministry_date", "Registration date"]];
+const MATE_BANK = [["bank_holder", "Account holder"], ["bank_name", "Bank"], ["rib", "RIB — for payments in TND"], ["iban", "IBAN — for international payments (EUR)"], ["bic", "BIC / SWIFT — international payments"], ["share", "Share of the fee, in % (empty = equal shares)"]];
+// comptes à remplir : un seul (celui de la société) si payé en société, sinon un par personne
+const billAccounts = (b) => b?.payee_kind === "company" ? [b] : billPeople(b);
+const personName = (x, i) => x.legal_name || `Artist ${i + 1}`;
 const billPeople = (b) => [b, ...(Array.isArray(b?.members) ? b.members : [])].filter(Boolean);
 // visa : chaque membre du groupe voyage avec son propre passeport ; on garde le cas le plus strict
 async function groupVisa(bill, dest) {
@@ -216,7 +220,7 @@ async function groupVisa(bill, dest) {
 }
 async function mountBilling(box, a) {
   const b = (await getBilling(a.id)) || { profession: "DJ / Producteur", residence_country: "Tunisie", residence_code: "TN", currency: "TND", nationalities: ["TN"] };
-  const missing = billPeople(b).some((x) => !x.legal_name) || !(b.rib || b.iban);
+  const missing = billPeople(b).some((x) => !x.legal_name) || billAccounts(b).some((x) => !(x.rib || x.iban));
   const nats = (b.nationalities || []).map((c) => countryName(c)).join(", ");
   const F = (k, l) => `<label class="field"><span>${l}</span><input type="text" name="${k}" value="${esc(b[k] ?? (k === "billing_line" ? `${a.name}${a.tagline ? ` (${a.tagline})` : ""}` : ""))}"></label>`;
   const L = Object.fromEntries(BILL_FIELDS);
@@ -245,20 +249,29 @@ async function mountBilling(box, a) {
           <label class="field"><span>Company name</span><input type="text" name="company_name" value="${esc(b.company_name || "")}"></label>
           <label class="field"><span>Company tax ID (matricule fiscal)</span><input type="text" name="company_tax_id" value="${esc(b.company_tax_id || "")}"></label>
           <label class="field" style="grid-column:1/-1"><span>Company address</span><input type="text" name="company_address" value="${esc(b.company_address || "")}"></label></div></div>
-        <div class="bl-sub"><div class="bl-subh">🏦 Bank account</div><div class="row2">${F("bank_holder", "Account holder")}${F("bank_name", L.bank_name)}${F("rib", "RIB — for payments in TND")}${F("iban", "IBAN — for international payments (EUR)")}${F("bic", "BIC / SWIFT — international payments")}</div></div></section>
+        <div data-bankhome><div class="bl-sub" data-bank><div class="bl-subh" data-bh>🏦 Bank account</div><div class="row2">${F("bank_holder", "Account holder")}${F("bank_name", L.bank_name)}${F("rib", "RIB — for payments in TND")}${F("iban", "IBAN — for international payments (EUR)")}${F("bic", "BIC / SWIFT — international payments")}</div></div></div><p class="muted" data-each hidden style="margin:.2rem 0 0">🏦 Each artist has their own bank account: fill it in on their card above.</p></section>
       <button class="btn primary" type="submit">Save billing &amp; contract settings</button>
     </form>`;
   if (typeof mountAgreement === "function") mountAgreement($("[data-agree]", box), a, b);
+  const BK = ["bank_holder", "bank_name", "rib", "iban", "bic"], bkIn = (k) => $(`#blForm [name=${k}]`, box), stash = {}; let payMode = b.payee_kind === "company" ? "company" : "individual";
   $$("#blForm [name=payee_kind]", box).forEach((r) => r.onchange = () => { const co = $("#blForm [name=payee_kind]:checked", box).value === "company";
-    $("#blForm [data-co]", box).hidden = !co; $("#blForm [data-lnl]", box).textContent = co ? "Artist's real name (contract)" : L.legal_name; });
+    $("#blForm [data-co]", box).hidden = !co; $("#blForm [data-lnl]", box).textContent = co ? "Artist's real name (contract)" : L.legal_name;
+    // le compte de la société n'est jamais repris comme compte d'une personne (et l'inverse) ; revenir en arrière le remet
+    const now = co ? "company" : "individual"; if (now !== payMode) { stash[payMode] = BK.map((k) => bkIn(k).value); BK.forEach((k, i) => { bkIn(k).value = stash[now]?.[i] ?? ""; }); payMode = now; }
+    relabel(); });
   // duo, trio, groupe : une fiche par personne
   const mates = $("[data-mates]", box), blank = { profession: "DJ / Producteur", nationalities: [] };
   const relabel = () => { const L2 = $$("[data-mate]", mates); $("[data-h1]", box).textContent = L2.length ? "Artist 1 · first contact" : ""; $("[data-h1]", box).hidden = !L2.length; $("[data-hint]", box).hidden = !L2.length; $("[data-first]", box).classList.toggle("solo", !L2.length);
-    L2.forEach((m, i) => { $("[data-hn]", m).textContent = `Artist ${i + 2}`; }); };
+    L2.forEach((m, i) => { $("[data-hn]", m).textContent = `Artist ${i + 2}`; });
+    // groupe payé en individuel : le compte du premier artiste passe dans sa fiche, et chaque co-artiste a le sien
+    const co = $("#blForm [name=payee_kind]:checked", box).value === "company", each = L2.length > 0 && !co, bank = $("[data-bank]", box);
+    (each ? $("[data-first]", box) : $("[data-bankhome]", box)).appendChild(bank); $("[data-each]", box).hidden = !each; $("[data-bh]", box).textContent = each ? "🏦 Bank account of this artist" : co ? "🏦 Bank account (the company's)" : "🏦 Bank account";
+    $$("[data-mbank]", mates).forEach((x) => { x.hidden = !each; }); };
   const addMate = (m, focus) => {
     const d = document.createElement("div"); d.className = "bl-sub"; d.dataset.mate = "";
     d.innerHTML = `<div class="bl-subh bl-mh"><span data-hn></span><button type="button" class="btn small danger" data-mdel>Remove</button></div><div class="row2">${MATE.map(([k, l]) => `<label class="field"><span>${l}</span><input type="text" data-k="${k}" value="${esc(m[k] || "")}" ${/_date$/.test(k) ? 'placeholder="jj-mm-aaaa" inputmode="numeric" maxlength="10" autocomplete="off"' : ""}></label>`).join("")}
-      <label class="field"><span>Nationality / nationalities (comma separated)</span><input type="text" data-k="nats" list="ctyList" value="${esc((m.nationalities || []).map((c) => countryName(c)).join(", "))}" placeholder="Tunisia, France"></label></div>`;
+      <label class="field"><span>Nationality / nationalities (comma separated)</span><input type="text" data-k="nats" list="ctyList" value="${esc((m.nationalities || []).map((c) => countryName(c)).join(", "))}" placeholder="Tunisia, France"></label></div>
+      <div class="bl-sub" data-mbank><div class="bl-subh">🏦 Bank account of this artist</div><div class="row2">${MATE_BANK.map(([k, l]) => `<label class="field"><span>${l}</span><input type="text" data-k="${k}" value="${esc(m[k] ?? "")}" ${k === "share" ? 'inputmode="decimal" placeholder="equal"' : ""}></label>`).join("")}</div></div>`;
     $$('[data-k$="_date"]', d).forEach((i) => { i.oninput = () => Floriqa.dateType(i); });
     d.addEventListener("input", (e) => e.target.classList.remove("bad"));
     $("[data-mdel]", d).onclick = () => { const n = $('[data-k="legal_name"]', d).value.trim(); if (n && !confirm(`Remove ${n} from this group?`)) return; d.remove(); relabel(); };
@@ -291,17 +304,24 @@ async function mountBilling(box, a) {
       const m = {}, inp = (k) => $(`[data-k="${k}"]`, d), bad = (k, t) => { const i = inp(k); i.classList.add("bad"); i.focus(); return toast(`${$("[data-hn]", d).textContent}: ${t}`, "err"); };
       $$(".bad", d).forEach((i) => i.classList.remove("bad")); MATE.forEach(([k]) => { m[k] = inp(k).value.trim() || null; });
       const ns = inp("nats").value.split(/[,;]+/).map((x) => x.trim()).filter(Boolean), cs = ns.map(codeOf);
-      if (!m.legal_name) return bad("legal_name", "fill in the real name, or remove this artist.");
+      if (row.payee_kind !== "company") { MATE_BANK.forEach(([k]) => { m[k] = inp(k).value.trim() || null; });
+        if (m.share) { const n = +m.share.replace("%", "").replace(",", "."); if (!(n > 0 && n < 100)) return bad("share", "the share is a number between 0 and 100."); m.share = n; } }
       for (const k of ["id_date", "ministry_date"]) { const er = m[k] ? Floriqa.dateErr(m[k]) : ""; if (er) return bad(k, { format: "write the date jj-mm-aaaa (e.g. 23-10-2024).", invalid: "this date does not exist.", future: "this date is in the future.", old: "check the year." }[er]); }
       if (cs.some((x) => !x)) return bad("nats", `unknown country: ${ns[cs.indexOf(null)]}`);
       m.nationalities = cs; row.members.push(m);
     }
-    if (row.members.length && !row.legal_name) { const i = $("#blForm [name=legal_name]", box); i.classList.add("bad"); i.focus(); return toast("Artist 1: fill in the real name.", "err"); }
+    { const sh = row.members.filter((m) => m.share); if (sh.length && (sh.length < row.members.length || sh.reduce((t, m) => t + m.share, 0) >= 100)) return toast("Shares: fill in every co-artist's share (Artist 1 gets the rest, so the total must stay under 100), or leave them all empty for equal shares.", "err"); }
     row.residence_code = a.residence_code || "TN";
     row.residence_country = countryName(row.residence_code, "fr");
     const { error } = await sb.from("floriqa_artist_billing").upsert(row);
     if (error) return toast("Error: " + error.message, "err");
-    toast("Billing saved."); mountBilling(box, a);
+    // groupe payé en individuel : un dossier de documents légaux par personne
+    if (row.members.length && row.payee_kind !== "company") {
+      const { data: fo } = await sb.from("floriqa_presskit_folders").select("name, sort").eq("artist_id", a.id); let n = Math.max(0, ...(fo || []).map((x) => x.sort || 0));
+      const add = [row, ...row.members].map((x) => x.legal_name).filter(Boolean).map((x) => `Legal Documents — ${x}`.slice(0, 120)).filter((x) => !(fo || []).some((y) => y.name.toLowerCase() === x.toLowerCase()));
+      if (fo && add.length) await sb.from("floriqa_presskit_folders").insert(add.map((name) => ({ artist_id: a.id, name, legal: true, sort: ++n })));
+    }
+    toast(billPeople(row).every((x) => x.legal_name) ? "Billing saved." : "Saved. Some real names are still missing: they are needed before a contract."); mountBilling(box, a);
   };
 }
 
@@ -951,10 +971,11 @@ async function mountDeal(box, b, reload) {
     [["guests", "guest list"], ["passes", "team passes"], ["drink_tickets", "drink tickets"]].forEach(([k, l]) => { if (form[k] && String(form[k].value).trim() === "") add(l, form[k]); });
     [...(window.dealOpenQuestions?.() || []), ...(window.dealPromoterQuestions?.() || [])].forEach((x) => { if (!["travel_mode", "acc_mode", "meal_mode", "dressing_mode", "rec_mode", "sp_allowed"].includes(x.k)) add(NAMES[x.k] || x.k, form.querySelector(`[name="${x.k}"]`)); });
     { const cur = form.fee_currency?.value || "TND", co = bill?.payee_kind === "company";
-      if (!bill?.legal_name) add("artist's real name in Artists → Billing");
+      (bill ? billPeople(bill) : [{}]).forEach((x, i, P) => { if (!x.legal_name) add(P.length > 1 ? `real name of Artist ${i + 1} in Artists → Billing` : "artist's real name in Artists → Billing"); });
       // paiement en dinars : RIB ; paiement international : IBAN + BIC (pas besoin si la société de l'artiste est payée par l'Agence)
-      if (!co && cur === "TND" && !bill?.rib) add("artist's RIB (payment in TND) in Artists → Billing");
-      if (!co && cur !== "TND" && !(bill?.iban && bill?.bic)) add("artist's IBAN and BIC / SWIFT (international payment) in Artists → Billing"); }
+      const AC = bill ? billAccounts(bill) : [{}], of = (x, i) => AC.length > 1 ? `${personName(x, i)}'s` : "artist's";
+      if (!co && cur === "TND") AC.forEach((x, i) => { if (!x.rib) add(`${of(x, i)} RIB (payment in TND) in Artists → Billing`); });
+      if (!co && cur !== "TND") AC.forEach((x, i) => { if (!(x.iban && x.bic)) add(`${of(x, i)} IBAN and BIC / SWIFT (international payment) in Artists → Billing`); }); }
     if (imgs && (!imgs.signature || !imgs.stamp)) add("agency signature and stamp in Settings");
     if (b.artist_approval && b.artist_approval.state !== "accepted") add(`${b.artist_name}'s approval of the new proposal (in their panel)`);
     if (form.venue_address && !form.venue_address.value.trim()) add("exact venue address", form.venue_address);
@@ -1520,7 +1541,7 @@ async function mountContract(box, b, a) {
   if (!c) {
     if ($("#ctNew", box)) $("#ctNew", box).onclick = async () => {
       const bill = await getBilling(b.artist_id);
-      if ((!bill || !bill.legal_name || !(bill.rib || bill.iban)) &&
+      if ((!bill || billPeople(bill).some((x) => !x.legal_name) || billAccounts(bill).some((x) => !(x.rib || x.iban))) &&
         !confirm("The artist's billing details (real name, RIB for TND or IBAN for international) are missing — the contract will show blanks. Fill them in Artists → Billing & contract. Continue anyway?")) return;
       if (!b.deal?.contract && !confirm("The deal terms have never been saved: the contract will use the values pre-filled from the request. Continue?")) return;
       const { d } = await dealData(b), { contract, ...neg } = { ...(b.deal || {}), contract: d };

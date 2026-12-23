@@ -277,8 +277,15 @@ Si la prestation est en B2B, il faut rajouter un quatrième lecteur :
       par(T("Virement sur le compte de l'Agence :", "Bank transfer to the Agency's account:"));
       B.push({ kv: AGK });
     } else {
+    if (group.length) { // groupe payé en individuel : chaque membre reçoit sa part sur son propre compte
+      const equal = group.every((x) => !(+x.share > 0)), rest = 100 - group.reduce((t, x) => t + (+x.share || 0), 0), pct = (n) => `${String(Math.round(n * 100) / 100).replace(".", L === "en" ? "." : ",")} %`;
+      par(equal ? T(`**Paiement à chaque membre.** Chaque somme due à l'Artiste est partagée **à parts égales** entre ses ${group.length + 1} membres et versée séparément sur le compte de chacun :`, `**Payment to each member.** Each sum due to the Artist is split **equally** between its ${group.length + 1} members and paid separately into each one's account:`)
+        : T("**Paiement à chaque membre.** Chaque somme due à l'Artiste est partagée entre ses membres selon la part indiquée et versée séparément sur le compte de chacun :", "**Payment to each member.** Each sum due to the Artist is split between its members according to the share shown and paid separately into each one's account:"));
+      [b, ...group].forEach((x, i) => { par(`**${x.legal_name}**${equal ? "" : ` — ${pct(i ? +x.share || 0 : rest)}`}`); B.push({ kv: bankKv(f.cur, x.bank_holder || x.legal_name, x.bank_name, x.rib, x.iban, x.bic) }); });
+    } else {
     par(T("Virement sur le compte de l'Artiste :", "Bank transfer to the Artist's account:"));
     B.push({ kv: bankKv(f.cur, b.bank_holder || b.legal_name, b.bank_name, b.rib, b.iban, b.bic) });
+    }
     if (is15) {
       par(T(`**Part de l'Agence.** La part de l'Agence (15 % du cachet, soit **${money(agAmt, agCur)}**) s'ajoute au cachet ; elle est payée en totalité à la signature, directement à la Société MineBeat, qui émet sa propre facture. Elle n'est pas remboursable, sauf dans les cas prévus à l'article suivant.`,
         `**Agency share.** The Agency share (15% of the fee, i.e. **${money(agAmt, agCur)}**) comes on top of the fee; it is paid in full at signature, directly to Société MineBeat, which issues its own invoice. It is not refundable, except in the cases set out in the next article.`));
