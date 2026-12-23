@@ -146,11 +146,9 @@
     .lk { flex-wrap: wrap; align-items: center; } .look .ph { position: relative; isolation: isolate; } .look .ph > * { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     .look .ph > img { transition: transform .6s var(--ease), opacity .55s; } .look .ph > img:first-child { filter: brightness(var(--lb, 1)) contrast(var(--lk, 1)) saturate(var(--sat)); }
     .look .tone { background: var(--hue); mix-blend-mode: color; opacity: var(--mix); } .look .hi { background: var(--hic); mix-blend-mode: multiply; } .look .lo { background: var(--loc); mix-blend-mode: screen; }
-    .look .fl { filter: var(--ff, brightness(.8) contrast(1.4) saturate(1.75)); mix-blend-mode: hard-light; opacity: var(--glow, .56); } .look .gr { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 1.6 0 0 0 -.35'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"); mix-blend-mode: overlay; opacity: .34; }
+    .look .fl { background: url(images/flower-light.webp) var(--fx, 0) var(--fy, 0) / var(--fw, 100%) var(--fh, 100%) no-repeat; mix-blend-mode: hard-light; opacity: var(--glow); } /* la même fleur continue derrière, entre les photos */ .look { position: relative; } .look.one::before { content: ""; position: absolute; left: var(--bx); top: var(--by); width: var(--fw); height: var(--fh); background: url(images/flower-light.webp) 0 0 / 100% 100%; mix-blend-mode: hard-light; opacity: .7; pointer-events: none; } .look .flip { transform: scaleX(-1); } .look .gr { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 1.6 0 0 0 -.35'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"); mix-blend-mode: overlay; opacity: .2; }
     .look .tru { opacity: 0; } @media (hover: hover) { .look .ph:hover .tru { opacity: 1; } }
-    .look.pearl { --sat: .74; --hue: linear-gradient(160deg, #f0a98c, #b48fd0 60%, #7fb3bd); --mix: .3; --hic: #fff1e8; --loc: #150c22; }
-    .look.golden { --sat: .82; --hue: linear-gradient(160deg, #f7bd55, #ee8660 70%, #c9687a); --mix: .4; --hic: #ffeccb; --loc: #1c0c12; --ff: brightness(.8) contrast(1.4) saturate(1.5) sepia(.35); }
-    .look.dusk { --sat: .7; --hue: linear-gradient(160deg, #e59aa6, #6f7fd0 55%, #3fa3ad); --mix: .42; --hic: #ffeef0; --loc: #0a1528; }
+    .look { --sat: .92; --hue: linear-gradient(160deg, #e59aa6, #6f7fd0 55%, #3fa3ad); --mix: .2; --hic: #fff7f7; --loc: #050b16; } .look.soft { --glow: .6; } .look.strong { --glow: .95; }
     .ph { flex: var(--r, .7) 0 calc(var(--r, .7) * var(--rh)); aspect-ratio: var(--r, .7); border: 0; padding: 0; border-radius: 14px; overflow: hidden; background: var(--hair); cursor: zoom-in; } .ph img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--ease); } .ph:hover img { transform: scale(1.04); }
 
     .end { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 2rem; } .end .btn { min-height: 62px; padding: 0 2rem; font-size: 1.1rem; }
@@ -352,25 +350,19 @@
 
     /* ================= la salle de presse ================= */
     // essai de styles photo ; réglages de lumière mesurés sur les photos de Saray, pour ramener les photos sombres et claires au même niveau
-    let LOOK = "pearl", beam = 0; const LV = { saray: [[0.97,1.39],[1.99,0.95],[0.98,1.08],[1.31,1.04],[1.86,0.97],[0.98,1.75],[1.02,1.17],[1.99,0.95],[1.02,1.82],[1.54,1.24],[1.12,1.2],[0.97,1.13],[1.9,1.0],[2.02,0.94],[1.75,1.09],[1.1,1.73],[1.25,1.5],[1.96,0.97]] };
+    let LOOK = "soft", spread = null; const LV = { saray: [[0.97,1.39],[1.99,0.95],[0.98,1.08],[1.31,1.04],[1.86,0.97],[0.98,1.75],[1.02,1.17],[1.99,0.95],[1.02,1.82],[1.54,1.24],[1.12,1.2],[0.97,1.13],[1.9,1.0],[2.02,0.94],[1.75,1.09],[1.1,1.73],[1.25,1.5],[1.96,0.97]] };
     function looks(a) {
-      cancelAnimationFrame(beam); const w = $(".wall", kit); if (!w || !qs.has("looks")) return; w.className = "wall" + (LOOK ? " look " + LOOK : ""); if (!LOOK) { $$(".ph", w).forEach((p) => $$(":scope > :not(:first-child)", p).forEach((x) => x.remove())); return; }
+      spread?.disconnect(); const w = $(".wall", kit); if (!w || !qs.has("looks")) return; w.className = "wall" + (LOOK ? " look " + LOOK : ""); if (!LOOK) { $$(".ph", w).forEach((p) => $$(":scope > :not(:first-child)", p).forEach((x) => x.remove())); return; }
       $$(".ph", w).forEach((p, k) => { const [b, c] = LV[a.slug]?.[k] || [1.1, 1.15]; p.style.setProperty("--lb", 1 + (b - 1) * .7); p.style.setProperty("--lk", 1 + (c - 1) * .7);
-        if ($(".tru", p)) return; for (const n of ["tone", "hi", "lo"]) p.append(Object.assign(document.createElement("i"), { className: n })); p.append(Object.assign(document.createElement("canvas"), { className: "fl" }), Object.assign(document.createElement("i"), { className: "gr" }), Object.assign(new Image(), { className: "tru", alt: "", loading: "lazy", src: $("img", p).src })); });
-      project(w);
+        if ($(".tru", p)) return; for (const n of ["tone", "hi", "lo"]) p.append(Object.assign(document.createElement("i"), { className: n })); p.append(Object.assign(document.createElement("i"), { className: "fl" }), Object.assign(document.createElement("i"), { className: "gr" }), Object.assign(new Image(), { className: "tru", alt: "", loading: "lazy", src: $("img", p).src })); });
+      spread = new ResizeObserver(() => flower(w)); spread.observe(w); flower(w);
     }
-    // le projecteur : la fleur est fixe dans l'écran, chaque photo en montre le morceau qui passe devant elle ; la souris la déplace doucement
-    const mouse = { x: .5, y: .5 }; addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") { mouse.x = e.clientX / innerWidth; mouse.y = e.clientY / innerHeight; } }, { passive: true });
-    function project(w) {
-      const v = $(".video-bg video"), still = Object.assign(new Image(), { src: "videos/garden-poster.jpg" }), ph = $$(".ph", w).map((p) => [p, $(".fl", p), $(".fl", p).getContext("2d")]); let x = .5, y = .5, last = 0;
-      const draw = (t) => {
-        beam = requestAnimationFrame(draw); if (t - last < 32 || document.hidden) return; last = t; const W = innerWidth, H = innerHeight, b = w.getBoundingClientRect(); if (b.bottom < 0 || b.top > H) return;
-        const live = v && v.readyState >= 2, src = live ? v : still, sw = live ? v.videoWidth : still.naturalWidth, sh = live ? v.videoHeight : still.naturalHeight; if (!sw) return;
-        x += (mouse.x - x) * .07; y += (mouse.y - y) * .07; const k = Math.max(W / sw, H / sh) * 1.25, ox = -(sw * k - W) * x, oy = -(sh * k - H) * y, q = phone() ? .8 : .5;
-        for (const [p, c, g] of ph) { const r = p.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > H) continue; const cw = Math.round(r.width * q), ch = Math.round(r.height * q); if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
-          g.setTransform(q, 0, 0, q, 0, 0); g.drawImage(src, ox - r.left, oy - r.top, sw * k, sh * k); }
-      };
-      beam = requestAnimationFrame(draw);
+    // une seule grande fleur immobile, étalée sur toutes les photos : chacune en montre son morceau. Sur téléphone, où la planche est très haute, une fleur par hauteur d'écran environ
+    function flower(w) {
+      const W = w.clientWidth, H = w.clientHeight, n = Math.max(1, Math.round(H / (W * 1.7))), fw = Math.max(W * 1.12, H / n * 1.04), h = Math.min(H / n, fw * .86), x = (W - fw) / 2; w.classList.toggle("one", n === 1); for (const [k, v] of [["--bx", x], ["--by", (H - h) / 2], ["--fw", fw], ["--fh", h]]) w.style.setProperty(k, v.toFixed(1) + "px");
+      const B = w.getBoundingClientRect();
+      $$(".ph", w).forEach((p) => { const f = $(".fl", p), q = p.getBoundingClientRect(), l = q.left - B.left, t = q.top - B.top; if (!f || !q.width) return; const c = Math.min(n - 1, Math.floor((t + q.height / 2) / (H / n))), y = (c + .5) * H / n - h / 2, flip = c % 2 === 1;
+        f.classList.toggle("flip", flip); for (const [k, v] of [["--fw", fw], ["--fh", h], ["--fx", x - (flip ? W - l - q.width : l)], ["--fy", y - t]]) f.style.setProperty(k, v.toFixed(1) + "px"); });
     }
     const LIM = { tracks: 16, photos: 14 };
     function kitOf(a) {
@@ -393,7 +385,7 @@
           ${a.tracks.length ? `<div data-pane="own"><div class="list ${a.tracks.length > 5 ? "" : "one"}">${a.tracks.map((x, k) => `<button type="button" class="tr ${k >= LIM.tracks ? "x" : ""}" data-t="${k}"><span>${PLAY}<span class="eq"><i></i><i></i><i></i></span></span><span class="t">${esc(x.title)}</span><span class="d"></span><span class="at"><b></b></span></button>`).join("")}</div>${a.tracks.length > LIM.tracks ? `<button type="button" class="btn line more" data-all>All ${a.tracks.length} tracks</button>` : ""}</div>` : ""}
           ${a.sc ? `<div data-pane="sc" ${a.tracks.length ? "hidden" : ""}><iframe class="frame" id="sc" height="340" allow="autoplay" title="${n} on SoundCloud" ${a.tracks.length ? "data-src" : "src"}="https://w.soundcloud.com/player/?url=${encodeURIComponent(a.sc)}&color=%2314130f&auto_play=false&show_teaser=false&show_comments=false&visual=false"></iframe></div>` : ""}
           ${a.sp ? `<div data-pane="sp" ${srcs[0][0] === "sp" ? "" : "hidden"}><iframe class="frame" height="352" allow="encrypted-media" title="${n} on Spotify" ${srcs[0][0] === "sp" ? "src" : "data-src"}="https://open.spotify.com/embed/artist/${a.sp}"></iframe></div>` : ""}</section>` : ""}
-        ${a.photos.length ? `<section id="photos"><div class="head lk"><h2>Photos</h2>${qs.has("looks") ? `<div class="src">${[["", "Original"], ["pearl", "Pearl"], ["golden", "Golden"], ["dusk", "Dusk"]].map(([k, t]) => `<button type="button" data-look="${k}" class="${k === LOOK ? "on" : ""}">${t}</button>`).join("")}</div>` : ""}</div><div class="wall" style="--rh:${phone() ? (a.photos.length < 4 ? 260 : 170) : a.photos.length < 4 ? 540 : a.photos.length < 9 ? 380 : 290}px">${a.photos.map((p, k) => `<button type="button" class="ph ${k >= LIM.photos ? "x" : ""}" data-p="${k}" aria-label="Photo ${k + 1} of ${a.photos.length}"><img loading="lazy" src="${esc(media(p.url))}" alt=""></button>`).join("")}</div>
+        ${a.photos.length ? `<section id="photos"><div class="head lk"><h2>Photos</h2>${qs.has("looks") ? `<div class="src">${[["", "Original"], ["soft", "Soft flower"], ["strong", "Strong flower"]].map(([k, t]) => `<button type="button" data-look="${k}" class="${k === LOOK ? "on" : ""}">${t}</button>`).join("")}</div>` : ""}</div><div class="wall" style="--rh:${phone() ? (a.photos.length < 4 ? 260 : 170) : a.photos.length < 4 ? 540 : a.photos.length < 9 ? 380 : 290}px">${a.photos.map((p, k) => `<button type="button" class="ph ${k >= LIM.photos ? "x" : ""}" data-p="${k}" aria-label="Photo ${k + 1} of ${a.photos.length}"><img loading="lazy" src="${esc(media(p.url))}" alt=""></button>`).join("")}</div>
           ${a.photos.length > LIM.photos ? `<button type="button" class="btn line more" data-all>All ${a.photos.length} photos</button>` : ""}</section>` : ""}
         <section class="end"><h2>${n},<br>on your night.</h2><button type="button" class="btn" data-book>Book a date</button></section>
         ${a.links.length ? `<section style="padding-block:0"><div class="src" style="margin:0">${a.links.map(([l, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`).join("")}</div></section>` : ""}
