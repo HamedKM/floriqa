@@ -124,7 +124,7 @@
     #films .head { position: relative; z-index: 13; pointer-events: none; }
     .fan { display: block; position: relative; width: 100vw; left: 50%; margin-left: -50vw; height: var(--fH); user-select: none; -webkit-user-select: none; touch-action: pan-y; }
     .fan .screen, .fan .fr { position: absolute; top: 0; left: calc(50% - var(--fW) / 2); width: var(--fW); height: 100%; aspect-ratio: auto; border-radius: 0; }
-    .fan .screen { z-index: 10; transition: opacity .25s; } .fan .screen.off { opacity: 0; pointer-events: none; transition-duration: .12s; }
+    .fan .screen { z-index: 10; transition: opacity .25s; } 
     .fan .film, .fan .film > div { position: static; display: block; overflow: visible; } .fan .fr { z-index: calc(9 - var(--ad)); transform: translateX(calc(var(--fW) * var(--tx))) perspective(1500px) rotateY(var(--ry)) scale(var(--sc)); opacity: var(--op); transition: transform .7s var(--ease), opacity .45s; } .fan .fr.far { pointer-events: none; } .fan .fr.jump { transition: none; }
     .fan .fr::after { border-radius: inherit; background: rgba(0,0,0,calc(var(--ad) * .24)); } .fan .fr.on::after { box-shadow: none; } .fan .fr:hover::after { background: rgba(0,0,0,.05); }
     /* la pièce : la lumière du film remplit la largeur et éclaire une grande fleur, qui tourne avec le carrousel */
@@ -132,10 +132,11 @@
     .halo { position: absolute; inset: -12%; width: 124%; height: 124%; filter: blur(64px) saturate(1.9) contrast(1.15) brightness(.92); opacity: .72; }
     .bloomb { position: absolute; left: 50%; top: 50%; width: max(1500px, 118vw); aspect-ratio: 16/9; margin: calc(max(1500px, 118vw) * -.369) 0 0 calc(max(1500px, 118vw) * -.544); transform-origin: 54.4% 65.6%; background: url(images/flower-light.webp) 0 0 / 100% 100%; mix-blend-mode: color-dodge; opacity: .5; transform: translate(calc(var(--mx, 0) * -26px), calc(var(--my, 0) * -18px)) rotate(var(--rot, 0deg)); transition: transform 1.3s var(--ease); }
     .fan .screen, .fan .fr { --e: 7%; background: none; box-shadow: none; -webkit-mask: linear-gradient(90deg, transparent, #000 var(--e), #000 calc(100% - var(--e)), transparent), linear-gradient(transparent, #000 var(--e2, 11%), #000 calc(100% - var(--e3, 11%)), transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 var(--e), #000 calc(100% - var(--e)), transparent), linear-gradient(transparent, #000 var(--e2, 11%), #000 calc(100% - var(--e3, 11%)), transparent); mask-composite: intersect; }
-    .fan .screen video { object-fit: cover; } .fan .fr { --e: 14%; } .fan .fr video { filter: saturate(.55) brightness(.75); transition: filter .5s; } .fan .fr:hover video { filter: none; } .fan .fr.on.lit { opacity: 0; transition: opacity .3s .5s; }
+    .fan .screen video { object-fit: cover; } .fan .fr { --e: 14%; } .fan .fr video { filter: saturate(.55) brightness(.75); transition: filter .5s; } .fan .fr:hover video { filter: none; } .fan .fr.on.lit { opacity: 0; transition: none; } .fan .fr.out { transition: transform .7s var(--ease); }
     .fan .snd { left: 9%; bottom: 15%; } .fan .screen.loud { --e3: 1.5%; }
-    /* passage : le nouveau film s'ouvre en douceur depuis le centre */
-    .fan.open .screen video { -webkit-mask: radial-gradient(closest-side, #000 58%, transparent) center / calc(var(--fW) * 2.6) calc(var(--fW) * 2.6) no-repeat; mask: radial-gradient(closest-side, #000 58%, transparent) center / calc(var(--fW) * 2.6) calc(var(--fW) * 2.6) no-repeat; animation: wake 1.35s cubic-bezier(.5,.05,.3,1) backwards; }
+    /* passage : le nouveau film s'ouvre pendant qu'il glisse ; les deux finissent ensemble */
+    .fan.open .screen video { -webkit-mask: radial-gradient(closest-side, #000 58%, transparent) center / calc(var(--fW) * 2.6) calc(var(--fW) * 2.6) no-repeat; mask: radial-gradient(closest-side, #000 58%, transparent) center / calc(var(--fW) * 2.6) calc(var(--fW) * 2.6) no-repeat; animation: wake .7s cubic-bezier(.4,0,.4,1) backwards; }
+    .fan.open .snd { animation: late .3s .62s backwards; } @keyframes late { from { opacity: 0; } }
     @keyframes wake { from { -webkit-mask-size: 0px 0px; mask-size: 0px 0px; } }
     .turn2 { display: none; } .fan .turn2 { display: grid; place-items: center; position: absolute; z-index: 12; top: 50%; left: calc(50% + var(--fW) / 2 * var(--d)); width: 58px; height: 58px; margin: -29px 0 0 -29px; border: 0; border-radius: 50%; background: rgba(255,255,255,.14); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); color: #fff; cursor: pointer; transition: transform .25s var(--ease), background .25s, color .25s; } .fan .turn2:hover { transform: scale(1.12); background: var(--lit, #fff); color: #12110f; } .fan .turn2:focus-visible { outline-color: #fff; } .turn2 svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
     .fr::after { content: ""; position: absolute; inset: 0; border-radius: 12px; background: rgba(0,0,0,.42); transition: background .25s, box-shadow .25s; } .fr:hover::after { background: rgba(0,0,0,.12); } .fr.on::after { background: none; box-shadow: inset 0 0 0 4px var(--lit, #fff); }
@@ -437,15 +438,25 @@
         $$(".tabs button", kit).forEach((b) => { const y = b.dataset.ch === s.id; b.classList.toggle("on", y); if (y) { const t = b.parentElement; t.scrollTo({ left: b.offsetLeft - t.clientWidth / 2 + b.offsetWidth / 2, behavior: "smooth" }); } }); }, { rootMargin: "-45% 0px -54% 0px" });
 
       // films : l'écran joue sans le son dès qu'il est visible, puis enchaîne
-      const main = $("#main"), snd = $(".snd", kit), cine = $(".cine", kit); let k = 0, fanT = 0, fanK = -1, rot = 0;
+      const main = $("#main"), snd = $(".snd", kit), cine = $(".cine", kit); let k = 0, fanT = 0, fanK = -1, rot = 0, glide = null; const TX = [0, .525, .735, .84], RY = [0, 34, 40, 42], SC = [1, .62, .46, .36];
       // place chaque film selon sa distance au film du centre ; la file est une boucle
+      const near = () => $$(".fr", cine).forEach((b) => { if (Math.abs(b._d) === 1) { const v = $("video", b); load(v); v.preload = "auto"; } }); // voisins prêts à partir
       const fan = () => {
         if (!cine) return; const on = !phone(), scr = $(".screen", cine), n = a.films.length; cine.classList.toggle("fan", on); clearTimeout(fanT); if (!on) return scr.classList.remove("off");
         const w = Math.min(Math.max(340, innerHeight - 312) * 16 / 9, innerWidth * (n > 1 ? .56 : .8)); cine.style.setProperty("--fW", w + "px"); cine.style.setProperty("--fH", w * 9 / 16 + "px");
         $$(".fr", cine).forEach((b, i) => { let d = ((i - k) % n + n) % n; if (d > n / 2) d -= n; const ad = Math.abs(d), sg = Math.sign(d), far = ad > 2, jump = b._d !== undefined && Math.abs(b._d - d) > n / 2; b._d = d; b.classList.toggle("jump", jump); b.classList.toggle("far", far); b.tabIndex = far ? -1 : 0;
-          for (const [p, v] of [["--ad", Math.min(ad, 3)], ["--tx", sg * [0, .525, .735, .84][Math.min(ad, 3)]], ["--ry", -sg * [0, 34, 40, 42][Math.min(ad, 3)] + "deg"], ["--sc", [1, .62, .46, .36][Math.min(ad, 3)]], ["--op", far ? 0 : 1]]) b.style.setProperty(p, v); });
-        const land = () => { scr.classList.remove("off"); cine.classList.remove("open"); void scr.offsetWidth; if (!calm) cine.classList.add("open"); $(".fr.on", cine)?.classList.add("lit"); };
-        if (fanK !== k) { $$(".fr", cine).forEach((b) => b.classList.remove("lit")); if (fanK >= 0) { let d = ((k - fanK) % n + n) % n; if (d > n / 2) d -= n; rot -= d * 32; cine.style.setProperty("--rot", rot + "deg"); if (!calm) { scr.classList.add("off"); fanT = setTimeout(land, 430); } else land(); } } else if (scr.classList.contains("off")) fanT = setTimeout(land, 300); fanK = k;
+          for (const [p, v] of [["--ad", Math.min(ad, 3)], ["--tx", sg * TX[Math.min(ad, 3)]], ["--ry", -sg * RY[Math.min(ad, 3)] + "deg"], ["--sc", SC[Math.min(ad, 3)]], ["--op", far ? 0 : 1]]) b.style.setProperty(p, v); });
+        if (fanK !== k) {
+          const old = fanK; $$(".fr", cine).forEach((b, i) => { b.classList.remove("lit"); b.classList.toggle("out", i === old); }); cine.classList.remove("open"); glide?.cancel();
+          const land = () => { $$(".fr", cine)[k]?.classList.add("lit"); near(); };
+          if (old < 0) setTimeout(near, 1500); else { let d = ((k - old) % n + n) % n; if (d > n / 2) d -= n; rot -= d * 32; cine.style.setProperty("--rot", rot + "deg");
+            if (calm) land(); else {
+              // l'écran part de la place du film choisi et arrive avec lui au centre
+              const q = Math.min(Math.abs(d), 3), g = Math.sign(d); void scr.offsetWidth; cine.classList.add("open");
+              glide = scr.animate([{ transform: `translateX(${g * TX[q] * w}px) perspective(1500px) rotateY(${-g * RY[q]}deg) scale(${SC[q]})` }, { transform: "translateX(0px) perspective(1500px) rotateY(0deg) scale(1)" }], { duration: 700, easing: "cubic-bezier(.22,.8,.2,1)" });
+              fanT = setTimeout(land, 720);
+            } }
+        } else if (!calm && cine.classList.contains("open")) fanT = setTimeout(() => $$(".fr", cine)[k]?.classList.add("lit"), 720); fanK = k;
       };
       if (cine) {
         const halo = Object.assign(document.createElement("canvas"), { className: "halo", width: 32, height: 18 }), hx = halo.getContext("2d"), room = Object.assign(document.createElement("div"), { className: "room" }); room.append(halo, Object.assign(document.createElement("i"), { className: "bloomb" })); cine.prepend(room); 
