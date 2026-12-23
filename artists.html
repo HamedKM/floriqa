@@ -239,6 +239,19 @@
     }
     @media (min-width: 600px) and (max-width: 900px) { .wa { --wz: 1.5; } }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; transition-delay: 0s !important; animation: none !important; } }
+    /* ---------- plexiglas mat ---------- */
+    /* plexiglas mat posé à fleur de la carte : même taille, mêmes coins, aucun bord autour */
+    .gls { --R: var(--rad, 24px); } .open .gls { --R: 24px; }
+    .front .info, .front .spine { z-index: 1; }
+    /* face avant mate : un voile satiné, un grain fin en relief, et une lueur large que le grain accroche */
+    .gls { --lx: 0; --ly: 0; transform: translateZ(.4px); -webkit-backface-visibility: hidden; backface-visibility: hidden; --gx1: calc(34% + var(--lx) * 90%); --gy1: calc(16% + var(--ly) * 70%); position: absolute; inset: 0; border-radius: var(--R); overflow: hidden; pointer-events: none; z-index: 3; background: rgba(236,240,244,.075); }
+    .gls > * { position: absolute; inset: 0; }
+    .gls .sheen { background: radial-gradient(75% 58% at var(--gx1) var(--gy1), rgba(255,255,255,.30), rgba(255,255,255,.13) 45%, transparent 78%), linear-gradient(115deg, transparent 52%, rgba(255,255,255,.07) 72%, transparent 92%); }
+    .gls .tx { background: var(--grain) 0 0 / 220px 220px; opacity: .62; }
+    .gls .sp { background: var(--spark) 0 0 / 220px 220px; opacity: .95; -webkit-mask: radial-gradient(70% 55% at var(--gx1) var(--gy1), #000, rgba(0,0,0,.45) 45%, transparent 82%); mask: radial-gradient(70% 55% at var(--gx1) var(--gy1), #000, rgba(0,0,0,.45) 45%, transparent 82%); }
+    /* arête : un filet de lumière très fin, plus clair en haut */
+    .gls::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 1px 0 rgba(255,255,255,.62), inset 0 0 0 .5px rgba(255,255,255,.28), inset 0 -1px 0 rgba(20,24,36,.20); }
+    @media (max-width: 900px) { .gls { --R: inherit; } .wa .gls { border-radius: inherit; z-index: 0; } .wa b { z-index: 2; } .wa button::after { z-index: 1; } .deck .gls { border-radius: 28px 28px 0 0; } .deck .gls > * { -webkit-mask-composite: source-in; mask-composite: intersect; } .deck .gls { -webkit-mask: linear-gradient(#000 48%, transparent 68%); mask: linear-gradient(#000 48%, transparent 68%); } .deck .gls::after { box-shadow: inset 0 1px 0 rgba(255,255,255,.62); } }
   </style>
 </head>
 <body>
@@ -300,6 +313,22 @@
     }
     const linkOf = (a) => new URL(`artists.html?a=${encodeURIComponent(a.slug)}`, location.href).href;
     const count = (c) => `${c[1]}${c[2] ? `<sup>${c[2]}</sup>` : ""}`;
+
+    /* ---------- plexiglas mat posé sur les cartes ---------- */
+    const plexi = (() => {
+    { const n = 440, rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })(), blur = (a, r) => { const k = []; let t = 0; for (let i = -Math.ceil(r * 3); i <= Math.ceil(r * 3); i++) { const w = Math.exp(-i * i / (2 * r * r)); k.push([i, w]); t += w; } const pass = (src, dx) => { const o = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let v = 0; for (const [i, w] of k) v += w * src[dx ? y * n + (x + i + n) % n : ((y + i + n) % n) * n + x]; o[y * n + x] = v / t; } return o; }; return pass(pass(a, true), false); };
+      const w = Float32Array.from({ length: n * n }, () => rnd() - .5), a = blur(w, .75), b = blur(w, 1.9), h = a.map((v, i) => v + b[i] * 1.1), sh = new Float32Array(n * n); let m = 0;
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, gx = h[y * n + (x + 1) % n] - h[y * n + (x - 1 + n) % n], gy = h[((y + 1) % n) * n + x] - h[((y - 1 + n) % n) * n + x]; sh[i] = -(gx * .6 + gy * .8); m += sh[i] ** 2; } m = Math.sqrt(m / (n * n));
+      const tile = (k, f) => { const c = document.createElement("canvas"); c.width = c.height = n; const x = c.getContext("2d"), d = x.createImageData(n, n); for (let i = 0; i < n * n; i++) { const [v, al] = f(sh[i] / m); d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = Math.max(0, Math.min(255, al * 255)); } x.putImageData(d, 0, 0); c.toBlob((b) => b && document.documentElement.style.setProperty(k, `url(${URL.createObjectURL(b)})`)); };
+      tile("--grain", (s) => s > 0 ? [255, s * .062] : [10, -s * .066]); tile("--spark", (s) => [255, Math.max(0, s - .4) * .17]); }
+      const all = new Set(), el = (c) => Object.assign(document.createElement("div"), { className: c }); let x = 0, y = 0, mx = 0, my = 0, run = 0;
+      // la lueur suit la souris et le défilement ; rien ne tourne quand rien ne bouge
+      const tick = () => { const X = mx, Y = my + scrollY / innerHeight * .5; x += (X - x) * .12; y += (Y - y) * .12; const end = Math.abs(X - x) + Math.abs(Y - y) < .002;
+        for (const g of all) { if (!g.isConnected) { all.delete(g); continue; } g.style.setProperty("--lx", x.toFixed(3)); g.style.setProperty("--ly", y.toFixed(3)); } run = end ? 0 : requestAnimationFrame(tick); };
+      const wake = () => { if (!run && !calm && scrollY < innerHeight * 1.4) run = requestAnimationFrame(tick); };
+      if (hover) addEventListener("pointermove", (e) => { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; wake(); }, { passive: true }); addEventListener("scroll", wake, { passive: true });
+      return (box) => { const g = el("gls"); g.append(el("sheen"), el("tx"), el("sp")); box.append(g); all.add(g); };
+    })();
 
     /* ================= la rangée ================= */
     const slotHtml = (a, i) => {
@@ -415,7 +444,7 @@
     const scene = $(".scene"), paintWall = () => { const n = list.length; if (n < 2) return; const pick = cur < 0, grow = scene.classList.contains("pick") && !pick && !calm ? $$("button", wall).map((b) => b.getBoundingClientRect()) : null; scene.classList.toggle("pick", pick);
       if (!wall.children.length) { const c = n < 3 || n === 4 || n === 5 ? 2 : 3, m = n % c; for (const [k, v] of [["--wc", c], ["--w1", n > c && m ? c - m + 1 : 1], ["--wh", (n === 2 ? 168 : n === 3 ? 140 : n === 4 ? 118 : n === 5 ? 106 : 96) + "px"], ["--wf", c === 3 ? ".95rem" : "1.1rem"]]) wall.style.setProperty(k, v);
         wall.innerHTML = list.map((a) => `<button type="button">${a.pic ? `<img crossorigin="anonymous" src="${esc(a.pic)}" alt="" onerror="this.onerror=null;this.removeAttribute('crossorigin');this.src=this.src">` : ""}<b>${esc(a.name)}</b></button>`).join("");
-        $$("button", wall).forEach((b, i) => b.onclick = () => { const wait = cur < 0 && !calm ? 420 : 0; open(i, true); // premier choix : la page descend une fois les vignettes presque en place
+        $$("button", wall).forEach(plexi); $$("button", wall).forEach((b, i) => b.onclick = () => { const wait = cur < 0 && !calm ? 420 : 0; open(i, true); // premier choix : la page descend une fois les vignettes presque en place
           setTimeout(() => { if (cur === i && $(".info .acts", slots()[i]).getBoundingClientRect().bottom > innerHeight - 8) scrollTo({ top: home(), behavior: calm ? "instant" : "smooth" }); }, wait); }); }
       if (pick) { const c = n < 4 ? 1 : +wall.style.getPropertyValue("--wc"), k = Math.ceil(n / c); wall.style.setProperty("--wq", c); wall.style.setProperty("--wp", Math.max(120, (innerHeight - 74 - 14 - 8 * (k - 1)) / k) + "px"); wall.style.setProperty("--wg", c === 3 ? "1.05rem" : n < 4 ? "1.9rem" : "1.4rem"); }
       // les grandes vignettes rétrécissent jusqu'à leur place en haut
@@ -681,7 +710,7 @@
       // page pas encore publiée (aperçu depuis l'admin) : on l'ajoute si on a le droit de la voir
       if (want && i < 0) { const { data: one } = await sb.from("floriqa_artists").select(SEL).eq("slug", want).maybeSingle(); if (one) { list.push(one); i = list.length - 1; } }
       if (!list.length) { $("#msg").textContent = "Artists coming soon."; return; }
-      list.forEach(sort); row.innerHTML = list.map(slotHtml).join(""); slots().forEach((s, k) => wireSlot(s, list[k], k)); measure();
+      list.forEach(sort); row.innerHTML = list.map(slotHtml).join(""); $$(".turn", row).forEach(plexi); slots().forEach((s, k) => wireSlot(s, list[k], k)); measure();
       // personne ne s'ouvre tout seul : le visiteur choisit. Sauf avec un lien vers un artiste précis, ou s'il n'y en a qu'un
       if (i >= 0 && (want || list.length < 2)) { if (phone()) open(i, false); else first = setTimeout(() => open(i, false), calm || list.length < 2 ? 0 : 950); }
       else paintWall();

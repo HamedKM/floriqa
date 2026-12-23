@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
   <title>Join Floriqa</title>
   <meta property="og:title" content="Join Floriqa" />
@@ -12,224 +12,192 @@
   <meta property="og:type" content="website" />
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1798020206" />
-  <style>
-    .jn { max-width: 640px; margin: 0 auto; }
-    .jn-lang { display: flex; justify-content: flex-end; gap: .3rem; margin-bottom: .8rem; }
-    .jn-lang button { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.5); border-radius: 20px; padding: .25rem .7rem; font: inherit; font-size: .8rem; cursor: pointer; opacity: .7; }
-    .jn-lang button.on { background: #fff; color: var(--navy); opacity: 1; }
-    .jn-card { padding: 2.2rem 2rem 1.6rem; min-height: 380px; display: flex; flex-direction: column; background: rgba(22, 34, 54, .62); text-shadow: 0 1px 2px rgba(0,0,0,.25); }
-    .jn-cases { display: grid; gap: .6rem; margin-top: .3rem; }
-    .jn-case { display: flex; gap: 1rem; align-items: center; padding: .75rem .9rem; border-radius: 10px; background: rgba(255,255,255,.08); }
-    .jn-case .pc { flex: 0 0 3.6rem; text-align: center; font-size: 1.35rem; }
-    .jn-case .t { font-weight: 700; line-height: 1.35; }
-    .jn-case .d { font-size: .9rem; opacity: .85; line-height: 1.4; margin-top: .15rem; }
-    .jn-progress { height: 3px; background: rgba(255,255,255,.2); border-radius: 3px; overflow: hidden; margin-bottom: 1.8rem; }
-    .jn-progress span { display: block; height: 100%; background: #fff; transition: width .4s ease; }
-    .jn-step { flex: 1; animation: jnIn .35s ease; }
-    @keyframes jnIn { from { opacity: 0; } to { opacity: 1; } }
-    .jn-card.glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(22, 34, 54, .78); transform: translateZ(0); }
-    .jn-case { -webkit-backdrop-filter: none; backdrop-filter: none; }
-    .video-bg { transform: translateZ(0); }
-    .jn-kicker { font-size: .75rem; letter-spacing: 3px; text-transform: uppercase; opacity: .75; margin-bottom: .6rem; }
-    .jn-step h1 { font-size: clamp(1.5rem, 4.5vw, 2.1rem); line-height: 1.2; margin-bottom: 1rem; letter-spacing: 1px; }
-    .jn-step p { line-height: 1.6; font-size: 1.02rem; opacity: .95; margin-bottom: .8rem; }
-    .jn-list { list-style: none; margin: .4rem 0 0; padding: 0; }
-    .jn-list li { display: flex; gap: .8rem; align-items: flex-start; padding: .55rem 0; line-height: 1.5; border-top: 1px solid rgba(255,255,255,.14); }
-    .jn-list li:first-child { border-top: 0; }
-    .jn-list .n { flex: 0 0 1.7rem; height: 1.7rem; border-radius: 50%; background: rgba(255,255,255,.9); color: var(--navy); font-weight: 700; font-size: .85rem; display: grid; place-items: center; margin-top: .05rem; }
-    .jn-nav { display: flex; align-items: center; gap: .6rem; margin-top: 1.6rem; }
-    .jn-nav .grow { flex: 1; }
-    .jn-btn { background: #fff; color: var(--navy); border: 0; border-radius: 6px; padding: .7rem 1.4rem; font-weight: 700; font-size: .95rem; cursor: pointer; text-decoration: none; display: inline-block; }
-    .jn-ghost { background: transparent; color: #fff; border: 1.5px solid rgba(255,255,255,.8); }
-    .jn-back { background: none; border: 0; color: #fff; opacity: .75; cursor: pointer; font: inherit; padding: .5rem 0; }
-    .jn-back[hidden] { display: none; }
-    .jn-dots { display: flex; gap: .4rem; }
-    .jn-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.35); }
-    .jn-dots i.on { background: #fff; }
-    .jn-form input, .jn-form textarea { display: block; width: 100%; margin-bottom: .6rem; padding: .6rem .7rem; border: 0; border-radius: 6px; font: inherit; font-size: .95rem; color: var(--navy); background: #fff; }
-    .jn-form textarea { min-height: 70px; resize: vertical; }
-    .jn-small { font-size: .82rem; opacity: .8; margin-top: .8rem; }
-    .jn-small a { color: #fff; }
-    .jn-cta { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.2rem; }
-    .jn-btn, .jn-back { white-space: nowrap; }
-    @media (max-width: 600px) {
-      .page { padding-left: 1rem; padding-right: 1rem; }
-      .jn-card { padding: 1.5rem 1.2rem 1.2rem; min-height: 0; }
-      .jn-dots { display: none; }
-      .jn-step h1 { font-size: 1.5rem; }
-      .jn-step p, .jn-list li { font-size: .97rem; }
-      .jn-case { gap: .7rem; padding: .65rem .75rem; }
-      .jn-case .pc { flex-basis: 3rem; font-size: 1.15rem; }
-      .jn-cta .jn-btn { flex: 1 1 100%; text-align: center; }
-      .jn-form input, .jn-form textarea { font-size: 16px; }
-    }
-  </style>
+<style>
+  :root { --ease: cubic-bezier(.22,.8,.2,1); --ink: #14130f; --c: #cdc3dd; --font: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif; }
+  * { box-sizing: border-box; margin: 0; } html { height: 100%; }
+  body { min-height: 100%; font-family: var(--font); color: var(--ink); background: #a9b4b4; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  button, input { font: inherit; color: inherit; } button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .bg { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; } .bg.m { display: none; }
+  header { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: center; padding: 26px 32px 0; color: #fff; }
+  .logo { color: inherit; text-decoration: none; font-weight: 700; font-size: .95rem; line-height: 1.35; letter-spacing: -.01em; }
+  .lang { display: flex; gap: 4px; } .lang button { border: 0; background: none; color: #fff; font-weight: 700; font-size: .95rem; padding: 10px 8px; opacity: .65; } .lang .on { opacity: 1; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+
+  .sheet { position: relative; z-index: 1; width: min(1180px, 100vw - 64px); min-height: min(680px, 100svh - 130px); margin: 26px auto 40px; border-radius: 28px; display: flex; flex-direction: column; }
+  /* plexiglas : plaque claire et légèrement dépolie, tranche lumineuse, épaisseur visible en bas, reflet en biais */
+  .plx { position: relative; isolation: isolate; background: linear-gradient(160deg, rgba(255,255,255,.50), rgba(255,255,255,.30) 45%, rgba(255,255,255,.38)); -webkit-backdrop-filter: blur(16px) saturate(1.35) brightness(1.06); backdrop-filter: blur(16px) saturate(1.35) brightness(1.06);
+    box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.72), inset 0 2px 1px rgba(255,255,255,.95), inset 3px 0 10px -4px rgba(255,255,255,.9), inset -3px 0 10px -4px rgba(190,226,230,.9), inset 0 -10px 16px -10px rgba(255,255,255,.9), 0 7px 0 -1px rgba(226,242,243,.55), 0 8.5px 0 -1px rgba(255,255,255,.75), 0 34px 60px -12px rgba(36,40,66,.34), 0 10px 22px rgba(36,40,66,.14); }
+  .plx::before { content: ""; position: absolute; inset: 1.5px; border-radius: inherit; z-index: -1; pointer-events: none; background: linear-gradient(112deg, transparent 8%, rgba(255,255,255,.34) 8.4%, rgba(255,255,255,.10) 25%, transparent 25.4%, transparent 29%, rgba(255,255,255,.20) 29.3%, rgba(255,255,255,.05) 34%, transparent 34.3%), linear-gradient(112deg, transparent 72%, rgba(255,255,255,.18) 72.3%, transparent 90%); }
+  .plx.thin { background: linear-gradient(160deg, rgba(255,255,255,.62), rgba(255,255,255,.34)); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.85), inset 0 2px 1px #fff, 0 5px 0 -1px rgba(230,244,245,.6), 0 6px 0 -1px rgba(255,255,255,.8), 0 20px 34px -10px rgba(36,40,66,.28); }
+  /* la fleur : un pétale par étape */
+  .top { display: flex; align-items: center; gap: 14px; padding: 22px 28px 0; }
+  .fl { filter: drop-shadow(0 3px 7px rgba(40,30,70,.22)); width: 84px; height: 84px; flex: none; overflow: visible; }
+  .fl .pt { cursor: pointer; } .fl .hit { fill: transparent; } .fl .o { fill: rgba(255,255,255,.3); stroke: rgba(255,255,255,.8); stroke-width: 1.4; transition: fill .4s; }
+  .fl .f { transform: scale(0); transform-origin: 0 0; transition: transform .75s var(--ease); } .fl .pt.done .f { transform: scale(1); }
+  .fl .pt:hover .o { fill: rgba(255,255,255,.65); } .fl .heart { fill: #fff; }
+  .fl g.turn { transition: transform .8s var(--ease); }
+  .cap { font-weight: 700; font-size: 1rem; line-height: 1.3; flex: 1; min-width: 0; } .cap span { display: block; font-weight: 400; opacity: .75; font-size: .9rem; }
+  .skip { border: 0; background: none; font-weight: 700; font-size: .95rem; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; padding: 12px 0; transition: opacity .3s; } .skip.off { opacity: 0; visibility: hidden; }
+
+  .view { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; padding: 26px 48px 20px; }
+  .view.to { animation: inR .55s var(--ease); } .view.back { animation: inL .55s var(--ease); }
+  @keyframes inR { from { opacity: 0; transform: translateX(46px); } } @keyframes inL { from { opacity: 0; transform: translateX(-46px); } }
+  h1 { font-size: clamp(2.5rem, 4.7vw, 4.1rem); line-height: .98; letter-spacing: -.045em; font-weight: 700; text-wrap: balance; }
+  .tx p { font-size: 1.12rem; line-height: 1.5; margin-top: 1.1rem; max-width: 34em; }
+  .show { min-width: 0; }
+
+  nav { display: flex; align-items: center; gap: 12px; padding: 8px 48px 34px; }
+  .go { border: 0; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 700; font-size: 1.08rem; min-height: 58px; padding: 0 2rem; transition: transform .25s var(--ease); } .go:hover { transform: translateY(-2px); } .go:active { transform: none; }
+  .bk { width: 58px; height: 58px; flex: none; border-radius: 50%; border: 2px solid var(--ink); background: none; display: grid; place-items: center; } .bk svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } .bk[hidden] { display: none; }
+
+  /* 1 : son nom */
+  .name { font-weight: 700; letter-spacing: -.06em; line-height: .86; font-size: 9rem; white-space: nowrap; background: url(images/flower-light.webp) 38% 42% / 190% auto, #fff; -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 1px 0 rgba(20,19,15,.55)) saturate(1.7) contrast(1.15); padding: .08em .06em .18em 0; animation: drift 16s ease-in-out infinite alternate; }
+  @keyframes drift { to { background-position: 70% 60%, 0 0; } }
+  .pic { box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.85), 0 5px 0 -1px rgba(255,255,255,.7), 0 22px 36px -12px rgba(36,40,66,.35); width: 100%; aspect-ratio: 1; max-height: 430px; border-radius: 22px; overflow: hidden; background: rgba(255,255,255,.3) url(images/flower-light.webp) 46% 46% / 230% auto; }
+  /* 2 : les bookers */
+  .dots { display: grid; grid-template-columns: repeat(20, 1fr); gap: clamp(4px, .7vw, 9px); } .dots i { aspect-ratio: 1; border-radius: 50%; background: var(--ink); opacity: .16; animation: hit .8s var(--ease) forwards; animation-delay: calc(var(--d) * 1ms + 350ms); }
+  @keyframes hit { 40% { opacity: 1; transform: scale(1.35); } to { opacity: .92; transform: none; } }
+  .big { display: flex; align-items: baseline; gap: 14px; margin-bottom: 18px; } .big b { font-size: 5rem; line-height: .8; letter-spacing: -.06em; } .big span { font-weight: 700; font-size: 1.15rem; line-height: 1.2; }
+  /* 3 : sa page */
+  .page { border-radius: 22px; } .page .ph { border-radius: 20px 20px 0 0; margin: 2px 2px 0; } .page .ph { height: 190px; background: url(images/flower-light.webp) 60% 40% / 170% auto; } .page .in { padding: 0 22px 22px; margin-top: 16px; }
+  .page h2 { font-size: 3.6rem; letter-spacing: -.055em; line-height: 1; white-space: nowrap; } .page .tb { display: flex; gap: 18px; font-weight: 700; margin: 12px 0 16px; } .page .lk { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--ink); color: #fff; border-radius: 99px; padding: 14px 20px; font-weight: 700; } .page .lk span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ck { list-style: none; padding: 0; margin-top: 1.5rem; } .ck li { padding: 12px 0; border-top: 1.5px solid rgba(20,19,15,.22); line-height: 1.4; font-size: 1.08rem; }
+  /* 4 : une date, du premier message à la route */
+  .tick { border-radius: 22px; padding: 24px; min-height: 236px; display: flex; flex-direction: column; } .tick .st { font-weight: 700; font-size: 2.1rem; letter-spacing: -.04em; line-height: 1.05; } .tick .ex { font-size: .92rem; opacity: .7; margin-bottom: 8px; }
+  .tick dl { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; padding-top: 22px; } .tick dt { font-size: .88rem; opacity: .7; } .tick dd { margin: 2px 0 0; font-weight: 700; font-size: 1.08rem; transition: opacity .4s; } .tick dd.no { opacity: .22; }
+  .rail { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 30px; } .rail button { border: 0; background: none; padding: 12px 0 0; text-align: left; font-weight: 700; font-size: .95rem; position: relative; opacity: .6; } .rail button::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; border-radius: 4px; background: rgba(20,19,15,.2); } .rail button::after { content: ""; position: absolute; left: 0; top: 0; height: 4px; border-radius: 4px; background: var(--ink); width: 0; transition: width .5s var(--ease); } .rail .ok::after { width: 100%; } .rail .on { opacity: 1; }
+  .say { margin-top: 18px; font-size: 1.12rem; line-height: 1.45; min-height: 3em; }
+  /* 5 : les commissions */
+  .pc { font-size: clamp(8rem, 17vw, 14.5rem); font-weight: 700; letter-spacing: -.075em; line-height: .8; font-variant-numeric: tabular-nums; white-space: nowrap; } .pc small { font-size: .42em; letter-spacing: -.02em; margin-left: .08em; }
+  .why { margin-top: 26px; font-size: 1.15rem; line-height: 1.45; min-height: 4.4em; max-width: 26em; }
+  .op { display: grid; gap: 10px; margin-top: 1.6rem; } .op button { text-align: left; border: 0; background: rgba(255,255,255,.36); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.85), inset 0 2px 1px #fff, 0 3px 0 -1px rgba(255,255,255,.7), 0 10px 18px -8px rgba(36,40,66,.25); border-radius: 18px; padding: 17px 20px; font-weight: 700; font-size: 1.08rem; line-height: 1.3; transition: background .25s, color .25s; } .op [aria-pressed=true] { background: var(--ink); color: #fff; box-shadow: 0 10px 18px -8px rgba(36,40,66,.4); }
+  /* 6 : libre */
+  .free { display: grid; place-items: center; } .free svg, .bloom svg { filter: saturate(1.35) contrast(1.06) drop-shadow(0 12px 26px rgba(40,30,70,.24)); } .free svg { width: min(100%, 430px); overflow: visible; } .free .p { transform-origin: 0 0; } .free .away { animation: away 7s var(--ease) infinite; }
+  @keyframes away { 0%, 22% { transform: none; opacity: 1; } 52%, 66% { transform: translate(26px,-34px) rotate(26deg); opacity: .9; } 90%, 100% { transform: none; opacity: 1; } }
+  /* 7 : la suite */
+  form { display: grid; gap: 10px; margin-top: 1.7rem; } form label { font-weight: 700; font-size: .95rem; display: grid; gap: 7px; } form input { border: 1.5px solid rgba(20,19,15,.75); background: rgba(255,255,255,.6); border-radius: 14px; padding: 15px 16px; font-size: 1.05rem; } form input:focus { background: #fff; outline: none; }
+  form .go { margin-top: 8px; } form .go:disabled { opacity: .6; cursor: wait; } .msg { font-weight: 700; } .msg:empty { display: none; } .see a { color: inherit; font-weight: 700; text-underline-offset: 4px; } .done { font-weight: 700; } .lk2 { display: inline-flex; align-items: center; text-decoration: none; }
+  .bloom { display: grid; place-items: center; position: relative; } .bloom svg { width: min(100%, 460px); overflow: visible; } .bloom .p { transform: scale(0); transform-origin: 0 0; animation: open .9s var(--ease) forwards; animation-delay: calc(var(--k) * 90ms + 150ms); } @keyframes open { to { transform: scale(1); } }
+  .bloom b { position: absolute; font-size: clamp(1.6rem, 3.4vw, 2.9rem); letter-spacing: -.05em; background: var(--ink); color: #fff; border-radius: 99px; padding: .32em .75em .38em; animation: inR .6s 1s var(--ease) backwards; }
+
+  @media (max-width: 900px) {
+    .bg.d { display: none; } .bg.m { display: block; } header { padding: 18px 16px 0; }
+    .sheet { width: calc(100% - 20px); margin: 14px 10px 26px; min-height: calc(100svh - 118px); }
+    .top { padding: 16px 18px 0; gap: 12px; } .fl { width: 66px; height: 66px; } .cap { font-size: .95rem; } .skip { font-size: .9rem; }
+    .view { grid-template-columns: 1fr; gap: 26px; padding: 18px 18px 24px; align-content: start; } h1 { font-size: clamp(2.35rem, 11vw, 3.1rem); } .tx p { font-size: 1.06rem; margin-top: .9rem; }
+    .first .show, .own .show { order: -1; } .pic { aspect-ratio: 16/8; } .view { gap: 20px; } .pick .show { order: 0; } .pc { font-size: 9.5rem; } .why { margin-top: 18px; min-height: 5.9em; font-size: 1.06rem; }
+    .op { margin-top: 1.2rem; gap: 8px; } .op button { padding: 14px 16px; font-size: 1rem; } .big b { font-size: 4.2rem; } .dots { gap: 5px; } .page .ph { height: 104px; } .page .in { padding: 0 18px 18px; } .page h2 { font-size: 3rem; } .rail button { font-size: .84rem; } .say { font-size: 1.04rem; } .ck li { font-size: 1.02rem; padding: 10px 0; }
+    .free svg { width: 250px; } .bloom svg { width: 190px; } .end .show { order: -1; }
+    nav { position: sticky; bottom: 0; margin: auto 8px 8px; padding: 8px; border-radius: 99px; z-index: 3; background: rgba(250,248,248,.9); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); bottom: calc(12px + env(safe-area-inset-bottom)); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.8), 0 12px 24px -8px rgba(36,40,66,.35); } nav .go { flex: 1; }
+    form input { font-size: 16px; } .end + nav { position: static; width: max-content; margin-left: 12px; background: none; box-shadow: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } .free .away { animation: none; } }
+</style>
 </head>
 <body>
-  <main class="page">
-    <div class="jn">
-      <div class="jn-lang"><button data-l="en">EN</button><button data-l="fr">FR</button></div>
-      <section class="glass jn-card">
-        <div class="jn-progress"><span id="bar"></span></div>
-        <div id="step"></div>
-        <div class="jn-nav">
-          <button class="jn-back" id="back"></button>
-          <span class="grow"></span>
-          <div class="jn-dots" id="dots"></div>
-          <span class="grow"></span>
-          <button class="jn-btn" id="next"></button>
-        </div>
-      </section>
-    </div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="cp"><path d="M0 -4 C-19 -17 -18 -38 0 -48 C18 -38 19 -17 0 -4Z"/></clipPath><image id="tx" href="images/flower-light.webp" width="190" height="107"/><linearGradient id="sh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#2b2350" stop-opacity=".16"/></linearGradient></defs></svg>
+  <video class="bg d" loop muted playsinline poster="videos/garden-poster.jpg"></video><img class="bg m" src="images/garden-still-mobile.webp" alt="">
+  <header><a class="logo" href="index.html">EVERY FLOWER<br>IS OUR LOGO</a><div class="lang"><button data-l="fr">FR</button><button data-l="en">EN</button></div></header>
+  <main class="sheet plx">
+    <div class="top"><svg class="fl" viewBox="-50 -50 100 100" role="group"></svg><div class="cap" aria-live="polite"></div><button class="skip" type="button"></button></div>
+    <div class="view"></div>
+    <nav><button class="bk" type="button"><svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg></button><button class="go" type="button"></button></nav>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/config.js?v=1798020206"></script>
   <script src="assets/common.js?v=1798026001"></script>
-  <script>
-    Floriqa.buildChrome({});
-    const MAIL = "management@floriqa.xyz";
-    const T = {
-      en: {
-        back: "Back", next: "Next", start: "Let's go",
-        steps: [
-          { k: "Floriqa", h: "{hi}We love what you do.",
-            p: ["Floriqa is a booking agency. We only reach out to artists whose sound matches our artistic direction, and yours does.",
-                "We won't pretend to be a big agency. We're just starting, but with more than 200 bookers already in our sights that we can pitch you to. And we only reach out to artists we truly believe in."] },
-          { k: "The goal", h: "We look for gigs for you.",
-            p: ["We contact clubs, festivals and promoters who already book artists in the same musical direction as ours.",
-                "Being on Floriqa means we pitch you to them."] },
-          { k: "Your artist panel", h: "Your own space on Floriqa.",
-            list: ["We send you an invitation to create your artist account.",
-                   "We set up your page, your press kit and your documents with you.",
-                   "You get a booking link with your name, for promoters.",
-                   "You can give access to your team (manager, agent…)."] },
-          { k: "When a booking comes in", h: "Everything happens before your eyes.",
-            list: ["A promoter sends a request, or a club we contacted says yes.",
-                   "We negotiate. You follow everything from your artist panel and can leave us private notes.",
-                   "We send the contract and collect the deposit. You keep the final say.",
-                   "Date confirmed: you get the day-of roadmap (times, transport, hotel, contact)."] },
-          { k: "Your gigs, your choice", h: "We only handle what you want.",
-            cases: [
-              ["You find the gig yourself", "0%", "You're free to handle it without us. We take nothing."],
-              ["You find the gig and want us to handle it for you", "10%", "We take 10% of the fee, and you get all the agency's benefits."],
-              ["We find the gig for you", "15%", "We take 15% of the fee. We may also discuss some fees with the promoter."]] },
-          { k: "No strings attached", h: "You're free, always.",
-            p: ["Nothing is binding. Ask to leave at any time and we remove you right away.",
-                "If one day another agency can do more for your career, we'll encourage you to go."] },
-          { k: "Next step", h: "Interested?",
-            p: ["Leave us a way to reach you, then a short form will open: a few details so we can propose you a contract."],
-            form: true },
-        ],
-        f: { name: "Your artist name", contact: "E-mail or WhatsApp number", links: "Your Instagram (optional)", msg: "A word for us (optional)", send: "I'm interested", sending: "Sending…",
-             fill: "Please fill in your name and a way to reach you.", fillContact: "Please add a way to reach you (e-mail or WhatsApp).", fillName: "Please add your artist name.", err: "Something went wrong. Please try again, or write to us.",
-             done: "Thank you! We'll get back to you very soon.", or: "or write to us at", artists: "See our artists" },
-      },
-      fr: {
-        back: "Retour", next: "Suivant", start: "C'est parti",
-        steps: [
-          { k: "Floriqa", h: "{hi}On aime ce que tu fais.",
-            p: ["Floriqa est une agence de booking. On contacte uniquement des artistes dont le son correspond à notre direction artistique, et c'est ton cas.",
-                "On ne va pas se présenter comme une grande agence. On démarre, mais avec déjà plus de 200 bookers dans notre viseur qu'on pourra prospecter pour toi. Et on ne contacte que les artistes en qui on croit vraiment."] },
-          { k: "L'objectif", h: "On cherche des dates pour toi.",
-            p: ["On contacte des clubs, des festivals et des promoteurs qui bookent déjà des artistes dans la même direction musicale que la nôtre.",
-                "Être sur Floriqa, c'est être proposé(e) à eux."] },
-          { k: "Ton panel artiste", h: "Ton propre espace sur Floriqa.",
-            list: ["On t'envoie une invitation pour créer ton compte artiste.",
-                   "On met en place avec toi ta page, ton presskit et tes documents.",
-                   "Tu as un lien de booking à ton nom, pour les promoteurs.",
-                   "Tu peux donner accès à ton équipe (manager, agent…)."] },
-          { k: "Quand un booking arrive", h: "Tout se passe sous tes yeux.",
-            list: ["Un promoteur envoie une demande, ou un club qu'on a contacté dit oui.",
-                   "On négocie. Tu suis tout depuis ton panel artiste et tu peux nous laisser des notes privées.",
-                   "On envoie le contrat et on récupère l'avance. Tu gardes le dernier mot.",
-                   "Date confirmée : tu reçois la feuille de route (horaires, transport, hôtel, contact)."] },
-          { k: "Tes dates, ton choix", h: "On gère uniquement ce que tu veux.",
-            cases: [
-              ["Tu trouves le gig par toi-même", "0 %", "Tu es libre de le gérer sans notre intervention. On ne touche rien."],
-              ["Tu trouves le gig et tu veux qu'on le gère pour toi", "10 %", "On touche 10 % du cachet, et tu bénéficies de tous les avantages de l'agence."],
-              ["On trouve le gig pour toi", "15 %", "On touche 15 % du cachet. Il est aussi possible qu'on discute certains frais avec le promoteur."]] },
-          { k: "Aucun engagement", h: "Tu restes libre, toujours.",
-            p: ["Rien n'est engageant. Demande à partir quand tu veux, on te retire tout de suite.",
-                "Si un jour une autre agence peut faire plus pour ta carrière, on t'encouragera à y aller."] },
-          { k: "La suite", h: "Intéressé(e) ?",
-            p: ["Laisse-nous un moyen de te joindre, puis un court formulaire s'ouvrira : quelques informations pour qu'on puisse te proposer un contrat."],
-            form: true },
-        ],
-        f: { name: "Ton nom d'artiste", contact: "E-mail ou numéro WhatsApp", links: "Ton Instagram (facultatif)", msg: "Un mot pour nous (facultatif)", send: "Je suis intéressé(e)", sending: "Envoi…",
-             fill: "Indique ton nom et un moyen de te joindre.", fillContact: "Indique un moyen de te joindre (e-mail ou WhatsApp).", fillName: "Indique ton nom d'artiste.", err: "Un problème est survenu. Réessaie, ou écris-nous.",
-             done: "Merci ! On revient vers toi très vite.", or: "ou écris-nous à", artists: "Voir nos artistes" },
-      },
-    };
-    const q = new URLSearchParams(location.search);
-    let lang = q.get("lang") === "fr" ? "fr" : q.get("lang") === "en" ? "en" : (navigator.language || "").startsWith("fr") ? "fr" : "en";
-    let i = 0, sent = false;
-    let who = (q.get("name") || "").trim().slice(0, 60), invEmail = "";
-    const $ = (s) => document.querySelector(s);
-    const esc = Floriqa.esc;
-
-    function render() {
-      const L = T[lang], s = L.steps[i], n = L.steps.length;
-      document.documentElement.lang = lang;
-      $$("[data-l]").forEach((b) => b.classList.toggle("on", b.dataset.l === lang));
-      $("#bar").style.width = `${((i + 1) / n) * 100}%`;
-      $("#dots").innerHTML = L.steps.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("");
-      $("#step").innerHTML = `<div class="jn-step">
-        <div class="jn-kicker">${esc(s.k)}</div>
-        <h1>${who && s.h.startsWith("{hi}") ? `Hello ${esc(who)},<br>` : ""}${esc(s.h.replace("{hi}", ""))}</h1>
-        ${(s.form && who && invEmail ? [lang === "fr" ? `Clique ci-dessous : un court formulaire s'ouvrira, quelques informations pour qu'on puisse te proposer un contrat.` : `Click below: a short form will open — a few details so we can propose you a contract.`] : (s.p || [])).map((t) => `<p>${esc(t)}</p>`).join("")}
-        ${s.cases ? `<div class="jn-cases">${s.cases.map(([t, pc, d]) => `<div class="jn-case"><b class="pc">${esc(pc)}</b><div><div class="t">${esc(t)}</div><div class="d">${esc(d)}</div></div></div>`).join("")}</div>` : ""}
-        ${s.list ? `<ul class="jn-list">${s.list.map((t, k) => `<li><span class="n">${k + 1}</span><span>${esc(t)}</span></li>`).join("")}</ul>` : ""}
-        ${s.form ? (sent ? `<p style="font-size:1.1rem;margin-top:.6rem">✓ ${esc(L.f.done)}</p>
-          <div class="jn-cta"><a class="jn-btn jn-ghost" href="artists.html">${esc(L.f.artists)}</a></div>`
-          : `<form class="jn-form" id="jf">
-          <input name="name" placeholder="${esc(L.f.name)}" value="${esc(who)}" maxlength="120" ${who && invEmail ? "type=\"hidden\"" : ""}>
-          <input name="contact" placeholder="${esc(L.f.contact)}" maxlength="200" value="${esc(invEmail)}" ${who && invEmail ? "type=\"hidden\"" : ""}>
-          <input name="links" placeholder="${esc(L.f.links)}" maxlength="500">
-          <div class="jn-cta" style="margin-top:.4rem"><button class="jn-btn" type="submit">${esc(L.f.send)}</button>
-            <a class="jn-btn jn-ghost" href="artists.html" target="_blank">${esc(L.f.artists)}</a></div>
-</form>`) : ""}
-      </div>`;
-      $("#back").textContent = "← " + L.back;
-      $("#back").hidden = i === 0;
-      $("#next").textContent = i === 0 ? L.start + " →" : L.next + " →";
-      $("#next").style.visibility = i === n - 1 ? "hidden" : "visible";
-    }
-    const $$ = (s) => [...document.querySelectorAll(s)];
-    const go = (d) => { const n = T[lang].steps.length; const j = Math.max(0, Math.min(n - 1, i + d)); if (j !== i) { i = j; render(); const c = $(".jn-card"); if (c.getBoundingClientRect().top < 0) c.scrollIntoView({ behavior: "smooth", block: "start" }); } };
-    $("#next").onclick = () => go(1);
-    $("#back").onclick = () => go(-1);
-    $$("[data-l]").forEach((b) => b.onclick = () => { lang = b.dataset.l; render(); });
-    document.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); });
-    let x0 = null;
-    $(".jn-card").addEventListener("touchstart", (e) => x0 = e.touches[0].clientX, { passive: true });
-    $(".jn-card").addEventListener("touchend", (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 60) go(dx < 0 ? 1 : -1); x0 = null; });
-    document.addEventListener("submit", async (e) => {
-      if (e.target.id !== "jf") return;
-      e.preventDefault();
-      const f = e.target, L = T[lang], g = (k) => f[k].value.trim();
-      // message selon ce qui manque vraiment (le nom est souvent déjà rempli par le lien)
-      const noName = !g("name"), noContact = g("contact").length < 3;
-      if (noName || noContact) { (noContact ? f.contact : f.name).focus(); return Floriqa.toast(noName && noContact ? L.f.fill : noName ? L.f.fillName : L.f.fillContact, "err"); }
-      const btn = f.querySelector("button"); btn.disabled = true; btn.textContent = L.f.sending;
-      const mine = (() => { try { return localStorage.getItem("fqj_" + (q.get("i") || "open")) || ""; } catch { return ""; } })();
-      if (/^[a-f0-9]{32}$/.test(mine)) { location.href = `artist-form.html?k=${mine}&lang=${lang}`; return; }
-      const id = crypto.randomUUID();
-      const { error } = await Floriqa.sb.from("floriqa_join_requests").insert({ id, name: g("name"), contact: g("contact"), links: g("links") || null, message: null, lang, invite_id: (q.get("i") || "").slice(0, 40) || null });
-      if (error) { btn.disabled = false; btn.textContent = L.f.send; return Floriqa.toast(L.f.err, "err"); }
-      Floriqa.mail({ type: "join", id });
-      // on l'emmène directement au formulaire (plus d'e-mail séparé)
-      const { data: tok } = await Floriqa.sb.rpc("floriqa_join_start", { p_id: id });
-      if (tok) { try { localStorage.setItem("fqj_" + (q.get("i") || "open"), tok); } catch {} location.href = `artist-form.html?k=${tok}&lang=${lang}`; return; }
-      sent = true; render();
-    });
-    render();
-    // lien personnel créé dans l'admin (?i=…) : nom de l'artiste et langue ; un lien supprimé redevient la page générale
-    if (q.get("i")) Floriqa.sb.rpc("floriqa_invite_open", { p_id: q.get("i").slice(0, 40) }).then(({ data }) => {
-      if (!data) return;
-      if (data.done) { location.replace("artists.html"); return; } // formulaire déjà envoyé
-      who = String(data.name || "").slice(0, 60); invEmail = String(data.email || "").slice(0, 200); if (data.lang === "fr" || data.lang === "en") lang = data.lang; render();
-    });
-  </script>
+<script>
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], q = new URLSearchParams(location.search);
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const sb = Floriqa.sb, INV = (q.get("i") || "").slice(0, 40), LK = "fqj_" + (INV || "open"); let who = (q.get("name") || "").trim().slice(0, 60), invEmail = "", sent = false, typed = {}; const slugOf = () => who.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-");
+  let lang = q.get("lang") === "fr" ? "fr" : q.get("lang") === "en" ? "en" : (navigator.language || "").startsWith("fr") ? "fr" : "en", at = 0, stage = 0, deal = 2, timer = 0;
+  const PET = ["#d9c9f2", "#b6e0e6", "#ffd0b8", "#c0d5fa", "#fbe2a0", "#f6c6d6", "#f3f0ff"];
+  const T = {
+    fr: { of: "sur", next: "Suivant", start: "C'est parti", back: "Retour", skip: "Je suis intéressé(e)", you: "Ton nom",
+      s: [["Bonjour", "On aime ce que tu fais.", ["Floriqa est une agence de booking. On contacte uniquement des artistes dont le son correspond à notre direction artistique, et c'est ton cas.", "On ne va pas se présenter comme une grande agence. On démarre, et on ne contacte que les artistes en qui on croit vraiment."]],
+        ["L'objectif", "On cherche des dates pour toi.", ["On contacte des clubs, des festivals et des promoteurs qui bookent déjà des artistes dans la même direction musicale que la nôtre.", "Être sur Floriqa, c'est être proposé(e) à eux."]],
+        ["Ton espace", "Ton propre espace sur Floriqa.", []], ["Un booking arrive", "Tout se passe sous tes yeux.", []], ["Ton choix", "On gère uniquement ce que tu veux.", []],
+        ["Aucun engagement", "Tu restes libre, toujours.", ["Rien n'est engageant. Demande à partir quand tu veux, on te retire tout de suite.", "Si un jour une autre agence peut faire plus pour ta carrière, on t'encouragera à y aller."]],
+        ["La suite", "Intéressé(e) ?", ["Un court formulaire s'ouvrira : quelques informations pour qu'on puisse te proposer un contrat."]]],
+      bookers: "bookers déjà<br>dans notre viseur", ck: ["Une invitation pour créer ton compte artiste.", "Ta page, ton presskit et tes documents, mis en place avec toi.", "Un lien de booking à ton nom, pour les promoteurs.", "Un accès pour ton équipe : manager, agent…"], link: "Copier",
+      ex: "Exemple", rail: ["Demande", "Négociation", "Contrat", "Jour J"], st: ["Nouvelle demande", "On négocie", "Contrat signé", "Date confirmée"],
+      say: ["Un promoteur envoie une demande, ou un club qu'on a contacté dit oui.", "Tu suis tout depuis ton panel artiste et tu peux nous laisser des notes privées.", "On envoie le contrat et on récupère l'avance. Tu gardes le dernier mot.", "Tu reçois la feuille de route : horaires, transport, hôtel, contact."],
+      dl: [["Où", "Un club, Lisbonne"], ["Quand", "Samedi 20 mars"], ["Avance", "Reçue"], ["Set", "01:00 – 03:00"]],
+      op: ["Tu trouves le gig par toi-même", "Tu trouves le gig, on le gère pour toi", "On trouve le gig pour toi"], why: ["Tu es libre de le gérer sans notre intervention. On ne touche rien.", "On touche 10 % du cachet, et tu bénéficies de tous les avantages de l'agence.", "On touche 15 % du cachet. Il est aussi possible qu'on discute certains frais avec le promoteur."],
+      f: ["E-mail ou numéro WhatsApp", "Ton Instagram (facultatif)", "Je suis intéressé(e)", "Merci ! On revient vers toi très vite.", "Ton nom d'artiste", "Envoi…", "Indique ton nom d'artiste.", "Indique un moyen de te joindre (e-mail ou WhatsApp).", "Voir nos artistes", "Un problème est survenu. Réessaie, ou écris-nous à management@floriqa.xyz."] },
+    en: { of: "of", next: "Next", start: "Let's go", back: "Back", skip: "I'm interested", you: "Your name",
+      s: [["Hello", "We love what you do.", ["Floriqa is a booking agency. We only reach out to artists whose sound matches our artistic direction, and yours does.", "We won't pretend to be a big agency. We're just starting, and we only reach out to artists we truly believe in."]],
+        ["The goal", "We look for gigs for you.", ["We contact clubs, festivals and promoters who already book artists in the same musical direction as ours.", "Being on Floriqa means we pitch you to them."]],
+        ["Your space", "Your own space on Floriqa.", []], ["A booking comes in", "Everything happens before your eyes.", []], ["Your choice", "We only handle what you want.", []],
+        ["No strings attached", "You're free, always.", ["Nothing is binding. Ask to leave at any time and we remove you right away.", "If one day another agency can do more for your career, we'll encourage you to go."]],
+        ["Next step", "Interested?", ["A short form will open: a few details so we can propose you a contract."]]],
+      bookers: "bookers already<br>in our sights", ck: ["An invitation to create your artist account.", "Your page, your press kit and your documents, set up with you.", "A booking link with your name, for promoters.", "Access for your team: manager, agent…"], link: "Copy",
+      ex: "Example", rail: ["Request", "Negotiation", "Contract", "The day"], st: ["New request", "We negotiate", "Contract signed", "Date confirmed"],
+      say: ["A promoter sends a request, or a club we contacted says yes.", "You follow everything from your artist panel and can leave us private notes.", "We send the contract and collect the deposit. You keep the final say.", "You get the day-of roadmap: times, transport, hotel, contact."],
+      dl: [["Where", "A club, Lisbon"], ["When", "Saturday 20 March"], ["Deposit", "Received"], ["Set", "01:00 – 03:00"]],
+      op: ["You find the gig yourself", "You find the gig, we handle it for you", "We find the gig for you"], why: ["You're free to handle it without us. We take nothing.", "We take 10% of the fee, and you get all the agency's benefits.", "We take 15% of the fee. We may also discuss some fees with the promoter."],
+      f: ["E-mail or WhatsApp number", "Your Instagram (optional)", "I'm interested", "Thank you! We'll get back to you very soon.", "Your artist name", "Sending…", "Please add your artist name.", "Please add a way to reach you (e-mail or WhatsApp).", "See our artists", "Something went wrong. Please try again, or write to us at management@floriqa.xyz."] },
+  };
+  const N = 7, P = "M0 -4 C-19 -17 -18 -38 0 -48 C18 -38 19 -17 0 -4Z", petal = (k, inner) => `<g transform="rotate(${k * 360 / N})">${inner}</g>`;
+  // chaque pétale est taillé dans la vraie fleur
+  const CUT = [[-62, -62, 12], [-86, -70, -20], [-112, -84, 30], [-74, -88, 60], [-132, -78, -10], [-52, -80, -35], [-100, -62, 80]];
+  const leaf = (k) => `<path d="${P}" fill="${PET[k]}" fill-opacity=".9"/><g clip-path="url(#cp)"><use href="#tx" transform="rotate(${CUT[k][2]} 0 -26) translate(${CUT[k][0]} ${CUT[k][1]})"/><path d="${P}" fill="url(#sh)"/></g><path d="${P}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width=".9"/>`;
+  // la fleur du haut
+  $(".fl").innerHTML = Array.from({ length: N }, (_, k) => petal(k, `<g class="pt" data-k="${k}" role="button" tabindex="0"><path class="o" d="${P}"/><g class="f">${leaf(k)}</g><path class="hit" d="M0 0L-20 -50L20 -50Z"/></g>`)).join("") + `<circle class="heart" r="5"/>`;
+  const VIEW = [
+    () => [`<div class="pic"></div>`, "first"],
+    (L) => [`<div class="big"><b>200+</b><span>${L.bookers}</span></div><div class="dots" aria-hidden="true">${Array.from({ length: 200 }, (_, i) => `<i style="--d:${Math.round(Math.hypot(i % 20 - 9.5, (i / 20 | 0) - 4.5) * 105)}"></i>`).join("")}</div>`],
+    (L) => [`<div class="page plx thin"><div class="ph"></div><div class="in"><h2>${esc(who || L.you)}</h2><div class="tb"><span>Films</span><span>Reels</span><span>Music</span><span>Photos</span></div><div class="lk"><span>floriqa.xyz/book/${esc(slugOf() || "…")}</span>${L.link}</div></div></div>`, "own", `<ul class="ck">${L.ck.map((x) => `<li>${x}</li>`).join("")}</ul>`],
+    (L) => [`<div class="tick plx thin"><span class="ex">${L.ex}</span><span class="st"></span><dl>${L.dl.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl></div>`, "", `<div class="rail">${L.rail.map((x, i) => `<button type="button" data-st="${i}">${x}</button>`).join("")}</div><p class="say"></p>`],
+    (L) => [`<div class="pc"><span></span><small>%</small></div><p class="why"></p>`, "pick", `<div class="op">${L.op.map((x, i) => `<button type="button" data-op="${i}">${x}</button>`).join("")}</div>`],
+    () => [`<div class="free"><svg viewBox="-80 -80 170 150" aria-hidden="true">${Array.from({ length: N }, (_, k) => k === 1 ? "" : petal(k, leaf(k))).join("")}<g class="away">${petal(1, leaf(1))}</g><circle r="4" fill="#fff"/></svg></div>`],
+    (L) => [`<div class="bloom"><svg viewBox="-50 -50 100 100" aria-hidden="true">${Array.from({ length: N }, (_, k) => petal(k, `<g class="p" style="--k:${k}">${leaf(k)}</g>`)).join("")}</svg><b>${esc(who || "Floriqa")}</b></div>`, "end", sent ? `<p class="done">${L.f[3]}</p><p><a class="go lk2" href="artists.html">${L.f[8]}</a></p>` : `<form novalidate>${who && invEmail ? "" : `<label>${L.f[4]}<input name="name" maxlength="120" autocomplete="off" value="${esc(typed.name ?? who)}"></label><label>${L.f[0]}<input name="contact" maxlength="200" autocomplete="email" value="${esc(typed.contact ?? invEmail)}"></label>`}<label>${L.f[1]}<input name="links" maxlength="500" autocomplete="off" value="${esc(typed.links ?? "")}"></label><button class="go">${L.f[2]}</button><p class="msg" role="alert"></p></form><p class="see"><a href="artists.html" target="_blank" rel="noopener">${L.f[8]}</a></p>`],
+  ];
+  const paintStage = () => { const L = T[lang]; if (!$(".tick")) return; $(".tick .st").textContent = L.st[stage]; $(".say").textContent = L.say[stage]; $$(".rail button").forEach((b, i) => { b.classList.toggle("ok", i <= stage); b.classList.toggle("on", i === stage); b.setAttribute("aria-pressed", i === stage); }); $$(".tick dd").forEach((d, i) => d.classList.toggle("no", [0, 0, 2, 3][i] > stage)); };
+  const paintDeal = (n0) => { const L = T[lang], to = [0, 10, 15][deal], el = $(".pc span"); if (!el) return; $$(".op button").forEach((b, i) => b.setAttribute("aria-pressed", i === deal)); $(".why").textContent = L.why[deal]; const a = n0 ?? to, t0 = performance.now(); cancelAnimationFrame(paintDeal.r); (function f(t) { const k = Math.min(1, Math.max(0, (t - t0) / 420)); el.textContent = Math.round(a + (to - a) * (1 - (1 - k) ** 3)); if (k < 1) paintDeal.r = requestAnimationFrame(f); })(t0); };
+  function show(k, how) {
+    clearInterval(timer); const dir = how || (k >= at ? "to" : "back"); at = k; const L = T[lang], s = L.s[k], [vis, cls = "", more = ""] = VIEW[k](L), v = $(".view"); document.documentElement.lang = lang;
+    v.className = `view ${cls}`; void v.offsetWidth; if (how !== "still") v.classList.add(dir);
+    v.innerHTML = `<div class="tx">${k === 0 && who ? `<h1>${s[0]} ${esc(who)}.<br>${s[1]}</h1>` : `<h1>${s[1]}</h1>`}${s[2].map((p) => `<p>${p}</p>`).join("")}${more}</div><div class="show">${vis}</div>`;
+    $(".cap").innerHTML = `${s[0]}<span>${k + 1} ${L.of} ${N}</span>`;
+    $$(".pt").forEach((p, i) => { p.classList.toggle("done", i <= k); p.classList.toggle("now", i === k); p.setAttribute("aria-label", `${i + 1}. ${L.s[i][0]}`); i === k ? p.setAttribute("aria-current", "step") : p.removeAttribute("aria-current"); });
+    $(".bk").hidden = !k; $(".bk").setAttribute("aria-label", L.back); $("nav .go").textContent = k ? L.next : L.start; $("nav .go").style.display = k === N - 1 ? "none" : ""; $(".skip").textContent = L.skip; $(".skip").classList.toggle("off", !k || k === N - 1);
+    $$("[data-l]").forEach((b) => b.classList.toggle("on", b.dataset.l === lang));
+    if (k === 3) { if (how !== "still") stage = 0; paintStage(); if (!matchMedia("(prefers-reduced-motion: reduce)").matches) timer = setInterval(() => { stage < 3 ? (stage++, paintStage()) : clearInterval(timer); }, 2600); }
+    if (k === 4) paintDeal(0);
+    if (how !== "still" && scrollY > 60) scrollTo({ top: 0, behavior: "instant" });
+  }
+  const go = (d) => { const k = Math.max(0, Math.min(N - 1, at + d)); if (k !== at) show(k); };
+  $("nav .go").onclick = () => go(1); $(".bk").onclick = () => go(-1); $(".skip").onclick = () => show(N - 1);
+  $$("[data-l]").forEach((b) => b.onclick = () => { lang = b.dataset.l; show(at, "still"); });
+  $$(".pt").forEach((p) => { p.onclick = () => +p.dataset.k !== at && show(+p.dataset.k); p.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); p.onclick(); } }; });
+  $(".view").onclick = (e) => { const s = e.target.closest("[data-st]"), o = e.target.closest("[data-op]"); if (s) { clearInterval(timer); stage = +s.dataset.st; paintStage(); } if (o) { const a = [0, 10, 15][deal]; deal = +o.dataset.op; paintDeal(a); } };
+  addEventListener("input", (e) => { if (e.target.name) typed[e.target.name] = e.target.value; });
+  addEventListener("submit", async (e) => {
+    e.preventDefault(); const F = e.target, f = T[lang].f, g = (k, d) => (F[k] ? F[k].value.trim() : d), name = g("name", who), contact = g("contact", invEmail), say = (t, x) => { $(".msg").textContent = t; x?.focus(); };
+    if (!name) return say(f[6], F.name); if (contact.length < 3) return say(f[7], F.contact);
+    const b = F.querySelector("button"); b.disabled = true; b.textContent = f[5]; say("");
+    // formulaire déjà commencé sur cet appareil : on y retourne
+    let mine = ""; try { mine = localStorage.getItem(LK) || ""; } catch {}
+    if (/^[a-f0-9]{32}$/.test(mine)) { location.href = `artist-form.html?k=${mine}&lang=${lang}`; return; }
+    const id = crypto.randomUUID(), { error } = await sb.from("floriqa_join_requests").insert({ id, name, contact, links: g("links") || null, message: null, lang, invite_id: INV || null });
+    if (error) { b.disabled = false; b.textContent = f[2]; return say(f[9]); }
+    Floriqa.mail({ type: "join", id });
+    // on l'emmène directement au formulaire (pas d'e-mail séparé)
+    const { data: tok } = await sb.rpc("floriqa_join_start", { p_id: id });
+    if (tok) { try { localStorage.setItem(LK, tok); } catch {} location.href = `artist-form.html?k=${tok}&lang=${lang}`; return; }
+    sent = true; show(N - 1, "still");
+  });
+  addEventListener("keydown", (e) => { if (e.target.closest("input")) return; if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); });
+  let x0 = null, y0; $(".sheet").addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  $(".sheet").addEventListener("touchend", (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1); });
+  { const v = $("video.bg"), big = matchMedia("(min-width: 901px)"), film = () => { if (big.matches && !v.src && !matchMedia("(prefers-reduced-motion: reduce)").matches) { v.src = "videos/garden-desktop-light.mp4"; v.play().catch(() => {}); } }; film(); big.addEventListener("change", film); }
+  show(0, "still");
+  // lien personnel créé dans l'admin (?i=…) : nom de l'artiste et langue ; un lien supprimé redevient la page générale
+  if (INV) sb.rpc("floriqa_invite_open", { p_id: INV }).then(({ data }) => {
+    if (!data) return; if (data.done) { location.replace("artists.html"); return; } // formulaire déjà envoyé
+    who = String(data.name || "").slice(0, 60); invEmail = String(data.email || "").slice(0, 200); if (data.lang === "fr" || data.lang === "en") lang = data.lang; show(at, "still");
+  });
+</script>
 </body>
 </html>
