@@ -347,7 +347,6 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
           <section class="night" data-sec="reels"><div class="pe-head"><h2>Reels</h2><span class="pe-note">9:16 · drag to reorder</span></div>${R.length ? "" : off}
             <div class="pe-reels" data-sort="videos">${R.map(videoCard).join("")}${upTiles("reels")}<button type="button" class="pe-add" data-addvideo="v"><b>+</b>Add a reel</button></div></section>
           <section data-sec="music"><div class="pe-head"><h2>Music</h2>${d.tracks.length ? `<span class="pe-note">Tick the track that plays on the card at the top</span>` : ""}</div>
-            ${d.soundcloud || d.spotify ? `<div class="pe-src" style="margin-bottom:1rem">${d.tracks.length ? `<span class="on">Tracks</span>` : ""}${d.soundcloud ? `<span>SoundCloud</span>` : ""}${d.spotify ? `<span>Spotify</span>` : ""}</div>` : ""}
             <div data-sort="tracks">${d.tracks.map((x, i) => `<div class="pe-tr" data-card="${i}">${GRIP}<button type="button" class="go" data-tplay="${i}" aria-label="Play or pause">${PL}</button><span class="t" title="${esc(x.title)}">${esc(x.title)}</span>
               <label class="pe-pick"><input type="checkbox" data-tcard="${i}" ${i === ck ? "checked" : ""}>On the card</label>
               <span class="pe-mini"><button type="button" data-tren="${i}">Rename</button><button type="button" data-tdel="${i}">Remove</button></span></div>`).join("")}</div>
