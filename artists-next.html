@@ -126,7 +126,7 @@
     #films .head { position: relative; z-index: 13; pointer-events: none; }
     .fan { display: block; position: relative; width: 100vw; left: 50%; margin-left: -50vw; height: var(--fH); user-select: none; -webkit-user-select: none; touch-action: pan-y; }
     .fan .screen, .fan .fr { position: absolute; top: 0; left: calc(50% - var(--fW) / 2); width: var(--fW); height: 100%; aspect-ratio: auto; }
-    .fan .screen { z-index: 10; transition: opacity .25s; } 
+    .fan .screen { z-index: 10; transition: opacity .25s; cursor: pointer; } 
     .fan .film, .fan .film > div { position: static; display: block; overflow: visible; } .fan .fr { z-index: calc(9 - var(--ad)); transform: translateX(calc(var(--fW) * var(--tx))) perspective(1500px) rotateY(var(--ry)) scale(var(--sc)); opacity: var(--op); transition: transform .7s var(--ease), opacity .45s; } .fan .fr.far { pointer-events: none; } .fan .fr.jump { transition: none; }
     .fan .fr::after { border-radius: inherit; background: rgba(0,0,0,calc(var(--ad) * .24)); } .fan .fr.on::after { box-shadow: none; } @media (hover: hover) { .fan .fr:hover::after { background: rgba(0,0,0,.05); } }
     /* la pièce : la lumière du film remplit la largeur et éclaire une grande fleur, qui tourne avec le carrousel */
@@ -151,7 +151,7 @@
     .rl { position: relative; flex: none; height: min(60vh, 520px); aspect-ratio: 9/16; border: 0; padding: 0; border-radius: 22px; overflow: hidden; background: #26241f; cursor: pointer; scroll-snap-align: start; } .rl svg { position: absolute; left: 16px; bottom: 16px; width: 22px; fill: #fff; filter: drop-shadow(0 1px 4px rgba(0,0,0,.6)); transition: opacity .2s; } .rl.live > svg { opacity: 0; }
     /* au doigt : le reel se lit sur place, et une enceinte met ou coupe le son */
     .hp { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.14); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); color: #fff; transition: background .25s, color .25s; } .rl .hp svg { position: static; width: 33px; height: 33px; fill: none; filter: none; }
-    .rl.son .hp { background: var(--lit, #fff); color: #12110f; } .son .hp .cut { display: none; } .son .hp g { mask: none; }
+    .rl.son .hp, .snd.son { background: var(--lit, #fff); color: #12110f; } .son .cut { display: none; } .son svg g { mask: none; }
     @media (hover: none) { .rl { scroll-snap-align: center; } #reels .strip { scroll-snap-type: x mandatory; } .rl > svg { display: none; } }
 
     /* musique : un lecteur et une liste sur deux colonnes */
@@ -238,7 +238,7 @@
     const ARR = { l: `<svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg>`, r: `<svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg>`, x: `<svg viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>` };
     const PLAY = `<svg class="i pl" viewBox="0 0 20 20"><path d="M5 2l13 8-13 8z"/></svg>`, DISC = `<span class="disc">${PLAY}<svg class="i pa" viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></span>`;
     const playBtn = (t) => `<button type="button" class="play" aria-label="Play or pause">${DISC}<span class="tt"><b>${esc(t)}</b><span class="bar"><i></i></span></span></button>`;
-    let first = 0, list = [], cur = -1, player = null, watch = [], hush = () => {}; // hush : coupe le son des reels
+    let first = 0, list = [], cur = -1, player = null, watch = [], hush = () => {}, dim = () => {}; // hush : coupe le son des reels ; dim : celui des films
 
     /* ---------- couleur de chaque artiste : le fond de sa photo, et l'encre la plus lisible dessus ---------- */
     function tint(im) {
@@ -370,7 +370,7 @@
     function open(i, user) {
       if (i === cur) return; clearTimeout(first);
       const slots = $$(".slot"), a = list[i]; if (cur >= 0) flip(false);
-      player?.stop(); hush = () => {}; cur = i;
+      player?.stop(); hush = dim = () => {}; cur = i;
       slots.forEach((s, k) => { s.classList.toggle("open", k === i); $(".info", s).inert = k !== i; $(".spine", s).inert = k === i; });
       place(i); wear(a); kitOf(a); setupPlayer(a, slots[i]);
       document.title = `${a.name} – Floriqa`;
@@ -487,16 +487,18 @@
       }
       if (main) {
         let seen = false;
-        const go = (i, play = true) => { k = (i + a.films.length) % a.films.length; main.src = media(a.films[k].video_url); if (play) main.play().catch(() => {}); fan();
+        const go = (i, play = true) => { k = (i + a.films.length) % a.films.length; main.src = media(a.films[k].video_url); if (play) main.play().catch((e) => { if (e.name === "NotAllowedError" && loud) { tone(false); main.play().catch(() => {}); } }); fan();
           $$(".fr", kit).forEach((b, x) => { b.classList.toggle("on", x === k);  }); };
-        const sound = () => { loud = true; $(".screen", kit).classList.add("loud"); if (cine) settle(0); main.muted = false; main.controls = true; snd.hidden = true; player?.stop(); hush(); };
-        snd.onclick = () => { sound(); main.currentTime = 0; main.play().catch(() => {}); };
+        // toucher le film, ou l'enceinte, met ou coupe le son ; il suit quand on tourne
+        const tone = (y) => { loud = y; main.muted = !y; snd.classList.toggle("son", y); snd.title = y ? "Mute" : "Play with sound"; snd.setAttribute("aria-label", snd.title); };
+        const sound = () => { tone(true); settle(0); player?.stop(); hush(); }; dim = () => loud && tone(false);
+        snd.onclick = main.onclick = () => { if (loud && !main.paused) return tone(false); sound(); main.play().catch(() => {}); };
         on("[data-f]", (b) => { sound(); go(+b.dataset.f); });
         // tourner : flèches, clic sur un film de côté, glissé, pavé tactile ou clavier
         if (a.films.length > 1) {
           for (const [d, t, i] of [[-1, "Previous film", "l"], [1, "Next film", "r"]]) { const b = Object.assign(document.createElement("button"), { type: "button", className: "turn2", innerHTML: ARR[i] }); b.setAttribute("aria-label", t); b.style.setProperty("--d", d); b.onclick = () => go(k + d); cine.append(b); }
           let x0 = null, slid = false, acc = 0, hold = 0;
-          cine.addEventListener("pointerdown", (e) => { slid = false; const q = $(".screen", cine).getBoundingClientRect(); x0 = e.button || e.target.closest(".turn2, .snd") || (loud && e.target === main && e.clientY > q.bottom - 70) ? null : e.clientX; });
+          cine.addEventListener("pointerdown", (e) => { slid = false; x0 = e.button || e.target.closest(".turn2, .snd") ? null : e.clientX; });
           const up = (e) => { if (!cine.isConnected) return removeEventListener("pointerup", up); if (x0 == null) return; const d = e.clientX - x0; x0 = null; if (Math.abs(d) > 50) { slid = true; go(k + (d < 0 ? 1 : -1)); } }; addEventListener("pointerup", up);
           // au doigt, on tourne dès que le geste est clair, sans attendre qu'il se termine
           cine.addEventListener("pointermove", (e) => { if (x0 == null || e.pointerType !== "touch") return; const d = e.clientX - x0; if (Math.abs(d) > 32) { x0 = null; slid = true; go(k + (d < 0 ? 1 : -1)); } }); cine.addEventListener("pointercancel", () => { x0 = null; });
@@ -506,7 +508,7 @@
         }
         fan(); main.onended = () => a.films.length > 1 ? go(k + 1) : main.play();
         main.onplay = () => { if (loud) { player?.stop(); hush(); } };
-        eye([$(".screen", kit)], (_, i) => { if (i && !seen) { seen = true; go(0, !calm); if (cine) shown(k, () => $(".fr.on", kit)?.classList.add("lit")); } else if (i && !loud && !calm) main.play().catch(() => {}); else if (!i) main.pause(); }, { threshold: .4 });
+        eye([$(".screen", kit)], (_, i) => { if (i && !seen) { seen = true; go(0, !calm); if (cine) shown(k, () => $(".fr.on", kit)?.classList.add("lit")); } else if (i && !calm) main.play().catch(() => {}); else if (!i) { dim(); main.pause(); } }, { threshold: .4 });
       }
       // reels : s'animent au passage de la souris ; sur téléphone, celui du milieu
       const live = (b, y) => { const v = $("video", b); b.classList.toggle("live", y); if (y) { load(v); v.play().catch(() => {}); } else v.pause(); };
@@ -520,7 +522,7 @@
         hush = () => { if (son) { son = false; put(); } };
         all.forEach((b) => b.onclick = () => {
           if (son && b === now) return hush();
-          son = true; player?.stop(); const f = $("#main"); if (f && !f.muted) f.pause();
+          son = true; player?.stop(); dim();
           all.forEach((x) => { load($("video", x)); $("video", x).muted = false; }); // le doigt autorise le son pour toute la bande
           mid(b); const s = b.parentElement, p = s.getBoundingClientRect(), q = b.getBoundingClientRect(); d = q.left + q.width / 2 - p.left - p.width / 2; if (Math.abs(d) > 4) s.scrollTo({ left: s.scrollLeft + d, behavior: calm ? "instant" : "smooth" });
         });
@@ -550,7 +552,7 @@
     function setupPlayer(a, slot) {
       dock.innerHTML = a.tracks.length || a.sc ? `${playBtn(a.tracks[0]?.title || a.name)}${[["pv", "Previous", "l"], ["nx", "Next", "r"]].map(([c, t, i]) => `<button type="button" class="rd ${c}" aria-label="${t} track"${a.tracks.length > 1 ? "" : " hidden"}>${ARR[i]}</button>`).join("")}<button type="button" class="btn" data-bk>Book</button>` : `<b>${esc(a.name)}</b><button type="button" class="btn" data-bk>Book</button>`;
       $("[data-bk]", dock).onclick = () => { scrollTo({ top: 0, behavior: calm ? "instant" : "smooth" }); flip(true); };
-      const btns = [...$$(".play", slot), ...$$(".play", dock)], state = (y) => { btns.forEach((b) => b.classList.toggle("playing", y)); kit.classList.toggle("sound", y); if (y) { hush(); const m = $("#main"); if (m && !m.muted) m.pause(); } };
+      const btns = [...$$(".play", slot), ...$$(".play", dock)], state = (y) => { btns.forEach((b) => b.classList.toggle("playing", y)); kit.classList.toggle("sound", y); if (y) { hush(); dim(); } };
       const prog = (p) => document.documentElement.style.setProperty("--p", p || 0), title = (t) => btns.forEach((b) => $("b", b).textContent = t);
       prog(0); state(false); player = null; au.onplay = au.onpause = au.ontimeupdate = au.onended = au.onloadedmetadata = null;
       if (a.tracks.length) {
