@@ -506,7 +506,7 @@ async function uploadPublic(file, slug, onProgress) {
 }
 // fichiers d'une page qui ne servent plus (ancienne photo remplacée, demande refusée…) : supprimés du stockage
 // seulement les copies de la page (stockage public, envois « requests » ou « page » chez OVH), jamais les fichiers du press kit
-const pageMediaOf = (p) => [p?.photo_url, p?.card_url, ...(p?.gallery || []), ...(p?.tracks || []).map((t) => t.audio_url), ...(p?.videos || []).map((v) => v.video_url)].filter(Boolean);
+const pageMediaOf = (p) => [p?.photo_url, p?.card_url, ...(p?.gallery || []), ...(p?.tracks || []).map((t) => t.audio_url), ...(p?.sets || []).map((t) => t.audio_url), ...(p?.videos || []).map((v) => v.video_url)].filter(Boolean);
 async function cleanupPageFiles(oldUrls) {
   const cand = [...new Set(oldUrls)].filter((u) => u.includes(`/storage/v1/object/public/${PUB}/`) || /\/(requests|page)\/page-/.test(Floriqa.pkPathOf(u) || ""));
   if (!cand.length) return;
@@ -975,11 +975,11 @@ function showArtist(id) {
 }
 
 // =============== PAGE REQUESTS ===============
-const FIELDS = [["name", "Artist name"], ["tagline", "Tagline"], ["bio", "Biography"], ["instagram", "Instagram"], ["spotify", "Spotify"], ["soundcloud", "SoundCloud"], ["youtube", "YouTube"], ["website", "Website"], ["extra_links", "Other links"], ["photo_url", "Page photo"], ["gallery", "Gallery"], ["tracks", "Tracks"], ["videos", "Videos"]];
+const FIELDS = [["name", "Artist name"], ["tagline", "Tagline"], ["bio", "Biography"], ["instagram", "Instagram"], ["spotify", "Spotify"], ["soundcloud", "SoundCloud"], ["youtube", "YouTube"], ["website", "Website"], ["extra_links", "Other links"], ["photo_url", "Page photo"], ["gallery", "Gallery"], ["tracks", "Tracks"], ["sets", "Sets"], ["videos", "Videos"]];
 const RSTATUS = { awaiting_artists: "Waiting for artists", pending_admin: "Waiting for you", approved: "Approved", rejected: "Rejected", cancelled: "Cancelled" };
 const RCLASS = { awaiting_artists: "new", pending_admin: "in_progress", approved: "accepted", rejected: "declined", cancelled: "archived" };
 const showVal = (k, v) => {
-  if (k === "tracks") return (v || []).length ? v.map((t) => `<div style="margin-bottom:.4rem"><b>${esc(t.title)}</b>${t.card ? " · on the card" : ""}<audio controls preload="none" style="width:100%;height:32px" src="${esc(media(t.audio_url))}"></audio></div>`).join("") : "—";
+  if (k === "tracks" || k === "sets") return (v || []).length ? v.map((t) => `<div style="margin-bottom:.4rem"><b>${esc(t.title)}</b>${t.card ? " · on the card" : ""}${t.note ? ` · ${esc(t.note)}` : ""}<audio controls preload="none" style="width:100%;height:32px" src="${esc(media(t.audio_url))}"></audio></div>`).join("") : "—";
   if (k === "videos") return (v || []).length ? v.map((t) => `<div style="margin-bottom:.4rem"><a href="${esc(media(t.video_url))}" target="_blank">🎬 ${esc(t.title || "Video")}</a>${t.vertical ? " (vertical)" : ""}</div>`).join("") : "—";
   if (k === "extra_links") return (v || []).length ? v.map((t) => `<div>${esc(t.label)} — <a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.url)}</a></div>`).join("") : "—";
   if (k === "gallery") return (v || []).length ? `<div class="gal">${v.map((u) => `<img src="${esc(media(u))}">`).join("")}</div>` : "—";
@@ -1082,7 +1082,8 @@ function comparePages(r) {
     name: a.name, tagline: a.tagline, bio: a.bio, instagram: a.instagram, spotify: a.spotify, soundcloud: a.soundcloud, youtube: a.youtube, website: a.website,
     extra_links: a.extra_links || [], photo_url: a.photo_url, card_url: a.card_url,
     gallery: (a.floriqa_artist_photos || []).sort(by).map((p) => p.url),
-    tracks: (a.floriqa_tracks || []).sort(by).map((t) => ({ ...(t.on_card ? { card: true } : {}), title: t.title, audio_url: t.audio_url })),
+    tracks: (a.floriqa_tracks || []).filter((t) => !t.is_set).sort(by).map((t) => ({ ...(t.on_card ? { card: true } : {}), title: t.title, audio_url: t.audio_url })),
+    sets: (a.floriqa_tracks || []).filter((t) => t.is_set).sort(by).map((t) => ({ title: t.title, audio_url: t.audio_url, note: t.note || "" })),
     videos: (a.floriqa_videos || []).sort(by).map((v) => ({ title: v.title, video_url: v.video_url, vertical: v.vertical })),
   };
   const pending = r.status === "pending_admin" || r.status === "awaiting_artists";

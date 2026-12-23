@@ -173,6 +173,14 @@
     .tr.on::after { content: ""; position: absolute; left: 44px; bottom: -1px; height: 3px; width: calc((100% - 44px) * var(--p, 0)); background: currentColor; pointer-events: none; }
     .tr.on .t { padding-left: 10px; } .tr.on .d { padding-right: 10px; } .tr.on:hover .t { transform: none; }
     .tr .at { display: none; position: absolute; top: 0; bottom: 0; left: var(--hx, 44px); width: 2px; background: currentColor; pointer-events: none; } .tr .at b { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -2px); padding: .15rem .5rem; border-radius: 6px; background: var(--fg); color: var(--bg); font-size: .8rem; font-variant-numeric: tabular-nums; } @media (hover: hover) { .tr.on.aim .at { display: block; } }
+    /* sets enregistrés : une grande barre par set, pour aller droit à un moment */
+    .set { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.4rem; align-items: center; padding: 1.5rem 0; border-bottom: 1px solid var(--hair); } .set:first-of-type { padding-top: 0; } .set:last-child { border: 0; }
+    .sgo { border: 0; background: none; padding: 0; cursor: pointer; border-radius: 50%; } .sgo .disc { width: 76px; background: var(--fg); color: var(--bg); } .sgo:hover .disc { transform: scale(1.06); }
+    .sl { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.2rem; } .sl span { min-width: 0; } .sl b { display: block; font-size: clamp(1.25rem, 2.3vw, 2rem); letter-spacing: -.035em; line-height: 1.12; overflow-wrap: anywhere; } .sl small { display: block; margin-top: .3rem; font-size: 1rem; font-weight: 500; } .sl time { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .sb { position: relative; height: 46px; margin-top: .3rem; cursor: pointer; touch-action: pan-y; } .sb::before, .sb i { content: ""; position: absolute; left: 0; top: 16px; height: 14px; border-radius: 14px; } .sb::before { right: 0; background: var(--hair); } .sb i { min-width: 0; width: calc(var(--sp, 0) * 100%); background: var(--fg); }
+    .sb em { position: absolute; top: -14px; left: calc(var(--sh, 0) * 100%); transform: translateX(-50%); padding: .15rem .5rem; border-radius: 6px; background: var(--fg); color: var(--bg); font-style: normal; font-weight: 600; font-size: .82rem; font-variant-numeric: tabular-nums; pointer-events: none; opacity: 0; } .sb em::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 42px; margin-left: -1px; background: currentColor; mix-blend-mode: difference; } .sb.aim em { opacity: 1; }
+    .set.wait .disc { opacity: .55; }
+    @media (max-width: 640px) { .set { gap: 1rem; align-items: start; } .sgo .disc { width: 56px; } .sl { flex-wrap: wrap; gap: .3rem 1rem; } .sl span { flex: 1 1 100%; } }
     .tr.x, .ph.x { display: none; } .all .tr.x { display: grid; } .all .ph.x { display: block; } .more { margin-top: 1.5rem; }
     .frame { width: 100%; border: 0; border-radius: 20px; background: #fff; display: block; }
 
@@ -265,7 +273,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/qrcode.js"></script>
   <script src="assets/config.js?v=1798020206"></script>
-  <script src="assets/common.js?v=1798043576"></script>
+  <script src="assets/common.js?v=1798044406"></script>
   <script>
     const { sb, esc, media, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Artists" });
@@ -304,13 +312,13 @@
     function sort(a) {
       const v = (a.floriqa_videos || []).slice().sort(by);
       a.films = v.filter((x) => !x.vertical); a.reels = v.filter((x) => x.vertical);
-      a.photos = (a.floriqa_artist_photos || []).slice().sort(by); a.tracks = (a.floriqa_tracks || []).slice().sort(by); a.lead = Math.max(0, a.tracks.findIndex((t) => t.on_card)); // le morceau de la carte
+      a.photos = (a.floriqa_artist_photos || []).slice().sort(by); a.tracks = (a.floriqa_tracks || []).filter((t) => !t.is_set).sort(by); a.sets = (a.floriqa_tracks || []).filter((t) => t.is_set).sort(by); a.lead = Math.max(0, a.tracks.findIndex((t) => t.on_card)); // le morceau de la carte
       a.labels = (a.floriqa_artist_labels || []).filter((l) => l.shown !== false).sort(by);
       a.links = [["Instagram", a.instagram], ["SoundCloud", a.soundcloud], ["Spotify", a.spotify], ["YouTube", a.youtube], ["Website", a.website], ...(a.extra_links || []).map((x) => [x.label, x.url])].filter((l) => http(l[1]));
       a.sp = (a.spotify || "").match(/artist\/(\w+)/)?.[1]; a.sc = http(a.soundcloud) ? a.soundcloud : "";
       const cv = a.photo_url || a.card_url || ""; a.pic = media(light(cv)?.url || cv);
       a.chapters = [a.bio || a.supported_by || a.labels.length ? ["about", "About"] : 0, a.films.length ? ["films", "Films", a.films.length] : 0, a.reels.length ? ["reels", "Reels", a.reels.length] : 0,
-        a.tracks.length || a.sc || a.sp ? ["music", "Music", a.tracks.length] : 0, a.photos.length ? ["photos", "Photos", a.photos.length] : 0].filter(Boolean);
+        a.tracks.length || a.sc || a.sp ? ["music", "Music", a.tracks.length] : 0, a.sets.length ? ["sets", "Sets", a.sets.length] : 0, a.photos.length ? ["photos", "Photos", a.photos.length] : 0].filter(Boolean);
       return a;
     }
     const linkOf = (a) => new URL(`artists.html?a=${encodeURIComponent(a.slug)}`, location.href).href;
@@ -342,7 +350,7 @@
           <div class="shot">${a.pic ? `<img crossorigin="anonymous" src="${esc(a.pic)}" alt="${n}">` : ""}</div>
           <div class="info" inert><h1>${n}</h1>${on ? `<p class="lb">${esc(on)}</p>` : ""}
             <div class="idx">${a.chapters.filter((c) => c[0] !== "about").map((c) => `<button type="button" data-ch="${c[0]}">${count(c)}</button>`).join("")}</div>
-            ${a.tracks.length || a.sc ? playBtn(a.tracks[a.lead]?.title || "Listen to " + a.name) : ""}
+            ${a.tracks.length || a.sc || a.sets.length ? playBtn(a.tracks[a.lead]?.title || (!a.sc && a.sets[0]?.title) || "Listen to " + a.name) : ""}
             <div class="acts"><button type="button" class="btn" data-flip>Book a date</button><button type="button" class="btn line" data-share>Share</button></div></div>
           ${guest ? `<span class="for">For ${esc(guest)}</span>` : ""}
           <button type="button" class="spine" aria-label="Open ${n}"><span>${n}</span></button><i class="glare"></i>
@@ -433,7 +441,7 @@
       const deck = phone(), far = deck && row.getBoundingClientRect().bottom < 90;
       if (deck) kit.style.transition = dock.style.transition = "none";
       const all = slots(), a = list[i]; if (cur >= 0) flip(false);
-      player?.stop(); hush = dim = () => {}; cur = i;
+      quiet(); hush = dim = () => {}; cur = i;
       all.forEach((s, k) => { s.classList.toggle("open", k === i); $(".info", s).inert = k !== i; $(".spine", s).inert = k === i; });
       place(i); wear(a); kitOf(a); setupPlayer(a, all[i]);
       document.title = `${a.name} – Floriqa`;
@@ -495,6 +503,8 @@
           ${a.tracks.length ? `<div data-pane="own"><div class="list ${a.tracks.length > 5 ? "" : "one"}">${a.tracks.map((x, k) => `<button type="button" class="tr ${k >= LIM.tracks ? "x" : ""}" data-t="${k}"><span>${PLAY}<span class="eq"><i></i><i></i><i></i></span></span><span class="t">${esc(x.title)}</span><span class="d"></span><span class="at"><b></b></span></button>`).join("")}</div>${a.tracks.length > LIM.tracks ? `<button type="button" class="btn line more" data-all>All ${a.tracks.length} tracks</button>` : ""}</div>` : ""}
           ${a.sc ? `<div data-pane="sc" ${a.tracks.length ? "hidden" : ""}><iframe class="frame" id="sc" height="340" allow="autoplay" title="${n} on SoundCloud" data-src="https://w.soundcloud.com/player/?url=${encodeURIComponent(a.sc)}&color=%2314130f&auto_play=false&show_teaser=false&show_comments=false&visual=false"></iframe></div>` : ""}
           ${a.sp ? `<div data-pane="sp" ${srcs[0][0] === "sp" ? "" : "hidden"}><iframe class="frame" height="352" allow="encrypted-media" title="${n} on Spotify" ${srcs[0][0] === "sp" ? "src" : "data-src"}="https://open.spotify.com/embed/artist/${a.sp}"></iframe></div>` : ""}</section>` : ""}
+        ${a.sets.length ? `<section id="sets"><div class="head"><h2>Sets</h2></div>${a.sets.map((x, k) => `<div class="set" data-s="${k}"><button type="button" class="sgo" aria-label="Play ${esc(x.title)}">${DISC}</button>
+          <div class="sx"><div class="sl"><span><b>${esc(x.title)}</b>${x.note ? `<small>${esc(x.note)}</small>` : ""}</span><time></time></div><div class="sb" role="slider" tabindex="0" aria-label="Position in ${esc(x.title)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i><em></em></div></div></div>`).join("")}</section>` : ""}
         ${a.photos.length ? `<section id="photos"><div class="head lk"><h2>Photos</h2></div><div class="wall" style="--rh:${phone() ? (a.photos.length < 4 ? 260 : 170) : a.photos.length < 4 ? 540 : a.photos.length < 9 ? 380 : 290}px">${a.photos.map((p, k) => { const l = light(p.url); return `<button type="button" class="ph ${k >= LIM.photos ? "x" : ""}" data-p="${k}" aria-label="Photo ${k + 1} of ${a.photos.length}"${l ? ` style="--r:${(l.w / l.h).toFixed(3)}"` : ""}><img loading="lazy" src="${esc(media(l ? l.url : p.url))}" alt=""></button>`; }).join("")}</div>
           ${a.photos.length > LIM.photos ? `<button type="button" class="btn line more" data-all>All ${a.photos.length} photos</button>` : ""}</section>` : ""}
         <section class="end"><h2>${n},<br>on your night.</h2><button type="button" class="btn" data-book>Book a date</button></section>
@@ -572,7 +582,7 @@
           $$(".fr", kit).forEach((b, x) => { b.classList.toggle("on", x === k);  }); };
         // toucher le film, ou l'enceinte, met ou coupe le son ; il suit quand on tourne
         const tone = (y) => { loud = y; main.muted = !y; snd.classList.toggle("son", y); snd.title = y ? "Mute" : "Play with sound"; snd.setAttribute("aria-label", snd.title); };
-        const sound = () => { tone(true); settle(0, true); player?.stop(); hush(); }; dim = () => loud && tone(false);
+        const sound = () => { tone(true); settle(0, true); quiet(); hush(); }; dim = () => loud && tone(false);
         snd.onclick = main.onclick = () => { if (loud && !main.paused) return tone(false); held = false; sound(); main.play().catch(() => {}); };
         on("[data-f]", (b) => { sound(); go(+b.dataset.f); });
         // lecture, pause, avancer et reculer
@@ -593,10 +603,10 @@
           cine.addEventListener("pointermove", (e) => { if (x0 == null || e.pointerType !== "touch") return; const d = e.clientX - x0; if (Math.abs(d) > 32) { x0 = null; slid = true; go(k + (d < 0 ? 1 : -1)); } }); cine.addEventListener("pointercancel", () => { x0 = null; });
           cine.addEventListener("click", (e) => { if (slid) { slid = false; e.preventDefault(); e.stopPropagation(); } }, true); cine.addEventListener("dragstart", (e) => e.preventDefault());
           cine.addEventListener("wheel", (e) => { if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault(); if (e.timeStamp < hold) return; acc += e.deltaX; if (Math.abs(acc) > 60) { go(k + Math.sign(acc)); acc = 0; hold = e.timeStamp + 650; } }, { passive: false });
-          const key = (e) => { if (!cine.isConnected) return removeEventListener("keydown", key); const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key], q = cine.getBoundingClientRect(); if (!d || $(".vw") || e.target.closest?.("input, video, .bar, .tr, .sk") || q.top > innerHeight * .6 || q.bottom < innerHeight * .4) return; e.preventDefault(); go(k + d); }; addEventListener("keydown", key);
+          const key = (e) => { if (!cine.isConnected) return removeEventListener("keydown", key); const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key], q = cine.getBoundingClientRect(); if (!d || $(".vw") || e.target.closest?.("input, video, .bar, .tr, .sk, .sb") || q.top > innerHeight * .6 || q.bottom < innerHeight * .4) return; e.preventDefault(); go(k + d); }; addEventListener("keydown", key);
         }
         fan(); main.onended = () => a.films.length > 1 ? go(k + 1) : main.play();
-        main.onplay = () => { pp.classList.add("on"); if (loud) { player?.stop(); hush(); } };
+        main.onplay = () => { pp.classList.add("on"); if (loud) { quiet(); hush(); } };
         eye([$(".screen", kit)], (_, i) => { if (i && !seen) { seen = true; go(0, !calm); if (cine) shown(k, () => $(".fr.on", kit)?.classList.add("lit")); } else if (i && !calm && !held) main.play().catch(() => {}); else if (!i) { dim(); main.pause(); clearTimeout(fullT); onIt = false; const c = $(".screen", kit).classList; if (c.contains("full")) { c.add("leave"); c.remove("full"); } } }, { threshold: .4 });
         // on arrive sur le film : le compteur part ; en le quittant (juste au-dessus), le flou revient
         eye([$(".screen", kit)], (_, i) => { if (i && !onIt) { onIt = true; if (main.readyState >= 2) settle(2000); } }, { threshold: .7 });
@@ -614,7 +624,7 @@
         if (hover) all.forEach((b) => { b.onmouseenter = () => live(b, true); b.onmouseleave = () => { if (!(son && now === b)) live(b, false); }; });
         all.forEach((b) => b.onclick = () => {
           if (son && b === now) return hush();
-          son = true; player?.stop(); dim();
+          son = true; quiet(); dim();
           all.forEach((x) => { load($("video", x)); $("video", x).muted = false; }); // le doigt autorise le son pour toute la bande
           mid(b); if (hover) return b.scrollIntoView({ behavior: calm ? "instant" : "smooth", block: "nearest", inline: "nearest" });
           const s = b.parentElement, p = s.getBoundingClientRect(), q = b.getBoundingClientRect(), d = q.left + q.width / 2 - p.left - p.width / 2; if (Math.abs(d) > 4) s.scrollTo({ left: s.scrollLeft + d, behavior: calm ? "instant" : "smooth" });
@@ -626,7 +636,7 @@
 
     /* ---------- visionneuse : photos et reels ---------- */
     function viewer(items, i) {
-      const w = document.createElement("div"), back = document.activeElement; w.className = "vw"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); player?.stop(); $("#main")?.pause();
+      const w = document.createElement("div"), back = document.activeElement; w.className = "vw"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); quiet(); $("#main")?.pause();
       w.innerHTML = `<div class="m"></div><span class="n"></span>${items.length > 1 ? `<button type="button" class="rd pv" aria-label="Previous">${ARR.l}</button><button type="button" class="rd nx" aria-label="Next">${ARR.r}</button>` : ""}<button type="button" class="rd cl" aria-label="Close">${ARR.x}</button>`;
       const m = $(".m", w), show = (d) => { i = (i + d + items.length) % items.length; const x = items[i], e = document.createElement(x.v ? "video" : "img"); if (x.v) { e.controls = e.playsInline = true; e.autoplay = true; e.onended = () => items.length > 1 && show(1); } e.src = x.u; m.replaceChildren(e);
         if (d && !calm) e.animate([{ opacity: 0, transform: `translateX(${d * 40}px)` }, {}], { duration: 260, easing: "ease-out" });
@@ -642,16 +652,42 @@
 
     /* ---------- lecture : les morceaux de la page, sinon SoundCloud ---------- */
     const au = new Audio(); au.preload = "none";
+    const mx = new Audio(); mx.preload = "none"; // les sets ont leur propre lecteur
+    const hms = (s) => !isFinite(s) ? "" : s < 3600 ? mmss(s) : `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+    function quiet() { player?.stop(); mx.pause(); }
     function setupPlayer(a, slot) {
-      dock.innerHTML = a.tracks.length || a.sc ? `${playBtn(a.tracks[a.lead]?.title || a.name)}${[["pv", "Previous", "l"], ["nx", "Next", "r"]].map(([c, t, i]) => `<button type="button" class="rd ${c}" aria-label="${t} track"${a.tracks.length > 1 ? "" : " hidden"}>${ARR[i]}</button>`).join("")}<button type="button" class="btn" data-bk>Book</button>` : `<b>${esc(a.name)}</b><button type="button" class="btn" data-bk>Book</button>`;
+      dock.innerHTML = a.tracks.length || a.sc || a.sets.length ? `${playBtn(a.tracks[a.lead]?.title || (!a.sc && a.sets[0]?.title) || a.name)}${[["pv", "Previous", "l"], ["nx", "Next", "r"]].map(([c, t, i]) => `<button type="button" class="rd ${c}" aria-label="${t} track"${a.tracks.length > 1 ? "" : " hidden"}>${ARR[i]}</button>`).join("")}<button type="button" class="btn" data-bk>Book</button>` : `<b>${esc(a.name)}</b><button type="button" class="btn" data-bk>Book</button>`;
       $("[data-bk]", dock).onclick = () => { scrollTo({ top: home(), behavior: calm ? "instant" : "smooth" }); flip(true); };
-      const btns = [...$$(".play", slot), ...$$(".play", dock)], state = (y) => { btns.forEach((b) => b.classList.toggle("playing", y)); kit.classList.toggle("sound", y); if (y) { hush(); dim(); } };
-      const prog = (p) => document.documentElement.style.setProperty("--p", p || 0), title = (t) => btns.forEach((b) => $("b", b).textContent = t);
+      const btns = [...$$(".play", slot), ...$$(".play", dock)], state = (y) => { if (y) mixOff(); else if (mixOn) return; btns.forEach((b) => b.classList.toggle("playing", y)); kit.classList.toggle("sound", y); if (y) { hush(); dim(); } };
+      const prog = (p) => document.documentElement.style.setProperty("--p", p || 0), write = (t) => btns.forEach((b) => $("b", b).textContent = t), title = (t) => { if (mixOn) was = t; else write(t); };
+      // ----- sets : tant qu'un set joue, la carte et la barre du bas le pilotent
+      let mixOn = false, was = "", mi = -1, wantS = null; const srows = $$(".set", kit), bars = srows.map((r) => $(".sb", r)), len = [];
+      const mixOff = () => { if (!mixOn) return; mixOn = false; mx.pause(); write(was); prog(0); btns.forEach((b) => b.classList.remove("playing")); };
+      const mSet = (k, f) => { bars[k].style.setProperty("--sp", f); bars[k].setAttribute("aria-valuenow", Math.round(f * 100)); if (len[k]) $("time", srows[k]).textContent = mi === k ? `${hms(len[k] * f)} / ${hms(len[k])}` : hms(len[k]); };
+      const mGo = (k, f = null) => { if (!mixOn) { was = btns[0] ? $("b", btns[0]).textContent : ""; player?.stop(); hush(); dim(); mixOn = true; kit.classList.remove("sound"); $$(".tr.on", kit).forEach((t) => t.classList.remove("on")); } write(a.sets[k].title);
+        if (k !== mi) { const old = mi; mi = k; if (old >= 0) mSet(old, 0); mx.src = hear(a.sets[k].audio_url); wantS = f; prog(f || 0); if (f) mSet(k, f); srows[k].classList.add("wait"); }
+        else if (f != null) { if (isFinite(mx.duration)) mx.currentTime = mx.duration * Math.min(f, .999); else wantS = f; mSet(k, f); prog(f); }
+        mx.play().catch((e) => { if (e.name !== "AbortError") srows[k]?.classList.remove("wait"); }); };
+      const mixer = { toggle: () => mx.paused ? mGo(mi) : mx.pause(), stop: () => mx.pause(), seek: (f) => mGo(mi, f), live: () => true }, now = () => mixOn ? mixer : player;
+      const mState = (y) => { srows.forEach((r, x) => { r.classList.toggle("playing", y && x === mi); if (x === mi) r.classList.remove("wait"); }); if (mixOn) btns.forEach((b) => b.classList.toggle("playing", y)); if (y) { hush(); dim(); } };
+      mx.pause(); mx.removeAttribute("src"); mx.onplay = () => mi >= 0 && mState(true); mx.onpause = () => mState(false); mx.onended = () => { mState(false); if (mi >= 0) { mx.currentTime = 0; mSet(mi, 0); } };
+      mx.onloadedmetadata = () => { if (mi < 0) return; len[mi] = mx.duration; if (wantS != null) { mx.currentTime = mx.duration * Math.min(wantS, .999); wantS = null; } mSet(mi, mx.currentTime / mx.duration || 0); };
+      mx.onplaying = () => srows[mi]?.classList.remove("wait"); mx.ontimeupdate = () => { if (mi < 0 || !isFinite(mx.duration) || wantS != null) return; const f = mx.currentTime / mx.duration; if (!bars[mi].drag) mSet(mi, f); if (mixOn) prog(f); };
+      srows.forEach((r, k) => { const b = bars[k], tip = $("em", b), at = (e) => { const q = b.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - q.left) / q.width)); };
+        $(".sgo", r).onclick = () => k === mi && !mx.paused ? mx.pause() : mGo(k);
+        const aim = (f) => { b.style.setProperty("--sh", f); tip.textContent = hms(len[k] * f); b.classList.toggle("aim", !!len[k]); };
+        b.onpointerdown = (e) => { if (e.button) return; b.setPointerCapture(e.pointerId); b.drag = true; aim(at(e)); mSet(k, at(e)); };
+        b.onpointermove = (e) => { if (b.drag || e.pointerType === "mouse") aim(at(e)); if (b.drag) mSet(k, at(e)); };
+        b.onpointerup = (e) => { if (!b.drag) return; b.drag = false; if (e.pointerType !== "mouse") b.classList.remove("aim"); mGo(k, at(e)); };
+        b.onpointercancel = () => { b.drag = false; b.classList.remove("aim"); mSet(k, k === mi && isFinite(mx.duration) ? mx.currentTime / mx.duration : 0); }; b.onpointerleave = () => b.drag || b.classList.remove("aim");
+        b.onkeydown = (e) => { const d = { ArrowRight: 60, ArrowLeft: -60 }[e.key]; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); return $(".sgo", r).onclick(); } if (!d || k !== mi || !isFinite(mx.duration)) return; e.preventDefault(); mGo(k, Math.max(0, mx.currentTime + d) / mx.duration); }; });
+      // durée de chaque set, lue seulement quand on approche de la section
+      if (srows.length) { let seen = false; eye([$("#sets", kit)], (_, i) => { if (!i || seen) return; seen = true; a.sets.forEach((x, k) => { const m = new Audio(); m.preload = "metadata"; m.onloadedmetadata = () => { if (isFinite(m.duration) && !len[k]) { len[k] = m.duration; if (k !== mi && !bars[k].drag) mSet(k, 0); } m.removeAttribute("src"); m.load(); }; m.src = hear(x.audio_url); }); }, { rootMargin: "500px" }); }
       prog(0); state(false); player = null; au.onplay = au.onpause = au.ontimeupdate = au.onended = au.onloadedmetadata = null;
       if (a.tracks.length) {
         let k = -1, want = null; const rows = $$(".tr", kit);
-        const go = (i, f = null) => { want = f; k = (i + a.tracks.length) % a.tracks.length; au.src = hear(a.tracks[k].audio_url); prog(0); title(a.tracks[k].title); rows.forEach((r, x) => r.classList.toggle("on", x === k)); au.play().catch(() => {}); };
-        au.onplay = () => state(true); au.onpause = () => state(false); au.onended = () => go(k + 1);
+        const go = (i, f = null) => { mixOff(); want = f; k = (i + a.tracks.length) % a.tracks.length; au.src = hear(a.tracks[k].audio_url); prog(0); title(a.tracks[k].title); rows.forEach((r, x) => r.classList.toggle("on", x === k)); au.play().catch(() => {}); };
+        au.onplay = () => { state(true); rows.forEach((r, x) => r.classList.toggle("on", x === k)); }; au.onpause = () => state(false); au.onended = () => go(k + 1);
         au.ontimeupdate = () => { if (k < 0) return; prog(au.currentTime / au.duration); $(".d", rows[k]).textContent = `${mmss(au.currentTime)} / ${mmss(au.duration)}`; };
         // aller à un endroit du morceau (0 = début, 1 = fin) ; si le morceau n'est pas encore chargé, dès qu'il l'est
         const jump = (f) => { if (k < 0) return go(a.lead, f); if (!isFinite(au.duration)) want = f; else { au.currentTime = au.duration * Math.min(f, .995); prog(f); } if (au.paused) au.play().catch(() => {}); };
@@ -678,17 +714,18 @@
         // certains téléphones refusent le lancement à distance : on amène alors au lecteur
         player = { toggle: () => { if (y) return w.pause(); w.play(); setTimeout(() => !y && my === cur && goto("music"), 3000); }, stop: () => y && w.pause(), seek: (f) => { prog(f); if (y) w.getDuration((d) => w.seekTo(d * f)); else { want = f; w.play(); } }, live: () => live }; };
       }
-      btns.forEach((b) => b.onclick = () => player ? player.toggle() : goto("music"));
+      else if (a.sets.length) player = { toggle: () => mGo(Math.max(0, mi)), stop: () => {}, seek: (f) => mGo(Math.max(0, mi), f), live: () => false };
+      btns.forEach((b) => b.onclick = () => now() ? now().toggle() : goto("music"));
       // titre + barre (carte et lecteur du bas) : un clic ou un glissé déplace la lecture ; seul le rond met en pause.
       // Morceau pas encore lancé : un clic sur le titre le démarre au début, un clic sur la barre à l'endroit choisi.
       [...$$(".tt", slot), ...$$(".tt", dock)].forEach((z) => {
         const b = $(".bar", z), at = (e) => { const r = b.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); }; let f = null, x0 = 0, far = false;
         const show = () => b.style.setProperty("--p", f), off = () => { f = null; z.classList.remove("drag"); b.style.removeProperty("--p"); };
-        z.onpointerdown = (e) => { if (!player?.seek || e.button) return; if (e.pointerType === "mouse") e.preventDefault(); z.setPointerCapture(e.pointerId); f = at(e); x0 = e.clientX; far = player.live() || e.clientY >= b.getBoundingClientRect().top; if (far) { z.classList.add("drag"); show(); } };
+        z.onpointerdown = (e) => { if (!now()?.seek || e.button) return; if (e.pointerType === "mouse") e.preventDefault(); z.setPointerCapture(e.pointerId); f = at(e); x0 = e.clientX; far = now().live() || e.clientY >= b.getBoundingClientRect().top; if (far) { z.classList.add("drag"); show(); } };
         z.onpointermove = (e) => { if (f == null) return; if (Math.abs(e.clientX - x0) > 6) far = true; f = at(e); if (far) { z.classList.add("drag"); show(); } };
-        z.onpointerup = () => { if (f == null) return; const g = f; off(); far ? player.seek(g) : player.toggle(); };
+        z.onpointerup = () => { if (f == null) return; const g = f; off(); far ? now().seek(g) : now().toggle(); };
         z.onpointercancel = off;
-        z.onclick = (e) => { if (player?.seek) e.stopPropagation(); };
+        z.onclick = (e) => { if (now()?.seek) e.stopPropagation(); };
       });
     }
 
@@ -701,7 +738,7 @@
       if (phone() && e.intersectionRatio >= .6) { kit.classList.remove("night"); dock.classList.remove("night"); $$(".tabs button", kit).forEach((b) => b.classList.toggle("on", b.dataset.ch === "about")); $(".tabs", kit)?.scrollTo({ left: 0 }); } }, { threshold: [.12, .6] }).observe(row);
 
     (async () => {
-      const SEL = "id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links,supported_by,sort, floriqa_tracks(title,audio_url,sort,on_card), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort), floriqa_artist_labels(name,logo_url,sort,shown)";
+      const SEL = "id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links,supported_by,sort, floriqa_tracks(title,audio_url,sort,on_card,is_set,note), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort), floriqa_artist_labels(name,logo_url,sort,shown)";
       const [{ data, error }, lt, so] = await Promise.all([sb.from("floriqa_artists").select(SEL).eq("published", true).order("sort").order("name"), sb.from("floriqa_light").select("key,url,w,h"), sb.from("floriqa_sound").select("key,url")]);
       (so.data || []).forEach((x) => { if (x.url) SOUND[x.key] = x.url; });
       (lt.data || []).forEach((l) => { LIGHT[l.key] = l; });

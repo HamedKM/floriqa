@@ -5,7 +5,7 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const LINK_TYPES = [["instagram", "Instagram"], ["spotify", "Spotify"], ["soundcloud", "SoundCloud"], ["youtube", "YouTube"], ["website", "Website"]];
   const LABELS = { tagline: "Tagline", bio: "Biography", instagram: "Instagram", spotify: "Spotify", soundcloud: "SoundCloud", youtube: "YouTube", website: "Website",
-    extra_links: "Other links", photo_url: "Page photo", gallery: "Gallery", tracks: "Tracks", videos: "Videos" };
+    extra_links: "Other links", photo_url: "Page photo", gallery: "Gallery", tracks: "Tracks", sets: "Sets", videos: "Videos" };
   const KEYS = Object.keys(LABELS);
   // même composition que la page publique (artists.html) ; les tailles suivent la largeur du cadre
   document.head.appendChild(Object.assign(document.createElement("style"), { textContent: String.raw`
@@ -46,7 +46,7 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
 .pe-tr { position: relative; display: grid; grid-template-columns: auto 34px minmax(0, 1fr) auto auto; gap: .5rem; align-items: center; min-height: 60px; border-bottom: 1px solid var(--hair); font-weight: 600; background: var(--bg); } .pe-tr .go { width: 34px; height: 44px; border: 0; background: none; padding: 0; cursor: pointer; display: grid; place-items: center; } .pe-tr .go svg { width: 15px; fill: currentColor; } .pe-tr .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pe-tr.now::after { content: ""; position: absolute; left: 0; bottom: -1px; height: 3px; width: calc(100% * var(--p, 0)); background: currentColor; pointer-events: none; }
 .pe-pick { display: inline-flex; align-items: center; gap: .5rem; padding: .45rem .8rem .45rem .6rem; border-radius: 99px; cursor: pointer; font-size: .88rem; white-space: nowrap; box-shadow: inset 0 0 0 1.5px var(--hair); } .pe .pe-pick input { appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 0; padding: 0; background: none !important; color: inherit !important; border: 2px solid currentColor !important; border-radius: 6px; display: grid; place-items: center; cursor: pointer; } .pe-pick input:checked::after { content: "✓"; font-size: .85rem; font-weight: 800; line-height: 1; } .pe-pick:has(:checked) { background: var(--fg); color: var(--bg); box-shadow: none; }
-.pe-mini { display: flex; gap: .3rem; } .pe-mini button { border: 0; background: none; padding: .45rem .5rem; border-radius: 8px; font-size: .85rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } .pe-mini button:hover { background: var(--hair); }
+.pe-mini { display: flex; gap: .3rem; white-space: nowrap; } .pe-mini button { border: 0; background: none; padding: .45rem .5rem; border-radius: 8px; font-size: .85rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } .pe-mini button:hover { background: var(--hair); }
 .pe-wall { display: flex; flex-wrap: wrap; gap: 12px; --rh: 210px; } .pe-ph { position: relative; flex: var(--r, 1) 1 calc(var(--r, 1) * var(--rh)); max-width: calc(var(--r, 1) * var(--rh) * 1.6); aspect-ratio: var(--r, 1); border-radius: 14px; overflow: hidden; background: var(--hair); } .pe-ph img { width: 100%; height: 100%; object-fit: cover; display: block; } .pe-wall .pe-add { flex: 1 1 190px; max-width: 320px; min-height: var(--rh); }
 /* envoi en cours : la vignette du fichier, assombrie, avec le pourcentage et une barre */
 .pe-up { position: relative; overflow: hidden; border-radius: 14px; background: #26241f; color: #fff; display: grid; place-items: center; } .pe-films .pe-up { aspect-ratio: 16/9; } .pe-reels .pe-up { aspect-ratio: 9/16; border-radius: 20px; } .pe-wall .pe-up { flex: 0 1 210px; min-height: var(--rh); }
@@ -106,7 +106,7 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
     $$("[data-s]", m).forEach((b) => b.onclick = () => done(b.dataset.s));
   });
   // fenêtre de choix dans le press kit : dossiers en vignettes, puis fichiers à cocher
-  const pickPressKit = (pk, kind, multiple, refs = false, onPage = []) => new Promise(async (res) => {
+  const pickPressKit = (pk, kind, multiple, refs = false, onPage = [], start = null) => new Promise(async (res) => {
     const K = KINDS[kind];
     const w = document.createElement("div"); w.className = "confirm-overlay"; w.style.alignItems = "flex-start"; w.style.overflow = "auto";
     w.innerHTML = `<div class="card confirm-box pg-pkpick"><p class="muted">Loading the press kit…</p></div>`;
@@ -118,7 +118,7 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
     const files = (data.files || []).filter(K.test), sel = new Set();
     // déjà sur la page (brouillon compris) : marqués et non sélectionnables, pour ne pas les ajouter deux fois
     const paths = new Set(onPage.map((u) => Floriqa.pkPathOf(u)).filter(Boolean)), used = new Set(files.filter((x) => paths.has(x.preview_path) || paths.has(x.storage_path)).map((x) => x.id));
-    let cur = null;
+    let cur = start && (data.folders || []).find((f) => start.test(f.name) && files.some((x) => x.folder_id === f.id))?.id || null; // ouvre directement le bon dossier
     const draw = () => {
       const folders = [...(data.folders || []), { id: "", name: "Not in a folder" }].map((f) => ({ ...f, n: files.filter((x) => (x.folder_id || "") === f.id).length, k: files.filter((x) => (x.folder_id || "") === f.id && used.has(x.id)).length })).filter((f) => f.n);
       const list = cur === null ? [] : files.filter((x) => (x.folder_id || "") === cur), fo = (data.folders || []).find((f) => f.id === cur);
@@ -226,14 +226,15 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
       name: a.name, tagline: a.tagline, bio: a.bio, instagram: a.instagram, spotify: a.spotify, soundcloud: a.soundcloud, youtube: a.youtube, website: a.website,
       extra_links: a.extra_links || [], photo_url: a.photo_url || a.card_url || null, card_url: a.card_url,
       gallery: (a.floriqa_artist_photos || []).sort(by).map((p) => p.url),
-      tracks: (a.floriqa_tracks || []).sort(by).map((t) => ({ ...(t.on_card ? { card: true } : {}), title: t.title, audio_url: t.audio_url })),
+      tracks: (a.floriqa_tracks || []).filter((t) => !t.is_set).sort(by).map((t) => ({ ...(t.on_card ? { card: true } : {}), title: t.title, audio_url: t.audio_url })),
+      sets: (a.floriqa_tracks || []).filter((t) => t.is_set).sort(by).map((t) => ({ title: t.title, audio_url: t.audio_url, note: t.note || "" })),
       videos: (a.floriqa_videos || []).sort(by).map((v) => ({ title: v.title, video_url: v.video_url, vertical: v.vertical })),
     };
   }
 
   function pageEditor(root, o) {
     const cur = o.cur;
-    let draft = clone(o.start || cur);
+    let draft = clone(o.start || cur); draft.sets ||= [];
     const start = clone(draft);
     let editingText = false;
     const changes = () => KEYS.filter((k) => JSON.stringify(draft[k] ?? null) !== JSON.stringify(cur[k] ?? null));
@@ -249,10 +250,10 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
     // envoi avec la fenêtre de progression ; pas de publication tant que des fichiers partent encore
     let sending = 0;
     // ce qui part en ce moment, affiché à sa place dans la page (zone : films, reels, tracks, photos ou cover)
-    const ADD = { films: "[data-addvideo=h]", reels: "[data-addvideo=v]", tracks: "[data-addtrack]", photos: "[data-addphoto]", cover: "[data-pen]" };
+    const ADD = { films: "[data-addvideo=h]", reels: "[data-addvideo=v]", tracks: "[data-addtrack]", sets: "[data-addset]", photos: "[data-addphoto]", cover: "[data-pen]" };
     let out = [], outN = 0;
-    const upTile = (x) => { const t = x.f.type || "", pic = x.zone === "tracks" ? "" : /^image/.test(t) ? `<img src="${x.url}" alt="">` : /^video/.test(t) ? `<video muted playsinline preload="metadata" src="${x.url}#t=0.5"></video>` : "", pc = Math.floor(x.p * 100);
-      return `<div class="pe-up ${x.zone === "tracks" ? "row" : ""}" data-up="${x.id}" role="status" style="--w:${x.p}">${pic}<div><span class="pe-spin"></span>${x.zone === "tracks" ? `<small>${esc(x.f.name)}</small><u></u><b>${pc} %</b>` : `<b>${pc} %</b><u></u><small>${esc(x.f.name)}</small>`}</div></div>`; };
+    const upTile = (x) => { const t = x.f.type || "", rowy = /^(tracks|sets)$/.test(x.zone), pic = rowy ? "" : /^image/.test(t) ? `<img src="${x.url}" alt="">` : /^video/.test(t) ? `<video muted playsinline preload="metadata" src="${x.url}#t=0.5"></video>` : "", pc = Math.floor(x.p * 100);
+      return `<div class="pe-up ${rowy ? "row" : ""}" data-up="${x.id}" role="status" style="--w:${x.p}">${pic}<div><span class="pe-spin"></span>${rowy ? `<small>${esc(x.f.name)}</small><u></u><b>${pc} %</b>` : `<b>${pc} %</b><u></u><small>${esc(x.f.name)}</small>`}</div></div>`; };
     const upTiles = (zone) => out.filter((x) => x.zone === zone).map(upTile).join("");
     const upPaint = (x, n) => { x.p = Math.min(1, n / (x.f.size || 1)); const el = $(`[data-up="${x.id}"]`, pv); if (!el) return; el.style.setProperty("--w", x.p); $("b", el).textContent = x.p >= 1 ? "Finishing…" : Math.floor(x.p * 100) + " %"; };
     const sendAll = async (files, what, zoneOf) => {
@@ -281,7 +282,7 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
     const au = new Audio(); let playing = null, film = null, about = null;
     const cardAt = () => Math.max(0, draft.tracks.findIndex((t) => t.card));
     const paintPlay = () => { const y = !au.paused, t = draft.tracks[cardAt()];
-      $$(".pe-tr", pv).forEach((x) => { const now = draft.tracks[+x.dataset.card]?.audio_url === playing; x.classList.toggle("now", now); x.classList.toggle("playing", now && y); });
+      $$(".pe-tr", pv).forEach((x) => { const now = draft[x.parentElement.dataset.sort]?.[+x.dataset.card]?.audio_url === playing; x.classList.toggle("now", now); x.classList.toggle("playing", now && y); });
       $(".pe-play", pv)?.classList.toggle("playing", y && t?.audio_url === playing); };
     au.onplay = au.onpause = paintPlay; au.onended = () => { playing = null; pv.style.setProperty("--p", 0); paintPlay(); };
     au.ontimeupdate = () => { if (!pv.isConnected) return au.pause(); pv.style.setProperty("--p", au.currentTime / au.duration || 0); };
@@ -289,7 +290,7 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
       const u = disp(t.audio_url); if (!u) return toast("Still loading, try again in a second."); playing = t.audio_url; pv.style.setProperty("--p", 0); au.src = u; au.play().catch(() => toast("This track could not be played.", "err")); };
     // carte du haut et cases à cocher, quand le morceau choisi change
     const paintCard = () => { const k = cardAt(), t = draft.tracks[k]; const b = $(".pe-tt b", pv); if (b && t) b.textContent = t.title;
-      $$(".pe-tr", pv).forEach((x) => { $("[data-tcard]", x).checked = +x.dataset.card === k; }); paintPlay(); };
+      $$("[data-sort=tracks] .pe-tr", pv).forEach((x) => { $("[data-tcard]", x).checked = +x.dataset.card === k; }); paintPlay(); };
     const at = (u, t) => u && !u.includes("#") ? `${u}#t=${t}` : u; // montre une image de la vidéo au lieu d'un cadre noir
     const videoCard = (v, n) => `<div class="pe-v ${film === v.video_url ? "on" : ""}" data-card="${v.i}">${GRIP}<video ${v.vertical ? "controls" : "muted"} preload="metadata" playsinline src="${esc(at(disp(v.video_url), .5))}"></video><span class="pe-n">${n + 1}</span>
         <button type="button" class="pg-x" data-vdel="${v.i}" title="Remove this video">Remove</button></div>`;
@@ -320,7 +321,7 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
       paintBar();
       const F = vids.filter((v) => !v.vertical), R = vids.filter((v) => v.vertical), ck = cardAt(), sup = (n) => n ? `<sup>${n}</sup>` : "";
       const t = (d.bio || "").trim(), m = t.match(/^[\s\S]*?[.!?](?=\s|$)/), lead = m ? m[0].trim() : t, rest = m ? t.slice(m[0].length).trim() : "";
-      const idx = [["films", "Films", F.length], ["reels", "Reels", R.length], ["music", "Music", d.tracks.length], ["photos", "Photos", d.gallery.length]];
+      const idx = [["films", "Films", F.length], ["reels", "Reels", R.length], ["music", "Music", d.tracks.length], ["sets", "Sets", d.sets.length], ["photos", "Photos", d.gallery.length]];
       const off = `<p class="pe-note">Not shown on the site while it is empty.</p>`;
       const typed = editingText && $("[data-ed=bio]", pv) ? [$("[data-ed=tag]", pv).value, $("[data-ed=bio]", pv).value] : null;
       pv.className = "pg-preview pe pg-edit"; pv.style.minHeight = pv.offsetHeight + "px"; // la page ne saute pas pendant qu'on la redessine
@@ -351,6 +352,10 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
               <label class="pe-pick"><input type="checkbox" data-tcard="${i}" ${i === ck ? "checked" : ""}>On the card</label>
               <span class="pe-mini"><button type="button" data-tren="${i}">Rename</button><button type="button" data-tdel="${i}">Remove</button></span></div>`).join("")}</div>
             ${upTiles("tracks")}<button type="button" class="pe-add pe-wide" data-addtrack><b>+</b>Add a track</button></section>
+          <section data-sec="sets"><div class="pe-head"><h2>Sets</h2><span class="pe-note">Recorded DJ sets and live acts · drag to reorder</span></div>${d.sets.length ? "" : off}
+            <div data-sort="sets">${d.sets.map((x, i) => `<div class="pe-tr" data-card="${i}">${GRIP}<button type="button" class="go" data-splay="${i}" aria-label="Play or pause">${PL}</button><span class="t" title="${esc(x.title)}">${esc(x.title)}${x.note ? `<br><span class="pe-note">${esc(x.note)}</span>` : ""}</span><span></span>
+              <span class="pe-mini"><button type="button" data-sren="${i}">Rename</button><button type="button" data-snote="${i}">${x.note ? "Edit" : "Add"} event</button><button type="button" data-sdel="${i}">Remove</button></span></div>`).join("")}</div>
+            ${upTiles("sets")}<button type="button" class="pe-add pe-wide" data-addset><b>+</b>Add a set</button></section>
           <section data-sec="photos"><div class="pe-head"><h2>Photos</h2><span class="pe-note">${d.gallery.length ? "Drag to reorder · the site adds the flower light over them" : ""}</span></div>${d.gallery.length ? "" : off}
             <div class="pe-wall" data-sort="gallery">${d.gallery.map((u, i) => `<div class="pe-ph" data-card="${i}">${GRIP}<img loading="lazy" src="${esc(disp(u))}" alt=""><button type="button" class="pg-x" data-gdel="${i}">Remove</button></div>`).join("")}${upTiles("photos")}<button type="button" class="pe-add" data-addphoto><b>+</b>Add photos</button></div></section>
           <section class="pe-end"><h2>${esc(d.name)},<br>on your night.</h2><span class="pe-b">Book a date</span></section>
@@ -359,7 +364,7 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
       if (typed && $("[data-ed=bio]", pv)) { $("[data-ed=tag]", pv).value = typed[0]; $("[data-ed=bio]", pv).value = typed[1]; }
       $$(".pe-v video, .pe-ph img", pv).forEach((m) => { const c = m.parentElement, off = () => c.classList.remove("busy"); if (m.tagName === "IMG" ? m.complete && m.naturalWidth : m.readyState > 0) return; c.classList.add("busy"); m.addEventListener(m.tagName === "IMG" ? "load" : "loadedmetadata", off); if (m.getAttribute("src")) m.addEventListener("error", off); });
       $$(".pe-ph img", pv).forEach((im) => { const f = () => im.naturalWidth && im.parentElement.style.setProperty("--r", (im.naturalWidth / im.naturalHeight).toFixed(3)); im.complete ? f() : im.onload = f; });
-      d.tracks.forEach((x) => disp(x.audio_url)); // liens d'écoute préparés d'avance
+      [...d.tracks, ...d.sets].forEach((x) => disp(x.audio_url)); // liens d'écoute préparés d'avance
       paintStage(); paintWho(); paintColour(); paintPlay(); requestAnimationFrame(() => { pv.style.minHeight = ""; });
       wire(); fetchSigned();
     };
@@ -392,11 +397,11 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
 
     const on = (sel, fn) => $$(sel, pv).forEach((b) => b.onclick = () => fn(b));
     // bouton « Add » : depuis l'ordinateur, ou depuis le press kit de l'artiste
-    const getFiles = async (btn, kind, accept, multiple, refs = false) => {
+    const getFiles = async (btn, kind, accept, multiple, refs = false, start = null) => {
       const src = o.pressKit ? await sourceMenu(btn) : "pc";
       if (!src) return [];
       if (src === "pc") return pick(accept, multiple);
-      const fl = (await pickPressKit(o.pressKit, kind, multiple, refs, !refs ? [] : kind === "video" ? draft.videos.map((v) => v.video_url) : kind === "audio" ? draft.tracks.map((t) => t.audio_url) : draft.gallery)) || [];
+      const fl = (await pickPressKit(o.pressKit, kind, multiple, refs, !refs ? [] : kind === "video" ? draft.videos.map((v) => v.video_url) : kind === "audio" ? [...draft.tracks, ...draft.sets].map((t) => t.audio_url) : draft.gallery, start)) || [];
       return kind === "image" && !refs ? Promise.all(fl.map((f) => shrink(f))) : fl;
     };
     // un fichier du press kit n'est pas recopié : la page affiche le même fichier
@@ -408,11 +413,11 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
       $$("[data-sort]", pv).forEach((box) => sortCards(box, (order) => {
         const key = box.dataset.sort, slots = [...order].sort((a, b) => a - b), old = [...draft[key]];
         order.forEach((from, k) => { draft[key][slots[k]] = old[from]; });
-        $$(":scope > [data-card]", box).forEach((c, k) => { c.dataset.card = slots[k]; for (const n of ["gdel", "vdel", "tdel", "tren", "tplay", "tcard"]) { const b = $(`[data-${n}]`, c); if (b) b.dataset[n] = slots[k]; } });
+        $$(":scope > [data-card]", box).forEach((c, k) => { c.dataset.card = slots[k]; for (const n of ["gdel", "vdel", "tdel", "tren", "tplay", "tcard", "splay", "sren", "snote", "sdel"]) { const b = $(`[data-${n}]`, c); if (b) b.dataset[n] = slots[k]; } });
         paintBar(); if (key === "tracks") paintCard(); if (key === "videos") { $$("[data-sort=videos]", pv).forEach((b) => $$(":scope > [data-card] .pe-n", b).forEach((x, k) => { x.textContent = k + 1; })); paintStage(); }
       }));
       on("[data-to]", (b) => $(`[data-sec=${b.dataset.to}]`, pv).scrollIntoView({ behavior: "smooth", block: "start" }));
-      on("[data-cplay]", () => listen(draft.tracks[cardAt()])); on("[data-tplay]", (b) => listen(draft.tracks[+b.dataset.tplay]));
+      on("[data-cplay]", () => listen(draft.tracks[cardAt()])); on("[data-tplay]", (b) => listen(draft.tracks[+b.dataset.tplay])); on("[data-splay]", (b) => listen(draft.sets[+b.dataset.splay]));
       // un seul morceau sur la carte : en cocher un décoche l'autre
       on("[data-tcard]", (b) => { const k = +b.dataset.tcard; draft.tracks = draft.tracks.map((t, i) => ({ ...(i === k ? { card: true } : {}), title: t.title, audio_url: t.audio_url })); paintCard(); paintBar(); });
       on(".pe-films [data-card]", (c) => { film = draft.videos[+c.dataset.card].video_url; paintStage(); });
@@ -445,6 +450,16 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
         for (const f of files) { if (f.pkRef) { draft.tracks.push({ title: fileTitle(f.pkRef.name), audio_url: refUrl(f.pkRef, "audio") }); continue; } const u = up.get(f); if (u) draft.tracks.push({ title: fileTitle(f.name), audio_url: u }); }
         render();
       });
+      // sets enregistrés : titre, et une ligne libre (événement, ville, année)
+      on("[data-addset]", async (b) => {
+        const files = await getFiles(b, "audio", "audio/*", true, true, /\bsets?\b/i); if (!files.length) return;
+        const up = await sendAll(files, "set", "sets");
+        for (const f of files) { const u = f.pkRef ? refUrl(f.pkRef, "audio") : up.get(f); if (u) draft.sets.push({ title: fileTitle(f.pkRef ? f.pkRef.name : f.name), audio_url: u, note: "" }); }
+        render();
+      });
+      on("[data-sren]", async (b) => { const t = draft.sets[+b.dataset.sren], n = await Floriqa.promptBox({ title: "Rename the set", label: "Set title", value: t.title, ok: "Rename", required: true }); if (n && n.trim()) { t.title = n.trim().slice(0, 120); render(); } });
+      on("[data-snote]", async (b) => { const t = draft.sets[+b.dataset.snote], n = await Floriqa.promptBox({ title: "Where was it recorded?", label: "Event, city, year (empty = nothing shown)", value: t.note || "", placeholder: "e.g. Name of the event, Tunis, 2026", ok: "Save" }); if (n != null) { t.note = n.trim().slice(0, 120); render(); } });
+      on("[data-sdel]", (b) => { if (confirm(`Remove "${draft.sets[+b.dataset.sdel].title}" from the page?`)) { draft.sets.splice(+b.dataset.sdel, 1); render(); } });
       on("[data-addvideo]", async (b) => {
         const want = b.dataset.addvideo === "v"; let moved = 0;
         const files = await getFiles(b, "video", "video/*", true, true); if (!files.length) return;

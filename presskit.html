@@ -37,7 +37,7 @@
   <main class="page" id="content"><div class="glass soon">Loading…</div></main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/config.js?v=1798020206"></script>
-  <script src="assets/common.js?v=1798043576"></script>
+  <script src="assets/common.js?v=1798044406"></script>
   <script>
     const { esc, media, buildChrome, fmtSize, cfg } = Floriqa;
     buildChrome({});
@@ -64,7 +64,7 @@
         location.replace("artists.html"); return;
       }
       const { data: a } = await sb.from("floriqa_artists")
-        .select("id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links, floriqa_tracks(title,audio_url,sort), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort)")
+        .select("id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links, floriqa_tracks(title,audio_url,sort,is_set), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort)")
         .eq("id", pk.artist_id).maybeSingle();
       if (!a) return fail();
       const [{ data: allFiles }, { data: folders }] = await Promise.all([
@@ -113,7 +113,7 @@
       } else {
 
       const by = (x, y) => x.sort - y.sort;
-      const tracks = (a.floriqa_tracks || []).sort(by), vids = (a.floriqa_videos || []).sort(by), photos = (a.floriqa_artist_photos || []).sort(by);
+      const tracks = (a.floriqa_tracks || []).filter((t) => !t.is_set).sort(by), sets = (a.floriqa_tracks || []).filter((t) => t.is_set).sort(by), vids = (a.floriqa_videos || []).sort(by), photos = (a.floriqa_artist_photos || []).sort(by);
       const pubPhotos = [a.photo_url, a.card_url, ...photos.map((p) => p.url)].filter((v, i, s) => v && s.indexOf(v) === i);
       const privPhotos = (files || []).filter((f) => f.category === "photo");
       const others = (files || []).filter((f) => f.category !== "photo");
@@ -169,6 +169,7 @@
         if (ph) ph.items = [...ph.items, ...pub]; else all.push({ name: "Photos", items: pub });
       }
       if (tracks.length) all.push({ name: "Music", items: tracks.map((t) => ({ pub: media(t.audio_url), name: t.title, category: "audio" })) });
+      if (sets.length) all.push({ name: "Recorded Sets", items: sets.map((t) => ({ pub: media(t.audio_url), name: t.title, category: "audio" })) });
       if (vids.length) all.push({ name: "Videos — artist page", items: vids.map((v) => ({ pub: media(v.video_url), name: v.title || "Video", category: "video" })) });
       mountFolders(document.getElementById("pkv"), all);
       }

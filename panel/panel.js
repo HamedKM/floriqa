@@ -279,13 +279,13 @@ async function openBooking(id) {
 }
 
 // =============== MY ARTIST PAGE ===============
-const FIELDS = [["name", "Artist name"], ["tagline", "Tagline"], ["bio", "Biography"], ["instagram", "Instagram"], ["spotify", "Spotify"], ["soundcloud", "SoundCloud"], ["youtube", "YouTube"], ["website", "Website"], ["extra_links", "Other links"], ["photo_url", "Page photo"], ["gallery", "Gallery"], ["tracks", "Tracks"], ["videos", "Videos"]];
+const FIELDS = [["name", "Artist name"], ["tagline", "Tagline"], ["bio", "Biography"], ["instagram", "Instagram"], ["spotify", "Spotify"], ["soundcloud", "SoundCloud"], ["youtube", "YouTube"], ["website", "Website"], ["extra_links", "Other links"], ["photo_url", "Page photo"], ["gallery", "Gallery"], ["tracks", "Tracks"], ["sets", "Sets"], ["videos", "Videos"]];
 const RSTATUS = { awaiting_artists: "Waiting for artist approval", pending_admin: "Waiting for Floriqa approval", approved: "Approved", rejected: "Rejected", cancelled: "Cancelled" };
 const RCLASS = { awaiting_artists: "new", pending_admin: "in_progress", approved: "accepted", rejected: "declined", cancelled: "archived" };
 let draft = null;
 
 const show = (k, v) => {
-  if (k === "tracks") return (v || []).length ? v.map((t) => `<div>🎧 ${esc(t.title)}${t.card ? " · on the card" : ""}</div>`).join("") : "—";
+  if (k === "tracks" || k === "sets") return (v || []).length ? v.map((t) => `<div>🎧 ${esc(t.title)}${t.card ? " · on the card" : ""}${t.note ? ` · ${esc(t.note)}` : ""}</div>`).join("") : "—";
   if (k === "videos") return (v || []).length ? v.map((t) => `<div>🎬 ${esc(t.title || "Video")}${t.vertical ? " (vertical)" : ""}</div>`).join("") : "—";
   if (k === "extra_links") return (v || []).length ? v.map((t) => `<div>${esc(t.label)} — <a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.url)}</a></div>`).join("") : "—";
   if (k === "gallery") return (v || []).length ? `<div class="gal">${v.map((u) => `<img src="${esc(media(u))}">`).join("")}</div>` : "—";
@@ -296,7 +296,7 @@ const show = (k, v) => {
 async function loadPage() {
   const pane = $("#pagePane"), pj = artist.id;
   const [{ data: a }, { data: reqs }] = await Promise.all([
-    sb.from("floriqa_artists").select("*, floriqa_artist_photos(url,sort), floriqa_tracks(title,audio_url,sort,on_card), floriqa_videos(title,video_url,vertical,sort)").eq("id", artist.id).single(),
+    sb.from("floriqa_artists").select("*, floriqa_artist_photos(url,sort), floriqa_tracks(title,audio_url,sort,on_card,is_set,note), floriqa_videos(title,video_url,vertical,sort)").eq("id", artist.id).single(),
     sb.from("floriqa_profile_requests").select("*").eq("artist_id", artist.id).order("created_at", { ascending: false }).limit(20),
   ]);
   if (artist?.id !== pj) return;
