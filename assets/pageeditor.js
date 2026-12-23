@@ -106,7 +106,7 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
     $$("[data-s]", m).forEach((b) => b.onclick = () => done(b.dataset.s));
   });
   // fenêtre de choix dans le press kit : dossiers en vignettes, puis fichiers à cocher
-  const pickPressKit = (pk, kind, multiple, refs = false) => new Promise(async (res) => {
+  const pickPressKit = (pk, kind, multiple, refs = false, onPage = []) => new Promise(async (res) => {
     const K = KINDS[kind];
     const w = document.createElement("div"); w.className = "confirm-overlay"; w.style.alignItems = "flex-start"; w.style.overflow = "auto";
     w.innerHTML = `<div class="card confirm-box pg-pkpick"><p class="muted">Loading the press kit…</p></div>`;
@@ -116,16 +116,18 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
     let data; try { data = await pk.load(); } catch { data = null; }
     if (!data) { toast("Could not load the press kit.", "err"); return done(null); }
     const files = (data.files || []).filter(K.test), sel = new Set();
+    // déjà sur la page (brouillon compris) : marqués et non sélectionnables, pour ne pas les ajouter deux fois
+    const paths = new Set(onPage.map((u) => Floriqa.pkPathOf(u)).filter(Boolean)), used = new Set(files.filter((x) => paths.has(x.preview_path) || paths.has(x.storage_path)).map((x) => x.id));
     let cur = null;
     const draw = () => {
-      const folders = [...(data.folders || []), { id: "", name: "Not in a folder" }].map((f) => ({ ...f, n: files.filter((x) => (x.folder_id || "") === f.id).length })).filter((f) => f.n);
+      const folders = [...(data.folders || []), { id: "", name: "Not in a folder" }].map((f) => ({ ...f, n: files.filter((x) => (x.folder_id || "") === f.id).length, k: files.filter((x) => (x.folder_id || "") === f.id && used.has(x.id)).length })).filter((f) => f.n);
       const list = cur === null ? [] : files.filter((x) => (x.folder_id || "") === cur), fo = (data.folders || []).find((f) => f.id === cur);
       box.innerHTML = `<div class="toolbar" style="margin:0 0 .6rem"><h3 class="grow" style="margin:0">Choose ${multiple ? K.label : K.label.replace(/s$/, "")} from the press kit</h3>
           <button class="btn" type="button" data-no>Cancel</button><button class="btn primary" type="button" data-ok ${sel.size ? "" : "disabled"}>${sel.size ? `Add ${sel.size}` : "Add"}</button></div>
         ${Floriqa.pkCrumbs(cur === null ? "" : (fo ? `${Floriqa.pkFolderIcon(fo.name)} ${fo.name}` : "🗂️ Not in a folder"))}
         <div class="pks-grid">${cur === null
-          ? folders.map((f) => Floriqa.pkFolderTile({ ...f, id: f.id || "none" }, f.n)).join("") || `<p class="muted pks-empty">No ${K.label} in the press kit yet.</p>`
-          : list.map((x) => `<div class="pks-item ${sel.has(x.id) ? "on" : ""}" data-id="${x.id}"><div class="pks-prev">${Floriqa.pkPrev(x)}</div><div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div>
+          ? folders.map((f) => Floriqa.pkFolderTile({ ...f, id: f.id || "none" }, f.n, f.k ? { extra: ` · ${f.k} on the page` } : {})).join("") || `<p class="muted pks-empty">No ${K.label} in the press kit yet.</p>`
+          : list.map((x) => `<div class="pks-item ${sel.has(x.id) ? "on" : ""} ${used.has(x.id) ? "used" : ""}" data-id="${x.id}" ${used.has(x.id) ? 'title="Already on the page"' : ""}><div class="pks-prev">${Floriqa.pkPrev(x)}</div>${used.has(x.id) ? `<span class="pks-used">✓ On the page</span>` : ""}<div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div>
             ${kind === "image" ? "" : `<button type="button" class="btn small pks-watch" data-watch>${kind === "video" ? "▶ Watch" : "▶ Listen"}</button>`}</div>`).join("")}</div>`;
       if (kind === "video") Floriqa.pkVideos(box, (p) => pk.sign(p));
       const imgs = $$("img[data-sign]", box); if (imgs.length) pk.sign(imgs.map((i) => i.dataset.sign)).then((u) => u.forEach((x, k) => { if (x) imgs[k].src = x; }));
@@ -136,6 +138,7 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
         const id = el.dataset.id;
         // « Watch » / « Listen » ouvre le fichier en grand (précédent / suivant), un clic ailleurs le sélectionne
         if (e.target.closest("[data-watch]")) return Floriqa.previewList(list, list.findIndex((x) => x.id === id), async (f) => ({ url: (await pk.sign([f.preview_path || f.storage_path]))[0] }));
+        if (used.has(id)) return toast("Already on the page.");
         const had = sel.has(id); if (!multiple) sel.clear(); had ? sel.delete(id) : sel.add(id);
         $$(".pks-item", box).forEach((y) => y.classList.toggle("on", sel.has(y.dataset.id)));
         const ok = $("[data-ok]", box); ok.disabled = !sel.size; ok.textContent = sel.size ? `Add ${sel.size}` : "Add";
@@ -393,7 +396,7 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
       const src = o.pressKit ? await sourceMenu(btn) : "pc";
       if (!src) return [];
       if (src === "pc") return pick(accept, multiple);
-      const fl = (await pickPressKit(o.pressKit, kind, multiple, refs)) || [];
+      const fl = (await pickPressKit(o.pressKit, kind, multiple, refs, !refs ? [] : kind === "video" ? draft.videos.map((v) => v.video_url) : kind === "audio" ? draft.tracks.map((t) => t.audio_url) : draft.gallery)) || [];
       return kind === "image" && !refs ? Promise.all(fl.map((f) => shrink(f))) : fl;
     };
     // un fichier du press kit n'est pas recopié : la page affiche le même fichier
