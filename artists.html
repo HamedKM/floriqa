@@ -241,17 +241,19 @@
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; transition-delay: 0s !important; animation: none !important; } }
     /* ---------- plexiglas mat ---------- */
     /* plexiglas mat posé à fleur de la carte : même taille, mêmes coins, aucun bord autour */
-    .gls { --R: var(--rad, 24px); } .open .gls { --R: 24px; }
-    .front .info, .front .spine { z-index: 1; }
+    /* la photo est sous le plexi ; les noms, textes et boutons sont dessus, lisses */
+    .front .gls { z-index: 1; } .front .info, .front .spine, .front .for { z-index: 2; } .front .spine { background: none; }
+    .front::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(transparent 46%, rgba(10,10,12,.74)); transition: opacity .35s .3s; } .open .front::after { opacity: 0; transition-delay: 0s; }
+    @media (max-width: 900px) { .deck .front::after { display: none; } }
     /* face avant mate : un voile satiné, un grain fin en relief, et une lueur large que le grain accroche */
-    .gls { --lx: 0; --ly: 0; transform: translateZ(.4px); -webkit-backface-visibility: hidden; backface-visibility: hidden; --gx1: calc(34% + var(--lx) * 90%); --gy1: calc(16% + var(--ly) * 70%); position: absolute; inset: 0; border-radius: var(--R); overflow: hidden; pointer-events: none; z-index: 3; background: rgba(236,240,244,.075); }
+    .gls { --lx: 0; --ly: 0; opacity: .6; --gx1: calc(34% + var(--lx) * 40%); --gy1: calc(16% + var(--ly) * 30%); position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 3; background: rgba(236,240,244,.075); }
     .gls > * { position: absolute; inset: 0; }
     .gls .sheen { background: radial-gradient(75% 58% at var(--gx1) var(--gy1), rgba(255,255,255,.30), rgba(255,255,255,.13) 45%, transparent 78%), linear-gradient(115deg, transparent 52%, rgba(255,255,255,.07) 72%, transparent 92%); }
     .gls .tx { background: var(--grain) 0 0 / 220px 220px; opacity: .62; }
     .gls .sp { background: var(--spark) 0 0 / 220px 220px; opacity: .95; -webkit-mask: radial-gradient(70% 55% at var(--gx1) var(--gy1), #000, rgba(0,0,0,.45) 45%, transparent 82%); mask: radial-gradient(70% 55% at var(--gx1) var(--gy1), #000, rgba(0,0,0,.45) 45%, transparent 82%); }
     /* arête : un filet de lumière très fin, plus clair en haut */
     .gls::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 1px 0 rgba(255,255,255,.62), inset 0 0 0 .5px rgba(255,255,255,.28), inset 0 -1px 0 rgba(20,24,36,.20); }
-    @media (max-width: 900px) { .gls { --R: inherit; } .wa .gls { border-radius: inherit; z-index: 0; } .wa b { z-index: 2; } .wa button::after { z-index: 1; } .deck .gls { border-radius: 28px 28px 0 0; } .deck .gls > * { -webkit-mask-composite: source-in; mask-composite: intersect; } .deck .gls { -webkit-mask: linear-gradient(#000 48%, transparent 68%); mask: linear-gradient(#000 48%, transparent 68%); } .deck .gls::after { box-shadow: inset 0 1px 0 rgba(255,255,255,.62); } }
+    @media (max-width: 900px) { .wa .gls { border-radius: inherit; z-index: 0; } .wa b { z-index: 2; } .wa button::after { z-index: 1; } .deck .gls { border-radius: 28px 28px 0 0; } .deck .gls > * { -webkit-mask-composite: source-in; mask-composite: intersect; } .deck .gls { -webkit-mask: linear-gradient(#000 48%, transparent 68%); mask: linear-gradient(#000 48%, transparent 68%); } .deck .gls::after { box-shadow: inset 0 1px 0 rgba(255,255,255,.62); } }
   </style>
 </head>
 <body>
@@ -325,10 +327,12 @@
       // la lueur suit la souris et le défilement ; rien ne tourne quand rien ne bouge
       const tick = () => { const X = mx, Y = my + scrollY / innerHeight * .5; x += (X - x) * .12; y += (Y - y) * .12; const end = Math.abs(X - x) + Math.abs(Y - y) < .002;
         for (const g of all) { if (!g.isConnected) { all.delete(g); continue; } g.style.setProperty("--lx", x.toFixed(3)); g.style.setProperty("--ly", y.toFixed(3)); } run = end ? 0 : requestAnimationFrame(tick); };
-      const wake = () => { if (!run && !calm && scrollY < innerHeight * 1.4) run = requestAnimationFrame(tick); };
+      const wake = () => { if (!run && !calm && performance.now() > plexi.still && scrollY < innerHeight * 1.4) run = requestAnimationFrame(tick); };
       if (hover) addEventListener("pointermove", (e) => { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; wake(); }, { passive: true }); addEventListener("scroll", wake, { passive: true });
-      return (box) => { const g = el("gls"); g.append(el("sheen"), el("tx"), el("sp")); box.append(g); all.add(g); };
+      return (box) => { const g = el("gls"); // dans la carte : même coins, même mouvement, comme collé
+        g.append(el("sheen"), el("tx"), el("sp")); box.append(g); all.add(g); };
     })();
+    plexi.still = 0; // pendant qu'une carte s'ouvre ou se ferme, la lueur ne bouge pas : seule la carte bouge
 
     /* ================= la rangée ================= */
     const slotHtml = (a, i) => {
@@ -425,7 +429,7 @@
     const wear = (a) => { dress(kit, a.rgb); dress(dock, a.rgb); };
 
     function open(i, user) {
-      if (i === cur) return; clearTimeout(first);
+      if (i === cur) return; clearTimeout(first); plexi.still = performance.now() + 950;
       const deck = phone(), far = deck && row.getBoundingClientRect().bottom < 90;
       if (deck) kit.style.transition = dock.style.transition = "none";
       const all = slots(), a = list[i]; if (cur >= 0) flip(false);
@@ -710,7 +714,7 @@
       // page pas encore publiée (aperçu depuis l'admin) : on l'ajoute si on a le droit de la voir
       if (want && i < 0) { const { data: one } = await sb.from("floriqa_artists").select(SEL).eq("slug", want).maybeSingle(); if (one) { list.push(one); i = list.length - 1; } }
       if (!list.length) { $("#msg").textContent = "Artists coming soon."; return; }
-      list.forEach(sort); row.innerHTML = list.map(slotHtml).join(""); $$(".turn", row).forEach(plexi); slots().forEach((s, k) => wireSlot(s, list[k], k)); measure();
+      list.forEach(sort); row.innerHTML = list.map(slotHtml).join(""); $$(".front", row).forEach(plexi); slots().forEach((s, k) => wireSlot(s, list[k], k)); measure();
       // personne ne s'ouvre tout seul : le visiteur choisit. Sauf avec un lien vers un artiste précis, ou s'il n'y en a qu'un
       if (i >= 0 && (want || list.length < 2)) { if (phone()) open(i, false); else first = setTimeout(() => open(i, false), calm || list.length < 2 ? 0 : 950); }
       else paintWall();
