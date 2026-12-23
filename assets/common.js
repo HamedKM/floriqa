@@ -243,7 +243,7 @@ window.Floriqa.convoWire = (root, msgs) => {
     const tab = window.open("about:blank", "_blank");
     const { data, error } = await window.Floriqa.sb.storage.from("floriqa-contracts").createSignedUrl(a.dataset.path, 600);
     if (error || !data?.signedUrl) { tab?.close(); return window.Floriqa.toast("This file can't be opened from here.", "err"); }
-    if (tab) tab.location.href = data.signedUrl; else window.open(data.signedUrl, "_blank");
+    const url = await window.Floriqa.viewUrl(data.signedUrl); if (tab) tab.location.href = url; else window.open(url, "_blank");
   });
   root.querySelectorAll("[data-go]").forEach((a) => a.onclick = (e) => {
     e.preventDefault(); e.stopPropagation();
@@ -985,7 +985,7 @@ window.Floriqa.docOpen = async (path) => {
   const tab = window.open("about:blank", "_blank");
   const { data, error } = await window.Floriqa.sb.storage.from("floriqa-contracts").createSignedUrl(path, 600);
   if (error || !data?.signedUrl) { tab?.close(); return window.Floriqa.toast("This file can't be opened.", "err"); }
-  if (tab) tab.location.href = data.signedUrl; else window.open(data.signedUrl, "_blank");
+  const url = await window.Floriqa.viewUrl(data.signedUrl); if (tab) tab.location.href = url; else window.open(url, "_blank");
 };
 // carte « Booking files » : admin (edit) ou panel de l'artiste (lecture)
 window.Floriqa.mountDocs = async (box, bookingId, { edit = false, onChange } = {}) => {
@@ -1280,7 +1280,7 @@ window.Floriqa.previewList = (items, index, getUrls) => {
   const urls = new Map(), els = new Map();
   const urlOf = (j) => { if (!urls.has(j)) urls.set(j, Promise.resolve(getUrls(items[j])).catch(() => null)); return urls.get(j); };
   const make = (k, url) => {
-    if (k === "img") { const e = new Image(); e.src = url; return e; }
+    if (k === "img") { const e = new Image(); window.Floriqa.viewUrl(url).then((x) => { e.src = x; }); return e; }
     const e = document.createElement(k); e.src = url; e.controls = true; e.preload = "auto"; if (k === "video") e.playsInline = true; e.load(); return e;
   };
   const elOf = async (j) => {
@@ -1609,3 +1609,81 @@ window.Floriqa.dock = (w, key) => {
   set(was); w.addEventListener("click", (e) => { if (w.classList.contains("mini")) set(false); else if (e.target === b) set(true); });
   d.appendChild(w); return w;
 };
+
+// ---------- photos HEIC (iPhone) : transformées en JPEG dès qu'elles sont choisies ou déposées, partout sur Floriqa ----------
+(() => {
+  const F = window.Floriqa, LIB = "https://cdn.jsdelivr.net/npm/libheif-js@1.23.7/libheif-wasm/libheif-bundle.js", RX = /\.hei[cf]s?$/i;
+  const isHeic = (f) => !!f && (RX.test(f.name || "") || /^image\/hei[cf]/i.test(f.type || ""));
+  // contenu réel (un fichier reçu par e-mail peut avoir un autre nom)
+  const looksHeic = async (b) => { const s = new TextDecoder("latin1").decode(await b.slice(0, 32).arrayBuffer()); return s.slice(4, 8) === "ftyp" && /hei[cfsmx]|hev[cx]|mif1|msf1/.test(s.slice(8)); };
+  const cib = window.createImageBitmap?.bind(window);
+  let worker = null, seq = 0; const waits = new Map();
+  const engine = () => {
+    if (worker) return worker;
+    const js = `importScripts(${JSON.stringify(LIB)}); let lib;
+      const p3 = (u) => { const s = new TextDecoder("latin1").decode(u.subarray(0, 200000)); return s.includes("Display P3") || s.includes("D\\0i\\0s\\0p\\0l\\0a\\0y\\0 \\0P\\x003"); };
+      onmessage = async ({ data: { id, buf } }) => { try {
+        lib ||= await libheif(); const u = new Uint8Array(buf), L = new lib.HeifDecoder().decode(u); if (!L.length) throw new Error("empty");
+        const im = L.find((x) => x.is_primary && x.is_primary()) || L[0], w = im.get_width(), h = im.get_height(), px = new Uint8ClampedArray(w * h * 4);
+        await new Promise((ok, no) => im.display({ data: px, width: w, height: h }, (r) => r ? ok() : no(new Error("decode"))));
+        L.forEach((x) => x.free && x.free());
+        let d; try { d = new ImageData(px, w, h, { colorSpace: p3(u) ? "display-p3" : "srgb" }); } catch { d = new ImageData(px, w, h); }
+        const cv = new OffscreenCanvas(w, h); cv.getContext("2d").putImageData(d, 0, 0);
+        postMessage({ id, blob: await cv.convertToBlob({ type: "image/jpeg", quality: .94 }) });
+      } catch (e) { postMessage({ id, error: String((e && e.message) || e) }); } };`;
+    worker = new Worker(URL.createObjectURL(new Blob([js], { type: "text/javascript" })));
+    worker.onmessage = ({ data }) => { const w = waits.get(data.id); waits.delete(data.id); data.blob ? w?.ok(data.blob) : w?.no(new Error(data.error)); };
+    worker.onerror = (e) => { e.preventDefault?.(); worker = null; waits.forEach((w) => w.no(new Error("converter"))); waits.clear(); };
+    return worker;
+  };
+  const toJpeg = async (blob) => {
+    // Safari lit le HEIC lui-même
+    try { const b = await cib(blob, { imageOrientation: "from-image" }), c = document.createElement("canvas"); c.width = b.width; c.height = b.height; c.getContext("2d").drawImage(b, 0, 0); const j = await new Promise((r) => c.toBlob(r, "image/jpeg", .94)); if (j) return j; } catch {}
+    const buf = await blob.arrayBuffer(), id = ++seq;
+    return new Promise((ok, no) => { waits.set(id, { ok, no }); engine().postMessage({ id, buf }, [buf]); });
+  };
+  const asFile = async (f) => { const b = await toJpeg(f), n = (f.name || "photo.heic").replace(RX, "") + ".jpg", o = new File([b], n, { type: "image/jpeg", lastModified: f.lastModified || Date.now() });
+    if (f.webkitRelativePath) Object.defineProperty(o, "webkitRelativePath", { value: f.webkitRelativePath.replace(RX, "") + ".jpg" }); return o; };
+  // toute la sélection : les HEIC deviennent des JPEG, le reste ne change pas
+  const convert = async (files) => {
+    const n = files.filter(isHeic).length; let k = 0; const bad = [], out = [];
+    const w = document.createElement("div"); w.className = "confirm-overlay"; w.style.zIndex = "9999"; w.innerHTML = `<div class="card confirm-box" role="status"><h3>Preparing the photos…</h3><p class="muted" style="margin:.5rem 0 0">iPhone photos (HEIC) are turned into JPEG so everyone can open them. <b data-n></b></p></div>`;
+    document.body.appendChild(w);
+    try { for (const f of files) { if (!isHeic(f)) { out.push(f); continue; } w.querySelector("[data-n]").textContent = `${++k} / ${n}`; try { out.push(await asFile(f)); } catch (e) { console.warn("heic", f.name, e); bad.push(f.name); } } } finally { w.remove(); }
+    if (bad.length) F.toast(`${bad.length > 1 ? "These photos" : "This photo"} could not be read, so ${bad.length > 1 ? "they were" : "it was"} not added: ${bad.join(", ")}`, "err");
+    return out;
+  };
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+  const fileInput = (e) => e.target instanceof HTMLInputElement && e.target.type === "file" ? e.target : null;
+  // laisse choisir les .heic même quand l'ordinateur ne les reconnaît pas comme des images (l'iPhone les convertit déjà tout seul)
+  addEventListener("click", (e) => { const i = fileInput(e); if (i && !IOS && /image\/\*/.test(i.accept) && !/\.heic/.test(i.accept)) i.accept += ",.heic,.heif"; }, true);
+  addEventListener("change", (e) => {
+    const i = fileInput(e); if (!i || e._heicDone) return; delete i.files; // retire une ancienne liste convertie
+    const L = [...i.files]; if (!L.some(isHeic)) return;
+    e.stopImmediatePropagation();
+    convert(L).then((out) => {
+      if (!out.length) { i.value = ""; return; }
+      let set = false; if (!i.webkitdirectory) try { const d = new DataTransfer(); out.forEach((f) => d.items.add(f)); i.files = d.files; set = i.files.length === out.length; } catch {}
+      if (!set) Object.defineProperty(i, "files", { configurable: true, get: () => out });
+      const ev = new Event("change", { bubbles: true }); ev._heicDone = true; i.dispatchEvent(ev);
+    });
+  }, true);
+  addEventListener("drop", (e) => {
+    const L = [...(e.dataTransfer?.files || [])]; if (e._heicDone || !L.some(isHeic)) return;
+    e.preventDefault(); e.stopImmediatePropagation(); const at = e.target;
+    convert(L).then((out) => { const ev = new Event("drop", { bubbles: true, cancelable: true }); ev._heicDone = true; Object.defineProperty(ev, "dataTransfer", { value: { files: out, types: ["Files"], items: [] } }); (at.isConnected ? at : document.body).dispatchEvent(ev); });
+  }, true);
+  // un choix de fichier créé à la volée passe aussi par ici
+  const click = HTMLInputElement.prototype.click;
+  HTMLInputElement.prototype.click = function () {
+    if (this.type === "file" && !this.isConnected) { this.style.display = "none"; document.body.appendChild(this); const out = () => this.remove(); this.addEventListener("change", out); this.addEventListener("cancel", out); }
+    return click.call(this);
+  };
+  // fichiers HEIC déjà reçus (e-mails…) : lus et ouverts en JPEG
+  if (cib) window.createImageBitmap = async (b, ...a) => { try { return await cib(b, ...a); } catch (e) { if (b instanceof Blob && await looksHeic(b)) return cib(await toJpeg(b), ...a); throw e; } };
+  const heicUrl = (u) => { try { return RX.test(decodeURIComponent(new URL(u, location.href).pathname)); } catch { return false; } };
+  F.viewUrl = async (u) => { if (!heicUrl(u)) return u; try { const r = await fetch(u); if (!r.ok) return u; return URL.createObjectURL(await toJpeg(await r.blob())); } catch { return u; } };
+  const open = window.open.bind(window);
+  window.open = (u, ...a) => { if (!u || !heicUrl(u)) return open(u, ...a); const t = open("about:blank", "_blank"); F.viewUrl(String(u)).then((x) => { if (t) t.location.href = x; else open(x, "_blank"); }); return t; };
+  F.heic = { isHeic, toJpeg };
+})();
