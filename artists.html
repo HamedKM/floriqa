@@ -154,11 +154,11 @@
 
     /* reels : une bande de téléphones */
     .strip { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; margin-inline: calc(var(--side) * -1); padding-inline: var(--side); scroll-padding-inline: var(--side); }
-    .rl { position: relative; flex: none; height: min(60vh, 520px); aspect-ratio: 9/16; border: 0; padding: 0; border-radius: 22px; overflow: hidden; background: #26241f; cursor: pointer; scroll-snap-align: start; } .rl svg { position: absolute; left: 16px; bottom: 16px; width: 22px; fill: #fff; filter: drop-shadow(0 1px 4px rgba(0,0,0,.6)); transition: opacity .2s; } .rl.live > svg { opacity: 0; }
-    /* au doigt : le reel se lit sur place, et une enceinte met ou coupe le son */
-    .hp { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.14); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); color: #fff; transition: background .25s, color .25s; } .rl .hp svg { position: static; width: 33px; height: 33px; fill: none; filter: none; }
+    .rl { position: relative; flex: none; height: min(60vh, 520px); aspect-ratio: 9/16; border: 0; padding: 0; border-radius: 22px; overflow: hidden; background: #26241f; cursor: pointer; scroll-snap-align: start; }
+    /* le reel se lit sur place, et une enceinte met ou coupe le son */
+    .hp { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.14); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); color: #fff; transition: background .25s, color .25s, scale .25s var(--ease); } .rl .hp svg { position: static; width: 33px; height: 33px; fill: none; filter: none; }
     .rl.son .hp, .snd.son { background: var(--lit, #fff); color: #12110f; } .son .cut { display: none; } .son svg g { mask: none; }
-    @media (hover: none) { .rl { scroll-snap-align: center; } #reels .strip { scroll-snap-type: x mandatory; } .rl > svg { display: none; } }
+    @media (hover: none) { .rl { scroll-snap-align: center; } #reels .strip { scroll-snap-type: x mandatory; } } @media (hover: hover) { .rl:hover .hp { scale: 1.12; } }
 
     /* musique : un lecteur et une liste sur deux colonnes */
     .src { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1.3rem; } .src button, .src a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.15rem; border: 0; border-radius: 999px; background: none; box-shadow: inset 0 0 0 2px var(--fg); font-weight: 700; font-size: .95rem; cursor: pointer; text-decoration: none; } .src button.on { background: var(--fg); color: var(--bg); }
@@ -441,7 +441,7 @@
         ${a.films.length ? `<section id="films" data-night><div class="head"><h2>Films</h2></div>
           <div class="cine ${a.films.length > 1 ? "" : "solo"}"><div class="screen"><video id="main" muted playsinline preload="none"></video><div class="ctl"><button type="button" class="pp" aria-label="Play or pause"><svg class="a" viewBox="0 0 20 20"><path d="M5 2l13 8-13 8z"/></svg><svg class="b" viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></button><div class="sk" role="slider" tabindex="0" aria-label="Position in the film" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><time></time></div><button type="button" class="snd" aria-label="Play with sound" title="Play with sound">${monitor("mon")}</button></div>
           ${a.films.length > 1 ? `<div class="film"><div>${a.films.map((f, k) => `<button type="button" class="fr" data-f="${k}" aria-label="Film ${k + 1} of ${a.films.length}">${vid(f.video_url)}</button>`).join("")}</div></div>` : ""}</div></section>` : ""}
-        ${a.reels.length ? `<section id="reels" data-night><div class="head"><h2>Reels</h2>${steps}</div><div class="strip">${a.reels.map((f, k) => `<button type="button" class="rl" data-r="${k}" aria-label="Reel ${k + 1} of ${a.reels.length}">${vid(f.video_url)}<svg viewBox="0 0 20 20"><path d="M5 2l13 8-13 8z"/></svg>${hover ? "" : `<i class="hp">${monitor("mr" + k)}</i>`}</button>`).join("")}</div></section>` : ""}
+        ${a.reels.length ? `<section id="reels" data-night><div class="head"><h2>Reels</h2>${steps}</div><div class="strip">${a.reels.map((f, k) => `<button type="button" class="rl" data-r="${k}" aria-label="Reel ${k + 1} of ${a.reels.length}">${vid(f.video_url)}<i class="hp">${monitor("mr" + k)}</i></button>`).join("")}</div></section>` : ""}
         ${srcs.length ? `<section id="music"><div class="head"><h2>Music</h2></div>
           <div class="src">${srcs.length > 1 ? srcs.map(([k, l], x) => `<button type="button" data-src="${k}" class="${x ? "" : "on"}">${l}</button>`).join("") : ""}</div>
           ${a.tracks.length ? `<div data-pane="own"><div class="list ${a.tracks.length > 5 ? "" : "one"}">${a.tracks.map((x, k) => `<button type="button" class="tr ${k >= LIM.tracks ? "x" : ""}" data-t="${k}"><span>${PLAY}<span class="eq"><i></i><i></i><i></i></span></span><span class="t">${esc(x.title)}</span><span class="d"></span><span class="at"><b></b></span></button>`).join("")}</div>${a.tracks.length > LIM.tracks ? `<button type="button" class="btn line more" data-all>All ${a.tracks.length} tracks</button>` : ""}</div>` : ""}
@@ -472,7 +472,6 @@
       $$(".ph > img:first-child", kit).forEach((im) => { const ok = () => im.naturalWidth && im.parentElement.style.setProperty("--r", (im.naturalWidth / im.naturalHeight).toFixed(3)); im.complete ? ok() : (im.onload = ok); });
       looks(a);
       on("[data-p]", (b) => viewer(a.photos.map((p) => ({ u: media(p.url) })), +b.dataset.p));
-      if (hover) on("[data-r]", (b) => viewer(a.reels.map((p) => ({ u: media(p.video_url), v: 1 })), +b.dataset.r));
 
       // vignettes : chargées seulement quand on s'en approche
       eye($$(".fr video, .rl video", kit), (v, i) => i && load(v), { rootMargin: "300px" });
@@ -549,23 +548,25 @@
         main.onplay = () => { pp.classList.add("on"); if (loud) { player?.stop(); hush(); } };
         eye([$(".screen", kit)], (_, i) => { if (i && !seen) { seen = true; go(0, !calm); if (cine) shown(k, () => $(".fr.on", kit)?.classList.add("lit")); } else if (i && !calm && !held) main.play().catch(() => {}); else if (!i) { dim(); main.pause(); } }, { threshold: .4 });
       }
-      // reels : s'animent au passage de la souris ; sur téléphone, celui du milieu
+      // reels : un clic met ou coupe le son, sans plein écran. Sur ordinateur ils s'animent au passage de la souris ; sur téléphone, celui du milieu
       const live = (b, y) => { const v = $("video", b); b.classList.toggle("live", y); if (y) { load(v); v.play().catch(() => {}); } else v.pause(); };
-      if (hover) $$(".rl", kit).forEach((b) => { b.onmouseenter = () => live(b, true); b.onmouseleave = () => live(b, false); });
-      else if (a.reels.length) {
-        // un seul reel joue : celui du milieu. Le son suit quand on passe au suivant, et se coupe quand on quitte la bande
+      if (a.reels.length) {
+        // un seul reel a le son. Au doigt, il suit quand on passe au suivant, et se coupe quand on quitte la bande
         const all = $$(".rl", kit); let now = null, son = false;
         const put = () => all.forEach((b) => { const v = $("video", b), y = son && b === now; b.classList.toggle("son", y); b.setAttribute("aria-pressed", y); v.muted = !y; });
         const mid = (b) => { const v = $("video", b); if (now !== b) { if (now) live(now, false); now = b; if (son && v.src) v.currentTime = 0; } put(); load(v); b.classList.add("live");
           v.play().catch((e) => { if (e.name === "NotAllowedError" && son && now === b) { son = false; put(); v.play().catch(() => {}); } }); };
-        hush = () => { if (son) { son = false; put(); } };
+        hush = () => { if (son) { son = false; put(); if (hover && !now.matches(":hover")) live(now, false); } };
+        // souris : aperçu muet au passage ; le reel qui a le son continue quand la souris s'en va
+        if (hover) all.forEach((b) => { b.onmouseenter = () => live(b, true); b.onmouseleave = () => { if (!(son && now === b)) live(b, false); }; });
         all.forEach((b) => b.onclick = () => {
           if (son && b === now) return hush();
           son = true; player?.stop(); dim();
           all.forEach((x) => { load($("video", x)); $("video", x).muted = false; }); // le doigt autorise le son pour toute la bande
-          mid(b); const s = b.parentElement, p = s.getBoundingClientRect(), q = b.getBoundingClientRect(); d = q.left + q.width / 2 - p.left - p.width / 2; if (Math.abs(d) > 4) s.scrollTo({ left: s.scrollLeft + d, behavior: calm ? "instant" : "smooth" });
+          mid(b); if (hover) return b.scrollIntoView({ behavior: calm ? "instant" : "smooth", block: "nearest", inline: "nearest" });
+          const s = b.parentElement, p = s.getBoundingClientRect(), q = b.getBoundingClientRect(), d = q.left + q.width / 2 - p.left - p.width / 2; if (Math.abs(d) > 4) s.scrollTo({ left: s.scrollLeft + d, behavior: calm ? "instant" : "smooth" });
         });
-        if (!calm) eye(all, (b, i) => { if (i) mid(b); else if (now === b) live(b, false); }, { rootMargin: "-20% -49%" });
+        if (!hover && !calm) eye(all, (b, i) => { if (i) mid(b); else if (now === b) live(b, false); }, { rootMargin: "-20% -49%" });
         eye([$("#reels", kit)], (_, i) => i || hush());
       }
     }
