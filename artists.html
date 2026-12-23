@@ -260,6 +260,8 @@
     const by = (x, y) => (x.sort ?? 0) - (y.sort ?? 0), http = (u) => /^https?:\/\//i.test(u || ""), phone = () => innerWidth <= 900;
     // image légère de chaque photo et de chaque vidéo (créées par l'admin) : affichée tout de suite, sans ouvrir le fichier d'origine
     let LIGHT = {}; const light = (u) => LIGHT[Floriqa.lightKey(u)];
+    // copie d'écoute au même volume que les autres, quand il y en a une
+    const SOUND = {}, hear = (u) => media(SOUND[Floriqa.lightKey(u)] || u);
     const mmss = (s) => isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "";
     // enceinte de studio, coupée (sans la barre quand le son est mis)
     const monitor = (id) => `<svg viewBox="0 0 40 40" aria-hidden="true"><mask id="${id}"><rect width="40" height="40" fill="#fff"/><path d="M5 5 35 35" stroke="#000" stroke-width="5" stroke-linecap="round"/></mask><g mask="url(#${id})"><rect x="7.5" y="2.5" width="25" height="35" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="26" cy="9" r="2.6" fill="currentColor"/><path fill="currentColor" fill-rule="evenodd" d="M20 14.2a9.6 9.6 0 1 0 0 19.2 9.6 9.6 0 0 0 0-19.2Zm0 6.2a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8Z"/></g><path class="cut" d="M5 5 35 35" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
@@ -442,7 +444,7 @@
     const LIM = { tracks: 16, photos: 14 };
     function kitOf(a) {
       const n = esc(a.name), t = (a.bio || "").trim(), m = t.match(/^[\s\S]*?[.!?](?=\s|$)/), lead = m ? m[0].trim() : t, rest = m ? t.slice(m[0].length).trim() : "", oth = list.map((x, i) => [x, i]).filter(([x]) => x !== a);
-      const vid = (u, still) => { const l = light(u); return (l ? `<img class="ps" alt="" draggable="false" data-ps="${esc(media(l.url))}">` : "") + (l && still ? "" : `<video muted playsinline loop preload="none" data-src="${esc(media(u))}"></video>`); };
+      const vid = (u, still) => { const l = light(u); return (l ? `<img class="ps" alt="" draggable="false" data-ps="${esc(media(l.url))}">` : "") + (l && still ? "" : `<video muted playsinline loop preload="none" data-src="${esc(hear(u))}"></video>`); };
       const srcs = [a.tracks.length ? ["own", "Tracks"] : 0, a.sc ? ["sc", "SoundCloud"] : 0, a.sp ? ["sp", "Spotify"] : 0].filter(Boolean);
       kit.hidden = false; kit.classList.remove("night", "sound"); dock.classList.remove("night");
       kit.innerHTML = `
@@ -533,7 +535,7 @@
       }
       if (main) {
         let seen = false, held = false; // held : mis en pause à la main, on ne relance pas tout seul
-        const go = (i, play = true) => { k = (i + a.films.length) % a.films.length; held = false; main.src = media(a.films[k].video_url); if (play) main.play().catch((e) => { if (e.name === "NotAllowedError" && loud) { tone(false); main.play().catch(() => {}); } }); fan();
+        const go = (i, play = true) => { k = (i + a.films.length) % a.films.length; held = false; main.src = hear(a.films[k].video_url); if (play) main.play().catch((e) => { if (e.name === "NotAllowedError" && loud) { tone(false); main.play().catch(() => {}); } }); fan();
           $$(".fr", kit).forEach((b, x) => { b.classList.toggle("on", x === k);  }); };
         // toucher le film, ou l'enceinte, met ou coupe le son ; il suit quand on tourne
         const tone = (y) => { loud = y; main.muted = !y; snd.classList.toggle("son", y); snd.title = y ? "Mute" : "Play with sound"; snd.setAttribute("aria-label", snd.title); };
@@ -615,7 +617,7 @@
       prog(0); state(false); player = null; au.onplay = au.onpause = au.ontimeupdate = au.onended = au.onloadedmetadata = null;
       if (a.tracks.length) {
         let k = -1, want = null; const rows = $$(".tr", kit);
-        const go = (i, f = null) => { want = f; k = (i + a.tracks.length) % a.tracks.length; au.src = media(a.tracks[k].audio_url); prog(0); title(a.tracks[k].title); rows.forEach((r, x) => r.classList.toggle("on", x === k)); au.play().catch(() => {}); };
+        const go = (i, f = null) => { want = f; k = (i + a.tracks.length) % a.tracks.length; au.src = hear(a.tracks[k].audio_url); prog(0); title(a.tracks[k].title); rows.forEach((r, x) => r.classList.toggle("on", x === k)); au.play().catch(() => {}); };
         au.onplay = () => state(true); au.onpause = () => state(false); au.onended = () => go(k + 1);
         au.ontimeupdate = () => { if (k < 0) return; prog(au.currentTime / au.duration); $(".d", rows[k]).textContent = `${mmss(au.currentTime)} / ${mmss(au.duration)}`; };
         // aller à un endroit du morceau (0 = début, 1 = fin) ; si le morceau n'est pas encore chargé, dès qu'il l'est
@@ -667,7 +669,8 @@
 
     (async () => {
       const SEL = "id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links,supported_by,sort, floriqa_tracks(title,audio_url,sort,on_card), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort), floriqa_artist_labels(name,logo_url,sort,shown)";
-      const [{ data, error }, lt] = await Promise.all([sb.from("floriqa_artists").select(SEL).eq("published", true).order("sort").order("name"), sb.from("floriqa_light").select("key,url,w,h")]);
+      const [{ data, error }, lt, so] = await Promise.all([sb.from("floriqa_artists").select(SEL).eq("published", true).order("sort").order("name"), sb.from("floriqa_light").select("key,url,w,h"), sb.from("floriqa_sound").select("key,url")]);
+      (so.data || []).forEach((x) => { if (x.url) SOUND[x.key] = x.url; });
       (lt.data || []).forEach((l) => { LIGHT[l.key] = l; });
       if (error) { $("#msg").textContent = "The artists could not load. Please refresh."; return; }
       list = data || [];

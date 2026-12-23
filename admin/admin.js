@@ -473,7 +473,7 @@ async function loadArtists() {
   if (error) return toast("Could not load artists.", "err");
   artists = data.filter((a) => myArtist(a.id)).map((a) => ({ ...a, floriqa_presskits: Array.isArray(a.floriqa_presskits) ? a.floriqa_presskits[0] : a.floriqa_presskits }));
   $("#nArt").textContent = artists.length || "";
-  if (me.is_super) { clearTimeout(loadArtists.light); loadArtists.light = setTimeout(() => Floriqa.lightAll(sb), 4000); } // images légères des pages publiques
+  if (me.is_super) { clearTimeout(loadArtists.light); loadArtists.light = setTimeout(async () => { await Floriqa.lightAll(sb); Floriqa.soundAll?.(sb); }, 4000); } // images légères des pages publiques
   if ($("#pkList")) renderPresskitList();
   $("#arList").innerHTML = artists.map((a) => `
     <div class="list-item ${a.id === arSel ? "sel" : ""}" data-id="${a.id}">

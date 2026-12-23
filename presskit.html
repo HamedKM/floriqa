@@ -257,7 +257,8 @@
           w.querySelector("[data-x]").onclick = close;
           w.querySelector("[data-d]").onclick = () => it.pub ? window.open(it.pub, "_blank", "noopener") : download(it.storage_path, it.name);
           if (w.querySelector("[data-p]")) { w.querySelector("[data-p]").onclick = () => go(-1); w.querySelector("[data-n]").onclick = () => go(1); }
-          let src = it.pub;
+          let src = it.pub && !isImg(it) ? await heard(it.pub) : it.pub; // à l'écoute : la copie au bon volume ; Download garde l'original
+          if (!src && isVid(it) && it.preview_path) { const v = await heard(it.preview_path); if (v !== it.preview_path) src = v; }
           if (!src) { const { data } = await Floriqa.pkStore(sb).createSignedUrls([isImg(it) ? (it.preview_path || it.storage_path) : (it.preview_path || it.storage_path)], 3600); src = data?.[0]?.signedUrl; }
           if (items[n] !== it) return; // on a changé de fichier entre-temps
           const m = w.querySelector(".pkv-media");
@@ -270,6 +271,8 @@
       draw();
     }
 
+    let levels = null;
+    async function heard(u) { levels ||= sb.from("floriqa_sound").select("key,url").then(({ data }) => Object.fromEntries((data || []).filter((x) => x.url).map((x) => [x.key, x.url]))); return (await levels)[Floriqa.lightKey(u)] || u; }
     async function download(path, name) {
       const { data, error } = await Floriqa.pkStore(sb).createSignedUrl(path, 600, { download: name });
       if (error || !data) return alert("This download is not available (limit reached or not allowed). Please contact Floriqa.");
