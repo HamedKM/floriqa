@@ -583,7 +583,6 @@
       list.forEach(sort); row.innerHTML = list.map(slotHtml).join(""); $$(".slot").forEach((s, k) => wireSlot(s, list[k], k)); measure();
       // toutes les cartes arrivent debout, puis celle de l'artiste s'ouvre
       first = setTimeout(() => open(Math.max(0, i), false), calm || list.length < 2 ? 0 : list.length < 4 ? 950 : 1500 + Math.min(list.length, 12) * 65);
-      if (qs.has("looks")) setTimeout(() => $(qs.get("looks") === "films" ? "#films" : "#photos")?.scrollIntoView({ behavior: calm ? "instant" : "smooth" }), 2600);
     })();
   </script>
 </body>
