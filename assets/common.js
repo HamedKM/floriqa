@@ -1118,6 +1118,37 @@ window.Floriqa.pkLightAll = async (client, files, onDone) => {
   const w = async () => { while (q.length) { const f = q.shift(); if (await window.Floriqa.pkMakeLight(client, f)) onDone && onDone(f); } };
   await Promise.all([w(), w()]);
 };
+// ---------- images légères des pages artistes (table floriqa_light) ----------
+// chaque photo et chaque vidéo publiée a une petite image, montrée tout de suite ; la clé est le nom du fichier sans extension
+window.Floriqa.lightKey = (u) => { let f = String(u || "").split("#")[0]; f = f.includes("?p=") ? f.split("?p=")[1] : f.split("?")[0]; try { f = decodeURIComponent(f); } catch {} return f.split("/").pop().replace(/\.[^.]+$/, ""); };
+// crée celles qui manquent, retire celles qui ne servent plus (super admin, en arrière-plan)
+window.Floriqa.lightAll = async (client) => {
+  const F = window.Floriqa; if (F._lightBusy) return (F._lightAgain = true); F._lightBusy = true;
+  try {
+    const [{ data: ar }, { data: lt }] = await Promise.all([client.from("floriqa_artists").select("published, photo_url, card_url, floriqa_artist_photos(url), floriqa_videos(video_url)"), client.from("floriqa_light").select("key, url")]);
+    if (!ar?.length || !lt) return;
+    const want = (a) => [...[a.photo_url || a.card_url].filter(Boolean).map((u) => [u, 1400]), ...a.floriqa_artist_photos.map((x) => [x.url, 1200]), ...a.floriqa_videos.map((x) => [x.video_url, 960, true])];
+    const has = new Set(lt.map((x) => x.key)), used = new Set(ar.flatMap(want).map(([u]) => F.lightKey(u))), pub = client.storage.from("floriqa-public"), store = F.pkStore(client);
+    for (const x of lt.filter((y) => !used.has(y.key))) { if (!(await client.from("floriqa_light").delete().eq("key", x.key)).error && x.url.includes("/floriqa-public/light/")) await pub.remove([decodeURIComponent(x.url.split("/floriqa-public/")[1])]); }
+    for (const [u, max, film] of ar.filter((a) => a.published).flatMap(want)) {
+      const key = F.lightKey(u); if (!key || has.has(key)) continue; has.add(key);
+      try {
+        const pk = F.pkPathOf(u), src = pk ? (await store.createSignedUrl(pk, 3600)).data?.signedUrl : F.media(u); if (!src) continue;
+        let im, w, h;
+        if (film) { im = Object.assign(document.createElement("video"), { crossOrigin: "anonymous", muted: true, playsInline: true, preload: "auto" });
+          await new Promise((ok, no) => { const t = setTimeout(() => no(new Error("timeout")), 40000); im.onerror = no; im.onloadeddata = () => { im.currentTime = Math.min(1, (im.duration || 2) / 2); }; im.onseeked = () => { clearTimeout(t); ok(); }; im.src = src; im.load(); });
+          w = im.videoWidth; h = im.videoHeight; }
+        else { im = await createImageBitmap(await (await fetch(src)).blob(), { imageOrientation: "from-image" }); w = im.width; h = im.height; }
+        const k = Math.min(1, max / Math.max(w, h)), c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k);
+        const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); if (film) { im.removeAttribute("src"); im.load(); }
+        const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", film ? .74 : .8)); if (!blob) continue;
+        const path = `light/${key.replace(/[^A-Za-z0-9._-]+/g, "_")}.jpg`;
+        if ((await pub.upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: true })).error) continue;
+        await client.from("floriqa_light").upsert({ key, url: pub.getPublicUrl(path).data.publicUrl, w: c.width, h: c.height });
+      } catch {} // la page montre alors le fichier d'origine
+    }
+  } finally { F._lightBusy = false; if (F._lightAgain) { F._lightAgain = false; F.lightAll(client); } }
+};
 // lien public d'un fichier du press kit, pour l'afficher sur une page artiste sans le recopier :
 // la fonction floriqa-pk redirige vers le fichier chez OVH tant qu'il est utilisé sur une page publiée ou une demande en attente
 window.Floriqa.pkPublic = (path) => `${window.FLORIQA_CONFIG.supabaseUrl}/functions/v1/floriqa-pk?p=${encodeURI(path)}`;

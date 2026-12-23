@@ -7,6 +7,8 @@
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://jzzxetoejcgzajekceos.supabase.co" crossorigin />
+  <link rel="preconnect" href="https://s3.gra.io.cloud.ovh.net" />
   <link rel="stylesheet" href="assets/floriqa.css?v=1798020206" />
   <style>
     @property --k { syntax: "<number>"; inherits: true; initial-value: 0; }
@@ -132,7 +134,7 @@
     .room { display: none; } .fan .room { display: block; position: absolute; z-index: 0; left: 0; right: 0; top: -230px; bottom: -190px; overflow: hidden; pointer-events: none; isolation: isolate; -webkit-mask: linear-gradient(transparent 9%, #000 44%, #000 66%, transparent 97%); mask: linear-gradient(transparent 9%, #000 44%, #000 66%, transparent 97%); }
     .halo { position: absolute; inset: -12%; width: 124%; height: 124%; filter: blur(64px) saturate(1.9) contrast(1.15) brightness(.92); opacity: .72; }
     .bloomb { position: absolute; left: 50%; top: 50%; width: max(1500px, 118vw); aspect-ratio: 16/9; margin: calc(max(1500px, 118vw) * -.369) 0 0 calc(max(1500px, 118vw) * -.544); transform-origin: 54.4% 65.6%; background: url(images/flower-light.webp) 0 0 / 100% 100%; mix-blend-mode: color-dodge; opacity: .5; transform: translate(calc(var(--mx, 0) * -26px), calc(var(--my, 0) * -18px)) rotate(var(--rot, 0deg)); transition: transform 1.3s var(--ease); }
-    .fan .screen, .fan .fr { background: none; }
+    .fan .screen, .fan .fr { background: none; } .ps { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; } .ps:not([src]) { visibility: hidden; } .ps + video { position: relative; } .fan .fr .ps { filter: saturate(.55) brightness(.75); transition: filter .5s; } @media (hover: hover) { .fan .fr:hover .ps { filter: none; } }
     /* contour : long fondu pendant qu'on tourne ; après 2 secondes sur un film, l'image se complète jusqu'aux bords (--k : 0 fondu, 1 complet) */
     .fan .screen, .fan .fr { --k: 0; border-radius: 22px; -webkit-mask: linear-gradient(90deg, rgba(0,0,0,calc(0.000 + 1.000 * var(--k))) 0.0%, rgba(0,0,0,calc(0.030 + 0.970 * var(--k))) 3.3%, rgba(0,0,0,calc(0.117 + 0.883 * var(--k))) 6.7%, rgba(0,0,0,calc(0.250 + 0.750 * var(--k))) 10.0%, rgba(0,0,0,calc(0.413 + 0.587 * var(--k))) 13.3%, rgba(0,0,0,calc(0.587 + 0.413 * var(--k))) 16.7%, rgba(0,0,0,calc(0.750 + 0.250 * var(--k))) 20.0%, rgba(0,0,0,calc(0.883 + 0.117 * var(--k))) 23.3%, rgba(0,0,0,calc(0.970 + 0.030 * var(--k))) 26.7%, #000 30.0%, #000 70.0%, rgba(0,0,0,calc(0.970 + 0.030 * var(--k))) 73.3%, rgba(0,0,0,calc(0.883 + 0.117 * var(--k))) 76.7%, rgba(0,0,0,calc(0.750 + 0.250 * var(--k))) 80.0%, rgba(0,0,0,calc(0.587 + 0.413 * var(--k))) 83.3%, rgba(0,0,0,calc(0.413 + 0.587 * var(--k))) 86.7%, rgba(0,0,0,calc(0.250 + 0.750 * var(--k))) 90.0%, rgba(0,0,0,calc(0.117 + 0.883 * var(--k))) 93.3%, rgba(0,0,0,calc(0.030 + 0.970 * var(--k))) 96.7%, rgba(0,0,0,calc(0.000 + 1.000 * var(--k))) 100.0%), linear-gradient(180deg, rgba(0,0,0,calc(0.000 + 1.000 * var(--k))) 0.0%, rgba(0,0,0,calc(0.030 + 0.970 * var(--k))) 1.7%, rgba(0,0,0,calc(0.117 + 0.883 * var(--k))) 3.3%, rgba(0,0,0,calc(0.250 + 0.750 * var(--k))) 5.0%, rgba(0,0,0,calc(0.413 + 0.587 * var(--k))) 6.7%, rgba(0,0,0,calc(0.587 + 0.413 * var(--k))) 8.3%, rgba(0,0,0,calc(0.750 + 0.250 * var(--k))) 10.0%, rgba(0,0,0,calc(0.883 + 0.117 * var(--k))) 11.7%, rgba(0,0,0,calc(0.970 + 0.030 * var(--k))) 13.3%, #000 15.0%, #000 85.0%, rgba(0,0,0,calc(0.970 + 0.030 * var(--k))) 86.7%, rgba(0,0,0,calc(0.883 + 0.117 * var(--k))) 88.3%, rgba(0,0,0,calc(0.750 + 0.250 * var(--k))) 90.0%, rgba(0,0,0,calc(0.587 + 0.413 * var(--k))) 91.7%, rgba(0,0,0,calc(0.413 + 0.587 * var(--k))) 93.3%, rgba(0,0,0,calc(0.250 + 0.750 * var(--k))) 95.0%, rgba(0,0,0,calc(0.117 + 0.883 * var(--k))) 96.7%, rgba(0,0,0,calc(0.030 + 0.970 * var(--k))) 98.3%, rgba(0,0,0,calc(0.000 + 1.000 * var(--k))) 100.0%); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, rgba(0,0,0,calc(0.000 + 1.000 * var(--k))) 0.0%, rgba(0,0,0,calc(0.030 + 0.970 * var(--k))) 3.3%, rgba(0,0,0,calc(0.117 + 0.883 * var(--k))) 6.7%, rgba(0,0,0,calc(0.250 + 0.750 * var(--k))) 10.0%, rgba(0,0,0,calc(0.413 + 0.587 * var(--k))) 13.3%, rgba(0,0,0,calc(0.587 + 0.413 * var(--k))) 16.7%, rgba(0,0,0,calc(0.750 + 0.250 * var(--k))) 20.0%, rgba(0,0,0,calc(0.883 + 0.117 * var(--k))) 23.3%, rgba(0,0,0,calc(0.970 + 0.030 * var(--k))) 26.7%, #000 30.0%, #000 70.0%, rgba(0,0,0,calc(0.970 + 0.030 * var(--k))) 73.3%, rgba(0,0,0,calc(0.883 + 0.117 * var(--k))) 76.7%, rgba(0,0,0,calc(0.750 + 0.250 * var(--k))) 80.0%, rgba(0,0,0,calc(0.587 + 0.413 * var(--k))) 83.3%, rgba(0,0,0,calc(0.413 + 0.587 * var(--k))) 86.7%, rgba(0,0,0,calc(0.250 + 0.750 * var(--k))) 90.0%, rgba(0,0,0,calc(0.117 + 0.883 * var(--k))) 93.3%, rgba(0,0,0,calc(0.030 + 0.970 * var(--k))) 96.7%, rgba(0,0,0,calc(0.000 + 1.000 * var(--k))) 100.0%), linear-gradient(180deg, rgba(0,0,0,calc(0.000 + 1.000 * var(--k))) 0.0%, rgba(0,0,0,calc(0.030 + 0.970 * var(--k))) 1.7%, rgba(0,0,0,calc(0.117 + 0.883 * var(--k))) 3.3%, rgba(0,0,0,calc(0.250 + 0.750 * var(--k))) 5.0%, rgba(0,0,0,calc(0.413 + 0.587 * var(--k))) 6.7%, rgba(0,0,0,calc(0.587 + 0.413 * var(--k))) 8.3%, rgba(0,0,0,calc(0.750 + 0.250 * var(--k))) 10.0%, rgba(0,0,0,calc(0.883 + 0.117 * var(--k))) 11.7%, rgba(0,0,0,calc(0.970 + 0.030 * var(--k))) 13.3%, #000 15.0%, #000 85.0%, rgba(0,0,0,calc(0.970 + 0.030 * var(--k))) 86.7%, rgba(0,0,0,calc(0.883 + 0.117 * var(--k))) 88.3%, rgba(0,0,0,calc(0.750 + 0.250 * var(--k))) 90.0%, rgba(0,0,0,calc(0.587 + 0.413 * var(--k))) 91.7%, rgba(0,0,0,calc(0.413 + 0.587 * var(--k))) 93.3%, rgba(0,0,0,calc(0.250 + 0.750 * var(--k))) 95.0%, rgba(0,0,0,calc(0.117 + 0.883 * var(--k))) 96.7%, rgba(0,0,0,calc(0.030 + 0.970 * var(--k))) 98.3%, rgba(0,0,0,calc(0.000 + 1.000 * var(--k))) 100.0%); mask-composite: intersect; }
     .fan .screen.leave { transition: --k .5s var(--ease); } .fan .screen.full { --k: 1; transition: --k 1.4s cubic-bezier(.4,0,.2,1); } .fan .fr.out { transition: none; }
@@ -246,10 +248,9 @@
   </main>
   <div class="dock" id="dock"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://w.soundcloud.com/player/api.js"></script>
   <script src="assets/qrcode.js"></script>
   <script src="assets/config.js?v=1798020206"></script>
-  <script src="assets/common.js?v=1798020206"></script>
+  <script src="assets/common.js?v=1798026001"></script>
   <script>
     const { sb, esc, media, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Artists" });
@@ -257,6 +258,8 @@
     const row = $("#row"), kit = $("#kit"), dock = $("#dock"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches, hover = matchMedia("(hover: hover)").matches;
     const qs = new URLSearchParams(location.search), guest = (qs.get("for") || "").trim().slice(0, 40);
     const by = (x, y) => (x.sort ?? 0) - (y.sort ?? 0), http = (u) => /^https?:\/\//i.test(u || ""), phone = () => innerWidth <= 900;
+    // image légère de chaque photo et de chaque vidéo (créées par l'admin) : affichée tout de suite, sans ouvrir le fichier d'origine
+    let LIGHT = {}; const light = (u) => LIGHT[Floriqa.lightKey(u)];
     const mmss = (s) => isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "";
     // enceinte de studio, coupée (sans la barre quand le son est mis)
     const monitor = (id) => `<svg viewBox="0 0 40 40" aria-hidden="true"><mask id="${id}"><rect width="40" height="40" fill="#fff"/><path d="M5 5 35 35" stroke="#000" stroke-width="5" stroke-linecap="round"/></mask><g mask="url(#${id})"><rect x="7.5" y="2.5" width="25" height="35" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="26" cy="9" r="2.6" fill="currentColor"/><path fill="currentColor" fill-rule="evenodd" d="M20 14.2a9.6 9.6 0 1 0 0 19.2 9.6 9.6 0 0 0 0-19.2Zm0 6.2a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8Z"/></g><path class="cut" d="M5 5 35 35" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
@@ -288,7 +291,7 @@
       a.labels = (a.floriqa_artist_labels || []).filter((l) => l.shown !== false).sort(by);
       a.links = [["Instagram", a.instagram], ["SoundCloud", a.soundcloud], ["Spotify", a.spotify], ["YouTube", a.youtube], ["Website", a.website], ...(a.extra_links || []).map((x) => [x.label, x.url])].filter((l) => http(l[1]));
       a.sp = (a.spotify || "").match(/artist\/(\w+)/)?.[1]; a.sc = http(a.soundcloud) ? a.soundcloud : "";
-      a.pic = media(a.photo_url || a.card_url || "");
+      const cv = a.photo_url || a.card_url || ""; a.pic = media(light(cv)?.url || cv);
       a.chapters = [a.bio || a.supported_by || a.labels.length ? ["about", "About"] : 0, a.films.length ? ["films", "Films", a.films.length] : 0, a.reels.length ? ["reels", "Reels", a.reels.length] : 0,
         a.tracks.length || a.sc || a.sp ? ["music", "Music", a.tracks.length] : 0, a.photos.length ? ["photos", "Photos", a.photos.length] : 0].filter(Boolean);
       return a;
@@ -409,7 +412,7 @@
     const wall = $("#wa");
     const scene = $(".scene"), paintWall = () => { const n = list.length; if (n < 2) return; const pick = cur < 0, grow = scene.classList.contains("pick") && !pick && !calm ? $$("button", wall).map((b) => b.getBoundingClientRect()) : null; scene.classList.toggle("pick", pick);
       if (!wall.children.length) { const c = n < 3 || n === 4 || n === 5 ? 2 : 3, m = n % c; for (const [k, v] of [["--wc", c], ["--w1", n > c && m ? c - m + 1 : 1], ["--wh", (n === 2 ? 168 : n === 3 ? 140 : n === 4 ? 118 : n === 5 ? 106 : 96) + "px"], ["--wf", c === 3 ? ".95rem" : "1.1rem"]]) wall.style.setProperty(k, v);
-        wall.innerHTML = list.map((a) => `<button type="button">${a.pic ? `<img src="${esc(a.pic)}" alt="">` : ""}<b>${esc(a.name)}</b></button>`).join("");
+        wall.innerHTML = list.map((a) => `<button type="button">${a.pic ? `<img crossorigin="anonymous" src="${esc(a.pic)}" alt="" onerror="this.onerror=null;this.removeAttribute('crossorigin');this.src=this.src">` : ""}<b>${esc(a.name)}</b></button>`).join("");
         $$("button", wall).forEach((b, i) => b.onclick = () => { const wait = cur < 0 && !calm ? 420 : 0; open(i, true); // premier choix : la page descend une fois les vignettes presque en place
           setTimeout(() => { if (cur === i && $(".info .acts", slots()[i]).getBoundingClientRect().bottom > innerHeight - 8) scrollTo({ top: home(), behavior: calm ? "instant" : "smooth" }); }, wait); }); }
       if (pick) { const c = n < 4 ? 1 : +wall.style.getPropertyValue("--wc"), k = Math.ceil(n / c); wall.style.setProperty("--wq", c); wall.style.setProperty("--wp", Math.max(120, (innerHeight - 74 - 14 - 8 * (k - 1)) / k) + "px"); wall.style.setProperty("--wg", c === 3 ? "1.05rem" : n < 4 ? "1.9rem" : "1.4rem"); }
@@ -439,7 +442,7 @@
     const LIM = { tracks: 16, photos: 14 };
     function kitOf(a) {
       const n = esc(a.name), t = (a.bio || "").trim(), m = t.match(/^[\s\S]*?[.!?](?=\s|$)/), lead = m ? m[0].trim() : t, rest = m ? t.slice(m[0].length).trim() : "", oth = list.map((x, i) => [x, i]).filter(([x]) => x !== a);
-      const vid = (u) => `<video muted playsinline loop preload="none" data-src="${esc(media(u))}"></video>`;
+      const vid = (u, still) => { const l = light(u); return (l ? `<img class="ps" alt="" draggable="false" data-ps="${esc(media(l.url))}">` : "") + (l && still ? "" : `<video muted playsinline loop preload="none" data-src="${esc(media(u))}"></video>`); };
       const srcs = [a.tracks.length ? ["own", "Tracks"] : 0, a.sc ? ["sc", "SoundCloud"] : 0, a.sp ? ["sp", "Spotify"] : 0].filter(Boolean);
       kit.hidden = false; kit.classList.remove("night", "sound"); dock.classList.remove("night");
       kit.innerHTML = `
@@ -450,14 +453,14 @@
           ${a.labels.length ? `<b class="k">Released on</b><div class="logos">${a.labels.map((l) => l.logo_url ? `<span class="lg" role="img" aria-label="${esc(l.name)}" data-src="${esc(new URL(media(l.logo_url), location.href).href)}"></span>` : `<span class="lt">${esc(l.name)}</span>`).join("")}</div>` : ""}</div></div></section>` : ""}
         ${a.films.length ? `<section id="films" data-night><div class="head"><h2>Films</h2></div>
           <div class="cine ${a.films.length > 1 ? "" : "solo"}"><div class="screen"><video id="main" muted playsinline preload="none"></video><div class="ctl"><button type="button" class="pp" aria-label="Play or pause"><svg class="a" viewBox="0 0 20 20"><path d="M5 2l13 8-13 8z"/></svg><svg class="b" viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></button><div class="sk" role="slider" tabindex="0" aria-label="Position in the film" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><time></time></div><button type="button" class="snd" aria-label="Play with sound" title="Play with sound">${monitor("mon")}</button></div>
-          ${a.films.length > 1 ? `<div class="film"><div>${a.films.map((f, k) => `<button type="button" class="fr" data-f="${k}" aria-label="Film ${k + 1} of ${a.films.length}">${vid(f.video_url)}</button>`).join("")}</div></div>` : ""}</div></section>` : ""}
+          ${a.films.length > 1 ? `<div class="film"><div>${a.films.map((f, k) => `<button type="button" class="fr" data-f="${k}" aria-label="Film ${k + 1} of ${a.films.length}">${vid(f.video_url, phone())}</button>`).join("")}</div></div>` : ""}</div></section>` : ""}
         ${a.reels.length ? `<section id="reels" data-night><div class="head"><h2>Reels</h2>${steps}</div><div class="strip">${a.reels.map((f, k) => `<button type="button" class="rl" data-r="${k}" aria-label="Reel ${k + 1} of ${a.reels.length}">${vid(f.video_url)}<i class="hp">${monitor("mr" + k)}</i></button>`).join("")}</div></section>` : ""}
         ${srcs.length ? `<section id="music"><div class="head"><h2>Music</h2></div>
           <div class="src">${srcs.length > 1 ? srcs.map(([k, l], x) => `<button type="button" data-src="${k}" class="${x ? "" : "on"}">${l}</button>`).join("") : ""}</div>
           ${a.tracks.length ? `<div data-pane="own"><div class="list ${a.tracks.length > 5 ? "" : "one"}">${a.tracks.map((x, k) => `<button type="button" class="tr ${k >= LIM.tracks ? "x" : ""}" data-t="${k}"><span>${PLAY}<span class="eq"><i></i><i></i><i></i></span></span><span class="t">${esc(x.title)}</span><span class="d"></span><span class="at"><b></b></span></button>`).join("")}</div>${a.tracks.length > LIM.tracks ? `<button type="button" class="btn line more" data-all>All ${a.tracks.length} tracks</button>` : ""}</div>` : ""}
-          ${a.sc ? `<div data-pane="sc" ${a.tracks.length ? "hidden" : ""}><iframe class="frame" id="sc" height="340" allow="autoplay" title="${n} on SoundCloud" ${a.tracks.length ? "data-src" : "src"}="https://w.soundcloud.com/player/?url=${encodeURIComponent(a.sc)}&color=%2314130f&auto_play=false&show_teaser=false&show_comments=false&visual=false"></iframe></div>` : ""}
+          ${a.sc ? `<div data-pane="sc" ${a.tracks.length ? "hidden" : ""}><iframe class="frame" id="sc" height="340" allow="autoplay" title="${n} on SoundCloud" data-src="https://w.soundcloud.com/player/?url=${encodeURIComponent(a.sc)}&color=%2314130f&auto_play=false&show_teaser=false&show_comments=false&visual=false"></iframe></div>` : ""}
           ${a.sp ? `<div data-pane="sp" ${srcs[0][0] === "sp" ? "" : "hidden"}><iframe class="frame" height="352" allow="encrypted-media" title="${n} on Spotify" ${srcs[0][0] === "sp" ? "src" : "data-src"}="https://open.spotify.com/embed/artist/${a.sp}"></iframe></div>` : ""}</section>` : ""}
-        ${a.photos.length ? `<section id="photos"><div class="head lk"><h2>Photos</h2></div><div class="wall" style="--rh:${phone() ? (a.photos.length < 4 ? 260 : 170) : a.photos.length < 4 ? 540 : a.photos.length < 9 ? 380 : 290}px">${a.photos.map((p, k) => `<button type="button" class="ph ${k >= LIM.photos ? "x" : ""}" data-p="${k}" aria-label="Photo ${k + 1} of ${a.photos.length}"><img loading="lazy" src="${esc(media(p.url))}" alt=""></button>`).join("")}</div>
+        ${a.photos.length ? `<section id="photos"><div class="head lk"><h2>Photos</h2></div><div class="wall" style="--rh:${phone() ? (a.photos.length < 4 ? 260 : 170) : a.photos.length < 4 ? 540 : a.photos.length < 9 ? 380 : 290}px">${a.photos.map((p, k) => { const l = light(p.url); return `<button type="button" class="ph ${k >= LIM.photos ? "x" : ""}" data-p="${k}" aria-label="Photo ${k + 1} of ${a.photos.length}"${l ? ` style="--r:${(l.w / l.h).toFixed(3)}"` : ""}><img loading="lazy" src="${esc(media(l ? l.url : p.url))}" alt=""></button>`; }).join("")}</div>
           ${a.photos.length > LIM.photos ? `<button type="button" class="btn line more" data-all>All ${a.photos.length} photos</button>` : ""}</section>` : ""}
         <section class="end"><h2>${n},<br>on your night.</h2><button type="button" class="btn" data-book>Book a date</button></section>
         ${a.links.length ? `<section style="padding-block:0"><div class="src" style="margin:0">${a.links.map(([l, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`).join("")}</div></section>` : ""}
@@ -484,19 +487,21 @@
       on("[data-p]", (b) => viewer(a.photos.map((p) => ({ u: media(p.url) })), +b.dataset.p));
 
       // vignettes : chargées seulement quand on s'en approche
-      eye($$(".fr video, .rl video", kit), (v, i) => i && load(v), { rootMargin: "300px" });
+      // une image d'attente : elle arrive bien avant qu'on y soit, et la vidéo n'est ouverte qu'au moment de la lire
+      eye($$("#films, #reels", kit), (x, i) => i && $$(".ps:not([src])", x).forEach((m) => { m.src = m.dataset.ps; }), { rootMargin: "1500px 0px" });
+      eye($$(".fr > video:first-child, .rl > video:first-child", kit), (v, i) => i && load(v), { rootMargin: "300px" });
       // chapitre en cours : onglet souligné, lumière éteinte pour les films et les reels
       eye($$("section[id], .end", kit), (s, i) => { if (!i) return; const nite = s.hasAttribute("data-night"); kit.classList.toggle("night", nite); dock.classList.toggle("night", nite);
         $$(".tabs button", kit).forEach((b) => { const y = b.dataset.ch === s.id; b.classList.toggle("on", y); if (y) { const t = b.parentElement; t.scrollTo({ left: b.offsetLeft - t.clientWidth / 2 + b.offsetWidth / 2, behavior: "smooth" }); } }); }, { rootMargin: "-45% 0px -54% 0px" });
 
       // films : l'écran joue sans le son dès qu'il est visible, puis enchaîne
-      const main = $("#main"), snd = $(".snd", kit), cine = $(".cine", kit); let k = 0, fanT = 0, fanK = -1, rot = 0, glide = null, fullT = 0, loud = false; const TX = [0, .525, .735, .84], RY = [0, 34, 40, 42], SC = [1, .62, .46, .36];
+      const main = $("#main"), solo = main && a.films.length < 2 && light(a.films[0].video_url); if (solo) main.poster = media(solo.url); const snd = $(".snd", kit), cine = $(".cine", kit); let k = 0, fanT = 0, fanK = -1, rot = 0, glide = null, fullT = 0, loud = false; const TX = [0, .525, .735, .84], RY = [0, 34, 40, 42], SC = [1, .62, .46, .36];
       // place chaque film selon sa distance au film du centre ; la file est une boucle
       let onIt = false; // le film est-il sous les yeux ? les 2 secondes ne comptent que dans ce cas
       const settle = (ms, force) => { clearTimeout(fullT); if (!onIt && !force) return; $(".screen", cine)?.classList.remove("leave"); fullT = setTimeout(() => $(".screen", cine)?.classList.add("full"), ms); }; // l'image se complète
       // attend que la vidéo ait vraiment une image à montrer avant de retirer la vignette ; les 2 secondes comptent à partir de là
       const shown = (i, fn) => { const go = () => { if (i !== k || !cine.isConnected) return; if (main.readyState < 2) return setTimeout(go, 60); fn(); settle(2000); }; go(); };
-      const near = () => $$(".fr", cine).forEach((b) => { if (Math.abs(b._d) === 1) { const v = $("video", b); load(v); if (!phone()) v.preload = "auto"; } }); // voisins prêts à partir
+      const near = () => $$(".fr", cine).forEach((b) => { if (Math.abs(b._d) === 1) { const v = $("video", b); if (!v) return; load(v); if (!phone()) v.preload = "auto"; } }); // voisins prêts à partir
       const spot = (d) => { const q = Math.min(Math.abs(d), 3), g = Math.sign(d); return `translateX(calc(var(--fW) * ${g * TX[q]})) perspective(1500px) rotateY(${-g * RY[q]}deg) scale(${SC[q]})`; };
       const fan = () => {
         if (!cine) return; const scr = $(".screen", cine), n = a.films.length; cine.classList.add("fan"); clearTimeout(fanT);
@@ -567,7 +572,7 @@
         // un seul reel a le son. Au doigt, il suit quand on passe au suivant, et se coupe quand on quitte la bande
         const all = $$(".rl", kit); let now = null, son = false;
         const put = () => all.forEach((b) => { const v = $("video", b), y = son && b === now; b.classList.toggle("son", y); b.setAttribute("aria-pressed", y); v.muted = !y; });
-        const mid = (b) => { const v = $("video", b); if (now !== b) { if (now) live(now, false); now = b; if (son && v.src) v.currentTime = 0; } put(); load(v); b.classList.add("live");
+        const mid = (b) => { const v = $("video", b); if (now !== b) { if (now) live(now, false); now = b; if (son && v.src) v.currentTime = 0; } put(); load(v); b.classList.add("live"); if (!hover) v.addEventListener("playing", () => now === b && load($("video", b.nextElementSibling || b)), { once: true });
           v.play().catch((e) => { if (e.name === "NotAllowedError" && son && now === b) { son = false; put(); v.play().catch(() => {}); } }); };
         hush = () => { if (son) { son = false; put(); if (hover && !now.matches(":hover")) live(now, false); } };
         // souris : aperçu muet au passage ; le reel qui a le son continue quand la souris s'en va
@@ -626,11 +631,17 @@
           r.onkeydown = (e) => { const d = { ArrowRight: 10, ArrowLeft: -10 }[e.key]; if (x === k && d && isFinite(au.duration)) { e.preventDefault(); jump(Math.max(0, au.currentTime + d) / au.duration); } };
         });
         $(".nx", dock).onclick = () => go((k < 0 ? a.lead : k) + 1); $(".pv", dock).onclick = () => go((k < 0 ? a.lead : k) - 1);
-      } else if (a.sc && window.SC?.Widget) {
-        const w = SC.Widget($("#sc")), E = SC.Widget.Events, my = cur; let y = false, want = null, live = false; const clean = (t) => t.replace(/\s*\[[^\]]*\]/g, "").trim() || t, name = () => w.getCurrentSound((s) => s?.title && my === cur && title(clean(s.title)));
-        w.bind(E.READY, () => { name(); w.getSounds((l) => { if (my !== cur || !(l?.length > 1)) return; $(".pv", dock).hidden = $(".nx", dock).hidden = false; $(".pv", dock).onclick = () => w.prev(); $(".nx", dock).onclick = () => w.next(); }); }); w.bind(E.PLAY, () => { y = live = true; state(true); name(); if (want != null) { const f = want; want = null; w.getDuration((d) => w.seekTo(d * f)); } }); w.bind(E.PAUSE, () => { y = false; state(false); }); w.bind(E.FINISH, () => { y = false; state(false); }); w.bind(E.PLAY_PROGRESS, (e) => prog(e.relativePosition));
+      } else if (a.sc) {
+        // le lecteur SoundCloud est lourd : il s'ouvre quand le reste est affiché, quand on approche de la musique, ou dès qu'on lance la lecture
+        const me = cur; let asked = null, begun = false;
+        const boot = () => { if (begun || me !== cur) return; begun = true; const f = $("#sc"); f.src = f.dataset.src; f.removeAttribute("data-src"); if (window.SC?.Widget) return ready(); document.head.append(Object.assign(document.createElement("script"), { src: "https://w.soundcloud.com/player/api.js", onload: () => me === cur && ready() })); };
+        const ask = (f) => { asked = f; boot(); setTimeout(() => me === cur && asked != null && goto("music"), 6000); };
+        player = { toggle: () => ask(0), stop: () => { asked = null; }, seek: (f) => { prog(f); ask(f); }, live: () => false };
+        setTimeout(boot, phone() ? 5000 : 1200); eye([$("#music", kit)], (_, i) => i && boot(), { rootMargin: "600px" });
+        const ready = () => { const w = SC.Widget($("#sc")), E = SC.Widget.Events, my = cur; let y = false, want = null, live = false; const clean = (t) => t.replace(/\s*\[[^\]]*\]/g, "").trim() || t, name = () => w.getCurrentSound((s) => s?.title && my === cur && title(clean(s.title)));
+        w.bind(E.READY, () => { name(); if (asked != null) { const f = asked; asked = null; player.seek(f); } w.getSounds((l) => { if (my !== cur || !(l?.length > 1)) return; $(".pv", dock).hidden = $(".nx", dock).hidden = false; $(".pv", dock).onclick = () => w.prev(); $(".nx", dock).onclick = () => w.next(); }); }); w.bind(E.PLAY, () => { y = live = true; state(true); name(); if (want != null) { const f = want; want = null; w.getDuration((d) => w.seekTo(d * f)); } }); w.bind(E.PAUSE, () => { y = false; state(false); }); w.bind(E.FINISH, () => { y = false; state(false); }); w.bind(E.PLAY_PROGRESS, (e) => prog(e.relativePosition));
         // certains téléphones refusent le lancement à distance : on amène alors au lecteur
-        player = { toggle: () => { if (y) return w.pause(); w.play(); setTimeout(() => !y && my === cur && goto("music"), 3000); }, stop: () => y && w.pause(), seek: (f) => { prog(f); if (y) w.getDuration((d) => w.seekTo(d * f)); else { want = f; w.play(); } }, live: () => live };
+        player = { toggle: () => { if (y) return w.pause(); w.play(); setTimeout(() => !y && my === cur && goto("music"), 3000); }, stop: () => y && w.pause(), seek: (f) => { prog(f); if (y) w.getDuration((d) => w.seekTo(d * f)); else { want = f; w.play(); } }, live: () => live }; };
       }
       btns.forEach((b) => b.onclick = () => player ? player.toggle() : goto("music"));
       // titre + barre (carte et lecteur du bas) : un clic ou un glissé déplace la lecture ; seul le rond met en pause.
@@ -656,7 +667,8 @@
 
     (async () => {
       const SEL = "id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links,supported_by,sort, floriqa_tracks(title,audio_url,sort,on_card), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort), floriqa_artist_labels(name,logo_url,sort,shown)";
-      const { data, error } = await sb.from("floriqa_artists").select(SEL).eq("published", true).order("sort").order("name");
+      const [{ data, error }, lt] = await Promise.all([sb.from("floriqa_artists").select(SEL).eq("published", true).order("sort").order("name"), sb.from("floriqa_light").select("key,url,w,h")]);
+      (lt.data || []).forEach((l) => { LIGHT[l.key] = l; });
       if (error) { $("#msg").textContent = "The artists could not load. Please refresh."; return; }
       list = data || [];
       // lien de prospection : artistes choisis dans l'ordre choisi ; les autres après seulement avec rest=1
