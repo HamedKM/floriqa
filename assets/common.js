@@ -1068,7 +1068,12 @@ window.Floriqa.pkFolderTile = (f, count, { acts = false, extra = "" } = {}) => {
     <div class="muted pks-count">${count} file${count === 1 ? "" : "s"}${extra}</div>
     ${acts ? `<div class="pks-acts"><button type="button" data-fren title="Rename">✎</button><button type="button" data-fdel title="Delete the folder">🗑</button></div>` : ""}</div>`;
 };
-window.Floriqa.pkCrumbs = (folderName, tools = "") => `<div class="pks-nav"><div class="pks-crumbs"><button type="button" class="pks-crumb ${folderName ? "" : "cur"}" data-crumb>🏠 Press kit</button>${folderName ? `<span class="sep">›</span><span class="pks-crumb cur">${window.Floriqa.esc(folderName)}</span>` : ""}</div><div class="pks-tools">${tools}</div></div>`;
+window.Floriqa.pkCrumbs = (folderName, tools = "") => `<div class="pks-nav"><div class="pks-crumbs"><button type="button" class="pks-crumb ${folderName ? "" : "cur"}" data-crumb>🏠 Press kit</button>${folderName ? `<span class="sep">›</span><span class="pks-crumb cur">${window.Floriqa.esc(folderName)}</span>` : ""}</div><div class="pks-tools">${tools}${folderName ? `<div class="pks-view" role="group" aria-label="Display"><button type="button" data-pkview="grid" title="Grid" aria-label="Grid"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg></button><button type="button" data-pkview="list" title="List (full names)" aria-label="List, full names"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2.5h3v2H1zM6 2.5h9v2H6zM1 7h3v2H1zM6 7h9v2H6zM1 11.5h3v2H1zM6 11.5h9v2H6z"/></svg></button></div>` : ""}</div></div>`;
+// vignettes ou liste (noms complets) : le choix est gardé dans ce navigateur, pour tous les press kits
+(() => {
+  const root = document.documentElement; try { root.classList.toggle("pk-list", localStorage.getItem("flq-pkview") === "list"); } catch {}
+  document.addEventListener("click", (e) => { const b = e.target.closest?.("[data-pkview]"); if (!b) return; e.preventDefault(); root.classList.toggle("pk-list", b.dataset.pkview === "list"); try { localStorage.setItem("flq-pkview", b.dataset.pkview); } catch {} });
+})();
 window.Floriqa.pkPrev = (x) => {
   const esc = window.Floriqa.esc, img = x.category === "photo" || /\.(jpe?g|png|webp|heic|gif)$/i.test(x.name || ""), vid = x.category === "video" || /\.(mp4|mov|m4v|webm)$/i.test(x.name || "");
   return x.preview ? `<img src="${x.preview}" alt="">` : img ? `<img loading="lazy" data-sign="${esc(x.thumb_path || x.storage_path)}" alt="">`

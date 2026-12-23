@@ -1878,3 +1878,18 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .tracks .pg-drag { background: #2b313d; padding: .6rem; } body.app.light .tracks .pg-drag { background: #eef0f4; }
 body.pg-dragging, body.pg-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
 .up-cur .up-f { display: flex; justify-content: space-between; gap: .8rem; } .up-f span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .up-f b { flex: none; font-variant-numeric: tabular-nums; }
+
+/* press kit : vignettes ou liste (noms complets) */
+.pks-view { display: inline-flex; border: 1px solid rgba(127,127,127,.35); border-radius: 9px; overflow: hidden; } .pks-view button { border: 0; background: none; color: inherit; width: 36px; height: 34px; display: grid; place-items: center; cursor: pointer; opacity: .55; } .pks-view button:hover { opacity: 1; } .pks-view svg { width: 16px; height: 16px; fill: currentColor; }
+html:not(.pk-list) [data-pkview=grid], html.pk-list [data-pkview=list] { opacity: 1; background: rgba(127,127,127,.2); }
+.pk-list .pks-grid:has(> .pks-item) { grid-template-columns: minmax(0, 1fr); gap: .35rem; }
+.pk-list .pks-item { display: flex; align-items: center; gap: .3rem .8rem; padding: .35rem .6rem .35rem .4rem; }
+.pk-list .pks-item .pks-prev { flex: none; width: 46px; height: 46px; } .pk-list .pks-prev span { font-size: 1.3rem; } .pk-list .pks-prev .pkv-play { display: none; }
+.pk-list .pks-item .pks-nrow, .pk-list .pks-item > .pks-name { flex: 1 1 0; min-width: 0; margin: 0; } .pk-list .pks-nrow .pks-name { flex: 0 1 auto; }
+.pk-list .pks-item .pks-name { white-space: normal; overflow: visible; overflow-wrap: anywhere; font-size: .9rem; line-height: 1.3; }
+.pk-list .pks-item .pks-size { flex: none; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.pk-list .pks-item .pks-pick { position: static; flex: none; } .pk-list .pks-item .pks-used, .pk-list .pks-item .pks-flag { position: static; flex: none; order: 1; } .pk-list .pks-item.on::after { position: static; flex: none; order: 2; }
+.pk-list .pks-item .pk-act, .pk-list .pks-item .pks-watch { flex: none; width: auto; margin: 0; } .pk-list .pks-item .pks-lg { flex: none; width: auto; flex-direction: row; align-items: center; margin: 0; }
+.pk-list .pks-item ~ .pks-drop { min-height: 74px; }
+@media (max-width: 700px) { .pk-list .pks-item:has(.pks-lg, .pk-act, .pks-watch, .pks-flag, .pks-used) { flex-wrap: wrap; } .pk-list .pks-item .pks-nrow, .pk-list .pks-item > .pks-name { flex-basis: calc(100% - 150px); } }
+@media (max-width: 700px) { .pk-list .pks-item .pks-lg { order: 3; flex: 1 0 100%; flex-wrap: wrap; } .pk-list .pks-item:has(.pks-lg) .pks-nrow { flex: 1 1 0; } }
