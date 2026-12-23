@@ -120,6 +120,13 @@
     .snd { position: absolute; left: 18px; bottom: 18px; min-height: 48px; padding: 0 1.3rem; border: 0; border-radius: 999px; background: #fff; color: #12110f; font-weight: 700; cursor: pointer; }
     .film { position: relative; min-height: 0; } .film > div { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; scrollbar-width: none; border-radius: 14px; }
     .fr { position: relative; flex: none; aspect-ratio: 16/9; border: 0; padding: 0; border-radius: 12px; overflow: hidden; background: #26241f; cursor: pointer; } .fr video, .rl video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+    /* ordinateur : le film ouvert en 16:9, les autres debout à côté, comme les cartes des artistes ; la couleur du film éclaire la page */
+    #films .head { position: relative; z-index: 1; }
+    .fan { display: block; position: relative; width: calc(100vw - 63px); max-width: 1760px; left: 50%; transform: translateX(-50%); height: var(--fH); }
+    .fan .screen, .fan .fr { position: absolute; top: 0; height: 100%; aspect-ratio: auto; transition: left .7s var(--ease), width .7s var(--ease), box-shadow .3s; } .fan .screen { z-index: 2; transition: opacity .3s; } .fan .screen.off { opacity: 0; pointer-events: none; }
+    .fan .film { position: absolute; inset: 0; } .fan .film > div { display: block; overflow: visible; } .fan .fr { border-radius: 14px; } .fan .fr.on { border-radius: 20px; } .fan .fr::after { border-radius: inherit; background: rgba(0,0,0,.28); }
+    .fan .fr.on::after { background: none; box-shadow: none; } .fan .fr.peek { z-index: 3; box-shadow: 0 14px 40px rgba(0,0,0,.7); } .fan .fr.peek::after { background: none; }
+    .fan .fr video { position: absolute; left: 50%; top: 0; width: max(100%, calc(var(--fH) * 16 / 9)); max-width: none; transform: translateX(-50%); } .fan .halo { position: absolute; z-index: 0; inset: -9%; width: 118%; height: 118%; filter: blur(70px) saturate(1.5); opacity: .34; pointer-events: none; } .cine:not(.fan) .halo { display: none; }
     .fr::after { content: ""; position: absolute; inset: 0; border-radius: 12px; background: rgba(0,0,0,.42); transition: background .25s, box-shadow .25s; } .fr:hover::after { background: rgba(0,0,0,.12); } .fr.on::after { background: none; box-shadow: inset 0 0 0 4px var(--lit, #fff); }
 
     /* reels : une bande de téléphones */
@@ -419,11 +426,28 @@
         $$(".tabs button", kit).forEach((b) => { const y = b.dataset.ch === s.id; b.classList.toggle("on", y); if (y) { const t = b.parentElement; t.scrollTo({ left: b.offsetLeft - t.clientWidth / 2 + b.offsetWidth / 2, behavior: "smooth" }); } }); }, { rootMargin: "-45% 0px -54% 0px" });
 
       // films : l'écran joue sans le son dès qu'il est visible, puis enchaîne
-      const main = $("#main"), snd = $(".snd", kit);
+      const main = $("#main"), snd = $(".snd", kit), cine = $(".cine", kit); let fanK = -1, fanT = 0;
+      const fan = (k) => {
+        if (!cine) return; const on = !phone(), scr = $(".screen", cine), fr = $$(".fr", cine), n = a.films.length; cine.classList.toggle("fan", on);
+        if (!on) { [scr, ...fr].forEach((x) => { x.style.left = x.style.width = ""; }); scr.classList.remove("off"); return; }
+        const A = cine.clientWidth, g = n > 10 ? 5 : 7, top = Math.max(340, innerHeight - 312); let w = Math.min(top * 16 / 9, A - (n - 1) * ((n > 10 ? 30 : 46) + g)), sl = n > 1 ? Math.min(130, (A - w - g * (n - 1)) / (n - 1)) : 0, x = (A - w - (n - 1) * (sl + g)) / 2;
+        cine.style.setProperty("--fH", w * 9 / 16 + "px"); let ox = x;
+        for (let i = 0; i < n; i++) { const q = i === k ? w : sl; if (fr[i]) { fr[i].style.left = x + "px"; fr[i].style.width = q + "px"; fr[i].classList.remove("peek"); fr[i]._ = [x, q]; } if (i === k) ox = x; x += q + g; }
+        const land = () => { scr.style.left = ox + "px"; scr.style.width = w + "px"; scr.classList.remove("off"); }; clearTimeout(fanT);
+        if (fanK >= 0 && fanK !== k && !calm) { scr.classList.add("off"); fanT = setTimeout(land, 720); } else land(); fanK = k;
+      };
+      if (cine) {
+        // une tranche survolée s'élargit et joue un aperçu
+        if (hover) $$(".fr", cine).forEach((b) => { const v = $("video", b); b.onmouseenter = () => { if (phone() || b.classList.contains("on")) return; const [x, q] = b._, W = Math.min(300, cine.clientWidth * .24); b.classList.add("peek"); b.style.width = W + "px"; b.style.left = Math.max(0, Math.min(cine.clientWidth - W, x + q / 2 - W / 2)) + "px"; load(v); if (!calm) v.play().catch(() => {}); };
+          b.onmouseleave = () => { if (!b.classList.contains("peek")) return; b.classList.remove("peek"); b.style.left = b._[0] + "px"; b.style.width = b._[1] + "px"; v.pause(); }; });
+        const halo = Object.assign(document.createElement("canvas"), { className: "halo", width: 32, height: 18 }), hx = halo.getContext("2d"); cine.prepend(halo);
+        const lit = setInterval(() => { if (!halo.isConnected) return clearInterval(lit); if (!phone() && main.readyState >= 2 && !main.paused) { hx.globalAlpha = .18; hx.drawImage(main, 0, 0, 32, 18); } }, 90);
+        const ro = new ResizeObserver(() => { const k = Math.max(0, fanK); fanK = -1; fan(k); }); ro.observe(kit); watch.push(ro); fan(0);
+      }
       if (main) {
         let k = 0, loud = false, seen = false;
-        const go = (i, play = true) => { k = (i + a.films.length) % a.films.length; main.src = media(a.films[k].video_url); if (play) main.play().catch(() => {});
-          $$(".fr", kit).forEach((b, x) => { b.classList.toggle("on", x === k); if (x === k) { const p = b.parentElement; p.scrollTo({ top: b.offsetTop - p.clientHeight / 2 + b.offsetHeight / 2, left: b.offsetLeft - p.clientWidth / 2 + b.offsetWidth / 2, behavior: "smooth" }); } }); };
+        const go = (i, play = true) => { k = (i + a.films.length) % a.films.length; main.src = media(a.films[k].video_url); if (play) main.play().catch(() => {}); fan(k);
+          $$(".fr", kit).forEach((b, x) => { b.classList.toggle("on", x === k); if (x === k && phone()) { const p = b.parentElement; p.scrollTo({ top: b.offsetTop - p.clientHeight / 2 + b.offsetHeight / 2, left: b.offsetLeft - p.clientWidth / 2 + b.offsetWidth / 2, behavior: "smooth" }); } }); };
         const sound = () => { loud = true; main.muted = false; main.controls = true; snd.hidden = true; player?.stop(); };
         snd.onclick = () => { sound(); main.currentTime = 0; main.play().catch(() => {}); };
         on("[data-f]", (b) => { sound(); go(+b.dataset.f); });
