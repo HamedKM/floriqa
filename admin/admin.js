@@ -888,17 +888,17 @@ async function pkGuessFolder(f, folders) {
   const path = (f.webkitRelativePath || f.name).toLowerCase(), name = f.name.toLowerCase(), cat = catOf(f);
   const has = (n) => folders.find((x) => x.name.toLowerCase() === n.toLowerCase())?.name || n;
   // un press kit ou une bio rangé par erreur dans « documents juridiques » reste une présentation
-  if (/press ?kit|\bbio|presentation|pr[ée]sentation|\bepk\b|rider/.test(name)) return has("Presentation & biography");
-  if (/legal|juridi|contra[ct]|\bcin\b|passport|passeport|identit|registre|ministry|minist[eè]re/.test(path)) return has("Legal documents");
+  if (/press ?kit|\bbio|presentation|pr[ée]sentation|\bepk\b|rider/.test(name)) return has("Presentation & Biography");
+  if (/legal|juridi|contra[ct]|\bcin\b|passport|passeport|identit|registre|ministry|minist[eè]re/.test(path)) return has("Legal Documents");
   if (cat === "video" || /\.(mp4|mov|m4v|webm)$/.test(name)) {
     // « Video 9 16.9 » = vidéo n° 9 en 16:9 : le format 16.9 passe avant, et 9:16 doit être collé (9:16, 9x16, 9_16, 9-16)
     if (/16[._:x]9(?![0-9])|horizontal|landscape|youtube/.test(name)) return has("Videos 16:9");
     if (/reel|story|stories|vertical|(^|[^0-9])9[._:x-]16(?![0-9])|tiktok|short/.test(name)) return has("Videos 9:16");
     return has((await pkVertical(f)) ? "Videos 9:16" : "Videos 16:9");
   }
-  if (cat === "audio") return has(/\bset\b|mix|live|recorded|boiler|podcast/.test(path) ? "Recorded sets" : "Music");
-  if (cat === "photo") return has(/edit|design|graphi|cutout|d[ée]tour|transparent|logo|png/.test(path.replace(/\.png$/, "")) ? "Photos for designers" : "Communication photos");
-  if (/press ?kit|bio|presentation|pr[ée]sentation|epk|rider/.test(path) || /\.(pdf|pptx?|key|docx?)$/.test(name)) return has("Presentation & biography");
+  if (cat === "audio") return has(/\bset\b|mix|live|recorded|boiler|podcast/.test(path) ? "Recorded Sets" : "Music");
+  if (cat === "photo") return has(/edit|design|graphi|cutout|d[ée]tour|transparent|logo|png/.test(path.replace(/\.png$/, "")) ? "Photos for Designers" : "Communication Photos");
+  if (/press ?kit|bio|presentation|pr[ée]sentation|epk|rider/.test(path) || /\.(pdf|pptx?|key|docx?)$/.test(name)) return has("Presentation & Biography");
   return has("Other documents");
 }
 const isImg = (x) => x.category === "photo" || /\.(jpe?g|png|webp|heic|gif)$/i.test(x.name);
