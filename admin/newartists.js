@@ -52,7 +52,10 @@
   // groupe : nom, nationalité et pièce d'identité de chaque membre (le premier est le référent, dans les champs du formulaire)
   const MK = [["legal_name", "Real name (as on the ID)"], ["nationalities", "Nationality / nationalities"], ["id_number", "CIN / passport n°"], ["id_date", "Issued on"]];
   const mates = (j) => Array.isArray(j.form?.members) ? j.form.members : [];
-  const mateMissing = (j) => { const M = mates(j); if (!M.length) return [["members", "Other members", "Les autres membres du groupe : nom complet, nationalité, numéro et date de délivrance de la pièce d'identité de chacun ?", "The other members of the group: full name, nationality, ID number and issue date of each?"]];
+  // nombre de membres annoncé par le groupe : autant de fiches à remplir ici
+  const sizeOf = (j) => Math.max(2, Math.min(15, +j.form?.group_size || 0), mates(j).length + 1);
+  const mateMissing = (j) => { const M = Array.from({ length: sizeOf(j) - 1 }, (_, i) => mates(j)[i] || {});
+    if (M.every((m) => !MK.some(([k]) => String(m[k] || "").trim()))) return [["members", `Other members (${M.length})`, "Pour chaque autre membre du groupe : nom complet, nationalité, numéro et date de délivrance de la pièce d'identité ?", "For each other member of the group: full name, nationality, ID number and issue date?"]];
     return M.flatMap((m, i) => { const n = MK.filter(([k]) => !String(m[k] || "").trim()); return n.length ? [["member" + i, `Member ${i + 2}`, `Membre ${i + 2}${m.legal_name ? ` (${m.legal_name})` : ""} : nom complet, nationalité, numéro et date de délivrance de sa pièce d'identité ?`, `Member ${i + 2}${m.legal_name ? ` (${m.legal_name})` : ""}: full name, nationality, ID number and issue date?`]] : []; }); };
 
   // ---------- liste ----------
@@ -70,7 +73,7 @@
     const shown = list.filter((j) => (filter === "all" || (filter === "open" ? !["signed", "declined"].includes(j.status) : j.status === filter))
       && (!q || `${j.name} ${j.email || ""} ${j.contact || ""}`.toLowerCase().includes(q)));
     $("#naList").innerHTML = shown.map((j) => { const st = ST[j.status] || ST.new; return `<div class="ar-item na-item ${cur?.id === j.id ? "active" : ""}" data-j="${j.id}">
-      <div class="grow"><b>${esc(j.name)}</b>${j.kind === "group" ? ` <span title="Group">👥</span>` : ""}${unread(j) ? ` <span class="na-dot" title="New reply">●</span>` : ""}<div class="muted" style="font-size:.8rem">${esc(j.email || j.phone || j.contact || "")}</div>
+      <div class="grow"><b>${esc(j.name)}</b>${j.kind === "group" ? ` <span title="Group of ${sizeOf(j)}">👥 ${sizeOf(j)}</span>` : ""}${unread(j) ? ` <span class="na-dot" title="New reply">●</span>` : ""}<div class="muted" style="font-size:.8rem">${esc(j.email || j.phone || j.contact || "")}</div>
         <div class="muted" style="font-size:.75rem">${when(j.created_at)}</div></div><span class="badge ${st[0]}">${st[1]}</span></div>`; }).join("") || `<p class="muted" style="padding:1rem">No artist here yet. Artists who click “I'm interested” on their invitation page appear in this list. You can also add one by hand with “+ New artist”.</p>`;
     $$("[data-j]", $("#naList")).forEach((el) => el.onclick = () => open(el.dataset.j));
   }
@@ -125,12 +128,12 @@
               <label class="field"><span>Country of residence</span><select name="residence_code"><option value="">—</option>${CTRY().map((x) => `<option value="${x.c}" ${f.residence_code === x.c ? "selected" : ""}>${esc(x.en)}</option>`).join("")}</select></label>
               ${inp("residence_city")}${inp("nationalities", (f.nationalities || "").split(",").filter(Boolean).map((c) => cName(c)).join(", "), "Tunisia, France")}${inp("id_number")}${inp("id_date", null, "jj-mm-aaaa")}</div>
               <p class="muted" style="font-size:.82rem;margin:.2rem 0 0">${(f.nationalities || "").split(",").includes("TN") ? "Tunisian: CIN number and issue date." : "Not Tunisian: passport number and issue date."}</p></div>
-            <div class="bl-card" data-group ${j.kind === "group" ? "" : "hidden"}><div class="bl-subh">👥 Other members</div><p class="muted" style="font-size:.82rem;margin:-.2rem 0 .6rem">The person above is the lead member (approvals${f.payee_kind === "company" ? "" : " and payments"}). Everyone appears in the contract and signs it.</p>
+            <div class="bl-card" data-group ${j.kind === "group" ? "" : "hidden"}><div class="bl-subh">👥 Other members</div><label class="field" style="max-width:220px"><span>People in the group (total)</span><input type="number" name="group_size" min="2" max="15" value="${sizeOf(j)}"></label><p class="muted" style="font-size:.82rem;margin:-.2rem 0 .6rem">The person above is the lead member (approvals${f.payee_kind === "company" ? "" : " and payments"}). Everyone appears in the contract and signs it.</p>
               <div data-mates></div><button class="btn small" type="button" data-madd>＋ Add a member</button></div>
             <button class="btn primary" type="submit">Save the form</button>
           </form>
           <h3 style="margin-top:1.2rem">✍️ Contract Artist ↔ Agency</h3>
-          <div class="bl-card"><p class="muted" style="margin:0">${j.kind === "group" ? `👥 Group of ${mates(j).length + 1}: every member is named and signs. ` : ""}${f.payee_kind === "company" ? "🏢 Contract with the artist's company (artist paid through their company)." : f.payee_kind === "individual" ? "👤 Contract with the artist in their own name." : "Choose first how the artist is paid (own name or company): it decides which contract is used."}</p>
+          <div class="bl-card"><p class="muted" style="margin:0">${j.kind === "group" ? `👥 Group of ${sizeOf(j)}: every member is named and signs. ` : ""}${f.payee_kind === "company" ? "🏢 Contract with the artist's company (artist paid through their company)." : f.payee_kind === "individual" ? "👤 Contract with the artist in their own name." : "Choose first how the artist is paid (own name or company): it decides which contract is used."}</p>
             ${j.contract?.sent_at ? `<p style="margin:.5rem 0 0">✓ Sent ${when(j.contract.sent_at)} — n° ${esc(j.contract.number || "")}, ${j.contract.lang === "fr" ? "French" : "English"}, already signed by Floriqa. <a href="#" class="na-att" data-path="${esc(j.contract.path || "")}">📎 Open the PDF sent</a></p>
               <p class="muted" style="margin:.3rem 0 0">The artist sends it back signed by replying to the e-mail: the file appears in the conversation.</p>` : ""}
             <div class="toolbar" style="margin-top:.6rem"><button class="btn small ${j.contract?.sent_at ? "" : "primary"}" data-ctprev ${f.payee_kind ? "" : "disabled"}>👁 Preview${j.contract?.sent_at ? " / send a new version" : " and send the contract"}</button><span class="grow"></span>
@@ -168,10 +171,13 @@
     $$("[name=payee_kind]", form).forEach((r) => r.onchange = () => { const co = r.value === "company"; $("[data-co]", form).hidden = !co; });
     const mbox = $("[data-mates]", form), addMate = (m = {}, focus) => { const d = document.createElement("div"); d.className = "bl-sub"; d.dataset.mate = ""; d.style.marginBottom = ".7rem";
       d.innerHTML = `<div class="bl-subh bl-mh"><span data-hn></span><button type="button" class="btn small danger" data-mdel>Remove</button></div><div class="row2">${MK.map(([k, l]) => { const v = k === "nationalities" ? String(m[k] || "").split(",").filter(Boolean).map((c) => cName(c)).join(", ") : m[k] || ""; return `<label class="field ${v ? "" : "na-miss"}"><span>${l}</span><input type="text" data-k="${k}" value="${esc(v)}" ${k === "id_date" ? 'placeholder="jj-mm-aaaa" inputmode="numeric" maxlength="10"' : k === "nationalities" ? 'placeholder="Tunisia, France"' : ""}></label>`; }).join("")}</div>`;
-      const dt = $('[data-k="id_date"]', d); dt.oninput = () => Floriqa.dateType(dt); $("[data-mdel]", d).onclick = () => { d.remove(); num(); }; mbox.appendChild(d); num(); if (focus) $("input", d).focus(); },
-      num = () => $$("[data-mate] [data-hn]", mbox).forEach((x, i) => { x.textContent = `Member ${i + 2}`; });
-    mates(j).forEach((m) => addMate(m)); $("[data-madd]", form).onclick = () => addMate({}, true);
-    $$("[name=_kind]", form).forEach((r) => r.onchange = () => { $("[data-group]", form).hidden = r.value !== "group"; if (r.value === "group" && !$("[data-mate]", mbox)) addMate(); });
+      const dt = $('[data-k="id_date"]', d); dt.oninput = () => Floriqa.dateType(dt); $("[data-mdel]", d).onclick = () => { d.remove(); num(true); }; mbox.appendChild(d); num(); if (focus) $("input", d).focus(); },
+      num = (sync) => { const L = $$("[data-mate] [data-hn]", mbox); L.forEach((x, i) => { x.textContent = `Member ${i + 2}`; }); if (sync) form.group_size.value = Math.max(2, L.length + 1); };
+    for (let i = 0; i < sizeOf(j) - 1; i++) addMate(mates(j)[i] || {}); $("[data-madd]", form).onclick = () => { addMate({}, true); num(true); };
+    // changer le nombre ajoute des fiches vides, ou retire les dernières si elles sont vides
+    form.group_size.onchange = () => { const n = Math.max(2, Math.min(15, +form.group_size.value || 2)); while ($$("[data-mate]", mbox).length < n - 1) addMate();
+      for (const d of $$("[data-mate]", mbox).reverse()) { if ($$("[data-mate]", mbox).length <= n - 1) break; if ($$("input", d).some((i) => i.value.trim())) { toast("Remove the member's card first: it is filled in.", "err"); break; } d.remove(); } num(true); };
+    $$("[name=_kind]", form).forEach((r) => r.onchange = () => { $("[data-group]", form).hidden = r.value !== "group"; });
     if (form.id_date) { form.id_date.inputMode = "numeric"; form.id_date.maxLength = 10; form.id_date.oninput = () => Floriqa.dateType(form.id_date); }
     form.onsubmit = async (e) => {
       e.preventDefault();
@@ -187,7 +193,7 @@
       const email = String(fd.get("_email") || "").trim().toLowerCase(), phoneV = String(fd.get("_phone") || "").trim();
       if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("This e-mail address doesn't look right.", "err");
       const kind = fd.get("_kind") === "group" ? "group" : "solo";
-      if (kind === "group") { nf.members = [];
+      if (kind === "group") { nf.members = []; nf.group_size = $$("[data-mate]", mbox).length + 1;
         for (const d of $$("[data-mate]", mbox)) { const m = {}; MK.forEach(([k]) => { m[k] = $(`[data-k="${k}"]`, d).value.trim(); }); if (!Object.values(m).some(Boolean)) continue;
           const er = m.id_date ? Floriqa.dateErr(m.id_date) : ""; if (er) { const i = $('[data-k="id_date"]', d); i.classList.add("bad"); i.focus(); return toast(`${$("[data-hn]", d).textContent}: check the date (jj-mm-aaaa).`, "err"); }
           m.nationalities = m.nationalities.split(",").map((s) => s.trim()).filter(Boolean).map((s) => (typeof codeOf === "function" ? codeOf(s) : null) || s.toUpperCase().slice(0, 2)).join(","); m.id_kind = m.nationalities.split(",").includes("TN") ? "cin" : "passport"; nf.members.push(m); } }

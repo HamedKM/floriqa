@@ -26,7 +26,7 @@ $$("[data-logout]").forEach((b) => b.addEventListener("click", async () => { awa
 function mountInviteLink(box) {
   const card = document.createElement("div"); card.className = "card"; box.prepend(card);
   card.innerHTML = `<h3 style="margin-bottom:.3rem">🌸 Artist invitation page</h3>
-    <p class="muted" style="margin-bottom:.8rem">The page that presents Floriqa to an artist you want to sign. Create a personal link with the artist's name, and choose <b>Solo</b> or <b>Group</b>: the page, the form and the contract adapt (for a group, the details of each member). With their e-mail, it is already filled in when they say they are interested, and you can send them the invitation by e-mail from here. A deleted link stops showing the name.</p>
+    <p class="muted" style="margin-bottom:.8rem">The page that presents Floriqa to an artist you want to sign. Create a personal link with the artist's name, and choose <b>Solo</b> or <b>Group</b>: the page, the form and the contract adapt. For a group, one person answers for everyone; you add each member's details later in New Artists. With their e-mail, it is already filled in when they say they are interested, and you can send them the invitation by e-mail from here. A deleted link stops showing the name.</p>
     <form class="toolbar" data-iv-form style="align-items:flex-end;flex-wrap:wrap"><label class="field" style="margin:0;flex:1;min-width:180px"><span>Artist name</span><input type="text" name="n" maxlength="60" required placeholder="e.g. Nova"></label>
       <label class="field" style="margin:0;flex:1;min-width:200px"><span>E-mail (optional)</span><input type="email" name="e" maxlength="200" placeholder="artist@example.com"></label>
       <label class="field" style="margin:0"><span>Project</span><select name="k"><option value="solo" selected>👤 Solo</option><option value="group">👥 Group (duo, trio, band)</option></select></label>
@@ -42,7 +42,7 @@ Suite à notre échange, voici le lien pour finaliser notre collaboration :
 
 ${url(r)}
 
-Ça prend quelques minutes : une courte présentation de Floriqa, puis un formulaire avec les informations nécessaires pour préparer ${gr ? "votre contrat. Une seule personne le remplit pour tout le groupe, avec les informations de chaque membre (pièces d'identité comprises)" : "ton contrat"}.
+Ça prend quelques minutes : une courte présentation de Floriqa, puis un formulaire avec les informations nécessaires pour préparer ${gr ? "votre contrat. Une seule personne le remplit au nom de tout le groupe" : "ton contrat"}.
 
 À très vite,`;
     const en = `Hello ${r.name},
@@ -51,7 +51,7 @@ Following our conversation, here is the link to finalise our collaboration:
 
 ${url(r)}
 
-It takes a few minutes: a short presentation of Floriqa, then a form with the details we need to prepare your contract.${gr ? " One person fills it in for the whole group, with the details of each member (including their IDs)." : ""}
+It takes a few minutes: a short presentation of Floriqa, then a form with the details we need to prepare your contract.${gr ? " One person fills it in for the whole group." : ""}
 
 Talk soon,`;
     if (r.lang === "fr") return { subject: `${r.name}, pour finaliser notre collaboration`, text: fr };

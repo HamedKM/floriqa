@@ -30,8 +30,6 @@
     .af .kind small { display: block; opacity: .8; font-size: .82rem; }
     .af .bad input, .af .bad select, .af input.bad { outline: 3px solid #ffb37a; }
     .af .bad .kind label { outline: 2px solid #ffb37a; }
-    .af-mem { padding: 1rem 1rem .5rem; margin-bottom: .8rem; border-radius: 12px; background: rgba(255,255,255,.08); } .af-mh { display: flex; justify-content: space-between; align-items: center; margin-bottom: .6rem; } .af-mh button { background: none; border: 1px solid rgba(255,255,255,.45); color: #fff; border-radius: 99px; padding: .25rem .8rem; font: inherit; font-size: .8rem; cursor: pointer; }
-    .af-add { width: 100%; padding: .8rem; border: 1.5px dashed rgba(255,255,255,.6); border-radius: 12px; background: none; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
     .af-btn { background: #fff; color: var(--navy); border: 0; border-radius: 6px; padding: .8rem 1.6rem; font-weight: 700; font-size: 1rem; cursor: pointer; margin-top: 1.4rem; }
     .af-note { font-size: .82rem; opacity: .8; margin-top: .9rem; line-height: 1.45; }
     .af-done { font-size: 1.1rem; line-height: 1.55; }
@@ -74,18 +72,16 @@
         done: "On a bien reçu tes informations. Floriqa va te contacter très bientôt pour la suite.", again: "Tu peux encore le corriger ci-dessous et le renvoyer.", closed: "Ce formulaire n'est plus disponible. Merci de contacter Floriqa.",
         err: "Un problème est survenu. Réessaie." },
     };
-    // groupe : une seule personne remplit pour tout le monde
+    // groupe : l'essentiel seulement, rempli par une personne ; la fiche de chaque membre se fait plus tard avec Floriqa
     const G = {
-      en: { title: "Your group's form", intro: "One person fills this in for the whole group, with the details of each member. Have everyone's ID at hand. Your information stays private: only the Floriqa team sees it.",
-        own: "In a member's name", ownD: "Fees are paid to the lead member, who shares them with the group.", co: "Through a company", coD: "Fees are paid to the company, against its invoice.",
-        sCo: "The company", sArt: "The group", sRes: "Where the group is based", send: "Send the form", update: "Update the form", f: { stage_name: "Group name", legal_name: "Full name (as on the ID)", phone: "Phone / WhatsApp of the lead member", instagram: "The group's Instagram link", residence_code: "Country", residence_city: "City" },
-        sMem: "The members", memP: "Everyone in the group appears in the contract and signs it. CIN for Tunisians, otherwise passport.", lead: "Member 1 · lead member", leadP: "The person who gives the approvals for the group and receives the payments.", leadPC: "The person who gives the approvals for the group.", mem: (n) => `Member ${n}`, add: "＋ Add a member", rm: "Remove", two: "A group has at least two members: add the second one." },
-      fr: { title: "Le formulaire de votre groupe", intro: "Une seule personne le remplit pour tout le groupe, avec les informations de chaque membre. Gardez la pièce d'identité de chacun à portée de main. Vos informations restent privées : seule l'équipe Floriqa les voit.",
-        paid: "Comment voulez-vous être payés ?", own: "Au nom d'un membre", ownD: "Les cachets sont versés au membre référent, qui les partage avec le groupe.", co: "Via une société", coD: "Les cachets sont versés à la société, contre sa facture.",
-        sCo: "La société", sArt: "Le groupe", sRes: "Où le groupe est basé", send: "Envoyer le formulaire", update: "Mettre à jour le formulaire", f: { stage_name: "Nom du groupe", legal_name: "Nom complet (comme sur la pièce d'identité)", phone: "Téléphone / WhatsApp du membre référent", email: "E-mail (on vous y enverra le contrat)", instagram: "Lien Instagram du groupe", residence_code: "Pays", residence_city: "Ville" },
-        sMem: "Les membres", memP: "Chaque membre figure dans le contrat et le signe. CIN pour les Tunisiens, sinon passeport.", lead: "Membre 1 · référent", leadP: "La personne qui donne les accords au nom du groupe et reçoit les paiements.", leadPC: "La personne qui donne les accords au nom du groupe.", mem: (n) => `Membre ${n}`, add: "＋ Ajouter un membre", rm: "Retirer", two: "Un groupe a au moins deux membres : ajoutez le deuxième.",
-        perf: "Vos types de prestation — un ou plusieurs choix", done: "On a bien reçu vos informations. Floriqa va vous contacter très bientôt pour la suite.", closed: T.fr.closed, date_invalid: "Cette date n'existe pas — vérifiez le jour et le mois (jj-mm-aaaa).", date_future: "Cette date est dans le futur — vérifiez-la.", date_old: "Vérifiez l'année de cette date.", err: "Un problème est survenu. Réessayez." } };
-    const PK = ["legal_name", "nationalities", "id_number", "id_date"]; let group = false;
+      en: { title: "Your group's form", intro: "Just the essentials: one person fills this in for the whole group. It takes about 1 minute. We'll ask for each member's details later, together. Your information stays private: only the Floriqa team sees it.",
+        sArt: "The group", sRes: "Where the group is based", sWho: "The contact person", size: "How many people are in the group?", send: "Send the form", update: "Update the form",
+        f: { stage_name: "Group name", legal_name: "Your full name", instagram: "The group's Instagram link", residence_code: "Country", residence_city: "City" } },
+      fr: { title: "Le formulaire de votre groupe", intro: "Juste l'essentiel : une seule personne le remplit au nom de tout le groupe. Ça prend environ 1 minute. Les informations de chaque membre, on les verra plus tard ensemble. Vos informations restent privées : seule l'équipe Floriqa les voit.",
+        sArt: "Le groupe", sRes: "Où le groupe est basé", sWho: "La personne à contacter", size: "Combien de personnes dans le groupe ?", send: "Envoyer le formulaire", update: "Mettre à jour le formulaire", perf: "Vos types de prestation — un ou plusieurs choix",
+        done: "On a bien reçu vos informations. Floriqa va vous contacter très bientôt pour la suite.", err: "Un problème est survenu. Réessayez.",
+        f: { stage_name: "Nom du groupe", legal_name: "Votre nom complet", email: "E-mail (on vous répondra ici)", instagram: "Lien Instagram du groupe", residence_code: "Pays", residence_city: "Ville" } } };
+    let group = false;
     // pays (noms dans la langue de la page)
     const CODES = []; for (let a = 65; a < 91; a++) for (let b = 65; b < 91; b++) CODES.push(String.fromCharCode(a, b));
     const cList = (l) => { let dn; try { dn = new Intl.DisplayNames([l], { type: "region" }); } catch { return []; }
@@ -99,7 +95,7 @@
       if (!/^[a-f0-9]{32}$/.test(key)) { box.innerHTML = `<p>${T.en.closed}</p>`; return; }
       const { data } = await sb.rpc("floriqa_join_form_get", { p_token: key });
       if (!data) { box.innerHTML = `<p>${T.en.closed}</p><p>${T.fr.closed}</p>`; return; }
-      J = data; group = data.kind === "group"; lang = data.lang === "fr" ? "fr" : "en"; form = { ...(data.form || {}) }; phone = data.phone || ""; if (group) { form.members = Array.isArray(form.members) ? form.members : []; if (!form.members.length) form.members.push({}); }
+      J = data; group = data.kind === "group"; lang = data.lang === "fr" ? "fr" : "en"; form = { ...(data.form || {}) }; phone = data.phone || "";
       // liens laissés sur la page de présentation : Instagram → case Instagram, SoundCloud & co → case écoute
       if (data.links && !data.submitted_at) for (const t of String(data.links).split(/[\s,;]+/).filter(Boolean)) {
         if (/soundcloud|spotify|youtu|bandcamp|mixcloud|beatport|deezer|apple\.com/i.test(t)) { if (!form.soundcloud) form.soundcloud = t; }
@@ -107,7 +103,6 @@
       }
       if (!form.stage_name) form.stage_name = data.name || "";
       if (form.nationalities && /^[A-Z]{2}(,[A-Z]{2})*$/.test(form.nationalities)) { const cl = cList(lang); form.nationalities = form.nationalities.split(",").map((c) => (cl.find((x) => x.c === c) || {}).n || c).join(", "); }
-      (form.members || []).forEach((m) => { if (/^[A-Z]{2}(,[A-Z]{2})*$/.test(m.nationalities || "")) { const cl = cList(lang); m.nationalities = m.nationalities.split(",").map((c) => (cl.find((x) => x.c === c) || {}).n || c).join(", "); } });
       // formulaire déjà envoyé : on renvoie vers la page des artistes (rechargement, lien rouvert)
       if (data.submitted_at) { location.replace("artists.html"); return; }
       render();
@@ -117,18 +112,19 @@
     const tn = () => (form.residence_code || "") === "TN";
     // cases obligatoires selon la situation (société ou non, résidence en Tunisie ou non)
     const required = () => {
+      if (group) return ["stage_name", "group_size", "perf_types", "instagram", "legal_name", "phone", "residence_code", "residence_city", ...(J.email ? [] : ["email"])];
       const r = ["stage_name", "legal_name", "perf_types", "phone", "instagram", "residence_code", "residence_city", "nationalities", "id_number", "id_date"];
       if (!J.email) r.push("email");
       if (form.payee_kind === "company") r.push("company_name", "company_tax_id", "company_address");
       return r;
     };
-    const natTN = (m = form) => { const t = String(m.nationalities || ""); if (!t.trim()) return null;
+    const natTN = () => { const t = String(form.nationalities || ""); if (!t.trim()) return null;
       const n = (x) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
       return t.split(/[,;/]+/).map(n).some((x) => x === "tn" || x === "tunisia" || x === "tunisie"); };
     function keep() {
       const f = box.querySelector("form"); if (!f) return;
       const fd = new FormData(f);
-      fd.forEach((v, k) => { if (k === "perf_types") return; const mm = /^m(\d+)_(.+)$/.exec(k); if (mm) { (form.members[mm[1]] ||= {})[mm[2]] = String(v).trim(); return; } if (k === "phone") phone = String(v).trim(); else form[k] = String(v).trim(); });
+      fd.forEach((v, k) => { if (k === "perf_types") return; if (k === "phone") phone = String(v).trim(); else form[k] = String(v).trim(); });
       form.perf_types = fd.getAll("perf_types").join(",");
     }
     function render() {
@@ -141,63 +137,52 @@
           <a class="af-btn" href="artists.html" style="display:inline-block;text-decoration:none">${esc(lang === "fr" ? "Voir nos artistes" : "See our artists")}</a>`;
         return;
       }
-      const fr = lang === "fr";
-      const labOf = (m) => { const tnx = natTN(m); return { id_number: tnx === true ? (fr ? "N° de CIN" : "National ID card (CIN) number") : tnx === false ? (fr ? "N° de passeport" : "Passport number") : (fr ? "N° de CIN (si tu es tunisien) ou de passeport" : "CIN number (if you are Tunisian) or passport number"),
-        id_date: tnx === true ? (fr ? "CIN délivrée le (jj-mm-aaaa)" : "CIN issued on (dd-mm-yyyy)") : tnx === false ? (fr ? "Passeport délivré le (jj-mm-aaaa)" : "Passport issued on (dd-mm-yyyy)") : (fr ? "Délivré(e) le (jj-mm-aaaa)" : "Issued on (dd-mm-yyyy)") }; }, LAB = labOf(form);
-      if (group && fr) LAB.id_number = LAB.id_number.replace("si tu es tunisien", "si tunisien");
+      const tnx = natTN(), fr = lang === "fr";
+      const LAB = { id_number: tnx === true ? (fr ? "N° de CIN" : "National ID card (CIN) number") : tnx === false ? (fr ? "N° de passeport" : "Passport number") : (fr ? "N° de CIN (si tu es tunisien) ou de passeport" : "CIN number (if you are Tunisian) or passport number"),
+        id_date: tnx === true ? (fr ? "CIN délivrée le (jj-mm-aaaa)" : "CIN issued on (dd-mm-yyyy)") : tnx === false ? (fr ? "Passeport délivré le (jj-mm-aaaa)" : "Passport issued on (dd-mm-yyyy)") : (fr ? "Délivré(e) le (jj-mm-aaaa)" : "Issued on (dd-mm-yyyy)") };
       const fld = (k, extra = "") => { const optional = !req.includes(k);
         const v = k === "phone" ? phone : form[k] || "";
         return `<label class="f" data-k="${k}"><span>${esc(LAB[k] || L.f[k])}${optional ? ` <i>(${L.opt}${k === "iban" || k === "bic" ? ` — ${L.ibanTn}` : ""})</i>` : ""}</span><input type="${k === "phone" ? "tel" : "text"}" name="${k}" value="${esc(v)}" maxlength="300" ${extra}></label>`; };
-      // une fiche par membre : la première est le référent (champs du formulaire), les autres dans form.members
-      const DT = 'inputmode="numeric" maxlength="10" placeholder="' + (fr ? "jj-mm-aaaa" : "dd-mm-yyyy") + '"';
-      const mate = (m, i) => { const lb = labOf(m); if (fr) lb.id_number = lb.id_number.replace("si tu es tunisien", "si tunisien"); return `<div class="af-mem"><div class="af-mh"><b>${esc(L.mem(i + 2))}</b>${form.members.length > 1 ? `<button type="button" data-rm="${i}">${esc(L.rm)}</button>` : ""}</div><div class="af-grid">${PK.map((k) => `<label class="f" data-k="m${i}_${k}"><span>${esc(lb[k] || L.f[k])}</span><input type="text" name="m${i}_${k}" value="${esc(m[k] || "")}" maxlength="${k === "id_date" ? 10 : 200}" ${k === "nationalities" ? 'list="natList"' : k === "id_date" ? DT : ""}></label>`).join("")}</div></div>`; };
       box.innerHTML = `
         <h1>${esc(L.title)}</h1>
         <p><b>${esc(L.hi(J.name || ""))}</b></p>
         <p>${esc(L.intro)}</p>
         <form novalidate>
-          <div class="af-sec"><h2>${esc(L.paid)}</h2><div class="kind">
+          ${group ? "" : `<div class="af-sec"><h2>${esc(L.paid)}</h2><div class="kind">
             <label class="${form.payee_kind === "individual" ? "on" : ""}"><input type="radio" name="payee_kind" value="individual" ${form.payee_kind === "individual" ? "checked" : ""}><span><b>👤 ${esc(L.own)}</b><small>${esc(L.ownD)}</small></span></label>
-            <label class="${form.payee_kind === "company" ? "on" : ""}"><input type="radio" name="payee_kind" value="company" ${form.payee_kind === "company" ? "checked" : ""}><span><b>🏢 ${esc(L.co)}</b><small>${esc(L.coD)}</small></span></label></div></div>
-          ${form.payee_kind === "company" ? `<div class="af-sec"><h2>${esc(L.sCo)}</h2><div class="af-grid">${fld("company_name")}${fld("company_tax_id")}</div>${fld("company_address")}</div>` : ""}
-          <div class="af-sec"><h2>${esc(L.sArt)}</h2><div class="af-grid">${fld("stage_name")}${group ? "" : fld("legal_name")}</div>
+            <label class="${form.payee_kind === "company" ? "on" : ""}"><input type="radio" name="payee_kind" value="company" ${form.payee_kind === "company" ? "checked" : ""}><span><b>🏢 ${esc(L.co)}</b><small>${esc(L.coD)}</small></span></label></div></div>`}
+          ${!group && form.payee_kind === "company" ? `<div class="af-sec"><h2>${esc(L.sCo)}</h2><div class="af-grid">${fld("company_name")}${fld("company_tax_id")}</div>${fld("company_address")}</div>` : ""}
+          <div class="af-sec"><h2>${esc(L.sArt)}</h2><div class="af-grid">${fld("stage_name")}${group ? `<label class="f" data-k="group_size"><span>${esc(L.size)}</span><select name="group_size"><option value="">—</option>${Array.from({ length: 14 }, (_, i) => `<option value="${i + 2}" ${+form.group_size === i + 2 ? "selected" : ""}>${i + 2}</option>`).join("")}</select></label>` : fld("legal_name")}</div>
             <div class="f" data-k="perf_types" style="margin-bottom:.8rem"><span style="display:block;font-size:.82rem;opacity:.85;margin-bottom:.35rem">${esc(L.perf)}</span><div class="kind">${PERF.map((t) => { const on = (form.perf_types || "").split(",").includes(t); return `<label class="${on ? "on" : ""}"><input type="checkbox" name="perf_types" value="${esc(t)}" ${on ? "checked" : ""}><span><b>${esc(t)}</b></span></label>`; }).join("")}</div></div>
-            <div class="af-grid">${fld("phone")}${J.email ? "" : fld("email", 'inputmode="email" autocomplete="email"')}${fld("instagram")}${fld("soundcloud")}</div></div>
+            <div class="af-grid">${group ? "" : `${fld("phone")}${J.email ? "" : fld("email", 'inputmode="email" autocomplete="email"')}`}${fld("instagram")}${fld("soundcloud")}</div></div>
+          ${group ? `<div class="af-sec"><h2>${esc(L.sWho)}</h2><div class="af-grid">${fld("legal_name")}${fld("phone")}${J.email ? "" : fld("email", 'inputmode="email" autocomplete="email"')}</div></div>` : ""}
           <div class="af-sec"><h2>${esc(L.sRes)}</h2><div class="af-grid">
             <label class="f" data-k="residence_code"><span>${esc(L.f.residence_code)}</span><select name="residence_code"><option value="">—</option>${countries.map((x) => `<option value="${x.c}" ${form.residence_code === x.c ? "selected" : ""}>${esc(x.n)}</option>`).join("")}</select></label>
-            ${fld("residence_city")}${group ? "" : fld("nationalities", 'list="natList"')}<datalist id="natList">${countries.map((x) => `<option value="${esc(x.n)}">`).join("")}</datalist></div></div>
-          ${group ? `<div class="af-sec"><h2>${esc(L.sMem)}</h2><p style="font-size:.85rem;opacity:.85;margin:-.3rem 0 .8rem">${esc(L.memP)}</p>
-            <div class="af-mem"><div class="af-mh"><b>${esc(L.lead)}</b></div><p style="font-size:.82rem;opacity:.8;margin:0 0 .6rem">${esc(form.payee_kind === "company" ? L.leadPC : L.leadP)}</p><div class="af-grid">${fld("legal_name")}${fld("nationalities", 'list="natList"')}${fld("id_number")}${fld("id_date", DT)}</div></div>
-            ${form.members.map(mate).join("")}${form.members.length < 14 ? `<button type="button" class="af-add" data-madd>${esc(L.add)}</button>` : ""}</div>` : `<div class="af-sec"><h2>${esc(fr ? "Pièce d'identité" : "ID document")}</h2><p style="font-size:.85rem;opacity:.8;margin:-.3rem 0 .7rem">${esc(fr ? "Ta CIN si tu es tunisien, sinon ton passeport. Elle figure dans ton contrat." : "Your CIN if you are Tunisian, otherwise your passport. It appears in your contract.")}</p>
+            ${fld("residence_city")}${group ? "" : `${fld("nationalities", 'list="natList"')}<datalist id="natList">${countries.map((x) => `<option value="${esc(x.n)}">`).join("")}</datalist>`}</div></div>
+          ${group ? "" : `<div class="af-sec"><h2>${esc(fr ? "Pièce d'identité" : "ID document")}</h2><p style="font-size:.85rem;opacity:.8;margin:-.3rem 0 .7rem">${esc(fr ? "Ta CIN si tu es tunisien, sinon ton passeport. Elle figure dans ton contrat." : "Your CIN if you are Tunisian, otherwise your passport. It appears in your contract.")}</p>
             <div class="af-grid">${fld("id_number")}${fld("id_date", 'inputmode="numeric" placeholder="' + (fr ? "jj-mm-aaaa" : "dd-mm-yyyy") + '"')}</div></div>`}
           <button class="af-btn" type="submit">${esc(sent ? L.update : L.send)}</button>
           <p class="af-note">🔒 ${esc(L.intro.split(". ").slice(-1)[0])}</p>
         </form>`;
       const f = box.querySelector("form");
-      f.querySelectorAll("[data-rm]").forEach((b) => b.onclick = () => { keep(); form.members.splice(+b.dataset.rm, 1); render(); });
-      if (f.querySelector("[data-madd]")) f.querySelector("[data-madd]").onclick = () => { keep(); form.members.push({}); render(); box.querySelector(`[name="m${form.members.length - 1}_legal_name"]`)?.focus(); };
-      f.querySelectorAll('[name$="_id_date"]').forEach((i) => { i.oninput = () => Floriqa.dateType(i); });
-      f.querySelectorAll('[name=payee_kind], [name=residence_code], [name=perf_types], [name$="nationalities"]').forEach((x) => x.onchange = () => { keep(); render(); });
+      f.querySelectorAll("[name=payee_kind], [name=residence_code], [name=perf_types], [name=nationalities]").forEach((x) => x.onchange = () => { keep(); render(); });
       if (f.id_date) { f.id_date.maxLength = 10; f.id_date.oninput = () => Floriqa.dateType(f.id_date); }
       f.onsubmit = async (e) => {
         e.preventDefault(); keep();
         f.querySelectorAll(".bad").forEach((x) => x.classList.remove("bad"));
         const miss = required().filter((k) => !String(k === "phone" ? phone : form[k] || "").trim());
-        if (group) form.members.forEach((m, i) => PK.forEach((k) => { if (!String(m[k] || "").trim()) miss.push(`m${i}_${k}`); }));
-        if (!form.payee_kind) miss.unshift("payee_kind");
+        if (!group && !form.payee_kind) miss.unshift("payee_kind");
         miss.forEach((k) => f.querySelector(`[data-k="${k}"]`)?.classList.add("bad"));
         if (miss.length) { f.querySelector(".bad, .kind")?.scrollIntoView({ behavior: "smooth", block: "center" }); return Floriqa.toast(L.fill, "err"); }
         if (!J.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email || "")) { f.querySelector('[data-k="email"]')?.classList.add("bad"); return Floriqa.toast(lang === "fr" ? "Vérifie ton adresse e-mail." : "Please check your e-mail address.", "err"); }
         for (const k of ["id_date", "ministry_date"]) { const er = form[k] ? Floriqa.dateErr(form[k]) : ""; if (er) { const el = f.querySelector(`[data-k="${k}"]`); el?.classList.add("bad"); el?.scrollIntoView({ behavior: "smooth", block: "center" }); return Floriqa.toast(L["date_" + er] || L.date, "err"); } }
-        for (const [i, m] of (group ? form.members : []).entries()) { const er = Floriqa.dateErr(m.id_date); if (er) { const el = f.querySelector(`[data-k="m${i}_id_date"]`); el?.classList.add("bad"); el?.scrollIntoView({ behavior: "smooth", block: "center" }); return Floriqa.toast(L["date_" + er] || L.date, "err"); } }
         const nm = countries.find((x) => x.c === form.residence_code); form.residence_country = nm ? nm.n : "";
         // nationalités : noms de pays -> codes (TN, FR…), comme dans la fiche artiste
         const norm = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
         const all = [...cList("en"), ...cList("fr")];
-        const codes = (m) => { const v = String(m.nationalities || "").split(/[,;/]+/).map((t) => t.trim()).filter(Boolean)
+        if (!group) form.nationalities = String(form.nationalities || "").split(/[,;/]+/).map((t) => t.trim()).filter(Boolean)
           .map((t) => (/^[A-Za-z]{2}$/.test(t) ? t.toUpperCase() : (all.find((x) => norm(x.n) === norm(t)) || {}).c || t)).join(",");
-          m.nationalities = v; m.id_kind = natTN(m) === true || /(^|,)TN(,|$)/.test(v) ? "cin" : "passport"; };
-        [form, ...(group ? form.members : [])].forEach(codes);
+        if (!group) form.id_kind = natTN() === true || /(^|,)TN(,|$)/.test(form.nationalities) ? "cin" : "passport";
         const btn = f.querySelector(".af-btn"); btn.disabled = true;
         const { error } = await sb.rpc("floriqa_join_form_save", { p_token: key, p_form: form, p_phone: phone });
         btn.disabled = false;
