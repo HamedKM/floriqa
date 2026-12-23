@@ -40,8 +40,9 @@
   // suivi : lien ouvert → intéressé → formulaire envoyé → formulaire rempli (la suite viendra)
   const back = (j, msgs) => j.contract?.sent_at ? (msgs || []).filter((m) => m.author_kind === "artist" && (m.attachments || []).length && m.created_at > j.contract.sent_at) : [];
   const steps = (j, inv, msgs) => [
+    ...(j.added_by ? [{ t: "Added by hand", done: true, d: `${when(j.created_at)} · ${j.added_by}` }] : [
     { t: "Opened the invitation", done: !!(inv?.opens), d: inv ? (inv.opens ? `${inv.opens}× · last ${when(inv.last_open)}` : "not yet") : "no invitation link" },
-    { t: "Interested", done: true, d: when(j.created_at) },
+    { t: "Interested", done: true, d: when(j.created_at) }]),
     { t: "Form opened", done: !!j.form_opened_at, d: j.form_opened_at ? when(j.form_opened_at) : "" },
     { t: "Form filled in", done: !!j.form_submitted_at, d: j.form_submitted_at ? when(j.form_submitted_at) : "" },
     { t: "Contract sent", done: !!j.contract?.sent_at, d: j.contract?.sent_at ? `${when(j.contract.sent_at)} · signed by Floriqa` : "" },
@@ -65,7 +66,7 @@
       && (!q || `${j.name} ${j.email || ""} ${j.contact || ""}`.toLowerCase().includes(q)));
     $("#naList").innerHTML = shown.map((j) => { const st = ST[j.status] || ST.new; return `<div class="ar-item na-item ${cur?.id === j.id ? "active" : ""}" data-j="${j.id}">
       <div class="grow"><b>${esc(j.name)}</b>${unread(j) ? ` <span class="na-dot" title="New reply">●</span>` : ""}<div class="muted" style="font-size:.8rem">${esc(j.email || j.phone || j.contact || "")}</div>
-        <div class="muted" style="font-size:.75rem">${when(j.created_at)}</div></div><span class="badge ${st[0]}">${st[1]}</span></div>`; }).join("") || `<p class="muted" style="padding:1rem">No artist here yet. Artists who click “I'm interested” on their invitation page appear in this list.</p>`;
+        <div class="muted" style="font-size:.75rem">${when(j.created_at)}</div></div><span class="badge ${st[0]}">${st[1]}</span></div>`; }).join("") || `<p class="muted" style="padding:1rem">No artist here yet. Artists who click “I'm interested” on their invitation page appear in this list. You can also add one by hand with “+ New artist”.</p>`;
     $$("[data-j]", $("#naList")).forEach((el) => el.onclick = () => open(el.dataset.j));
   }
 
@@ -82,7 +83,7 @@
     box.innerHTML = `
       <div class="na-head"><div class="grow"><h2>${esc(j.name)}</h2>
         <div class="muted">${j.email ? `✉️ ${esc(j.email)}` : `<span style="color:#b5651d">No e-mail yet</span>`}${j.phone ? ` · 📱 ${esc(j.phone)}` : ""}${j.links ? ` · 🔗 ${esc(j.links)}` : ""}</div>
-        <div class="muted" style="font-size:.8rem">Interested on ${when(j.created_at)} · page in ${j.lang === "en" ? "English" : "French"}</div></div>
+        <div class="muted" style="font-size:.8rem">${j.added_by ? "Added by hand" : "Interested"} on ${when(j.created_at)} · ${j.added_by ? "form" : "page"} in ${j.lang === "en" ? "English" : "French"}</div></div>
         <div class="na-acts"><select data-st>${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${j.status === k ? "selected" : ""}>${v[1]}</option>`).join("")}</select>
           ${phone ? `<a class="btn small" target="_blank" rel="noopener" href="https://wa.me/${esc(phone.replace(/^\+/, ""))}">WhatsApp ↗</a>` : ""}
           ${j.status === "declined" ? `<button class="btn small" data-resume title="Opens the form again and puts the artist back in progress">▶ Resume</button>` : `<button class="btn small" data-stop title="Closes their form and moves them to “Not going ahead”">⏹ Stop</button>`}
@@ -286,6 +287,33 @@
     };
   }
 
+  // ---------- ajout à la main, sans invitation ----------
+  function addDialog() {
+    const w = document.createElement("div"), meX = (typeof me !== "undefined" && me) || {}; w.className = "confirm-overlay";
+    w.innerHTML = `<form class="card confirm-box" role="dialog" aria-modal="true" aria-label="New artist" novalidate>
+      <h3>New artist</h3><p class="muted" style="margin:.4rem 0 1rem">No invitation is sent. Only the name is needed now: you can complete the rest afterwards, or send them the form.</p>
+      <label class="field"><span>Artist name *</span><input type="text" name="name" maxlength="120" autocomplete="off"></label>
+      <div class="row2"><label class="field"><span>E-mail</span><input type="email" name="email" maxlength="200" autocomplete="off"></label><label class="field"><span>Phone / WhatsApp</span><input type="text" name="phone" maxlength="60" autocomplete="off"></label>
+        <label class="field"><span>Instagram</span><input type="text" name="instagram" maxlength="300" autocomplete="off"></label><label class="field"><span>Language of the form</span><select name="lang"><option value="en">English</option><option value="fr">French</option></select></label></div>
+      <p class="na-dup" role="alert" hidden style="margin:.2rem 0 0;color:#b5651d"></p>
+      <div class="toolbar" style="justify-content:flex-end;margin-top:1rem"><button type="button" class="btn" data-no>Cancel</button><button class="btn primary" data-yes>Add the artist</button></div></form>`;
+    const F = $("form", w), dup = $(".na-dup", w), key = (e) => { if (e.key === "Escape") close(); }, close = () => { w.remove(); document.removeEventListener("keydown", key); }; let sure = "";
+    $("[data-no]", w).onclick = close; document.addEventListener("keydown", key); document.body.appendChild(w); F.elements.name.focus();
+    const g = (k) => F.elements[k].value.trim(); F.oninput = () => { dup.hidden = true; $("[data-yes]", w).textContent = "Add the artist"; sure = ""; };
+    F.onsubmit = async (e) => {
+      e.preventDefault(); const name = g("name"), email = g("email").toLowerCase(), phone = g("phone"), b = $("[data-yes]", w);
+      if (!name) { F.elements.name.focus(); return toast("Write the artist's name.", "err"); }
+      if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { F.elements.email.focus(); return toast("This e-mail address doesn't look right.", "err"); }
+      // déjà dans New Artists ou dans Artists ? on prévient, un deuxième clic confirme
+      const low = (s) => String(s || "").trim().toLowerCase(), here = list.find((j) => low(j.name) === low(name) || (email && low(j.email) === email)), there = (typeof artists !== "undefined" ? artists : []).find((a) => low(a.name) === low(name));
+      if ((here || there) && sure !== name + email) { sure = name + email; dup.textContent = here ? `${here.name} is already in New Artists (${(ST[here.status] || ST.new)[1]}).` : `${there.name} is already in Artists.`; dup.hidden = false; b.textContent = "Add anyway"; return; }
+      b.disabled = true; const now = new Date().toISOString(), form = { stage_name: name, ...(g("instagram") ? { instagram: g("instagram") } : {}) };
+      const { data, error } = await sb.from("floriqa_join_requests").insert({ name, contact: email || (phone.length > 2 ? phone : "Added by hand"), email: email || null, phone: phone || null, lang: g("lang"), form, status: "talking", notified_at: now, added_by: meX.display_name || "Floriqa" }).select("id").single();
+      if (error) { b.disabled = false; return toast("Error: " + error.message, "err"); }
+      close(); toast(`${name} added.`); if (!["open", "talking", "all"].includes(filter)) { filter = "open"; $("#naFilter").value = "open"; } q = ""; $("#naSearch").value = ""; load(data.id);
+    };
+  }
+
   window.mountNewArtists = (openId) => {
     const pane = document.querySelector('[data-pane="newartists"]'); if (!pane) return;
     if (!pane.dataset.ready) {
@@ -293,6 +321,7 @@
       $("#naSearch").oninput = (e) => { q = e.target.value.trim().toLowerCase(); paintList(); };
       $("#naFilter").onchange = (e) => { filter = e.target.value; paintList(); };
       $("#naRefresh").onclick = () => load();
+      $("#naNew").onclick = addDialog;
     }
     load(openId);
   };
