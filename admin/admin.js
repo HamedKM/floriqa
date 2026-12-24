@@ -570,7 +570,7 @@ function artistForm(a) {
         <button class="btn small primary" type="button" id="arChat" title="Write to the artist by e-mail and see your past discussions">💬 Contact the artist<span data-n></span></button>`}</div>
     ${isNew ? "" : `<div class="ar-photo">
       <div class="ar-photo-img">${a.photo_url || a.card_url ? `<img src="${esc(media(a.photo_url || a.card_url))}" alt="">` : `<span>${esc((a.name || "?")[0])}</span>`}</div>
-      <div class="ar-photo-txt"><b>Main photo (artists page and everywhere else)</b><div class="ar-photo-btns"><label class="btn small">${a.photo_url || a.card_url ? "Replace the photo" : "Upload a photo"}<input type="file" accept="image/*" data-up="card_url" hidden></label><button class="btn small" type="button" data-pkpick="card_url">From press kit…</button></div></div></div>
+      <div class="ar-photo-txt"><b>Main photo (artists page and everywhere else)</b><div class="ar-photo-btns"><label class="btn small">${a.photo_url || a.card_url ? "Replace the photo" : "Upload a photo"}<input type="file" accept="image/*" data-up="card_url" hidden></label><button class="btn small" type="button" data-pkpick="card_url">From press kit…</button>${a.photo_url || a.card_url ? `<button class="btn small" type="button" data-recrop>✂ Crop</button>` : ""}</div></div></div>
     ${me.is_super && artists.length > 1 ? `<div class="ar-order"><b>Order on the artists page</b><p class="muted">Drag the cards. The order is saved at once, for the public page and everywhere else.</p><div class="ar-cards" data-order></div></div>` : ""}`}
     <form id="arForm">
       <div class="row2">
@@ -685,23 +685,39 @@ function artistForm(a) {
     if (!confirm("Remove this contact? They will lose access to this artist in the Artists panel.")) return;
     await sb.from("floriqa_contacts").delete().eq("id", row.dataset.cid); loadArtists();
   });
-  $$("[data-up]").forEach((inp) => inp.addEventListener("change", async () => {
-    let file = inp.files[0]; inp.value = ""; if (!file) return;
-    file = await Floriqa.cropImage(file, { aspect: 1, title: "Crop — photo for the artists page" });
-    if (!file) return;
+  // photo principale : une seule photo, partout ; on garde la photo entière pour pouvoir la recadrer plus tard
+  const setPhoto = async (file, src, title) => {
+    const cropped = await Floriqa.cropImage(file, { aspect: 1, title }); if (!cropped) return;
     toast("Uploading…");
-    const url = await uploadPublic(file, a.slug); if (!url) return;
-    const old = a.photo_url || a.card_url, patch = { photo_url: url, card_url: url }; // une seule photo, partout
-    const { error } = await sb.from("floriqa_artists").update(patch).eq("id", a.id);
+    const url = await uploadPublic(cropped, a.slug); if (!url) return;
+    let from = src; if (!from) { const full = await uploadPublic(await shrinkImage(file, 3000), a.slug); from = full ? { url: full } : null; }
+    const old = a.photo_url || a.card_url, was = a.photo_src?.url;
+    const { error } = await sb.from("floriqa_artists").update({ photo_url: url, card_url: url, photo_src: from && { for: url, ...from } }).eq("id", a.id);
     if (error) return toast("Error: " + error.message, "err");
-    if (old && !photos.some((p) => p.url === old)) await removePublic(old); toast("Photo updated."); loadArtists();
-  }));
+    if (old && old !== from?.url && !photos.some((p) => p.url === old)) await removePublic(old);
+    if (was && was !== from?.url && was !== old) await removePublic(was);
+    toast("Photo updated."); loadArtists();
+  };
+  $$("[data-up]").forEach((inp) => inp.addEventListener("change", async () => { const file = inp.files[0]; inp.value = ""; if (file) setPhoto(file, null, "Crop — photo for the artists page"); }));
+  if ($("[data-recrop]")) $("[data-recrop]").onclick = async (e) => {
+    const b = e.currentTarget, cur = a.photo_url || a.card_url, own = a.photo_src?.for === cur ? a.photo_src : null; b.disabled = true; b.textContent = "Opening…";
+    try {
+      // la photo entière : celle notée avec la photo, sinon le fichier du press kit qui porte le même nom, sinon la photo actuelle
+      const stem = (n) => safeName(String(n).replace(/\.[^.]+$/, "")), now = safeName(Floriqa.lightKey(cur).replace(/^(\d{10,}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})-/, ""));
+      const pk = pkPhotos.find((x) => own ? x.id === own.pk : stem(x.name) === now);
+      let file = pk ? await pkFile(pk) : null, src = file ? { pk: pk.id } : null;
+      if (!file && own?.url) { const r = await fetch(own.url); if (r.ok) { file = new File([await r.blob()], now + ".jpg", { type: "image/jpeg" }); src = { url: own.url }; } }
+      if (!file) { const r = await fetch(media(cur)); if (!r.ok) throw new Error("photo"); const bl = await r.blob(); file = new File([bl], now + ".jpg", { type: bl.type || "image/jpeg" }); src = { url: cur }; toast("The full photo was not kept: you can only zoom in on the current one. To widen it, choose the photo again."); }
+      await setPhoto(file, src, "Crop — main photo");
+    } catch { toast("Could not open the photo. Try again.", "err"); }
+    finally { if (b.isConnected) { b.disabled = false; b.textContent = "✂ Crop"; } }
+  };
   if ($("#arDel")) $("#arDel").onclick = async () => {
     if (!confirm(`Delete ${a.name} with all tracks, videos, photos, contacts and private files? This cannot be undone.`)) return;
     const paths = pkFiles.map((x) => x.storage_path);
     const { error } = await sb.from("floriqa_artists").delete().eq("id", a.id);
     if (error) return toast("Error: " + error.message, "err");
-    for (const u of [a.card_url, a.photo_url, ...tracks.map((t) => t.audio_url), ...vids.map((v) => v.video_url), ...photos.map((p) => p.url)]) await removePublic(u);
+    for (const u of [a.card_url, a.photo_url, a.photo_src?.url, ...tracks.map((t) => t.audio_url), ...vids.map((v) => v.video_url), ...photos.map((p) => p.url)]) await removePublic(u);
     if (paths.length) await PKS.remove(paths);
     arSel = null; $("#arDetail").innerHTML = `<p class="muted">Artist deleted.</p>`; loadArtists();
   };
@@ -721,14 +737,7 @@ function artistForm(a) {
       toast(`${ok} photo(s) added to the gallery.`); return loadArtists();
     }
     const file = await pkFile(picked[0]); if (!file) return;
-    const cropped = await Floriqa.cropImage(file, { aspect: 1, title: "Crop — photo for the artists page" });
-    if (!cropped) return;
-    toast("Uploading…");
-    const url = await uploadPublic(cropped, a.slug); if (!url) return;
-    const old = a.photo_url || a.card_url, patch = { photo_url: url, card_url: url }; // une seule photo, partout
-    const { error } = await sb.from("floriqa_artists").update(patch).eq("id", a.id);
-    if (error) return toast("Error: " + error.message, "err");
-    if (old && !photos.some((p) => p.url === old)) await removePublic(old); toast("Photo updated."); loadArtists();
+    setPhoto(file, { pk: picked[0].id }, "Crop — photo for the artists page");
   });
 }
 
