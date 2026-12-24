@@ -803,7 +803,7 @@ function openPresskit(id) {
     // plusieurs demandes : tout approuver, l'une après l'autre ; celles qui échouent restent en attente
     const all = $("[data-pkall]", $("#pkDetail")); if (all) all.onclick = async () => {
       if (!confirm(`Approve the ${oks.length} requests of ${a.name}?`)) return; all.disabled = true; let n = 0;
-      for (const [k, go] of oks.entries()) { all.textContent = `Approving ${k + 1} / ${oks.length}…`; if (await go()) n++; }
+      for (const [k, go] of oks.entries()) { all.textContent = `Approving ${k + 1} / ${oks.length}…`; if ((await go()) === true) n++; }
       toast(n === oks.length ? `✓ ${n} requests approved.` : `${n} of ${oks.length} approved. The others are still waiting.`, n === oks.length ? "ok" : "err");
       await loadArtists(); await loadPkRequests(); openPresskit(id);
     };
