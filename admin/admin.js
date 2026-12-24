@@ -768,10 +768,11 @@ function openPresskit(id) {
       const r = pkReqs.find((x) => x.id === d.dataset.pkr);
       const decide = async (ok) => {
         if (!ok && !confirm("Reject this request? The proposed files will be deleted.")) return;
+        const bs = $$("[data-pkok], [data-pkno]", d), b0 = $(ok ? "[data-pkok]" : "[data-pkno]", d), t0 = b0.textContent; if (b0.disabled) return; bs.forEach((b) => b.disabled = true); b0.textContent = ok ? "Approving…" : "Rejecting…"; // réponse visible tout de suite
         const { data, error } = await sb.rpc("floriqa_pk_decide", { p_id: r.id, p_approve: ok, p_note: $("[data-pknote]", d).value.trim() || null });
-        if (error) return toast("Error: " + error.message, "err");
+        if (error) { bs.forEach((b) => b.disabled = false); b0.textContent = t0; if (/not pending/.test(error.message)) { toast("This request was already handled."); return loadPkRequests(); } return toast("Error: " + error.message, "err"); }
         if (data?.length) await PKS.remove(data);
-        toast(ok ? "Approved — the press kit is updated." : "Request rejected.");
+        const n = r.add_files.length; toast(ok ? `✓ Approved${n ? ` — ${n} file${n > 1 ? "s" : ""} added to the folders below` : " — the press kit is updated"}.` : "Request rejected.");
         await loadArtists(); await loadPkRequests(); openPresskit(id);
       };
       if ($("[data-pkok]", d)) { $("[data-pkok]", d).onclick = () => decide(true); $("[data-pkno]", d).onclick = () => decide(false); }
