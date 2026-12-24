@@ -1760,7 +1760,7 @@ input.fq-dmy, input[placeholder="jj-mm-aaaa"], input[placeholder="dd-mm-yyyy"] {
 .lb-row { display: flex; align-items: center; gap: .8rem; padding: .5rem .7rem; border-radius: 12px; border: 1px solid rgba(36,54,90,.12); background: #fff; }
 .lb-logo { width: 56px; height: 56px; flex: none; border-radius: 10px; display: grid; place-items: center; cursor: pointer; overflow: hidden;
   background: repeating-conic-gradient(#eef0f4 0% 25%, #fff 0% 50%) 50% / 12px 12px; border: 1px dashed rgba(36,54,90,.25); }
-.lb-logo img { max-width: 88%; max-height: 88%; object-fit: contain; display: block; }
+.lb-logo img { filter: brightness(0); max-width: 88%; max-height: 88%; object-fit: contain; display: block; }
 .lb-logo span { font-size: .72rem; font-weight: 700; color: #6b7280; text-align: center; line-height: 1.1; }
 .lb-logo:hover { border-color: #24365a; }
 .lb-add { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
