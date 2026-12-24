@@ -686,13 +686,13 @@ function artistForm(a) {
     await sb.from("floriqa_contacts").delete().eq("id", row.dataset.cid); loadArtists();
   });
   // photo principale : une seule photo, partout ; on garde la photo entière pour pouvoir la recadrer plus tard
-  const setPhoto = async (file, src, title) => {
-    const cropped = await Floriqa.cropImage(file, { aspect: 1, title }); if (!cropped) return;
+  const setPhoto = async (file, src, title, start = null) => {
+    const cropped = await Floriqa.cropImage(file, { aspect: 1, title, start }); if (!cropped) return;
     toast("Uploading…");
     const url = await uploadPublic(cropped, a.slug); if (!url) return;
     let from = src; if (!from) { const full = await uploadPublic(await shrinkImage(file, 3000), a.slug); from = full ? { url: full } : null; }
     const old = a.photo_url || a.card_url, was = a.photo_src?.url;
-    const { error } = await sb.from("floriqa_artists").update({ photo_url: url, card_url: url, photo_src: from && { for: url, ...from } }).eq("id", a.id);
+    const { error } = await sb.from("floriqa_artists").update({ photo_url: url, card_url: url, photo_src: from && { for: url, ...from, crop: cropped.crop } }).eq("id", a.id);
     if (error) return toast("Error: " + error.message, "err");
     if (old && old !== from?.url && !photos.some((p) => p.url === old)) await removePublic(old);
     if (was && was !== from?.url && was !== old) await removePublic(was);
@@ -708,7 +708,10 @@ function artistForm(a) {
       let file = pk ? await pkFile(pk) : null, src = file ? { pk: pk.id } : null;
       if (!file && own?.url) { const r = await fetch(own.url); if (r.ok) { file = new File([await r.blob()], now + ".jpg", { type: "image/jpeg" }); src = { url: own.url }; } }
       if (!file) { const r = await fetch(media(cur)); if (!r.ok) throw new Error("photo"); const bl = await r.blob(); file = new File([bl], now + ".jpg", { type: bl.type || "image/jpeg" }); src = { url: cur }; toast("The full photo was not kept: you can only zoom in on the current one. To widen it, choose the photo again."); }
-      await setPhoto(file, src, "Crop — main photo");
+      // même zoom et même endroit que la photo actuelle : position notée, sinon retrouvée en comparant les deux images
+      let start = src.url === cur ? null : own?.crop || null;
+      if (!start && src.url !== cur) try { const r = await fetch(media(cur)); if (r.ok) start = await Floriqa.findCrop(file, await r.blob()); } catch {}
+      await setPhoto(file, src, "Crop — main photo", start);
     } catch { toast("Could not open the photo. Try again.", "err"); }
     finally { if (b.isConnected) { b.disabled = false; b.textContent = "✂ Crop"; } }
   };
