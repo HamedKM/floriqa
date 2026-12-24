@@ -415,29 +415,31 @@ async function loadPresskit() {
   if (artist?.id !== pj) return;
   const open = (reqs || []).filter((r) => ["awaiting_artists", "pending_admin"].includes(r.status));
   const waitRemove = new Set(open.flatMap((r) => r.remove_ids || []));
-  const waitAdd = open.flatMap((r) => (r.add_files || []).map((x) => ({ ...x, st: r.status })));
+  const waitAdd = open.flatMap((r) => (r.add_files || []).map((x) => ({ ...x, st: r.status, rq: r.id, mine: artist.kind === "member" || r.requested_by === user.id })));
+  const waitName = new Map(open.flatMap((r) => (r.renames || []).map((x) => [x.id, { ...x, st: r.status }])));
   const isMember = artist.kind === "member";
   const groups = [...(folders || []), ...((files || []).some((f) => !f.folder_id) || waitAdd.some((x) => !x.folder_id) || !(folders || []).length ? [{ id: "", name: (folders || []).length ? "Not in a folder" : "Press kit" }] : [])];
   if (pkOpen !== null && !groups.some((g) => g.id === pkOpen)) pkOpen = null;
-  const sumReq = (r) => [r.add_files.length ? `+${r.add_files.length} file${r.add_files.length > 1 ? "s" : ""}` : "", r.removed.length ? `−${r.removed.length} file${r.removed.length > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
+  const sumReq = (r) => [r.add_files.length ? `+${r.add_files.length} file${r.add_files.length > 1 ? "s" : ""}` : "", r.removed.length ? `−${r.removed.length} file${r.removed.length > 1 ? "s" : ""}` : "", (r.renames || []).map((x) => `✎ ${x.name}`).join(", ")].filter(Boolean).join(" · ");
   const waitTxt = (st) => st === "awaiting_artists" ? "Waiting for the artist" : "Waiting for Floriqa";
   const tile = (f) => {
     const wait = waitRemove.has(f.id);
     return `<div class="pks-item ${wait ? "rm" : ""}" data-fid="${f.id}">
       <div class="pks-prev">${Floriqa.pkPrev(f)}</div>
-      <div class="pks-name" title="${esc(f.name)}">${esc(f.name)}</div>
+      <div class="pks-nrow"><div class="pks-name" title="${esc(f.name)}">${esc(f.name)}</div>${wait ? "" : `<button type="button" class="pks-ren" data-fren title="Rename the file" aria-label="Rename ${esc(f.name)}">✎</button>`}</div>
+      ${!wait && waitName.has(f.id) ? `<div class="pks-newname">✎ <b>${esc(waitName.get(f.id).name)}</b><br><span class="muted">${waitTxt(waitName.get(f.id).st)}</span></div>` : ""}
       ${wait ? `<span class="pks-flag wait">Removal waiting for approval</span>` : ""}
       <div class="muted pks-size">${fmtSize(f.size_bytes)}</div>
       ${(() => { const e = Floriqa.expiryState(f.expires_on); return e ? `<div class="lg-exp ${e.cls}" title="Expiry date of the document">📅 ${Floriqa.fmtDay(f.expires_on)}${e.cls !== "exp-ok" ? ` · <b>${e.txt}</b>` : ""}</div>` : ""; })()}
       <div class="pk-act"><button class="btn small" data-dl title="Download">↓</button>${wait ? "" : `<button class="btn small danger" data-rmt>Remove</button>`}</div></div>`;
   };
   const pending = (x) => `<div class="pks-item"><div class="pks-prev">${Floriqa.pkPrev(x)}</div>
-      <div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div><span class="pks-flag wait">${waitTxt(x.st)}</span><div class="muted pks-size">${fmtSize(x.size_bytes)}</div></div>`;
+      <div class="pks-nrow"><div class="pks-name" title="${esc(x.name)}">${esc(x.name)}</div>${x.mine ? `<button type="button" class="pks-ren" data-pren="${esc(x.storage_path)}" title="Rename the file" aria-label="Rename ${esc(x.name)}">✎</button>` : ""}</div><span class="pks-flag wait">${waitTxt(x.st)}</span><div class="muted pks-size">${fmtSize(x.size_bytes)}</div></div>`;
   const inG = (g) => (files || []).filter((f) => (f.folder_id || "") === g.id), wG = (g) => waitAdd.filter((x) => (x.folder_id || "") === g.id);
   pane.innerHTML = `
     <div class="pg-bar card">
       <div class="grow"><b>Your press kit</b>
-        <div class="muted">What promoters receive with the private press-kit link. Each file you add or remove is sent to Floriqa for approval right away.</div></div>
+        <div class="muted">What promoters receive with the private press-kit link. Each file you add, rename (✎) or remove is sent to Floriqa for approval right away.</div></div>
     </div>
     ${(() => {
       if (pkOpen === null) return Floriqa.pkCrumbs("") + `<div class="pks-grid">${groups.map((g) => { const w = wG(g).length, rm = inG(g).filter((f) => waitRemove.has(f.id)).length;
@@ -465,8 +467,17 @@ async function loadPresskit() {
     if (error) { toast("Error: " + error.message, "err"); return false; }
     toast(isMember || artist.edit_approval === "none" ? "Sent to Floriqa for approval." : "Sent for approval."); return true;
   };
+  // nouveau nom : l'extension ne change jamais ; un fichier déjà validé passe par une demande, un fichier en attente se corrige tout de suite
+  const askName = async (cur, text) => { const ext = (/\.[A-Za-z0-9]{1,5}$/.exec(cur) || [""])[0], base = cur.slice(0, cur.length - ext.length);
+    let n = await Floriqa.promptBox({ title: "Rename the file", text: `${text}${ext ? ` It stays a <b>${esc(ext)}</b> file.` : ""}`, label: "File name", value: base, ok: "Rename", required: true });
+    if (n == null) return null; n = n.trim(); if (ext && n.toLowerCase().endsWith(ext.toLowerCase())) n = n.slice(0, -ext.length).trim(); return n && n !== base ? n + ext : null; };
+  $$("[data-pren]", pane).forEach((b) => b.onclick = async () => { const x = waitAdd.find((y) => y.storage_path === b.dataset.pren), n = await askName(x.name, "This file is waiting for approval: the new name is saved right away."); if (!n) return;
+    const { error } = await sb.rpc("floriqa_pk_rename_pending", { p_req: x.rq, p_path: x.storage_path, p_name: n }); if (error) return toast("Error: " + error.message, "err"); toast("Renamed."); loadPresskit(); });
   $$("[data-fid]", pane).forEach((el) => {
     const f = files.find((x) => x.id === el.dataset.fid);
+    if ($("[data-fren]", el)) $("[data-fren]", el).onclick = async () => { const n = await askName(f.name, "Promoters download the file with this name. Floriqa approves it first."); if (!n) return;
+      const { error } = await sb.rpc("floriqa_pk_submit_rename", { p_id: f.id, p_name: n }); if (error) return toast("Error: " + error.message, "err");
+      toast(isMember || artist.edit_approval === "none" ? "New name sent to Floriqa for approval." : "New name sent for approval."); loadPresskit(); };
     $("[data-dl]", el).onclick = async () => { const { data } = await PKS.createSignedUrl(f.storage_path, 600, { download: f.name }); if (data) location.href = data.signedUrl; };
     // clic sur la vignette : aperçu dans la page (✕ pour fermer)
     $(".pks-prev", el).style.cursor = "pointer";
@@ -509,6 +520,7 @@ function showPkRequest(r) {
     ${r.note ? `<p style="margin-top:.6rem">“${esc(r.note)}”</p>` : ""}
     ${r.add_files.length ? `<h4 style="margin:1rem 0 .4rem">Files to add</h4>${r.add_files.map((x) => `<div>${x.category === "photo" ? "🖼️" : pkIcon(x.category)} ${esc(x.name)} <span class="muted">· ${fmtSize(x.size_bytes)}</span></div>`).join("")}` : ""}
     ${r.removed.length ? `<h4 style="margin:1rem 0 .4rem">Files to remove</h4>${r.removed.map((x) => `<div>${esc(x.name)}</div>`).join("")}` : ""}
+    ${r.renames?.length ? `<h4 style="margin:1rem 0 .4rem">New file names</h4>${r.renames.map((x) => `<div><span class="muted">${esc(x.old)}</span> → <b>${esc(x.name)}</b></div>`).join("")}` : ""}
     <div class="toolbar" style="margin-top:1rem">
       ${r.status === "awaiting_artists" && isMember && (artist.edit_approval !== "selected" || (artist.edit_approvers || []).includes(me.email)) ? `<button class="btn primary" data-ok>Approve</button>` : ""}
       ${["awaiting_artists", "pending_admin"].includes(r.status) && (isMember || r.requested_by === user.id) ? `<button class="btn danger" data-cancel>Cancel request</button>` : ""}

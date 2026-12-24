@@ -1893,3 +1893,5 @@ html:not(.pk-list) [data-pkview=grid], html.pk-list [data-pkview=list] { opacity
 .pk-list .pks-item ~ .pks-drop { min-height: 74px; }
 @media (max-width: 700px) { .pk-list .pks-item:has(.pks-lg, .pk-act, .pks-watch, .pks-flag, .pks-used) { flex-wrap: wrap; } .pk-list .pks-item .pks-nrow, .pk-list .pks-item > .pks-name { flex-basis: calc(100% - 150px); } }
 @media (max-width: 700px) { .pk-list .pks-item .pks-lg { order: 3; flex: 1 0 100%; flex-wrap: wrap; } .pk-list .pks-item:has(.pks-lg) .pks-nrow { flex: 1 1 0; } }
+.pks-newname { font-size: .8rem; line-height: 1.35; overflow-wrap: anywhere; margin: .15rem 0 .25rem; } .pk-list .pks-newname { flex: 0 1 34%; margin: 0; }
+.pk-renames { display: grid; gap: .55rem; margin: .3rem 0 .8rem; overflow-wrap: anywhere; line-height: 1.4; }
