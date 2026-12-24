@@ -30,11 +30,12 @@
       for (const [i, f] of todo.entries()) {
         const step = (t, p) => { $(".up-pct").textContent = `${i + 1} / ${todo.length}`; $(".up-bar i").style.width = Math.round(p * 100) + "%"; $(".up-line").textContent = `${f.name} · ${t}`; };
         try {
-          step("reading", .02); const src = (await store.createSignedUrl(f.storage_path, 7200)).data?.signedUrl, r = await fetch(src); if (!r.ok) throw new Error("read " + r.status);
-          const out = await F.lightFilm(await r.blob(), (p) => step(`${Math.round(p * 100)} %`, .05 + p * .85));
+          step("reading", .02); const src = (await store.createSignedUrl(f.storage_path, 7200)).data?.signedUrl, raw = await F.politeBlob(src, (n, wait) => step(wait ? "paused while you work" : `reading ${Math.round(n / 1e6)} of ${Math.round(f.size_bytes / 1e6)} MB`, .02 + n / f.size_bytes * .5));
+          const out = await F.lightFilm(raw, (p) => step(`converting ${Math.round(p * 100)} %`, .52 + p * .4));
           step("saving", .92); const path = `ovh/${f.artist_id}/previews/${f.id}.mp4`, up = await store.upload(path, out, { contentType: "video/mp4" }); if (up.error) throw up.error;
           const { data: ok, error } = await client.from("floriqa_presskit_files").update({ preview_path: path }).eq("id", f.id).select("id"); if (error || !ok?.length) throw error || new Error("not saved");
           const { data: now } = await client.from("floriqa_videos").select("id, video_url").eq("artist_id", f.artist_id); // la page a pu changer entre-temps
+          dispatchEvent(new CustomEvent("floriqa-film-ready", { detail: { id: f.id, preview_path: path } }));
           for (const v of (now || []).filter((x) => F.pkPathOf(x.video_url) === f.storage_path)) await client.from("floriqa_videos").update({ video_url: F.pkPublic(path) }).eq("id", v.id);
           done++;
         } catch (e) { bad.add(f.id); console.warn("light video", f.name, e); }

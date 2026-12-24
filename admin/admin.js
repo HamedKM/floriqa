@@ -912,6 +912,11 @@ async function signThumbs(root) {
   const { data } = await PKS.createSignedUrls(imgs.map((i) => i.dataset.sign), 3600);
   (data || []).forEach((d, k) => { if (d.signedUrl) imgs[k].src = d.signedUrl; });
 }
+// version légère prête : la vignette du dossier ouvert l'utilise tout de suite
+addEventListener("floriqa-film-ready", ({ detail: d }) => {
+  const f = artists.flatMap((a) => a.floriqa_presskit_files || []).find((x) => x.id === d.id); if (!f) return; f.preview_path = d.preview_path;
+  const pv = $(`.pks-item[data-id="${d.id}"] .pks-prev`); if (pv) { pv.innerHTML = Floriqa.pkPrev(f); signThumbs(pv.parentElement); }
+});
 async function uploadPk(a, files, folderId) { return uploadPkItems(a, files.map((f) => ({ file: f, folderId }))); }
 // envoi vers OVH : la file d'envoi (assets/uploads.js) montre chaque fichier et reprend après une actualisation
 async function uploadPkItems(a, items) {

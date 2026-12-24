@@ -56,8 +56,8 @@
       for (const [i, x] of todo.entries()) {
         w.querySelector(".up-pct").textContent = `${i + 1} / ${todo.length}`; w.querySelector(".up-bar i").style.width = i / todo.length * 100 + "%"; w.querySelector(".up-line").textContent = x.n || "";
         try {
-          const pk = F.pkPathOf(x.u), src = pk ? (await store.createSignedUrl(pk, 7200)).data?.signedUrl : F.media(x.u), r = await fetch(src); if (!r.ok) throw new Error("read");
-          const res = await F.levelSound(await r.blob(), (x.u.split("?p=").pop().split(/[?#]/)[0].match(/\.(\w{2,4})$/) || [0, x.film ? "mp4" : "mp3"])[1].toLowerCase(), x.film, x.set, (s) => { if (s > 60) w.querySelector(".up-line").textContent = `${x.n || ""} · ${Math.floor(s / 60)} min processed`; }); let url = null;
+          const pk = F.pkPathOf(x.u), src = pk ? (await store.createSignedUrl(pk, 7200)).data?.signedUrl : F.media(x.u), raw = await F.politeBlob(src, (n, wait) => { w.querySelector(".up-line").textContent = `${x.n || ""} · ${wait ? "paused while you work" : `reading ${Math.round(n / 1e6)} MB`}`; });
+          const res = await F.levelSound(raw, (x.u.split("?p=").pop().split(/[?#]/)[0].match(/\.(\w{2,4})$/) || [0, x.film ? "mp4" : "mp3"])[1].toLowerCase(), x.film, x.set, (s) => { if (s > 60) w.querySelector(".up-line").textContent = `${x.n || ""} · ${Math.floor(s / 60)} min processed`; }); let url = null;
           if (res.blob) { const path = `ovh/${x.a.id}/site/${x.k.normalize("NFD").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-90)}.${x.film ? "mp4" : "mp3"}`; const { error } = await store.upload(path, res.blob, { contentType: res.blob.type }); if (error) throw error; url = F.pkPublic(path); }
           const { error } = await client.from("floriqa_sound").upsert({ key: x.k, url, lufs: res.lufs, after: res.after ?? res.lufs }); if (error) throw error;
         } catch (err) { bad++; console.warn("sound", x.n, err); if (!F._ffwasm) break; }

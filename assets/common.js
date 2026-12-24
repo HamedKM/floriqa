@@ -1078,6 +1078,7 @@ window.Floriqa.pkCrumbs = (folderName, tools = "") => `<div class="pks-nav"><div
 window.Floriqa.pkPrev = (x) => {
   const esc = window.Floriqa.esc, img = x.category === "photo" || /\.(jpe?g|png|webp|heic|gif)$/i.test(x.name || ""), vid = x.category === "video" || /\.(mp4|mov|m4v|webm)$/i.test(x.name || "");
   return x.preview ? `<img src="${x.preview}" alt="">` : img ? `<img loading="lazy" data-sign="${esc(x.thumb_path || x.storage_path)}" alt="">`
+    : vid && !x.preview_path && x.size_bytes > 40e6 ? `<span title="The light version is being prepared">🎬</span>` // l'original est trop lourd pour une vignette
     : vid && x.storage_path ? `<video muted loop playsinline preload="metadata" data-vsign="${esc(x.preview_path || x.storage_path)}"></video><i class="pkv-play">▶</i>`
     : `<span>${vid ? "🎬" : x.category === "audio" || /\.(mp3|wav|aiff?|flac|m4a)$/i.test(x.name || "") ? "🎵" : /\.pdf$/i.test(x.name || "") ? "📄" : "📎"}</span>`;
 };
@@ -1118,6 +1119,27 @@ window.Floriqa.pkMakeLight = async (client, rec, source = null) => {
   } catch { return false; }
 };
 // en arrière-plan : les photos qui n'ont pas encore leurs versions légères (2 à la fois)
+// téléchargement de fond : par petits morceaux, et jamais pendant que la personne travaille (clic, clavier, défilement, aperçu ouvert)
+(() => {
+  const F = window.Floriqa, CH = 4 * 1024 * 1024; let last = 0, cur = null;
+  const touch = () => { last = Date.now(); cur?.abort(); cur = null; };
+  ["pointerdown", "keydown", "wheel", "touchstart"].forEach((t) => addEventListener(t, touch, { capture: true, passive: true }));
+  F.resting = () => Date.now() - last > 8000 && !document.querySelector(".pv-overlay") && ![...document.querySelectorAll("video, audio")].some((m) => !m.paused && !m.muted);
+  F.politeBlob = async (url, onPart = () => {}) => {
+    const parts = []; let at = 0, fails = 0;
+    for (;;) {
+      if (!F.resting()) { onPart(at, true); await new Promise((r) => setTimeout(r, 1000)); continue; }
+      const c = cur = new AbortController();
+      try {
+        const r = await fetch(url, { headers: { Range: `bytes=${at}-${at + CH - 1}` }, signal: c.signal, priority: "low" });
+        if (r.status === 416) break; if (!r.ok) throw Object.assign(new Error("read " + r.status), { stop: r.status < 500 });
+        const b = await r.blob(); if (r.status === 200) return b; // serveur sans lecture par morceaux : tout est là
+        parts.push(b); at += b.size; fails = 0; onPart(at, false); if (b.size < CH) break;
+      } catch (e) { if (c.signal.aborted) continue; if (e.stop || ++fails > 5) throw e; await new Promise((r) => setTimeout(r, 2000 * fails)); }
+    }
+    cur = null; return new Blob(parts);
+  };
+})();
 window.Floriqa.pkLightAll = async (client, files, onDone) => {
   const q = files.filter((f) => !f.thumb_path && /\.(jpe?g|png|webp)$/i.test(f.name || "") && String(f.storage_path).startsWith("ovh/") && !window.Floriqa._pkLightBusy?.has(f.id));
   window.Floriqa._pkLightBusy ||= new Set(); q.forEach((f) => window.Floriqa._pkLightBusy.add(f.id));
@@ -1283,7 +1305,7 @@ window.Floriqa.previewList = (items, index, getUrls) => {
   w.querySelectorAll(".pv-nav").forEach((b) => (b.hidden = !many));
   let i = index, token = 0;
   // liens et lecteurs gardés en mémoire : les 2 fichiers suivants (et le précédent) se préchargent pour éviter l'attente
-  const urls = new Map(), els = new Map();
+  const urls = new Map(), els = new Map(), heavy = (x) => !x.preview_path && x.size_bytes > 40e6;
   const urlOf = (j) => { if (!urls.has(j)) urls.set(j, Promise.resolve(getUrls(items[j])).catch(() => null)); return urls.get(j); };
   const make = (k, url) => {
     if (k === "img") { const e = new Image(); window.Floriqa.viewUrl(url).then((x) => { e.src = x; }); return e; }
@@ -1310,6 +1332,7 @@ window.Floriqa.previewList = (items, index, getUrls) => {
     if (!many) return;
     for (const d of [1, 2]) {
       if (my !== token) return;
+      if (heavy(items[(i + d) % items.length])) continue;
       const e = await elOf((i + d) % items.length);
       if (my !== token) return;
       await ready(e);
@@ -1318,7 +1341,7 @@ window.Floriqa.previewList = (items, index, getUrls) => {
   const show = async () => {
     const it = items[i], my = ++token, k = kindOf(it.name);
     w.querySelector(".pv-name").textContent = it.name || "";
-    w.querySelector(".pv-count").textContent = many ? `${i + 1} / ${items.length}` : "";
+    w.querySelector(".pv-count").textContent = [many ? `${i + 1} / ${items.length}` : "", heavy(it) ? `original, ${Math.round(it.size_bytes / 1e6)} MB: slow to start` : ""].filter(Boolean).join(" · ");
     body.querySelectorAll("video,audio").forEach((m) => { m.pause(); });
     if (!els.has(i)) body.innerHTML = `<p class="muted">Loading…</p>`;
     const u = await urlOf(i); if (my !== token) return;
@@ -1328,7 +1351,7 @@ window.Floriqa.previewList = (items, index, getUrls) => {
     body.innerHTML = "";
     if (e) { body.appendChild(e); if (k !== "img") { try { e.currentTime = 0; } catch {} e.play?.().catch(() => {}); } }
     else body.innerHTML = k === "pdf" ? `<iframe src="${esc(u.url)}"></iframe>` : `<p>No preview for this file.<br><a class="btn" href="${esc(u.download || u.url)}">⤓ Download</a></p>`;
-    await ready(e); if (my !== token) return;
+    await ready(e); if (my !== token || (e && e.tagName !== "IMG" && e.readyState < 4)) return; // encore en chargement : il garde toute la connexion
     prefetch(my);
   };
   const go = (d) => { if (!many) return; i = (i + d + items.length) % items.length; show(); };
