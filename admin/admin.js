@@ -470,9 +470,11 @@ function contractDetailsHtml(c, b, rows) {
 // =============== ARTISTS ===============
 const PERF_TYPES = ["DJ Set", "Live Act", "Hybrid (DJ + Live)"];
 let artists = [], arSel = null;
+// sous le nom : les labels affichés sur son profil, comme sur le site ; sans label, sa tagline
+const cardLabels = (a) => { const l = (a.floriqa_artist_labels || []).filter((x) => x.shown !== false).sort((x, y) => (x.sort || 0) - (y.sort || 0)); return l.length ? l.map((x) => x.name).join(" - ") : a.tagline || ""; };
 async function loadArtists() {
   const { data, error } = await sb.from("floriqa_artists")
-    .select("*, floriqa_tracks(*), floriqa_videos(*), floriqa_artist_photos(*), floriqa_presskits(*), floriqa_presskit_files(*), floriqa_presskit_folders(*), floriqa_contacts(*)").order("sort").order("name");
+    .select("*, floriqa_tracks(*), floriqa_videos(*), floriqa_artist_photos(*), floriqa_presskits(*), floriqa_presskit_files(*), floriqa_presskit_folders(*), floriqa_contacts(*), floriqa_artist_labels(name,sort,shown)").order("sort").order("name");
   if (error) return toast("Could not load artists.", "err");
   artists = data.filter((a) => myArtist(a.id)).map((a) => ({ ...a, floriqa_presskits: Array.isArray(a.floriqa_presskits) ? a.floriqa_presskits[0] : a.floriqa_presskits }));
   $("#nArt").textContent = artists.length || "";
@@ -483,7 +485,7 @@ async function loadArtists() {
     <div class="list-item ${a.id === arSel ? "sel" : ""}" data-id="${a.id}">
       <div style="display:flex;gap:.7rem;align-items:center">
         ${(a.photo_url || a.card_url) ? `<img class="thumb" src="${esc(media(a.photo_url || a.card_url))}" alt="">` : `<div class="thumb"></div>`}
-        <div><b>${esc(a.name)}</b> <span class="ac-mail hidden" data-mail="${a.id}" title="The artist replied: open “Contact the artist”"></span><div class="muted">${esc(a.tagline || "")}${a.floriqa_contacts?.length ? "" : " · no contact"}${managersOf(a.id).length ? "" : " · no Floriqa Agent"}</div></div>
+        <div><b>${esc(a.name)}</b> <span class="ac-mail hidden" data-mail="${a.id}" title="The artist replied: open “Contact the artist”"></span><div class="muted"><span data-lbs="${a.id}">${esc(cardLabels(a))}</span>${a.floriqa_contacts?.length ? "" : " · no contact"}${managersOf(a.id).length ? "" : " · no Floriqa Agent"}</div></div>
       </div>
       ${a.published ? "" : `<span class="badge">Hidden</span>`}
     </div>`).join("");
@@ -1160,6 +1162,7 @@ async function mountLabels(box, a) {
   const dropLogo = async (url) => { if (!url) return; const { count } = await sb.from("floriqa_artist_labels").select("id", { count: "exact", head: true }).eq("logo_url", url); if (!count) await removePublic(url); };
   if (error) { box.innerHTML = `<p class="muted">Error: ${esc(error.message)}</p>`; return; }
   const rows = data || [];
+  const card = () => { const x = artists.find((y) => y.id === a.id); if (!x) return; x.floriqa_artist_labels = rows; const el = $(`[data-lbs="${a.id}"]`); if (el) el.textContent = cardLabels(x); }; card(); // la carte à gauche suit
   // la liste des noms sert aussi aux e-mails de prospection (« Signé chez … »)
   const sync = async () => { const { data: l } = await sb.from("floriqa_artist_labels").select("name").eq("artist_id", a.id).order("sort").order("created_at");
     const names = (l || []).map((x) => x.name).join(", ") || null; a.labels = names; await sb.from("floriqa_artists").update({ labels: names }).eq("id", a.id); };
@@ -1205,7 +1208,7 @@ async function mountLabels(box, a) {
     const id = c.closest("[data-id]").dataset.id;
     const { error } = await sb.from("floriqa_artist_labels").update({ shown: c.checked }).eq("id", id);
     if (error) { c.checked = !c.checked; return toast("Error: " + error.message, "err"); }
-    c.closest(".lb-row").classList.toggle("off", !c.checked); toast(c.checked ? "Shown on the profile." : "Hidden from the profile.");
+    const o = rows.find((x) => x.id === id); if (o) o.shown = c.checked; card(); c.closest(".lb-row").classList.toggle("off", !c.checked); toast(c.checked ? "Shown on the profile." : "Hidden from the profile.");
   });
   // choisir parmi les logos déjà envoyés (tous les artistes)
   box.querySelectorAll("[data-lbpick]").forEach((b) => b.onclick = async () => {
