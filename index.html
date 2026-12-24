@@ -16,7 +16,7 @@
 <body class="home">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/config.js?v=1798020206"></script>
-  <script src="assets/common.js?v=1798135293"></script>
+  <script src="assets/common.js?v=1798140488"></script>
   <script>Floriqa.buildChrome({ active: "Garden" });</script>
   <main class="gd" aria-live="polite">
     <h1 class="gd-title"></h1>
@@ -25,7 +25,7 @@
   <script>
   (async () => {
     const sb = Floriqa.sb, title = document.querySelector(".gd-title"), field = document.querySelector(".gd-field");
-    const { data } = await sb.from("floriqa_artists").select("supported_by, floriqa_artist_labels(name,logo_url,shown,sort)").eq("published", true).order("sort");
+    const data = await Floriqa.readPublic("garden", "floriqa_artists?select=supported_by,floriqa_artist_labels(name,logo_url,shown,sort)&published=eq.true&order=sort.asc");
     if (!data || !data.length) return;
     const key = (t) => t.trim().toLowerCase().replace(/\s+/g, " ");
     const sup = new Map(), lab = new Map();

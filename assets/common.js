@@ -1716,3 +1716,14 @@ window.Floriqa.dock = (w, key) => {
   window.open = (u, ...a) => { if (!u || !heicUrl(u)) return open(u, ...a); const t = open("about:blank", "_blank"); F.viewUrl(String(u)).then((x) => { if (t) t.location.href = x; else open(x, "_blank"); }); return t; };
   F.heic = { isHeic, toJpeg };
 })();
+
+// lecture publique qui ne reste jamais bloquée : une réponse perdue en route (4G/5G) est redemandée,
+// et la dernière version connue s'affiche si le réseau ne répond toujours pas
+(function () {
+  const F = window.Floriqa, cfg = window.FLORIQA_CONFIG, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const once = async (path, ms) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+    try { const r = await fetch(`${cfg.supabaseUrl}/rest/v1/${path}`, { headers: { apikey: cfg.supabaseKey }, signal: c.signal, cache: "no-store" }); if (!r.ok) throw new Error("HTTP " + r.status); return await r.json(); } finally { clearTimeout(t); } };
+  F.readPublic = async (name, path) => { const k = "flq-pub-" + name; let old = null; try { old = JSON.parse(localStorage.getItem(k)); } catch {}
+    const live = (async () => { for (const ms of [5000, 8000, 12000]) { try { const d = await once(path, ms); try { localStorage.setItem(k, JSON.stringify(d)); } catch {} return d; } catch { await wait(400); } } return null; })();
+    return old ? Promise.race([live, wait(4000).then(() => old)]).then((d) => d || old) : live; };
+})();

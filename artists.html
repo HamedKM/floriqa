@@ -273,7 +273,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/qrcode.js"></script>
   <script src="assets/config.js?v=1798020206"></script>
-  <script src="assets/common.js?v=1798135293"></script>
+  <script src="assets/common.js?v=1798140488"></script>
   <script>
     const { sb, esc, media, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Artists" });
@@ -738,10 +738,14 @@
 
     (async () => {
       const SEL = "id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links,supported_by,sort, floriqa_tracks(title,audio_url,sort,on_card,is_set,note), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort), floriqa_artist_labels(name,logo_url,sort,shown)";
-      const [{ data, error }, lt, so] = await Promise.all([sb.from("floriqa_artists").select(SEL).eq("published", true).order("sort").order("name"), sb.from("floriqa_light").select("key,url,w,h"), sb.from("floriqa_sound").select("key,url")]);
-      (so.data || []).forEach((x) => { if (x.url) SOUND[x.key] = x.url; });
-      (lt.data || []).forEach((l) => { LIGHT[l.key] = l; });
-      if (error) { $("#msg").textContent = "The artists could not load. Please refresh."; return; }
+      const q = (x) => encodeURIComponent(x.replace(/\s+/g, "")), slow = setTimeout(() => { const m = $("#msg"); if (m) m.textContent = "Still loading, the connection is slow…"; }, 6000);
+      // les copies légères sont un plus : une fois les artistes reçus, on ne les attend pas plus de 2 secondes
+      const main = Floriqa.readPublic("artists", `floriqa_artists?select=${q(SEL)}&published=eq.true&order=sort.asc,name.asc`), late = main.then(() => new Promise((r) => setTimeout(r, 2000)));
+      const [data, lt, so] = await Promise.all([main, Promise.race([Floriqa.readPublic("light", "floriqa_light?select=key,url,w,h"), late]), Promise.race([Floriqa.readPublic("sound", "floriqa_sound?select=key,url"), late])]);
+      clearTimeout(slow);
+      (so || []).forEach((x) => { if (x.url) SOUND[x.key] = x.url; });
+      (lt || []).forEach((l) => { LIGHT[l.key] = l; });
+      if (!data) { $("#msg").innerHTML = `The connection was lost.<br><br><button type="button" class="btn">Try again</button>`; $("#msg button").onclick = () => location.reload(); return; }
       list = data || [];
       // lien de prospection : artistes choisis dans l'ordre choisi ; les autres après seulement avec rest=1
       const sel = (qs.get("sel") || "").split(",").map((x) => x.trim()).filter(Boolean);
