@@ -204,6 +204,18 @@
     .vw .m { width: 100vw; height: 100dvh; display: grid; place-items: center; padding: 64px 84px 40px; } .vw img, .vw video { max-width: 100%; max-height: calc(100dvh - 104px); border-radius: 14px; display: block; } .vw video { height: calc(100dvh - 104px); background: #000; }
     .vw .rd { position: absolute; top: 50%; margin-top: -23px; z-index: 2; } .vw .pv { left: 20px; } .vw .nx { right: 20px; } .vw .cl { top: 14px; right: 20px; margin: 0; } .vw .n { position: absolute; top: 26px; left: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
+    /* invitation à écouter, à l'ouverture d'un artiste */
+    .lis { --c: #cfd6dc; --ink: #14130f; position: fixed; z-index: 60; right: 24px; bottom: 24px; width: 348px; padding: 18px; border-radius: 26px; background: var(--ink); color: var(--c); box-shadow: 0 18px 50px rgba(12,14,22,.42); transform: translateY(26px) scale(.97); opacity: 0; visibility: hidden; transition: transform .6s var(--ease), opacity .4s, visibility 0s .6s, bottom .5s var(--ease), top .5s var(--ease), background .5s, color .5s; }
+    .lis.show { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; } .dock.show ~ .lis { bottom: 96px; }
+    .dock.night ~ .lis { background: var(--lit, #fff); color: var(--night); } .dock.night ~ .lis .disc { background: var(--night); color: var(--lit, #fff); }
+    .lis h3 { margin: 0 44px 14px 2px; font-size: 1.22rem; line-height: 1.15; letter-spacing: -.03em; color: inherit; }
+    .lis .play { width: 100%; grid-template-columns: auto 1fr auto; } .lis .pic { width: 62px; height: 62px; border-radius: 16px; object-fit: cover; object-position: 50% 20%; display: block; }
+    .lis .tt b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow: hidden; line-height: 1.25; } .lis .tt::after, .lis .bar { display: none; } .lis small { display: block; margin-top: 3px; opacity: .72; font-size: .86rem; }
+    .lis .disc { background: var(--c); color: var(--ink); } .lis:not(.on) .disc { animation: call 2.4s ease-out 1.2s 3; } @keyframes call { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 18px transparent; } }
+    .lis .cl { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: inherit; display: grid; place-items: center; cursor: pointer; } .lis .cl svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; } .lis .cl:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+    @media (max-width: 900px) { .lis { left: 12px; right: 12px; width: auto; top: calc(12px + env(safe-area-inset-top)); bottom: auto; padding: 14px 16px; border-radius: 24px; transform: translateY(-30px); } .dock.show ~ .lis { top: 66px; bottom: auto; } .lis h3 { margin-bottom: 11px; font-size: 1.12rem; } .lis .pic { width: 52px; height: 52px; border-radius: 13px; } .lis .disc { width: 50px; } }
+    @media (prefers-reduced-motion: reduce) { .lis { transition: none; } .lis .disc { animation: none !important; } }
+
     /* barre d'écoute */
     .dock { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 40; width: min(620px, calc(100vw - 1.6rem)); display: flex; align-items: center; gap: .6rem; padding: .5rem; border-radius: 999px; background: var(--ink); color: var(--c); box-shadow: 0 12px 34px rgba(12,14,22,.35); transform: translate(-50%, 160%); visibility: hidden; transition: transform .5s var(--ease), visibility 0s .5s, background .5s, color .5s; }
     .dock.show { transform: translate(-50%, 0); visibility: visible; transition: transform .5s var(--ease), background .5s, color .5s; } .dock.night { background: var(--lit, #fff); color: var(--night); } .dock.night .disc, .dock.night .btn { background: var(--night); color: var(--lit, #fff); }
@@ -270,6 +282,7 @@
     <div class="kit" id="kit" hidden></div>
   </main>
   <div class="dock" id="dock"></div>
+  <div class="lis" id="lis" role="region" aria-label="Listen while discovering"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/qrcode.js"></script>
   <script src="assets/config.js?v=1798020206"></script>
@@ -278,7 +291,7 @@
     const { sb, esc, media, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Artists" });
     const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-    const row = $("#row"), kit = $("#kit"), dock = $("#dock"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches, hover = matchMedia("(hover: hover)").matches;
+    const row = $("#row"), kit = $("#kit"), dock = $("#dock"), lis = $("#lis"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches, hover = matchMedia("(hover: hover)").matches;
     const qs = new URLSearchParams(location.search), guest = (qs.get("for") || "").trim().slice(0, 40);
     const by = (x, y) => (x.sort ?? 0) - (y.sort ?? 0), http = (u) => /^https?:\/\//i.test(u || ""), phone = () => innerWidth <= 900;
     // image légère de chaque photo et de chaque vidéo (créées par l'admin) : affichée tout de suite, sans ouvrir le fichier d'origine
@@ -434,16 +447,16 @@
         card.onpointerleave = off;
       }
     }
-    const wear = (a) => { dress(kit, a.rgb); dress(dock, a.rgb); };
+    const wear = (a) => { dress(kit, a.rgb); dress(dock, a.rgb); dress(lis, a.rgb); };
 
     function open(i, user) {
       if (i === cur) return; clearTimeout(first); plexi.still = performance.now() + 950;
       const deck = phone(), far = deck && row.getBoundingClientRect().bottom < 90;
       if (deck) kit.style.transition = dock.style.transition = "none";
       const all = slots(), a = list[i]; if (cur >= 0) flip(false);
-      quiet(); hush = dim = () => {}; cur = i;
+      quiet(); owed = voice = tune = null; hush = dim = () => {}; cur = i;
       all.forEach((s, k) => { s.classList.toggle("open", k === i); $(".info", s).inert = k !== i; $(".spine", s).inert = k === i; });
-      place(i); wear(a); kitOf(a); setupPlayer(a, all[i]);
+      place(i); wear(a); kitOf(a); setupPlayer(a, all[i]); lisOn(a);
       document.title = `${a.name} – Floriqa`;
       if (user) { const u = new URL(location.href); u.searchParams.set("a", a.slug); history.replaceState(null, "", u.href.replace(/%2C/g, ",")); if (deck ? far : scrollY > 40) scrollTo({ top: home(), behavior: calm || deck ? "instant" : "smooth" }); }
       paintWall();
@@ -581,7 +594,7 @@
           $$(".fr", kit).forEach((b, x) => { b.classList.toggle("on", x === k);  }); };
         // toucher le film, ou l'enceinte, met ou coupe le son ; il suit quand on tourne
         const tone = (y) => { loud = y; main.muted = !y; snd.classList.toggle("son", y); snd.title = y ? "Mute" : "Play with sound"; snd.setAttribute("aria-label", snd.title); };
-        const sound = () => { tone(true); settle(0, true); quiet(); hush(); }; dim = () => loud && tone(false);
+        const sound = () => { tone(true); settle(0, true); lend("film"); hush(); }; dim = () => loud && tone(false);
         snd.onclick = main.onclick = () => { if (loud && !main.paused) return tone(false); held = false; sound(); main.play().catch(() => {}); };
         on("[data-f]", (b) => { sound(); go(+b.dataset.f); });
         // lecture, pause, avancer et reculer
@@ -605,8 +618,8 @@
           const key = (e) => { if (!cine.isConnected) return removeEventListener("keydown", key); const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key], q = cine.getBoundingClientRect(); if (!d || $(".vw") || e.target.closest?.("input, video, .bar, .tr, .sk, .sb") || q.top > innerHeight * .6 || q.bottom < innerHeight * .4) return; e.preventDefault(); go(k + d); }; addEventListener("keydown", key);
         }
         fan(); main.onended = () => a.films.length > 1 ? go(k + 1) : main.play();
-        main.onplay = () => { pp.classList.add("on"); if (loud) { quiet(); hush(); } };
-        eye([$(".screen", kit)], (_, i) => { if (i && !seen) { seen = true; go(0, !calm); if (cine) shown(k, () => $(".fr.on", kit)?.classList.add("lit")); } else if (i && !calm && !held) main.play().catch(() => {}); else if (!i) { dim(); main.pause(); clearTimeout(fullT); onIt = false; const c = $(".screen", kit).classList; if (c.contains("full")) { c.add("leave"); c.remove("full"); } } }, { threshold: .4 });
+        main.onplay = () => { pp.classList.add("on"); if (loud) { lend("film"); hush(); } };
+        eye([$(".screen", kit)], (_, i) => { if (i && !seen) { seen = true; go(0, !calm); if (cine) shown(k, () => $(".fr.on", kit)?.classList.add("lit")); } else if (i && !calm && !held) main.play().catch(() => {}); else if (!i) { dim(); main.pause(); giveBack("film"); clearTimeout(fullT); onIt = false; const c = $(".screen", kit).classList; if (c.contains("full")) { c.add("leave"); c.remove("full"); } } }, { threshold: .4 });
         // on arrive sur le film : le compteur part ; en le quittant (juste au-dessus), le flou revient
         eye([$(".screen", kit)], (_, i) => { if (i && !onIt) { onIt = true; if (main.readyState >= 2) settle(2000); } }, { threshold: .7 });
       }
@@ -623,19 +636,19 @@
         if (hover) all.forEach((b) => { b.onmouseenter = () => live(b, true); b.onmouseleave = () => { if (!(son && now === b)) live(b, false); }; });
         all.forEach((b) => b.onclick = () => {
           if (son && b === now) return hush();
-          son = true; quiet(); dim();
+          son = true; lend("reel"); dim();
           all.forEach((x) => { load($("video", x)); $("video", x).muted = false; }); // le doigt autorise le son pour toute la bande
           mid(b); if (hover) return b.scrollIntoView({ behavior: calm ? "instant" : "smooth", block: "nearest", inline: "nearest" });
           const s = b.parentElement, p = s.getBoundingClientRect(), q = b.getBoundingClientRect(), d = q.left + q.width / 2 - p.left - p.width / 2; if (Math.abs(d) > 4) s.scrollTo({ left: s.scrollLeft + d, behavior: calm ? "instant" : "smooth" });
         });
         if (!hover && !calm) eye(all, (b, i) => { if (i) mid(b); else if (now === b) live(b, false); }, { rootMargin: "-20% -49%" });
-        eye([$("#reels", kit)], (_, i) => i || hush());
+        eye([$("#reels .strip", kit)], (_, i) => { if (!i) { hush(); giveBack("reel"); } }, { threshold: .3 });
       }
     }
 
     /* ---------- visionneuse : photos et reels ---------- */
     function viewer(items, i) {
-      const w = document.createElement("div"), back = document.activeElement; w.className = "vw"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); quiet(); $("#main")?.pause();
+      const w = document.createElement("div"), back = document.activeElement; w.className = "vw"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); if (items.some((x) => x.v)) quiet(); /* les photos se regardent en musique */ $("#main")?.pause();
       w.innerHTML = `<div class="m"></div><span class="n"></span>${items.length > 1 ? `<button type="button" class="rd pv" aria-label="Previous">${ARR.l}</button><button type="button" class="rd nx" aria-label="Next">${ARR.r}</button>` : ""}<button type="button" class="rd cl" aria-label="Close">${ARR.x}</button>`;
       const m = $(".m", w), show = (d) => { i = (i + d + items.length) % items.length; const x = items[i], e = document.createElement(x.v ? "video" : "img"); if (x.v) { e.controls = e.playsInline = true; e.autoplay = true; e.onended = () => items.length > 1 && show(1); } e.src = x.u; m.replaceChildren(e);
         if (d && !calm) e.animate([{ opacity: 0, transform: `translateX(${d * 40}px)` }, {}], { duration: 260, easing: "ease-out" });
@@ -654,10 +667,35 @@
     const mx = new Audio(); mx.preload = "none"; // les sets ont leur propre lecteur
     const hms = (s) => !isFinite(s) ? "" : s < 3600 ? mmss(s) : `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
     function quiet() { player?.stop(); mx.pause(); }
+    /* fondu d'entrée. L'iPhone ne laisse pas régler le volume d'un lecteur : le son y passe par un réglage de volume à part */
+    const FADE = 2200, soft = (() => { const t = new Audio(); t.volume = .5; return t.volume !== .5; })(); let ctx = null;
+    if (soft) { au.crossOrigin = mx.crossOrigin = "anonymous"; const up = () => ctx && ctx.state !== "running" && ctx.resume().catch(() => {}); for (const e of ["touchend", "click"]) addEventListener(e, up, { passive: true }); document.addEventListener("visibilitychange", up); }
+    const knob = (e) => { if (!soft) return; try { if (!ctx) { if (navigator.audioSession) navigator.audioSession.type = "playback"; ctx = new (window.AudioContext || window.webkitAudioContext)(); } if (ctx.state !== "running") ctx.resume().catch(() => {}); if (!e.gain) { const g = ctx.createGain(); ctx.createMediaElementSource(e).connect(g); g.connect(ctx.destination); e.gain = g.gain; } } catch {} };
+    const level = (e, v) => { if (!soft) e.volume = v; else if (e.gain) { e.gain.cancelScheduledValues(ctx.currentTime); e.gain.setValueAtTime(v, ctx.currentTime); } };
+    // lance un lecteur, en fondu ou tout de suite ; le fondu part quand le son arrive vraiment
+    function start(e, fade = true) {
+      clearInterval(e.ramp); knob(e); level(e, fade ? 0 : 1); const id = e.turn = (e.turn || 0) + 1;
+      const rise = () => { if (id !== e.turn) return; clearInterval(e.ramp); if (soft) { if (e.gain) { level(e, 0); e.gain.linearRampToValueAtTime(1, ctx.currentTime + FADE / 1000); } return; }
+        const t0 = performance.now(); e.ramp = setInterval(() => { const f = Math.min(1, (performance.now() - t0) / FADE); if (id === e.turn) e.volume = f * f * (3 - 2 * f); if (f >= 1 || id !== e.turn) clearInterval(e.ramp); }, 40); };
+      if (fade) e.addEventListener("playing", rise, { once: true });
+      return e.play();
+    }
+    /* une vidéo prend le son : la musique attend, et revient en fondu quand on quitte la partie vidéo */
+    let tune = null, owed = null, voice = null;
+    const lend = (who) => { voice = who; if (tune?.on()) owed = tune; quiet(); };
+    const giveBack = (who) => { if (voice !== who) return; voice = null; const t = owed; owed = null; if (t && t === tune) t.back(); };
+    /* carte « Listen while discovering » */
+    const heard = new Set(); let lisT = 0;
+    const lisOff = (a) => { clearTimeout(lisT); if (a) heard.add(a.id); lis.classList.remove("show"); lis.inert = true; };
+    const lisOn = (a) => { clearTimeout(lisT); lis.classList.remove("show", "on"); lis.inert = true; if (!$(".play", lis) || heard.has(a.id)) return;
+      const ask = () => { if (list[cur] !== a || heard.has(a.id)) return; if ($(".vw") || $(".flipped") || voice) { lisT = setTimeout(ask, 1500); return; } lis.inert = false; lis.classList.add("show"); }; lisT = setTimeout(ask, calm ? 600 : 1500); };
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && lis.classList.contains("show") && !$(".vw")) lisOff(list[cur]); });
     function setupPlayer(a, slot) {
       dock.innerHTML = a.tracks.length || a.sc || a.sets.length ? `${playBtn(a.tracks[a.lead]?.title || (!a.sc && a.sets[0]?.title) || a.name)}${[["pv", "Previous", "l"], ["nx", "Next", "r"]].map(([c, t, i]) => `<button type="button" class="rd ${c}" aria-label="${t} track"${a.tracks.length > 1 ? "" : " hidden"}>${ARR[i]}</button>`).join("")}<button type="button" class="btn" data-bk>Book</button>` : `<b>${esc(a.name)}</b><button type="button" class="btn" data-bk>Book</button>`;
       $("[data-bk]", dock).onclick = () => { scrollTo({ top: home(), behavior: calm ? "instant" : "smooth" }); flip(true); };
-      const btns = [...$$(".play", slot), ...$$(".play", dock)], state = (y) => { if (y) mixOff(); else if (mixOn) return; btns.forEach((b) => b.classList.toggle("playing", y)); kit.classList.toggle("sound", y); if (y) { hush(); dim(); } };
+      lis.innerHTML = a.tracks.length || a.sc || a.sets.length ? `<h3>Listen while discovering</h3>${playBtn(a.tracks[a.lead]?.title || (!a.sc && a.sets[0]?.title) || a.name)}<button type="button" class="cl" aria-label="Close">${ARR.x}</button>` : "";
+      if (lis.innerHTML) { const b = $(".play", lis), d = $(".disc", b); b.append(d); if (a.pic) b.prepend(Object.assign(new Image(), { className: "pic", alt: "", crossOrigin: "anonymous", src: a.pic, onerror() { this.remove(); } })); $(".tt", b).append(Object.assign(document.createElement("small"), { textContent: a.name })); $(".cl", lis).onclick = () => lisOff(a); }
+      const btns = [...$$(".play", slot), ...$$(".play", dock), ...$$(".play", lis)], playing = () => { owed = voice = null; if (!heard.has(a.id)) { lis.classList.add("on"); heard.add(a.id); clearTimeout(lisT); lisT = setTimeout(() => list[cur] === a && lisOff(a), 2600); } }, state = (y) => { if (y) mixOff(); else if (mixOn) return; btns.forEach((b) => b.classList.toggle("playing", y)); kit.classList.toggle("sound", y); if (y) { playing(); hush(); dim(); } };
       const prog = (p) => document.documentElement.style.setProperty("--p", p || 0), write = (t) => btns.forEach((b) => $("b", b).textContent = t), title = (t) => { if (mixOn) was = t; else write(t); };
       // ----- sets : tant qu'un set joue, la carte et la barre du bas le pilotent
       let mixOn = false, was = "", mi = -1, wantS = null; const srows = $$(".set", kit), bars = srows.map((r) => $(".sb", r)), len = [];
@@ -666,9 +704,9 @@
       const mGo = (k, f = null) => { if (!mixOn) { was = btns[0] ? $("b", btns[0]).textContent : ""; player?.stop(); hush(); dim(); mixOn = true; kit.classList.remove("sound"); $$(".tr.on", kit).forEach((t) => t.classList.remove("on")); } write(a.sets[k].title);
         if (k !== mi) { const old = mi; mi = k; if (old >= 0) mSet(old, 0); mx.src = hear(a.sets[k].audio_url); wantS = f; prog(f || 0); if (f) mSet(k, f); srows[k].classList.add("wait"); }
         else if (f != null) { if (isFinite(mx.duration)) mx.currentTime = mx.duration * Math.min(f, .999); else wantS = f; mSet(k, f); prog(f); }
-        mx.play().catch((e) => { if (e.name !== "AbortError") srows[k]?.classList.remove("wait"); }); };
-      const mixer = { toggle: () => mx.paused ? mGo(mi) : mx.pause(), stop: () => mx.pause(), seek: (f) => mGo(mi, f), live: () => true }, now = () => mixOn ? mixer : player;
-      const mState = (y) => { srows.forEach((r, x) => { r.classList.toggle("playing", y && x === mi); if (x === mi) r.classList.remove("wait"); }); if (mixOn) btns.forEach((b) => b.classList.toggle("playing", y)); if (y) { hush(); dim(); } };
+        (mx.paused || !mx.currentTime ? start(mx) : mx.play()).catch((e) => { if (e.name !== "AbortError") srows[k]?.classList.remove("wait"); }); };
+      const mixer = { toggle: () => mx.paused ? mGo(mi) : mx.pause(), stop: () => mx.pause(), seek: (f) => mGo(mi, f), live: () => true, on: () => !mx.paused, back: () => start(mx).catch(() => {}) }, now = () => mixOn ? mixer : player; tune = { on: () => !!now()?.on?.(), back: () => now()?.back?.() };
+      const mState = (y) => { srows.forEach((r, x) => { r.classList.toggle("playing", y && x === mi); if (x === mi) r.classList.remove("wait"); }); if (mixOn) btns.forEach((b) => b.classList.toggle("playing", y)); if (y) { playing(); hush(); dim(); } };
       mx.pause(); mx.removeAttribute("src"); mx.onplay = () => mi >= 0 && mState(true); mx.onpause = () => mState(false); mx.onended = () => { mState(false); if (mi >= 0) { mx.currentTime = 0; mSet(mi, 0); } };
       mx.onloadedmetadata = () => { if (mi < 0) return; len[mi] = mx.duration; if (wantS != null) { mx.currentTime = mx.duration * Math.min(wantS, .999); wantS = null; } mSet(mi, mx.currentTime / mx.duration || 0); };
       mx.onplaying = () => srows[mi]?.classList.remove("wait"); mx.ontimeupdate = () => { if (mi < 0 || !isFinite(mx.duration) || wantS != null) return; const f = mx.currentTime / mx.duration; if (!bars[mi].drag) mSet(mi, f); if (mixOn) prog(f); };
@@ -685,13 +723,13 @@
       prog(0); state(false); player = null; au.onplay = au.onpause = au.ontimeupdate = au.onended = au.onloadedmetadata = null;
       if (a.tracks.length) {
         let k = -1, want = null; const rows = $$(".tr", kit);
-        const go = (i, f = null) => { mixOff(); want = f; k = (i + a.tracks.length) % a.tracks.length; au.src = hear(a.tracks[k].audio_url); prog(0); title(a.tracks[k].title); rows.forEach((r, x) => r.classList.toggle("on", x === k)); au.play().catch(() => {}); };
-        au.onplay = () => { state(true); rows.forEach((r, x) => r.classList.toggle("on", x === k)); }; au.onpause = () => state(false); au.onended = () => go(k + 1);
+        const go = (i, f = null, fade = true) => { mixOff(); want = f; k = (i + a.tracks.length) % a.tracks.length; au.src = hear(a.tracks[k].audio_url); prog(0); title(a.tracks[k].title); rows.forEach((r, x) => r.classList.toggle("on", x === k)); start(au, fade).catch(() => {}); };
+        au.onplay = () => { state(true); rows.forEach((r, x) => r.classList.toggle("on", x === k)); }; au.onpause = () => state(false); au.onended = () => go(k + 1, null, false); // le suivant enchaîne sans fondu
         au.ontimeupdate = () => { if (k < 0) return; prog(au.currentTime / au.duration); $(".d", rows[k]).textContent = `${mmss(au.currentTime)} / ${mmss(au.duration)}`; };
         // aller à un endroit du morceau (0 = début, 1 = fin) ; si le morceau n'est pas encore chargé, dès qu'il l'est
-        const jump = (f) => { if (k < 0) return go(a.lead, f); if (!isFinite(au.duration)) want = f; else { au.currentTime = au.duration * Math.min(f, .995); prog(f); } if (au.paused) au.play().catch(() => {}); };
+        const jump = (f) => { if (k < 0) return go(a.lead, f); if (!isFinite(au.duration)) want = f; else { au.currentTime = au.duration * Math.min(f, .995); prog(f); } if (au.paused) start(au).catch(() => {}); };
         au.onloadedmetadata = () => { if (want != null) { const f = want; want = null; jump(f); } };
-        player = { toggle: () => k < 0 ? go(a.lead) : au.paused ? au.play() : au.pause(), stop: () => au.pause(), seek: jump, live: () => k >= 0 };
+        player = { toggle: () => k < 0 ? go(a.lead) : au.paused ? start(au).catch(() => {}) : au.pause(), stop: () => au.pause(), seek: jump, live: () => k >= 0, on: () => k >= 0 && !au.paused, back: () => start(au).catch(() => {}) };
         // dans la liste : l'icône met en pause, un clic ailleurs sur la ligne en cours avance ou recule à cet endroit
         const spot = (r, e) => { const b = r.getBoundingClientRect(); return (e.clientX - b.left - 44) / (b.width - 44); };
         rows.forEach((r, x) => {
@@ -709,9 +747,10 @@
         player = { toggle: () => ask(0), stop: () => { asked = null; }, seek: (f) => { prog(f); ask(f); }, live: () => false };
         setTimeout(boot, phone() ? 5000 : 1200); eye([$("#music", kit)], (_, i) => i && boot(), { rootMargin: "600px" });
         const ready = () => { const w = SC.Widget($("#sc")), E = SC.Widget.Events, my = cur; let y = false, want = null, live = false; const clean = (t) => t.replace(/\s*\[[^\]]*\]/g, "").trim() || t, name = () => w.getCurrentSound((s) => s?.title && my === cur && title(clean(s.title)));
-        w.bind(E.READY, () => { name(); if (asked != null) { const f = asked; asked = null; player.seek(f); } w.getSounds((l) => { if (my !== cur || !(l?.length > 1)) return; $(".pv", dock).hidden = $(".nx", dock).hidden = false; $(".pv", dock).onclick = () => w.prev(); $(".nx", dock).onclick = () => w.next(); }); }); w.bind(E.PLAY, () => { y = live = true; state(true); name(); if (want != null) { const f = want; want = null; w.getDuration((d) => w.seekTo(d * f)); } }); w.bind(E.PAUSE, () => { y = false; state(false); }); w.bind(E.FINISH, () => { y = false; state(false); }); w.bind(E.PLAY_PROGRESS, (e) => prog(e.relativePosition));
+        w.bind(E.READY, () => { name(); if (asked != null) { const f = asked; asked = null; f ? player.seek(f) : player.toggle(); } w.getSounds((l) => { if (my !== cur || !(l?.length > 1)) return; $(".pv", dock).hidden = $(".nx", dock).hidden = false; $(".pv", dock).onclick = () => w.prev(); $(".nx", dock).onclick = () => w.next(); }); }); w.bind(E.PLAY, () => { y = live = true; state(true); name(); if (want != null) { const f = want; want = null; w.getDuration((d) => w.seekTo(d * f)); } }); w.bind(E.PAUSE, () => { y = false; state(false); }); w.bind(E.FINISH, () => { y = false; state(false); }); w.bind(E.PLAY_PROGRESS, (e) => prog(e.relativePosition));
+        const rise = () => { w.setVolume(0); w.play(); const t0 = performance.now(), t = setInterval(() => { const f = Math.min(1, (performance.now() - t0) / FADE); w.setVolume(f * 100); if (f >= 1 || my !== cur) clearInterval(t); }, 80); };
         // certains téléphones refusent le lancement à distance : on amène alors au lecteur
-        player = { toggle: () => { if (y) return w.pause(); w.play(); setTimeout(() => !y && my === cur && goto("music"), 3000); }, stop: () => y && w.pause(), seek: (f) => { prog(f); if (y) w.getDuration((d) => w.seekTo(d * f)); else { want = f; w.play(); } }, live: () => live }; };
+        player = { toggle: () => { if (y) return w.pause(); rise(); setTimeout(() => !y && my === cur && goto("music"), 3000); }, stop: () => y && w.pause(), on: () => y, back: () => rise(), seek: (f) => { prog(f); if (y) w.getDuration((d) => w.seekTo(d * f)); else { want = f; w.play(); } }, live: () => live }; };
       }
       else if (a.sets.length) player = { toggle: () => mGo(Math.max(0, mi)), stop: () => {}, seek: (f) => mGo(Math.max(0, mi), f), live: () => false };
       btns.forEach((b) => b.onclick = () => now() ? now().toggle() : goto("music"));
