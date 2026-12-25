@@ -285,7 +285,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/qrcode.js"></script>
   <script src="assets/config.js?v=1798020206"></script>
-  <script src="assets/common.js?v=1798159266"></script>
+  <script src="assets/common.js?v=1798162506"></script>
   <script>
     const { sb, esc, media, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Artists" });
@@ -306,14 +306,6 @@
     let first = 0, list = [], cur = -1, player = null, watch = [], hush = () => {}, dim = () => {}; // hush : coupe le son des reels ; dim : celui des films
 
     /* ---------- couleur de chaque artiste : le fond de sa photo, et l'encre la plus lisible dessus ---------- */
-    function tint(im) {
-      try {
-        const n = 48, c = document.createElement("canvas"); c.width = c.height = n; const x = c.getContext("2d"); x.drawImage(im, 0, 0, n, n);
-        const d = x.getImageData(0, 0, n, n).data, bins = {};
-        for (let j = 0; j < n * .7; j++) for (let i = n - 9; i < n; i++) { const k = (j * n + i) * 4, b = bins[[d[k] >> 5, d[k + 1] >> 5, d[k + 2] >> 5]] ||= [0, 0, 0, 0]; b[0]++; b[1] += d[k]; b[2] += d[k + 1]; b[3] += d[k + 2]; }
-        const b = Object.values(bins).sort((p, q) => q[0] - p[0])[0]; return b.slice(1).map((v) => Math.round(v / b[0]));
-      } catch { return null; }
-    }
     function dress(el, rgb) {
       if (!rgb) { ["--c", "--ink", "--soft", "--lit"].forEach((k) => el.style.removeProperty(k)); return; } // sans photo : couleurs de base
       const L = rgb.map((v) => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0), light = L > .19;
@@ -328,7 +320,7 @@
       a.labels = (a.floriqa_artist_labels || []).filter((l) => l.shown !== false).sort(by);
       a.links = [["Instagram", a.instagram], ["SoundCloud", a.soundcloud], ["Spotify", a.spotify], ["YouTube", a.youtube], ["Website", a.website], ...(a.extra_links || []).map((x) => [x.label, x.url])].filter((l) => http(l[1]));
       a.sp = (a.spotify || "").match(/artist\/(\w+)/)?.[1]; a.sc = http(a.soundcloud) ? a.soundcloud : "";
-      const cv = a.photo_url || a.card_url || ""; a.pic = media(light(cv)?.url || cv);
+      const cv = a.photo_url || a.card_url || ""; a.pic = media(light(cv)?.url || cv); a.rgb = light(cv)?.rgb || null; // couleur gardée avec la photo, la même sur tous les appareils
       a.chapters = [a.bio || a.supported_by || a.labels.length ? ["about", "About"] : 0, a.films.length ? ["films", "Films", a.films.length] : 0, a.reels.length ? ["reels", "Reels", a.reels.length] : 0,
         a.tracks.length || a.sc || a.sp ? ["music", "Music", a.tracks.length] : 0, a.sets.length ? ["sets", "Sets", a.sets.length] : 0, a.photos.length ? ["photos", "Photos", a.photos.length] : 0].filter(Boolean);
       return a;
@@ -426,7 +418,9 @@
       const card = $(".bcard", s), img = $(".shot img", s);
       s.addEventListener("animationend", (e) => e.target === s && s.classList.remove("in"));
       if (img) {
-        const ok = () => { a.rgb = tint(img); dress(s, a.rgb); if (cur === i) wear(a); };
+        dress(s, a.rgb);
+        // photo toute récente, pas encore mesurée : on la lit ici, avec quelques essais car un téléphone peut rendre une image vide
+        const ok = async (_, k = 0) => { if (a.rgb) return; await img.decode?.().catch(() => {}); const t = Floriqa.photoTone(img); if (t) { a.rgb = t; dress(s, t); if (cur === i) wear(a); } else if (k < 5) setTimeout(() => ok(null, k + 1), 400 * (k + 1)); };
         img.complete && img.naturalWidth ? ok() : (img.onload = ok);
         img.onerror = () => { img.onerror = null; img.removeAttribute("crossorigin"); img.src = a.pic; };
       }
@@ -780,7 +774,7 @@
       const q = (x) => encodeURIComponent(x.replace(/\s+/g, "")), slow = setTimeout(() => { const m = $("#msg"); if (m) m.textContent = "Still loading, the connection is slow…"; }, 6000);
       // les copies légères sont un plus : une fois les artistes reçus, on ne les attend pas plus de 2 secondes
       const main = Floriqa.readPublic("artists", `floriqa_artists?select=${q(SEL)}&published=eq.true&order=sort.asc,name.asc`), late = main.then(() => new Promise((r) => setTimeout(r, 2000)));
-      const [data, lt, so] = await Promise.all([main, Promise.race([Floriqa.readPublic("light", "floriqa_light?select=key,url,w,h"), late]), Promise.race([Floriqa.readPublic("sound", "floriqa_sound?select=key,url"), late])]);
+      const [data, lt, so] = await Promise.all([main, Promise.race([Floriqa.readPublic("light", "floriqa_light?select=key,url,w,h,rgb"), late]), Promise.race([Floriqa.readPublic("sound", "floriqa_sound?select=key,url"), late])]);
       clearTimeout(slow);
       (so || []).forEach((x) => { if (x.url) SOUND[x.key] = x.url; });
       (lt || []).forEach((l) => { LIGHT[l.key] = l; });

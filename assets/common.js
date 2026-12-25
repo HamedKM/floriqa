@@ -1149,15 +1149,28 @@ window.Floriqa.pkLightAll = async (client, files, onDone) => {
 // ---------- images légères des pages artistes (table floriqa_light) ----------
 // chaque photo et chaque vidéo publiée a une petite image, montrée tout de suite ; la clé est le nom du fichier sans extension
 window.Floriqa.lightKey = (u) => { let f = String(u || "").split("#")[0]; f = f.includes("?p=") ? f.split("?p=")[1] : f.split("?")[0]; try { f = decodeURIComponent(f); } catch {} return f.split("/").pop().replace(/\.[^.]+$/, ""); };
+// couleur du fond d'une photo (bord droit, la plus présente) ; null si l'appareil n'a pas pu lire l'image
+window.Floriqa.photoTone = (im) => {
+  try {
+    const n = 48, c = document.createElement("canvas"); c.width = c.height = n; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0, n, n);
+    const d = x.getImageData(0, 0, n, n).data, bins = {}; if (d[3] < 250 || d[d.length - 1] < 250) return null;
+    for (let j = 0; j < n * .7; j++) for (let i = n - 9; i < n; i++) { const k = (j * n + i) * 4, b = bins[[d[k] >> 5, d[k + 1] >> 5, d[k + 2] >> 5]] ||= [0, 0, 0, 0]; b[0]++; b[1] += d[k]; b[2] += d[k + 1]; b[3] += d[k + 2]; }
+    const b = Object.values(bins).sort((p, q) => q[0] - p[0])[0], o = b.slice(1).map((v) => Math.round(v / b[0]));
+    return o.some((v) => v) ? o : null; // noir absolu partout : lecture vide
+  } catch { return null; }
+};
 // crée celles qui manquent, retire celles qui ne servent plus (super admin, en arrière-plan)
 window.Floriqa.lightAll = async (client) => {
   const F = window.Floriqa; if (F._lightBusy) return (F._lightAgain = true); F._lightBusy = true;
   try {
-    const [{ data: ar }, { data: lt }] = await Promise.all([client.from("floriqa_artists").select("published, photo_url, card_url, floriqa_artist_photos(url), floriqa_videos(video_url)"), client.from("floriqa_light").select("key, url")]);
+    const [{ data: ar }, { data: lt }] = await Promise.all([client.from("floriqa_artists").select("published, photo_url, card_url, floriqa_artist_photos(url), floriqa_videos(video_url)"), client.from("floriqa_light").select("key, url, rgb")]);
     if (!ar?.length || !lt) return;
     const want = (a) => [...[a.photo_url || a.card_url].filter(Boolean).map((u) => [u, 1400]), ...a.floriqa_artist_photos.map((x) => [x.url, 1200]), ...a.floriqa_videos.map((x) => [x.video_url, 960, true])];
     const has = new Set(lt.map((x) => x.key)), used = new Set(ar.flatMap(want).map(([u]) => F.lightKey(u))), pub = client.storage.from("floriqa-public"), store = F.pkStore(client);
     for (const x of lt.filter((y) => !used.has(y.key))) { if (!(await client.from("floriqa_light").delete().eq("key", x.key)).error && x.url.includes("/floriqa-public/light/")) await pub.remove([decodeURIComponent(x.url.split("/floriqa-public/")[1])]); }
+    // la couleur de chaque artiste est gardée avec sa photo : la même sur tous les appareils
+    for (const a of ar) { const k = F.lightKey(a.photo_url || a.card_url), l = lt.find((x) => x.key === k); if (!l || l.rgb) continue;
+      try { const rgb = F.photoTone(await createImageBitmap(await (await fetch(l.url)).blob())); if (rgb) await client.from("floriqa_light").update({ rgb }).eq("key", k); } catch {} }
     for (const [u, max, film] of ar.filter((a) => a.published).flatMap(want)) {
       const key = F.lightKey(u); if (!key || has.has(key)) continue; has.add(key);
       try {
@@ -1172,7 +1185,7 @@ window.Floriqa.lightAll = async (client) => {
         const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", film ? .74 : .8)); if (!blob) continue;
         const path = `light/${key.replace(/[^A-Za-z0-9._-]+/g, "_")}.jpg`;
         const sent = await pub.upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" }); if (sent.error && !/exists|duplicate/i.test(sent.error.message || "")) { console.warn("light image", path, sent.error); continue; }
-        await client.from("floriqa_light").upsert({ key, url: pub.getPublicUrl(path).data.publicUrl, w: c.width, h: c.height });
+        await client.from("floriqa_light").upsert({ key, url: pub.getPublicUrl(path).data.publicUrl, w: c.width, h: c.height, ...(film ? {} : { rgb: F.photoTone(c) }) });
       } catch {} // la page montre alors le fichier d'origine
     }
   } finally { F._lightBusy = false; if (F._lightAgain) { F._lightAgain = false; F.lightAll(client); } }
