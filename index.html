@@ -11,7 +11,7 @@
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1798224700" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1798225284" />
 </head>
 <body class="home">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -45,7 +45,7 @@
     const down = document.querySelector(".gd-down"), screens = [document.querySelector("main.gd")];
     const titleHTML = (t) => t.split(" ").map((w, i, a) => `<span class="${/^(our|are|by|on|the|of)$/i.test(w) ? "w-s" : "w-l"}">${w}</span>${/^artists$/i.test(w) && i < a.length - 1 ? "<br>" : ""}`).join(" ");
     // la plus grande taille où tout tient ; sur un écran minuscule, la liste défile à l'intérieur
-    const fitAll = () => screens.slice(1).forEach((sc) => { const inn = sc.firstChild; for (let k = 2; k > .55; k -= .04) { sc.style.setProperty("--gs", k.toFixed(2)); if (inn.scrollHeight <= inn.clientHeight + 1 && inn.scrollWidth <= inn.clientWidth + 1) break; } });
+    const fitAll = () => screens.slice(1).forEach((sc) => { const inn = sc.firstChild; for (let k = 1; k > .55; k -= .04) { sc.style.setProperty("--gs", k.toFixed(2)); if (inn.scrollHeight <= inn.clientHeight + 1 && inn.scrollWidth <= inn.clientWidth + 1) break; } });
     phases.forEach((ph) => {
       const sc = document.createElement("section"), inn = document.createElement("div"), h = document.createElement("h2"), ul = document.createElement("ul");
       sc.className = "gd gd2 below"; sc.setAttribute("aria-label", ph.t); sc.setAttribute("aria-hidden", "true"); inn.className = "gd2-in";
