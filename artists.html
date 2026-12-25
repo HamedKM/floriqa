@@ -204,16 +204,15 @@
     .vw .m { width: 100vw; height: 100dvh; display: grid; place-items: center; padding: 64px 84px 40px; } .vw img, .vw video { max-width: 100%; max-height: calc(100dvh - 104px); border-radius: 14px; display: block; } .vw video { height: calc(100dvh - 104px); background: #000; }
     .vw .rd { position: absolute; top: 50%; margin-top: -23px; z-index: 2; } .vw .pv { left: 20px; } .vw .nx { right: 20px; } .vw .cl { top: 14px; right: 20px; margin: 0; } .vw .n { position: absolute; top: 26px; left: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-    /* invitation à écouter, à l'ouverture d'un artiste */
-    .lis { --c: #cfd6dc; --ink: #14130f; position: fixed; z-index: 60; right: 24px; bottom: 24px; width: 348px; padding: 18px; border-radius: 26px; background: var(--ink); color: var(--c); box-shadow: 0 18px 50px rgba(12,14,22,.42); transform: translateY(26px) scale(.97); opacity: 0; visibility: hidden; transition: transform .6s var(--ease), opacity .4s, visibility 0s .6s, bottom .5s var(--ease), top .5s var(--ease), background .5s, color .5s; }
-    .lis.show { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; } .dock.show ~ .lis { bottom: 96px; }
+    /* invitation à écouter, au milieu de l'écran, à l'ouverture d'un artiste ; la page derrière s'assombrit un peu */
+    .lis { --c: #cfd6dc; --ink: #14130f; position: fixed; z-index: 60; left: 50%; top: 50%; width: min(350px, calc(100vw - 40px)); padding: 30px 26px 26px; border-radius: 32px; background: var(--ink); color: var(--c); box-shadow: 0 0 0 200vmax rgba(10,10,14,.42), 0 24px 70px rgba(10,10,14,.5); transform: translate(-50%, -46%) scale(.95); opacity: 0; visibility: hidden; text-align: center; transition: transform .55s var(--ease), opacity .4s, visibility 0s .55s; }
+    .lis.show { transform: translate(-50%, -50%); opacity: 1; visibility: visible; transition-delay: 0s; }
     .dock.night ~ .lis { background: var(--lit, #fff); color: var(--night); } .dock.night ~ .lis .disc { background: var(--night); color: var(--lit, #fff); }
-    .lis h3 { margin: 0 44px 14px 2px; font-size: 1.22rem; line-height: 1.15; letter-spacing: -.03em; color: inherit; }
-    .lis .play { width: 100%; grid-template-columns: auto 1fr auto; } .lis .pic { width: 62px; height: 62px; border-radius: 16px; object-fit: cover; object-position: 50% 20%; display: block; }
-    .lis .tt b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow: hidden; line-height: 1.25; } .lis .tt::after, .lis .bar { display: none; } .lis small { display: block; margin-top: 3px; opacity: .72; font-size: .86rem; }
-    .lis .disc { background: var(--c); color: var(--ink); } .lis:not(.on) .disc { animation: call 2.4s ease-out 1.2s 3; } @keyframes call { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 18px transparent; } }
-    .lis .cl { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: inherit; display: grid; place-items: center; cursor: pointer; } .lis .cl svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; } .lis .cl:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
-    @media (max-width: 900px) { .lis { left: 12px; right: 12px; width: auto; top: calc(12px + env(safe-area-inset-top)); bottom: auto; padding: 14px 16px; border-radius: 24px; transform: translateY(-30px); } .dock.show ~ .lis { top: 66px; bottom: auto; } .lis h3 { margin-bottom: 11px; font-size: 1.12rem; } .lis .pic { width: 52px; height: 52px; border-radius: 13px; } .lis .disc { width: 50px; } }
+    .lis h3 { margin: 0 26px 20px; font-size: 1.5rem; line-height: 1.1; letter-spacing: -.035em; color: inherit; }
+    .lis .play { width: 100%; grid-template-columns: 1fr; gap: 0; justify-items: center; text-align: center; } .lis .pic { width: 148px; height: 148px; border-radius: 26px; object-fit: cover; object-position: 50% 20%; display: block; margin-bottom: 16px; }
+    .lis .tt b { white-space: normal; line-height: 1.25; } .lis .tt::after, .lis .bar { display: none; } .lis small { display: block; margin-top: 4px; opacity: .72; font-size: .9rem; }
+    .lis .disc { width: 72px; margin-top: 18px; background: var(--c); color: var(--ink); } .lis .disc svg { width: 24px; height: 24px; } .lis:not(.on) .disc { animation: call 2.4s ease-out 1s infinite; } @keyframes call { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 20px transparent; } }
+    .lis .cl { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: inherit; display: grid; place-items: center; cursor: pointer; } .lis .cl svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; } .lis .cl:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
     @media (prefers-reduced-motion: reduce) { .lis { transition: none; } .lis .disc { animation: none !important; } }
 
     /* barre d'écoute */
@@ -282,7 +281,7 @@
     <div class="kit" id="kit" hidden></div>
   </main>
   <div class="dock" id="dock"></div>
-  <div class="lis" id="lis" role="region" aria-label="Listen while discovering"></div>
+  <div class="lis" id="lis" role="region" aria-label="Discover with music"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/qrcode.js"></script>
   <script src="assets/config.js?v=1798020206"></script>
@@ -684,18 +683,19 @@
     let tune = null, owed = null, voice = null;
     const lend = (who) => { voice = who; if (tune?.on()) owed = tune; quiet(); };
     const giveBack = (who) => { if (voice !== who) return; voice = null; const t = owed; owed = null; if (t && t === tune) t.back(); };
-    /* carte « Listen while discovering » */
+    /* carte « Discover with music » */
     const heard = new Set(); let lisT = 0;
     const lisOff = (a) => { clearTimeout(lisT); if (a) heard.add(a.id); lis.classList.remove("show"); lis.inert = true; };
     const lisOn = (a) => { clearTimeout(lisT); lis.classList.remove("show", "on"); lis.inert = true; if (!$(".play", lis) || heard.has(a.id)) return;
       const ask = () => { if (list[cur] !== a || heard.has(a.id)) return; if ($(".vw") || $(".flipped") || voice) { lisT = setTimeout(ask, 1500); return; } lis.inert = false; lis.classList.add("show"); }; lisT = setTimeout(ask, calm ? 600 : 1500); };
+    addEventListener("click", (e) => { if (lis.classList.contains("show") && !lis.contains(e.target)) lisOff(list[cur]); }, true); // toucher à côté ferme aussi
     addEventListener("keydown", (e) => { if (e.key === "Escape" && lis.classList.contains("show") && !$(".vw")) lisOff(list[cur]); });
     function setupPlayer(a, slot) {
       dock.innerHTML = a.tracks.length || a.sc || a.sets.length ? `${playBtn(a.tracks[a.lead]?.title || (!a.sc && a.sets[0]?.title) || a.name)}${[["pv", "Previous", "l"], ["nx", "Next", "r"]].map(([c, t, i]) => `<button type="button" class="rd ${c}" aria-label="${t} track"${a.tracks.length > 1 ? "" : " hidden"}>${ARR[i]}</button>`).join("")}<button type="button" class="btn" data-bk>Book</button>` : `<b>${esc(a.name)}</b><button type="button" class="btn" data-bk>Book</button>`;
       $("[data-bk]", dock).onclick = () => { scrollTo({ top: home(), behavior: calm ? "instant" : "smooth" }); flip(true); };
-      lis.innerHTML = a.tracks.length || a.sc || a.sets.length ? `<h3>Listen while discovering</h3>${playBtn(a.tracks[a.lead]?.title || (!a.sc && a.sets[0]?.title) || a.name)}<button type="button" class="cl" aria-label="Close">${ARR.x}</button>` : "";
+      lis.innerHTML = a.tracks.length || a.sc || a.sets.length ? `<h3>Discover with music</h3>${playBtn(a.tracks[a.lead]?.title || (!a.sc && a.sets[0]?.title) || a.name)}<button type="button" class="cl" aria-label="Close">${ARR.x}</button>` : "";
       if (lis.innerHTML) { const b = $(".play", lis), d = $(".disc", b); b.append(d); if (a.pic) b.prepend(Object.assign(new Image(), { className: "pic", alt: "", crossOrigin: "anonymous", src: a.pic, onerror() { this.remove(); } })); $(".tt", b).append(Object.assign(document.createElement("small"), { textContent: a.name })); $(".cl", lis).onclick = () => lisOff(a); }
-      const btns = [...$$(".play", slot), ...$$(".play", dock), ...$$(".play", lis)], playing = () => { owed = voice = null; if (!heard.has(a.id)) { lis.classList.add("on"); heard.add(a.id); clearTimeout(lisT); lisT = setTimeout(() => list[cur] === a && lisOff(a), 2600); } }, state = (y) => { if (y) mixOff(); else if (mixOn) return; btns.forEach((b) => b.classList.toggle("playing", y)); kit.classList.toggle("sound", y); if (y) { playing(); hush(); dim(); } };
+      const btns = [...$$(".play", slot), ...$$(".play", dock), ...$$(".play", lis)], playing = () => { owed = voice = null; if (!heard.has(a.id)) { lis.classList.add("on"); heard.add(a.id); clearTimeout(lisT); lisT = setTimeout(() => list[cur] === a && lisOff(a), 1100); } }, state = (y) => { if (y) mixOff(); else if (mixOn) return; btns.forEach((b) => b.classList.toggle("playing", y)); kit.classList.toggle("sound", y); if (y) { playing(); hush(); dim(); } };
       const prog = (p) => document.documentElement.style.setProperty("--p", p || 0), write = (t) => btns.forEach((b) => $("b", b).textContent = t), title = (t) => { if (mixOn) was = t; else write(t); };
       // ----- sets : tant qu'un set joue, la carte et la barre du bas le pilotent
       let mixOn = false, was = "", mi = -1, wantS = null; const srows = $$(".set", kit), bars = srows.map((r) => $(".sb", r)), len = [];
