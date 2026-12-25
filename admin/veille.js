@@ -19,6 +19,11 @@ const vwDue = (w) => {
 // seuls les vrais liens (site ou e-mail) deviennent cliquables
 const vwLink = (u) => { const s = String(u || "").trim(); if (/^mailto:/i.test(s)) return `<a class="ps-chip" href="${esc(s)}">✉️ ${esc(s.slice(7).split("?")[0])}</a>`;
   return /^https?:\/\//i.test(s) ? `<a class="ps-chip" href="${esc(s)}" target="_blank" rel="noopener">🔗 ${esc(s.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, ""))}</a>` : esc(s); };
+// l'annonce qui a servi de source : post exact, page officielle, ou à défaut le compte Instagram
+const vwSource = (w) => { const u = String(w.source_url || "").trim(); if (!/^https?:\/\//i.test(u)) return "";
+  const ig = u.match(/instagram\.com\/([^/?#]+)/i), post = ig && /instagram\.com\/(?:[^/]+\/)?(p|reel|tv|stories)\//i.test(u);
+  const l = post ? "Voir le post Instagram" : ig ? `Instagram @${ig[1]}` : `Voir l'annonce (${u.replace(/^https?:\/\/(www\.)?/i, "").split("/")[0]})`;
+  return `<a class="vw-go" href="${esc(u)}" target="_blank" rel="noopener">${esc(l)} ↗</a>`; };
 const vwWho = (w) => [w.organizer, w.country && !String(w.organizer || "").includes(w.country) ? w.country : ""].filter(Boolean).join(" · "); // sans répéter le pays
 const vwByDate = (a, b) => (a.deadline || "9999").localeCompare(b.deadline || "9999") || String(a.crm_number || "").localeCompare(String(b.crm_number || ""));
 
@@ -35,7 +40,7 @@ const vwRow = (w) => `<div class="list-item vw-row ${w.id === vwSel ? "sel" : ""
     <div class="vw-main"><div class="vw-top"><span class="vw-num">${esc(w.crm_number || "")}</span>${vwStatus(w)}</div>
       <b>${esc(w.name)}</b>
       <div class="muted vw-sub">${esc(vwWho(w))}</div>
-      <div class="vw-src"><span class="ps-type">${esc(VW_KIND[w.source_kind] || w.source_kind || "Source")}</span>${w.prospect_id && w.source_name ? `<button type="button" class="vw-go" data-wgo="${esc(w.prospect_id)}">${esc(w.source_name)} →</button>` : ""}</div></div>
+      <div class="vw-src"><span class="ps-type">${esc(VW_KIND[w.source_kind] || w.source_kind || "Source")}</span>${w.prospect_id && w.source_name ? `<button type="button" class="vw-go" data-wgo="${esc(w.prospect_id)}">${esc(w.source_name)} →</button>` : ""}${vwSource(w)}</div></div>
     ${vwDue(w)}</div>`;
 
 function renderWatches() {
@@ -46,6 +51,7 @@ function renderWatches() {
   $("#vwList").innerHTML = groups.filter(([l, r]) => r.length || l !== "Autres").map(([l, r]) => `<h4 class="vw-h">${l} <span>${r.length}</span></h4>${r.sort(vwByDate).map(vwRow).join("") || `<p class="muted">Rien pour le moment.</p>`}`).join("")
     + (past.length ? `<button type="button" class="vw-past" aria-expanded="${vwPast}">${vwPast ? "▾" : "▸"} Veilles passées (${past.length})</button><div class="vw-old" ${vwPast ? "" : "hidden"}>${past.map(vwRow).join("")}</div>` : "");
   $$("[data-wid]", $("#vwList")).forEach((x) => { x.onclick = () => showWatch(x.dataset.wid); x.onkeydown = (e) => { if (e.target === x && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); showWatch(x.dataset.wid); } }; });
+  $$("a.vw-go", $("#vwList")).forEach((l) => l.onclick = (e) => e.stopPropagation());
   $$("[data-wgo]", $("#vwList")).forEach((b) => b.onclick = (e) => { e.stopPropagation(); vwToProspect(b.dataset.wgo); });
   const pb = $(".vw-past", $("#vwList")); if (pb) pb.onclick = () => { vwPast = !vwPast; renderWatches(); };
 }
@@ -58,6 +64,7 @@ function showWatch(id, move = true) {
   box.innerHTML = `<div class="vw-head"><span class="ps-head-ico">${PICON[w.source_kind] || "📍"}</span><div><div class="vw-top"><span class="vw-num">${esc(w.crm_number || "")}</span>${vwStatus(w)}</div><h3>${esc(w.name)}</h3>
       <div class="muted">${esc(vwWho(w))}</div></div>${vwDue(w)}</div>
     <dl class="kv ps-kv vw-kv">
+      ${row("Source", vwSource(w))}
       ${row("Ouverture", w.opens_at ? vwDay(w.opens_at) : "")}
       ${row("Date limite", [w.deadline ? vwDay(w.deadline) : "", txt(w.deadline_note)].filter(Boolean).join(" — "))}
       ${row("Quoi surveiller", txt(w.what_to_watch))}
