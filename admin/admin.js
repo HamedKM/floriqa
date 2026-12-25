@@ -965,11 +965,7 @@ async function pkUploaded(j, file) {
   if (!rec) { const r = await sb.from("floriqa_presskit_files").insert({ artist_id: j.artist_id, folder_id: j.meta.folder_id, category: j.meta.category, name: j.name, storage_path: j.path, size_bytes: j.size, sort: j.meta.sort }).select().single(); if (r.error) throw new Error(r.error.message); rec = r.data; }
   if (/^image\//.test(j.type)) await Floriqa.pkMakeLight(sb, rec, file);
 }
-async function pkFile(x) {
-  const { data, error } = await PKS.download(x.storage_path);
-  if (error || !data) { toast(`Could not load "${x.name}".`, "err"); return null; }
-  return new File([data], x.name, { type: data.type || "image/jpeg" });
-}
+const pkFile = (x) => Floriqa.pkGet(PKS, x);
 // réduit une photo HD pour le site (côté le plus long : max px)
 async function shrinkImage(file, max) {
   try {

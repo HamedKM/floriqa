@@ -56,7 +56,10 @@
   const fileOf = async (j) => mem.get(j.id) || (await tx("files", "readonly", (s) => s.get(j.id)).catch(() => null)) || null;
 
   // ---------- envoi ----------
-  const put = (j, url, blob, base, type) => new Promise((ok, no) => { const x = new XMLHttpRequest(); (j.xhr ||= new Set()).add(x); x.open("PUT", url); if (type) x.setRequestHeader("Content-Type", type); x.timeout = 20 * 60000;
+  // quelqu'un attend une photo du press kit : le prochain morceau la laisse passer
+  const yieldLine = async (j) => { while (F.holdUploads > 0 && !j.stop) await wait(300); if (j.stop) throw Object.assign(new Error("cancelled"), { stop: true }); };
+  const put = async (j, url, blob, base, type) => { await yieldLine(j); return send1(j, url, blob, base, type); };
+  const send1 = (j, url, blob, base, type) => new Promise((ok, no) => { const x = new XMLHttpRequest(); (j.xhr ||= new Set()).add(x); x.open("PUT", url); if (type) x.setRequestHeader("Content-Type", type); x.timeout = 20 * 60000;
     const end = (fn, v) => { j.xhr.delete(x); base.delete(x); fn(v); }; x.upload.onprogress = (e) => { base.set(x, e.loaded); j.net = false; count(j); };
     x.onload = () => x.status >= 200 && x.status < 300 ? end(ok) : end(no, Object.assign(new Error(`refused (${x.status})`), { status: x.status })); x.onerror = x.ontimeout = () => end(no, Object.assign(new Error("connection lost"), { status: 0 })); x.onabort = () => end(no, Object.assign(new Error("cancelled"), { stop: true })); x.send(blob); });
   let told = 0; const count = (j) => { j.sent = Math.min(j.size, (j.ok || 0) + [...(j.fly?.values() || [])].reduce((t, n) => t + n, 0)); show(); if (now() - told > 700) { told = now(); tell(j); } };

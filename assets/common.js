@@ -1277,14 +1277,37 @@ window.Floriqa.pkStore = (client) => {
       if (o.length) try { await fn({ action: "del", paths: o }); } catch {}
       return { error: null };
     },
-    async download(path) {
+    // par morceaux : une coupure ne fait reprendre que le morceau en cours, et les envois laissent passer
+    async download(path, { onPart = () => {}, limit = 0 } = {}) {
       if (!isO(path)) return sup().download(path);
-      const { data, error } = await this.createSignedUrl(path, 600);
-      if (error || !data) return { data: null, error: error || { message: "Not allowed" } };
-      try { const r = await fetch(data.signedUrl); return r.ok ? { data: await r.blob(), error: null } : { data: null, error: { message: String(r.status) } }; }
-      catch (e) { return { data: null, error: e }; }
+      const F = window.Floriqa, CH = 2 * 1024 * 1024, end = limit ? Date.now() + limit : Infinity, parts = []; let url = null, at = 0, fails = 0, type = "";
+      F.holdUploads = (F.holdUploads || 0) + 1;
+      try {
+        for (;;) {
+          const left = end - Date.now(); if (left <= 0) return { data: null, error: { message: "slow" } };
+          const c = new AbortController(), t = setTimeout(() => c.abort(), Math.min(left, 30000));
+          try {
+            if (!url) { const { data, error } = await this.createSignedUrl(path, 600); if (error || !data) throw error || new Error("Not allowed"); url = data.signedUrl; }
+            const r = await fetch(url, { headers: { Range: `bytes=${at}-${at + CH - 1}` }, signal: c.signal });
+            if (r.status === 416) break; if (!r.ok) { url = null; throw new Error(String(r.status)); }
+            type = r.headers.get("Content-Type") || type; const b = await r.blob(); if (r.status === 200) return { data: b, error: null };
+            parts.push(b); at += b.size; fails = 0; onPart(at); if (b.size < CH) break;
+          } catch (e) { if (++fails > 5) return { data: null, error: e }; await new Promise((r) => setTimeout(r, Math.min(600 * fails, Math.max(0, end - Date.now())))); }
+          finally { clearTimeout(t); }
+        }
+        return at ? { data: new Blob(parts, { type }), error: null } : { data: null, error: { message: "empty" } };
+      } finally { F.holdUploads--; }
     },
   };
+};
+// un fichier du press kit, pour le recadrer ou le mettre sur la page. Photo trop lente à venir : sa version de 2000 px prend le relais
+window.Floriqa.pkGet = async (store, x) => {
+  const F = window.Floriqa, img = /\.(jpe?g|png|webp)$/i.test(x.name || ""), spare = img && x.preview_path; let told = 0;
+  const onPart = (n) => { if (x.size_bytes > 3e6 && Date.now() - told > 900 && n < x.size_bytes) { told = Date.now(); F.toast(`Loading "${x.name}"… ${Math.round(n / x.size_bytes * 100)} %`); } };
+  let { data } = await store.download(x.storage_path, { onPart, limit: spare ? 25000 : 0 });
+  if (!data && spare) ({ data } = await store.download(x.preview_path, { limit: 60000 }));
+  if (!data) { F.toast(`Could not load "${x.name}". Check your connection and try again.`, "err"); return null; }
+  return new File([data], x.name, { type: data.type || (img ? "image/jpeg" : "") });
 };
 window.Floriqa.PK_MAX = 5 * 1024 * 1024 * 1024; // 5 Go par fichier
 

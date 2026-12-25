@@ -335,7 +335,7 @@ async function loadPage() {
         sb.from("floriqa_presskit_folders").select("*").eq("artist_id", artist.id).order("sort"), sb.from("floriqa_presskit_files").select("*").eq("artist_id", artist.id).order("sort")]);
         return { folders: folders || [], files: files || [] }; },
       sign: async (paths) => ((await PKS.createSignedUrls(paths, 3600)).data || []).map((d) => d.signedUrl),
-      file: async (x) => { const { data, error } = await PKS.download(x.storage_path); if (error || !data) { toast(`Could not load "${x.name}".`, "err"); return null; } return new File([data], x.name, { type: data.type || "" }); },
+      file: (x) => Floriqa.pkGet(PKS, x),
     },
     about: async () => ({ supported_by: a.supported_by, labels: ((await sb.from("floriqa_artist_labels").select("name,logo_url,sort,shown").eq("artist_id", artist.id).order("sort")).data || []).filter((l) => l.shown !== false) }),
     aboutNote: "To change your supporters and labels, write to your Floriqa Agent.",
