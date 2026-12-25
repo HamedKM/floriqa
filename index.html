@@ -11,7 +11,7 @@
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1798137777" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1798161231" />
 </head>
 <body class="home">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -51,10 +51,11 @@
       let p = 0; const stops = pick.map((c, i) => { p = i === 0 ? 0 : i === pick.length - 1 ? 100 : Math.min(100, p + 8 + Math.random() * (90 / pick.length)); return `rgb(${c}) ${Math.round(p)}%`; });
       el.style.setProperty("--ga", Math.round(Math.random() * 360) + "deg");
     };
-    const layout = (els) => {
-      const W = field.clientWidth, H = field.clientHeight, gapMin = W < 600 ? 16 : 34;
+    // range les noms en lignes et mesure la hauteur qu'il leur faut
+    const rowsOf = (els) => {
+      const W = field.clientWidth, gapMin = W < 600 ? 16 : 34, room = W < 600 ? 12 : 18;
       // un nom trop large pour l'écran est réduit pour tenir
-      els.forEach((e) => { if (!e.classList.contains("gd-logo") && e.offsetWidth > W * 0.94) e.style.fontSize = (parseFloat(getComputedStyle(e).fontSize) * W * 0.94 / e.offsetWidth).toFixed(1) + "px"; });
+      els.forEach((e) => { e.style.removeProperty("font-size"); if (!e.classList.contains("gd-logo") && e.offsetWidth > W * 0.94) e.style.setProperty("font-size", (parseFloat(getComputedStyle(e).fontSize) * W * 0.94 / e.offsetWidth).toFixed(1) + "px", "important"); });
       const sz = els.map((e) => [e.offsetWidth, e.offsetHeight]);
       const total = sz.reduce((t, [w]) => t + w + gapMin, 0);
       const target = Math.max(1, Math.ceil(total / (W * 0.8)));
@@ -65,22 +66,32 @@
       const rw = (r) => r.reduce((t, i) => t + sz[i][0], 0) + gapMin * (r.length - 1);
       rows.sort((x, y) => rw(x) - rw(y));
       const ordered = []; rows.forEach((r, i) => (i % 2 ? ordered.push(r) : ordered.unshift(r)));
-      const rowH = ordered.map((r) => Math.max(...r.map((i) => sz[i][1])));
-      const gapY = Math.max(8, (H - rowH.reduce((t, h) => t + h, 0)) / (ordered.length + 1));
+      const rowH = ordered.map((r) => Math.max(...r.map((i) => sz[i][1]))), sum = rowH.reduce((t, h) => t + h, 0);
+      return { W, gapMin, sz, ordered, rowH, sum, need: sum + room * (ordered.length + 1) };
+    };
+    // la plus grande taille qui tient dans l'écran, sans descendre sous min ; false si rien ne tient
+    const fits = (els, min) => { for (let k = 1; k >= min - .001; k -= .06) { field.style.setProperty("--gs", k.toFixed(2)); if (rowsOf(els).need <= field.clientHeight) return true; } return false; };
+    // tout tient sur un écran, sinon en plusieurs vagues, les moins nombreuses possible
+    const waves = (els) => { for (let n = 1; n < els.length; n++) { const parts = Array.from({ length: n }, (_, i) => els.slice(Math.round(i * els.length / n), Math.round((i + 1) * els.length / n))); if (parts.every((q) => fits(q, .8))) return parts; } return els.map((e) => [e]); };
+    let live = null;
+    const layout = (els, min = .8) => {
+      fits(els, min); const { W, gapMin, sz, ordered, rowH, sum } = rowsOf(els), H = field.clientHeight;
+      const gapY = Math.max(0, (H - sum) / (ordered.length + 1));
       let y = gapY;
       ordered.forEach((r, ri) => {
         const wsum = r.reduce((t, i) => t + sz[i][0], 0);
         const gx = Math.max(gapMin, Math.min(gapMin * 2.4, (W - wsum) / (r.length + 1)));
         let x = (W - wsum - gx * (r.length - 1)) / 2;
         r.forEach((i) => {
-          const jx = (Math.random() - 0.5) * (gx - gapMin) * 0.8, jy = (Math.random() - 0.5) * gapY * 0.5;
+          const jx = (Math.random() - 0.5) * (gx - gapMin) * 0.8, jy = (Math.random() - 0.5) * Math.min(gapY, 60) * 0.5;
           els[i].style.left = Math.max(0, x + jx) + "px";
-          els[i].style.top = Math.max(0, y + (rowH[ri] - sz[i][1]) / 2 + jy) + "px";
+          els[i].style.top = Math.max(0, Math.min(H - sz[i][1], y + (rowH[ri] - sz[i][1]) / 2 + jy)) + "px";
           x += sz[i][0] + gx;
         });
         y += rowH[ri] + gapY;
       });
     };
+    let rz = 0; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => live && layout(live, .45), 200); }); // fenêtre réduite ou téléphone tourné
     const run = async (ph) => {
       field.innerHTML = "";
       const small = /^(our|are|by|on|the|of)$/i;
@@ -96,17 +107,22 @@
           m.style.setProperty("--src", `url("${new URL(it.logo, location.href).href}")`); m.style.setProperty("--ratio", (img.naturalWidth / img.naturalHeight) || 1);
           const cap = document.createElement("small"); cap.textContent = it.text; el.append(m, cap);
         }
-        else { const t = document.createElement("span"); t.className = "gd-t"; t.textContent = it.text; el.append(t); el.style.fontSize = (1.47 + Math.random() * 0.84).toFixed(2) + "rem"; }
+        else { const t = document.createElement("span"); t.className = "gd-t"; t.textContent = it.text; el.append(t); el.style.setProperty("--fs", (1.47 + Math.random() * 0.84).toFixed(2) + "rem"); }
         return el;
       }));
       try { await document.fonts.load('1em "Benjamin Franklin"'); await document.fonts.ready; } catch (e) {}
-      field.append(...els); layout(els);
-      await wait(900);
-      const step = Math.max(350, Math.min(900, 9000 / els.length));
-      for (const el of shuffle(els.slice())) { el.classList.add("on"); await wait(step); }
-      await wait(4500);
-      title.classList.remove("on"); els.forEach((e) => e.classList.remove("on"));
-      await wait(1400);
+      field.append(...els); const parts = waves(els);
+      for (const [i, part] of parts.entries()) {
+        field.replaceChildren(...part); live = part; layout(part);
+        await wait(i ? 200 : 900);
+        const step = Math.max(350, Math.min(900, 9000 / part.length));
+        for (const el of shuffle(part.slice())) { el.classList.add("on"); await wait(step); }
+        await wait(parts.length > 1 ? 3600 : 4500);
+        if (i === parts.length - 1) title.classList.remove("on"); // le titre reste pendant toutes les vagues
+        part.forEach((e) => e.classList.remove("on"));
+        await wait(1400);
+      }
+      live = null;
     };
     for (;;) for (const ph of phases) await run(ph);
   })();
