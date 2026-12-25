@@ -221,7 +221,7 @@ function renderProspectStats() {
   const list = allOutreach().filter(({ o, p }) => (!pCat || (p.category || "venues") === pCat) && (!art || (art === "agency" ? !o.artist_id : o.artist_id === art)));
   const inCat = prospects.filter((p) => !pCat || (p.category || "venues") === pCat);
   const cnt = { "": prospects.length }; prospects.forEach((p) => cnt[p.category || "venues"] = (cnt[p.category || "venues"] || 0) + 1);
-  $$("#psCats .ps-cat").forEach((b) => { const base = b.textContent.replace(/ \(\d+\)$/, ""); b.textContent = `${base} (${cnt[b.dataset.cat] || 0})`; });
+  $$("#psCats .ps-cat[data-cat]").forEach((b) => { const base = b.textContent.replace(/ \(\d+\)$/, ""); b.textContent = `${base} (${cnt[b.dataset.cat] || 0})`; });
   const contacted = list.filter(({ o }) => o.status !== "to_contact");
   const opened = contacted.filter(({ o }) => o.opened_at || o.replied_at).length;
   const replied = contacted.filter(({ o }) => o.replied_at || ["positive", "negative", "booked"].includes(o.status)).length;
@@ -330,6 +330,7 @@ async function showProspect(id) {
     ${p.archived_at ? `<p class="ps-alert grey">📦 Archived on ${shortDay(p.archived_at)} — hidden from the database. Restore it to use it again.</p>` : ""}
     ${p.do_not_contact ? `<p class="ps-alert red">⛔ This prospect asked not to be contacted. No e-mail can be sent.</p>` : ""}
     ${p.removed_from_list_at ? `<p class="ps-alert orange">This prospect was removed from the research list on ${shortDay(p.removed_from_list_at)}, but kept here because there is an ongoing pitch. Delete it yourself if it's over.</p>` : ""}
+    <div class="vw-linked" data-pwatch hidden></div>
     ${pContactList(p)}
     <dl class="kv ps-kv">
       ${p.capacity ? `<dt>Capacity</dt><dd>${esc(p.capacity)} people</dd>` : ""}
@@ -384,7 +385,7 @@ async function showProspect(id) {
         ${e.detail ? `<div style="white-space:pre-wrap;margin-top:.2rem;opacity:.85">${esc(e.detail.slice(0, 1500))}</div>` : ""}</div>`;
     }).join("") || `<p class="muted">Nothing yet.</p>`}`;
 
-  fillWithFloriqa(box, past);
+  fillWithFloriqa(box, past); paintProspectWatches(p);
   mountProspectConvo(p);
   $("#psEdit").onclick = () => editProspect(p);
   // note sur 5 (étoiles) : un clic enregistre ; recliquer sur la même étoile l'enlève
@@ -893,9 +894,9 @@ function renderCityBanner(city, list, art) {
 function mountProspectsTab() {
   $("#psArtist").innerHTML = `<option value="">All artists</option><option value="agency">Floriqa (agency)</option>` + (artists || []).map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
   $("#psCountry").addEventListener("change", fillCityList);
-  $$("#psCats .ps-cat").forEach((b) => b.onclick = () => {
-    pCat = b.dataset.cat; pShown = 200;
-    $$("#psCats .ps-cat").forEach((x) => x.classList.toggle("on", x === b));
+  $$("#psCats .ps-cat[data-cat]").forEach((b) => b.onclick = () => {
+    pCat = b.dataset.cat; pShown = 200; vwMode(false);
+    $$("#psCats .ps-cat[data-cat]").forEach((x) => x.classList.toggle("on", x === b));
     $("#psDemo").style.display = pCat === "demo" ? "" : "none";
     if (pCat !== "demo") $("#psDemo").value = "";
     renderProspectStats(); renderProspects();
@@ -918,7 +919,8 @@ function mountProspectsTab() {
   $("#psImport").onclick = importProspects;
   $("#psTpl").onclick = editTemplates;
   $("#psRefs").onclick = editReferences;
-  $("#psRefresh").onclick = loadProspects;
+  $("#psRefresh").onclick = () => { loadProspects(); loadWatches(); };
+  mountWatches();
 }
 // villes connues pour la recherche
 let cmDates = "";

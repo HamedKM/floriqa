@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex" />
   <title>Admin – Floriqa</title>
   <link rel="icon" href="../images/favicon.ico" />
-  <link rel="stylesheet" href="../assets/floriqa.css?v=1798161231" />
+  <link rel="stylesheet" href="../assets/floriqa.css?v=1798167355" />
   <style>
     .diff td { padding: .4rem .5rem; vertical-align: top; border-bottom: 1px solid rgba(255,255,255,.08); font-size: .88rem; }
     .diff th { text-align: left; font-size: .78rem; color: var(--muted); padding: .3rem .5rem; }
@@ -100,7 +100,12 @@
           <button class="ps-cat" data-cat="venues">Venues &amp; promoters</button>
           <button class="ps-cat" data-cat="demo">Demo (labels)</button>
           <button class="ps-cat" data-cat="podcasts">Podcasts</button>
+          <button class="ps-cat vw-tab" id="vwTab">Veille</button>
           <span class="muted grow" id="psSynced" style="text-align:right;font-size:.8rem"></span>
+        </div>
+        <div class="split ps-split" id="vwBox">
+          <div id="vwList"><p class="muted">Chargement…</p></div>
+          <div id="vwDetail" class="card"><p class="muted">Choisis une veille.</p></div>
         </div>
         <div class="stats" id="psStats"></div>
         <div class="toolbar" style="flex-wrap:wrap;gap:.5rem">
@@ -254,7 +259,8 @@
   <script src="../assets/contract.js?v=1798035601"></script>
   <script src="contracts.js?v=1798035601"></script>
   <script src="../assets/pageeditor.js?v=1798046910"></script>
-  <script src="prospects.js?v=1798167203"></script>
+  <script src="prospects.js?v=1798167355"></script>
+  <script src="veille.js?v=1798167355"></script>
   <script src="admin.js?v=1798159266"></script>
   <script src="../assets/artist-contract.js?v=1798035601"></script>
   <script src="newartists.js?v=1798035601"></script>
