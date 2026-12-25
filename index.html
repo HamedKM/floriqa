@@ -11,7 +11,7 @@
   <link rel="icon" href="images/favicon.ico" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1798224141" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1798224700" />
 </head>
 <body class="home">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -22,8 +22,6 @@
     <h1 class="gd-title"></h1>
     <div class="gd-field"></div>
   </main>
-  <div class="gd2-veil" aria-hidden="true"></div>
-  <section class="gd gd2" aria-label="Supports and labels" aria-hidden="true"><div class="gd2-in"></div></section>
   <button type="button" class="gd-down" aria-label="See all names" hidden><svg viewBox="0 0 24 12" width="24" height="12" aria-hidden="true"><path d="M2 2l10 8 10-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <script>
   (async () => {
@@ -43,36 +41,49 @@
     if (sup.size) phases.push({ t: "Our artists are supported by", items: [...sup.values()].map((n) => ({ text: n })) });
     if (lab.size) phases.push({ t: "Our artists are signed on", items: [...lab.values()].map((l) => (l.logo ? { logo: l.logo, text: l.name } : { text: l.name })) });
     if (!phases.length) return;
-    // ---- deuxième écran : tous les supports et tous les labels, fixes, sur un seul écran
-    const all = document.querySelector(".gd2"), inn = all.querySelector(".gd2-in"), down = document.querySelector(".gd-down");
-    const words = (t) => t.split(" ").map((w) => `<span class="${/^(our|are|by|on|the|of)$/i.test(w) ? "w-s" : "w-l"}">${w}</span>`).join(" ");
-    const mask = (m, src, img) => { m.className = "gd-mask"; m.style.setProperty("--src", `url("${new URL(src, location.href).href}")`); m.style.setProperty("--ratio", (img.naturalWidth / img.naturalHeight) || 1); };
+    // ---- écrans fixes sous l'animation : un pour les supports, un pour les labels
+    const down = document.querySelector(".gd-down"), screens = [document.querySelector("main.gd")];
+    const titleHTML = (t) => t.split(" ").map((w, i, a) => `<span class="${/^(our|are|by|on|the|of)$/i.test(w) ? "w-s" : "w-l"}">${w}</span>${/^artists$/i.test(w) && i < a.length - 1 ? "<br>" : ""}`).join(" ");
     // la plus grande taille où tout tient ; sur un écran minuscule, la liste défile à l'intérieur
-    const fitAll = () => { for (let k = 1.3; k > .55; k -= .04) { all.style.setProperty("--gs", k.toFixed(2)); if (inn.scrollHeight <= inn.clientHeight + 1) break; } };
+    const fitAll = () => screens.slice(1).forEach((sc) => { const inn = sc.firstChild; for (let k = 2; k > .55; k -= .04) { sc.style.setProperty("--gs", k.toFixed(2)); if (inn.scrollHeight <= inn.clientHeight + 1 && inn.scrollWidth <= inn.clientWidth + 1) break; } });
     phases.forEach((ph) => {
-      const h = document.createElement("h2"), ul = document.createElement("ul"); h.className = "gd-title on"; h.innerHTML = words(ph.t); ul.className = ph.items.some((i) => i.logo) ? "gd2-logos" : "";
+      const sc = document.createElement("section"), inn = document.createElement("div"), h = document.createElement("h2"), ul = document.createElement("ul");
+      sc.className = "gd gd2 below"; sc.setAttribute("aria-label", ph.t); sc.setAttribute("aria-hidden", "true"); inn.className = "gd2-in";
+      h.className = "gd-title on"; h.innerHTML = titleHTML(ph.t); ul.className = ph.items.some((i) => i.logo) ? "gd2-logos" : "";
       ph.items.forEach((it) => {
         const li = document.createElement("li");
-        if (it.logo) { li.className = "gd-logo"; const m = document.createElement("span"), cap = document.createElement("small"), img = new Image(); cap.textContent = it.text; m.className = "gd-mask"; li.append(m, cap); img.crossOrigin = "anonymous"; img.onload = () => { mask(m, it.logo, img); fitAll(); }; img.src = it.logo; }
+        if (it.logo) { li.className = "gd-logo"; const m = document.createElement("span"), cap = document.createElement("small"), img = new Image(); cap.textContent = it.text; m.className = "gd-mask"; li.append(m, cap); img.crossOrigin = "anonymous"; img.onload = () => { m.style.setProperty("--src", `url("${new URL(it.logo, location.href).href}")`); m.style.setProperty("--ratio", (img.naturalWidth / img.naturalHeight) || 1); fitAll(); }; img.src = it.logo; }
         else li.textContent = it.text;
         ul.append(li);
       });
-      inn.append(h, ul);
+      inn.append(h, ul); sc.append(inn); down.before(sc); screens.push(sc);
     });
     fitAll(); if (document.fonts) document.fonts.load('1em "Benjamin Franklin"').then(fitAll).catch(() => {}); addEventListener("resize", fitAll);
-    // le moindre défilement passe d'un écran à l'autre, en entier
+    // le moindre défilement passe à l'écran suivant ou précédent, en entier, un seul à la fois
     let page = 0;
-    const go = (n) => { if (n === page) return; page = n; document.documentElement.classList.toggle("gd-two", !!n); all.setAttribute("aria-hidden", String(!n)); document.querySelector("main.gd").setAttribute("aria-hidden", String(!!n)); down.setAttribute("aria-label", n ? "Back to the garden" : "See all names"); if (n) inn.scrollTop = 0; };
-    // si la liste défile à l'intérieur, on ne remonte qu'une fois revenu tout en haut
-    const move = (dir) => { if (dir > 0) go(1); else if (inn.scrollTop <= 1) go(0); };
+    const last = screens.length - 1, inner = () => screens[page].querySelector(".gd2-in");
+    const go = (n) => {
+      if (n === page || n < 0 || n > last) return false;
+      page = n; screens.forEach((sc, i) => { sc.classList.toggle("above", i < n); sc.classList.toggle("below", i > n); sc.setAttribute("aria-hidden", String(i !== n)); });
+      document.documentElement.classList.toggle("gd-low", n > 0); down.classList.toggle("up", n === last); down.setAttribute("aria-label", n === last ? "Back to the garden" : "Next"); if (n) inner().scrollTop = 0; return true;
+    };
+    // si une liste défile à l'intérieur, on ne change d'écran qu'une fois au bord
+    const edge = (dir) => { const x = inner(); return !x || (dir > 0 ? x.scrollTop + x.clientHeight >= x.scrollHeight - 1 : x.scrollTop <= 1); };
     const inMenu = (e) => e.target.closest && e.target.closest("header, nav, dialog");
-    let quiet = 0;
-    addEventListener("wheel", (e) => { if (e.ctrlKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; const fresh = e.timeStamp - quiet > 160; quiet = e.timeStamp; if (e.deltaY > 0 || fresh || inn.scrollHeight <= inn.clientHeight + 1) move(e.deltaY); }, { passive: true });
-    let ty = null, tx = 0, top0 = true;
-    addEventListener("touchstart", (e) => { const one = e.touches.length === 1 && !inMenu(e); ty = one ? e.touches[0].clientY : null; if (one) { tx = e.touches[0].clientX; top0 = inn.scrollTop <= 1; } }, { passive: true });
-    addEventListener("touchmove", (e) => { if (ty === null || e.touches.length !== 1) return; const dy = ty - e.touches[0].clientY, dx = tx - e.touches[0].clientX; if (Math.abs(dy) < 8 || Math.abs(dy) < Math.abs(dx)) return; ty = null; if (dy > 0 || top0) move(dy); }, { passive: true });
-    addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(e.target.tagName) && e.key === " ") return; if (["ArrowDown", "PageDown", "End"].includes(e.key) || e.key === " " && !e.shiftKey) move(1); else if (["ArrowUp", "PageUp", "Home"].includes(e.key) || e.key === " ") move(-1); });
-    down.hidden = false; down.onclick = () => go(page ? 0 : 1);
+    // l'élan du trackpad continue après le geste : il ne compte pas comme un nouveau défilement
+    let seen = 0, since = -1e4, prev = 0, held = false;
+    addEventListener("wheel", (e) => {
+      const d = Math.abs(e.deltaY); if (e.ctrlKey || !d || Math.abs(e.deltaX) > d) return;
+      const gap = e.timeStamp - seen, sure = e.timeStamp - since > 650, dir = Math.sign(e.deltaY), push = d > Math.abs(prev) * 1.6 + 6; seen = e.timeStamp;
+      if (gap > 140 || Math.sign(prev) !== dir) { if (sure) held = false; } else if (sure && push) held = false;
+      prev = e.deltaY; if (held) return;
+      held = true; if (edge(dir)) { go(page + dir); since = e.timeStamp; }
+    }, { passive: true });
+    let ty = null, tx = 0, from = [true, true];
+    addEventListener("touchstart", (e) => { const one = e.touches.length === 1 && !inMenu(e); ty = one ? e.touches[0].clientY : null; if (one) { tx = e.touches[0].clientX; from = [edge(-1), edge(1)]; } }, { passive: true });
+    addEventListener("touchmove", (e) => { if (ty === null || e.touches.length !== 1) return; const dy = ty - e.touches[0].clientY, dx = tx - e.touches[0].clientX; if (Math.abs(dy) < 8 || Math.abs(dy) < Math.abs(dx)) return; ty = null; if (from[dy > 0 ? 1 : 0]) go(page + Math.sign(dy)); }, { passive: true });
+    addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(e.target.tagName) && e.key === " ") return; if (e.key === "Home") go(0); else if (e.key === "End") go(last); else if (["ArrowDown", "PageDown"].includes(e.key) || e.key === " " && !e.shiftKey) go(page + 1); else if (["ArrowUp", "PageUp"].includes(e.key) || e.key === " ") go(page - 1); });
+    down.hidden = false; down.onclick = () => go(page === last ? 0 : page + 1);
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const GD_SITE = ["108,114,113", "102,108,110", "94,102,108", "84,92,100", "94,98,106", "94,95,103", "96,96,104"], GD_PHOTO = "158,158,179";
