@@ -678,17 +678,18 @@
     const lend = (who) => { voice = who; if (tune?.on()) owed = tune; quiet(); };
     const giveBack = (who) => { if (voice !== who) return; voice = null; const t = owed; owed = null; if (t && t === tune) t.back(); };
     /* carte « Better with music, isn’t it? » */
-    const heard = new Set(); let lisT = 0;
+    const heard = new Set(); let lisT = 0, noMore = false; // noMore : carte fermée ou quittée sans play, on ne propose plus rien jusqu'au rechargement de la page
     const lisOff = (a) => { clearTimeout(lisT); if (a) heard.add(a.id); lis.classList.remove("show"); lis.inert = true; };
-    const lisOn = (a) => { clearTimeout(lisT); lis.classList.remove("show", "on"); lis.inert = true; if (!$(".play", lis) || heard.has(a.id)) return;
+    const lisNo = () => { if (lis.classList.contains("show") && !lis.classList.contains("on")) noMore = true; };
+    const lisOn = (a) => { lisNo(); clearTimeout(lisT); lis.classList.remove("show", "on"); lis.inert = true; if (noMore || !$(".play", lis) || heard.has(a.id)) return;
       const ask = () => { if (list[cur] !== a || heard.has(a.id)) return; if ($(".vw") || $(".flipped") || voice) { lisT = setTimeout(ask, 1500); return; } lis.inert = false; lis.classList.add("show"); }; lisT = setTimeout(ask, calm ? 600 : 1500); };
-    addEventListener("click", (e) => { if (lis.classList.contains("show") && !lis.contains(e.target)) lisOff(list[cur]); }, true); // toucher à côté ferme aussi
-    addEventListener("keydown", (e) => { if (e.key === "Escape" && lis.classList.contains("show") && !$(".vw")) lisOff(list[cur]); });
+    addEventListener("click", (e) => { if (lis.classList.contains("show") && !lis.contains(e.target)) { if (!e.target.closest?.(".play, .tr, .sgo")) lisNo(); lisOff(list[cur]); } }, true); // toucher à côté ferme aussi
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && lis.classList.contains("show") && !$(".vw")) { lisNo(); lisOff(list[cur]); } });
     function setupPlayer(a, slot) {
       dock.innerHTML = a.tracks.length || a.sc || a.sets.length ? `${playBtn(a.tracks[a.lead]?.title || (!a.sc && a.sets[0]?.title) || a.name)}${[["pv", "Previous", "l"], ["nx", "Next", "r"]].map(([c, t, i]) => `<button type="button" class="rd ${c}" aria-label="${t} track"${a.tracks.length > 1 ? "" : " hidden"}>${ARR[i]}</button>`).join("")}<button type="button" class="btn" data-bk>Book</button>` : `<b>${esc(a.name)}</b><button type="button" class="btn" data-bk>Book</button>`;
       $("[data-bk]", dock).onclick = () => { scrollTo({ top: home(), behavior: calm ? "instant" : "smooth" }); flip(true); };
       lis.innerHTML = a.tracks.length || a.sc || a.sets.length ? `<h3>Better with music,<br>isn’t it?</h3>${playBtn(a.tracks[a.lead]?.title || (!a.sc && a.sets[0]?.title) || a.name)}<button type="button" class="cl" aria-label="Close">${ARR.x}</button>` : "";
-      if (lis.innerHTML) { const b = $(".play", lis), d = $(".disc", b); b.append(d); if (a.pic) b.prepend(Object.assign(new Image(), { className: "pic", alt: "", crossOrigin: "anonymous", src: a.pic, onerror() { this.remove(); } })); $(".tt", b).append(Object.assign(document.createElement("small"), { textContent: a.name })); $(".cl", lis).onclick = () => lisOff(a); }
+      if (lis.innerHTML) { const b = $(".play", lis), d = $(".disc", b); b.append(d); if (a.pic) b.prepend(Object.assign(new Image(), { className: "pic", alt: "", crossOrigin: "anonymous", src: a.pic, onerror() { this.remove(); } })); $(".tt", b).append(Object.assign(document.createElement("small"), { textContent: a.name })); $(".cl", lis).onclick = () => { lisNo(); lisOff(a); }; }
       const btns = [...$$(".play", slot), ...$$(".play", dock), ...$$(".play", lis)], playing = () => { owed = voice = null; if (!heard.has(a.id)) { lis.classList.add("on"); heard.add(a.id); clearTimeout(lisT); lisT = setTimeout(() => list[cur] === a && lisOff(a), 1100); } }, state = (y) => { if (y) mixOff(); else if (mixOn) return; btns.forEach((b) => b.classList.toggle("playing", y)); kit.classList.toggle("sound", y); if (y) { playing(); hush(); dim(); } };
       const prog = (p) => document.documentElement.style.setProperty("--p", p || 0), write = (t) => btns.forEach((b) => $("b", b).textContent = t), title = (t) => { if (mixOn) was = t; else write(t); };
       // ----- sets : tant qu'un set joue, la carte et la barre du bas le pilotent
