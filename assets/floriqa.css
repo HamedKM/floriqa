@@ -1913,3 +1913,29 @@ html:not(.pk-list) [data-pkview=grid], html.pk-list [data-pkview=list] { opacity
 .vw-linked { margin: 1rem 0; } .vw-linked h3 { margin-bottom: .5rem; } .vw-link { display: flex; align-items: center; gap: .7rem; width: 100%; padding: .65rem .8rem; margin-bottom: .4rem; border: 1px solid rgba(34,58,92,.16); border-radius: 12px; background: rgba(255,255,255,.6); color: inherit; font: inherit; font-size: .9rem; text-align: left; cursor: pointer; } .vw-link > b { flex: 1; min-width: 0; } .vw-link:hover { border-color: rgba(34,58,92,.45); } .vw-link.old { opacity: .65; }
 .vw-row:focus-visible, .vw-go:focus-visible, .vw-past:focus-visible, .vw-link:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 @media (max-width: 600px) { .ps-head-rate { flex-wrap: wrap; } .ps-head-rate .ps-conf { white-space: normal; } .vw-row .ps-ico { display: none; } .vw-head { flex-wrap: wrap; } .vw-head .vw-due { flex-basis: 100%; text-align: left; } .vw-head .vw-due b { display: inline; margin-right: .5rem; } .vw-link { flex-wrap: wrap; } .vw-link > b { flex-basis: 100%; order: 3; } }
+
+/* Garden : deuxième écran, tous les noms fixes */
+main.gd, .gd2 { transition: transform .75s cubic-bezier(.65,0,.2,1), opacity .5s ease, visibility 0s; }
+.gd2 { transform: translateY(100%); opacity: 0; visibility: hidden; padding: max(84px, 11vh) 5vw 46px; transition-delay: 0s, 0s, .75s; }
+.gd-two .gd2 { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; }
+.gd-two main.gd { transform: translateY(-100%); opacity: 0; }
+.gd-two, .gd-two body { overscroll-behavior-y: none; }
+/* voile clair derrière les noms, pour bien les lire */
+.gd2-veil { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .75s ease; background: linear-gradient(rgba(255,255,255,0) 50px, rgba(255,255,255,.35) 22%, rgba(255,255,255,.62) 60%, rgba(255,255,255,.66)); }
+.gd-two .gd2-veil { opacity: 1; }
+.gd2-in { flex: 1; min-height: 0; width: min(1180px, 100%); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; align-items: center; justify-content: safe center; }
+.gd2-in::-webkit-scrollbar { display: none; }
+.gd-two .gd2-in { pointer-events: auto; }
+.gd2 .gd-title { margin: 0; flex: none; font-size: calc(clamp(1.35rem, 2.5vw, 2.1rem) * var(--gs, 1)); line-height: 1.05; }
+.gd2 ul { list-style: none; margin: calc(1.1rem * var(--gs, 1)) 0 0; padding: 0; flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: calc(.55rem * var(--gs, 1)) calc(1.9rem * var(--gs, 1)); }
+.gd2 ul + .gd-title { margin-top: calc(2.6rem * var(--gs, 1)); }
+.gd2 li { color: #fff; }
+.gd2 li:not(.gd-logo) { font-family: "Benjamin Franklin", Georgia, serif; letter-spacing: .02em; font-size: calc(1.4rem * var(--gs, 1)); line-height: 1.2; }
+.gd2 .gd2-logos { gap: calc(1.15rem * var(--gs, 1)) calc(2.4rem * var(--gs, 1)); }
+.gd2 .gd-logo { gap: 4px; } .gd2 .gd-logo .gd-mask, .gd2 .gd-logo small { filter: none; opacity: 1; transform: none; transition: none; }
+.gd2 .gd-mask { --mh: calc(50px * var(--gs, 1)); width: min(calc(150px * var(--gs, 1)), calc(var(--mh) * var(--ratio, 1))); }
+.gd-down { position: fixed; left: 50%; bottom: 4px; width: 48px; height: 34px; margin-left: -24px; padding: 0; display: grid; place-items: center; border: 0; background: none; color: #fff; cursor: pointer; opacity: .85; transition: transform .6s ease, color .6s ease, opacity .2s; }
+.gd-down[hidden] { display: none; } .gd-down:hover { opacity: 1; } .gd-down:focus-visible { outline: 2px solid currentColor; } .gd-two .gd-down { transform: rotate(180deg); color: #2a2d33; }
+@media (max-width: 767px) { .gd2 { padding: 76px 4vw 42px; } .gd2 .gd-title { font-size: calc(1.15rem * var(--gs, 1)); } .gd2 li:not(.gd-logo) { font-size: calc(1.1rem * var(--gs, 1)); } .gd2 ul { gap: calc(.35rem * var(--gs, 1)) calc(1rem * var(--gs, 1)); margin-top: calc(.7rem * var(--gs, 1)); } .gd2 ul + .gd-title { margin-top: calc(1.7rem * var(--gs, 1)); } .gd2 .gd2-logos { gap: calc(.8rem * var(--gs, 1)) calc(1.2rem * var(--gs, 1)); } .gd2 .gd-mask { --mh: calc(36px * var(--gs, 1)); width: min(calc(92px * var(--gs, 1)), calc(var(--mh) * var(--ratio, 1))); } .gd2 .gd-logo small { font-size: .68rem; } }
+@media (max-height: 420px) { .gd2 { padding-top: 60px; } }
+@media (prefers-reduced-motion: reduce) { main.gd, .gd2, .gd-down { transition-duration: .01s; transition-delay: 0s; } }
