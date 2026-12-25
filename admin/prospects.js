@@ -246,7 +246,7 @@ function prospectRow(p) {
 
 function renderProspects() {
   if (!pLoaded) return;
-  const q = pNorm($("#psSearch").value), st = $("#psStatus").value, art = $("#psArtist").value, kind = $("#psKind").value, city = $("#psCity").value, country = $("#psCountry").value, sort = $("#psSort").value, demo = $("#psDemo").value, times = $("#psTimes").value, eff = $("#psEff").value, chan = $$("#psChan input:checked").map((x) => x.value);
+  const q = pNorm($("#psSearch").value), st = $("#psStatus").value, art = $("#psArtist").value, kind = $("#psKind").value, city = $("#psCity").value, country = $("#psCountry").value, demo = $("#psDemo").value, times = $("#psTimes").value, eff = $("#psEff").value, chan = $$("#psChan input:checked").map((x) => x.value);
   { const n = prospects.filter(pWaiting).length, b = $("#psReplies"); if (b) { $("#psRepN").textContent = n; b.classList.toggle("has", n > 0); b.classList.toggle("on", pRepOnly); } }
   let list = prospects.filter((p) => {
     if (pRepOnly && !pWaiting(p)) return false;
@@ -276,14 +276,9 @@ function renderProspects() {
     return true;
   });
   const rows = list.map((p) => ({ p, ...prospectRow(p) }));
-  if (sort === "list") rows.sort((x, y) => (["venues", "demo", "podcasts"].indexOf(x.p.category) - ["venues", "demo", "podcasts"].indexOf(y.p.category)) || ((x.p.list_rank ?? 1e9) - (y.p.list_rank ?? 1e9)) || x.p.name.localeCompare(y.p.name));
-  else if (sort === "name") rows.sort((x, y) => x.p.name.localeCompare(y.p.name));
-  // par type (club, festival, promoteur…), puis par nom
-  else if (sort === "type") rows.sort((x, y) => (PKIND[x.p.kind] || x.p.kind || "").localeCompare(PKIND[y.p.kind] || y.p.kind || "") || x.p.name.localeCompare(y.p.name));
-  // les mieux notés d'abord (étoiles), puis par nom
-  else if (sort === "rating") rows.sort((x, y) => (y.p.rating || 0) - (x.p.rating || 0) || x.p.name.localeCompare(y.p.name));
-  else if (sort === "chance") rows.sort((x, y) => (y.best?.score || 0) - (x.best?.score || 0) || x.p.name.localeCompare(y.p.name));
-  else if (sort === "next" || st === "todo") rows.sort((x, y) => (x.first?.a.date || Infinity) - (y.first?.a.date || Infinity));
+  // « à faire » : la prochaine action d'abord ; sinon l'ordre de la liste de recherche
+  if (st === "todo") rows.sort((x, y) => (x.first?.a.date || Infinity) - (y.first?.a.date || Infinity));
+  else rows.sort((x, y) => (["venues", "demo", "podcasts"].indexOf(x.p.category) - ["venues", "demo", "podcasts"].indexOf(y.p.category)) || ((x.p.list_rank ?? 1e9) - (y.p.list_rank ?? 1e9)) || x.p.name.localeCompare(y.p.name));
   renderCityBanner(city, list, art);
   const more = rows.length - pShown;
   $("#psCount").textContent = `${rows.length} prospect${rows.length > 1 ? "s" : ""}`;
@@ -903,11 +898,10 @@ function mountProspectsTab() {
     $$("#psCats .ps-cat").forEach((x) => x.classList.toggle("on", x === b));
     $("#psDemo").style.display = pCat === "demo" ? "" : "none";
     if (pCat !== "demo") $("#psDemo").value = "";
-    $("#psSort").value = pCat === "demo" ? "list" : $("#psSort").value;
     renderProspectStats(); renderProspects();
   });
   sb.rpc("floriqa_list_synced_at").then(({ data }) => { if (data) $("#psSynced").textContent = `Synced with the research documents: ${new Date(data).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`; });
-  ["#psSearch", "#psStatus", "#psTimes", "#psEff", "#psArtist", "#psKind", "#psCountry", "#psCity", "#psSort", "#psDemo"].forEach((s) => ["input", "change"].forEach((ev) => $(s).addEventListener(ev, () => { pShown = 200;
+  ["#psSearch", "#psStatus", "#psTimes", "#psEff", "#psArtist", "#psKind", "#psCountry", "#psCity", "#psDemo"].forEach((s) => ["input", "change"].forEach((ev) => $(s).addEventListener(ev, () => { pShown = 200;
     // en cas de panne, on affiche le message au lieu de ne rien faire
     try { renderProspectStats(); renderProspects(); } catch (e) { console.error(e); toast("Filter error: " + e.message, "err"); } })));
   // filtre « Canal » : plusieurs choix possibles
