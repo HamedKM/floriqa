@@ -276,6 +276,12 @@ const GUIDE = {
    "veil": true,
    "side": false,
    "html": "<h2>On espère que ça t’a plu</h2><p>Si c’est un représentant de Floriqa qui t’a envoyé cette présentation, c’est qu’on est <b>extrêmement intéressés par ton profil</b>.</p><div class=\"cols c3\"><div><h3>Ce que tu peux apporter</h3><p>De la force, de la matière et de l’image à l’agence.</p><p>Et de la musique à nos autres artistes.</p></div><div><h3>Ce que tu reçois en retour</h3><p>La musique des autres artistes.</p><p>L’expérience de Floriqa, pour bien exploiter ton image et attirer les promoteurs qui travaillent avec les grands artistes de ton style.</p></div><div><h3>Un projet nouveau, mais solide</h3><p>Il y a beaucoup d’expérience et de qualité derrière, dans l’équipe comme chez les artistes.</p><p>Et si on ne réussit pas, on a un plan de secours.</p></div></div><p class=\"key\">On y croit fortement, et on espère te convaincre de faire partie de ce projet.</p>"
+  },
+  {
+   "title": "Merci d’avoir pris le temps de nous lire",
+   "veil": false,
+   "side": false,
+   "html": "<h2>Merci d’avoir pris le temps de nous lire</h2><p class=\"key\">On te souhaite une bonne collaboration avec Floriqa, et le meilleur pour ta carrière.</p>"
   }
  ],
  "en": [
@@ -554,6 +560,12 @@ const GUIDE = {
    "veil": true,
    "side": false,
    "html": "<h2>We hope you enjoyed it</h2><p>If a Floriqa representative sent you this presentation, it’s because we are <b>extremely interested in your profile</b>.</p><div class=\"cols c3\"><div><h3>What you can bring</h3><p>Strength, material and image to the agency.</p><p>And music to our other artists.</p></div><div><h3>What you get in return</h3><p>The other artists’ music.</p><p>Floriqa’s experience, to make the most of your image and attract the promoters who work with the great artists of your style.</p></div><div><h3>A new project, but a solid one</h3><p>There is a lot of experience and quality behind it, in the team as well as among the artists.</p><p>And if we don’t succeed, we have a backup plan.</p></div></div><p class=\"key\">We strongly believe in it, and we hope to convince you to be part of this project.</p>"
+  },
+  {
+   "title": "Thank you for taking the time to read this",
+   "veil": false,
+   "side": false,
+   "html": "<h2>Thank you for taking the time to read this</h2><p class=\"key\">We wish you a great collaboration with Floriqa, and all the best for your career.</p>"
   }
  ]
 };
