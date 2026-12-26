@@ -184,6 +184,18 @@ dialog::backdrop{background:rgba(20,19,15,.45)}
   // iPhone n'affiche les images du film qu'après une première lecture
   addEventListener("pointerdown", () => film.play().then(() => { film.pause(); bloom(); }).catch(() => {}), { once: true });
 
+  // ce qui défile de côté le montre : un demi-écran à droite, puis retour ; s'arrête dès qu'on touche
+  const nudge = (box) => {
+    const max = box.scrollWidth - box.clientWidth, a = box.scrollLeft, by = Math.min(box.clientWidth * .5, max - a); if (calm.matches || by < 12) return;
+    let stop = false; const end = () => { stop = true; box.style.scrollSnapType = ""; ["pointerdown", "touchstart", "wheel"].forEach((e) => box.removeEventListener(e, end)); };
+    ["pointerdown", "touchstart", "wheel"].forEach((e) => box.addEventListener(e, end, { passive: true })); box.style.scrollSnapType = "none";
+    const ease = (k) => k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2, t0 = performance.now(), go = 750, rest = 200, back = 750;
+    const tick = (t) => { if (stop || !box.isConnected) return; const d = Math.max(0, t - t0), k = d < go ? ease(d / go) : d < go + rest ? 1 : 1 - ease(Math.min(1, (d - go - rest) / back));
+      box.scrollLeft = a + by * k; if (d < go + rest + back) requestAnimationFrame(tick); else end(); };
+    requestAnimationFrame(tick);
+  };
+  const seen = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { seen.unobserve(e.target); setTimeout(() => e.target.isConnected && nudge(e.target), 650); } }), { threshold: .3 });
+
   // ---- les étapes
   $("#bar").innerHTML = CHAPTERS.map((c, i) => `<button type="button" data-go="${c}" style="--w:${(CHAPTERS[i + 1] || N + 1) - c}"><i></i></button>`).join("");
   const more = () => { const s = $(".step.on"); s?.classList.toggle("more", s.scrollHeight - s.clientHeight - s.scrollTop > 8); };
@@ -196,7 +208,7 @@ dialog::backdrop{background:rgba(20,19,15,.45)}
     if (old) { old.classList.remove("on"); if (dir) { old.classList.add("out"); setTimeout(() => old.remove(), calm.matches ? 0 : 280); } else { el.dataset.top = old.scrollTop; old.remove(); } }
     $$(".step.out", stage).slice(0, -1).forEach((x) => x.remove());
     stage.append(el); if (el.dataset.top) el.scrollTop = +el.dataset.top;
-    el.addEventListener("scroll", more, { passive: true }); $$("img", el).forEach((m) => m.addEventListener("load", more)); more();
+    el.addEventListener("scroll", more, { passive: true }); $$("img", el).forEach((m) => m.addEventListener("load", more)); more(); $$(".shots.tall", el).forEach((x) => seen.observe(x));
     document.documentElement.lang = lang; document.body.classList.toggle("veiled", d.veil); document.title = lang === "fr" ? "Floriqa, le guide de l’artiste" : "Floriqa, the artist’s guide";
     $("#count").textContent = `${n} / ${N}`; $("#prev").disabled = n === 1; $("#next").disabled = n === N;
     $("#prev").setAttribute("aria-label", u.prev); $("#next").setAttribute("aria-label", u.next); $("#open").setAttribute("aria-label", u.list); $$("[data-close]").forEach((b) => b.setAttribute("aria-label", u.close));
@@ -220,7 +232,7 @@ dialog::backdrop{background:rgba(20,19,15,.45)}
     const big = new Image(), r = img.naturalWidth / img.naturalHeight, W = innerWidth, H = innerHeight; big.src = img.src; big.alt = img.alt;
     // sur téléphone l'image dépasse l'écran pour rester lisible : on la fait glisser
     const w = W < 821 ? Math.max(W, Math.min(img.naturalWidth, r > 1 ? H * .72 * r : W * 1.7)) : r < .5 ? Math.min(620, W * .9) : Math.min(W * .94, H * .94 * r * (r < .9 ? 1.9 : 1), img.naturalWidth);
-    big.style.width = `${w}px`; $("img", zoom)?.remove(); zoom.append(big); zoom.showModal(); zoom.scrollTo((w - W) / 2, 0); if (r < 1) zoom.scrollLeft = 0;
+    big.style.width = `${w}px`; $("img", zoom)?.remove(); zoom.append(big); zoom.showModal(); zoom.scrollTo((w - W) / 2, 0); if (r < 1) zoom.scrollLeft = 0; setTimeout(() => zoom.open && nudge(zoom), 450);
   }
   [list, zoom].forEach((d) => d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-close]") || d === zoom) d.close(); }));
   addEventListener("keydown", (e) => {
