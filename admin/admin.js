@@ -143,6 +143,7 @@ async function boot() {
   accountSettings($("#account"), { name: m.name, email: user.email, redirect: location.origin + location.pathname, fixedEmail: m.is_manager });
   Floriqa.mfaCard($("#account"), { required: true });
   mountInviteLink($("#account"));
+  mountSupports($("#account"));
   if (m.is_super) mountAgencySign();
   Floriqa.uploads.start(user.id, { pk: { each: pkUploaded } }); // reprend les envois qui n'étaient pas finis
   addEventListener("floriqa-uploaded", async (e) => { await loadArtists(); if (pkSel === e.detail.artist_id && $('[data-pane="presskit"]:not(.hidden)')) openPresskit(pkSel); });
@@ -1069,7 +1070,7 @@ function openPage(id, reqId) {
       sign: async (paths) => ((await PKS.createSignedUrls(paths, 3600)).data || []).map((d) => d.signedUrl),
       file: pkFile,
     },
-    about: async () => ({ supported_by: a.supported_by, labels: ((await sb.from("floriqa_artist_labels").select("name,logo_url,sort,shown").eq("artist_id", a.id).order("sort")).data || []).filter((l) => l.shown !== false) }),
+    about: async () => ({ supported_by: Floriqa.supports.text(a.supported_by, supFirst), labels: ((await sb.from("floriqa_artist_labels").select("name,logo_url,sort,shown").eq("artist_id", a.id).order("sort")).data || []).filter((l) => l.shown !== false) }),
     aboutNote: "Supporters and labels are set in the Artists tab.",
     title: `${esc(a.name)}'s page`, sendLabel: "Publish", idleText: "Edit anything below, then press Publish to put it online.",
     onSend: async (changed) => {

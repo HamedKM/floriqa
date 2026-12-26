@@ -1763,3 +1763,17 @@ window.Floriqa.dock = (w, key) => {
     const live = (async () => { for (const ms of [5000, 8000, 12000]) { try { const d = await once(path, ms); try { localStorage.setItem(k, JSON.stringify(d)); } catch {} return d; } catch { await wait(400); } } return null; })();
     return old ? Promise.race([live, wait(4000).then(() => old)]).then((d) => d || old) : live; };
 })();
+
+// supports : noms d'un champ « Supported by », premier cercle d'abord puis les autres, sans séparation visible
+(function () {
+  const F = window.Floriqa, key = (t) => String(t).trim().toLowerCase().replace(/\s+/g, " ");
+  const MORE = /^(and\s+|et\s+)?(many|lots|more|others?|d'autres|bien d'autres)\b/i;
+  const names = (v) => { const seen = new Set(); return String(v || "").split(/,|;|\band\b|&|\n/i).map((t) => t.trim().replace(/[.;]+$/, "")).filter((t) => t && !MORE.test(t) && !seen.has(key(t)) && seen.add(key(t))); };
+  const mix = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  // first : Set des clés du premier cercle ; random : ordre tiré au hasard à l'intérieur de chaque cercle
+  const order = (list, first, random) => { const f = (x) => first.has(key(x)), A = list.filter(f), B = list.filter((x) => !f(x)); return random ? [...mix(A), ...mix(B)] : [...A, ...B]; };
+  const text = (v, first, random) => { const n = names(v); if (!n.length) return v || ""; const more = /(?:,|\band\b|\n)\s*((?:and\s+)?(?:many|lots|more|others?)\b[^,]*)$/i.exec(String(v).trim()); return order(n, first, random).join(", ") + (more ? ", and " + more[1].replace(/^and\s+/i, "") : ""); };
+  // la page n'attend jamais plus de 2 secondes cette liste
+  const first = async () => { const d = await Promise.race([F.readPublic("supfirst", "floriqa_support_first?select=key"), new Promise((r) => setTimeout(r, 2000))]).catch(() => null); return new Set((d || []).map((x) => x.key)); };
+  F.supports = { key, names, order, text, first };
+})();

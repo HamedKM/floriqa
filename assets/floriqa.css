@@ -1935,3 +1935,14 @@ main.gd, .gd2 { transition: transform .75s cubic-bezier(.65,0,.2,1), opacity .5s
 @media (max-width: 767px) { .gd2 { padding: 84px 9vw 56px; } .gd2 .gd-title { font-size: calc(1.2rem * var(--gs, 1)); } .gd2 li:not(.gd-logo) { font-size: calc(1.02rem * var(--gs, 1)); } .gd2 ul { margin-top: calc(1.8rem * var(--gs, 1)); gap: calc(.85rem * var(--gs, 1)) calc(1.2rem * var(--gs, 1)); } .gd2 .gd2-logos { gap: calc(1.7rem * var(--gs, 1)) calc(1.5rem * var(--gs, 1)); } .gd2 .gd-logo small { font-size: .66rem; } .gd2 .gd-mask { --mh: calc(32px * var(--gs, 1)); width: min(calc(82px * var(--gs, 1)), calc(var(--mh) * var(--ratio, 1))); } }
 @media (max-height: 420px) { .gd2 { padding: 56px 10vw 40px; } }
 @media (prefers-reduced-motion: reduce) { main.gd, .gd2, .gd-down { transition-duration: .01s; transition-delay: 0s; } }
+
+/* Settings : supports en deux cercles */
+.sup-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: .8rem; align-items: stretch; }
+.sup-col { min-width: 0; padding: .9rem 1rem 1rem; border-radius: 12px; background: rgba(34,58,92,.08); border: 1px solid rgba(34,58,92,.14); transition: background .2s, border-color .2s; }
+.sup-col.over { background: rgba(34,58,92,.18); border-color: rgba(34,58,92,.6); }
+.sup-col h4 { margin: 0 0 .7rem; font-size: 1rem; } .sup-col h4 span { opacity: .6; font-weight: 400; margin-left: .25rem; }
+.sup-names { display: flex; flex-wrap: wrap; gap: .45rem; min-height: 3rem; align-content: flex-start; }
+.sup-names button { display: inline-flex; align-items: center; gap: .45rem; min-height: 38px; padding: .4rem .8rem; border: 0; border-radius: 99px; font: inherit; font-size: .92rem; color: #1f2937; background: #fff; cursor: grab; }
+.sup-names button i { font-style: normal; opacity: .4; } .sup-names button:hover i { opacity: 1; }
+.sup-names button.new { animation: sup-in .35s ease; } @keyframes sup-in { from { transform: scale(.85); opacity: .3; } }
+@media (max-width: 640px) { .sup-cols { grid-template-columns: 1fr; } .sup-names button i { transform: rotate(90deg); } .sup-names button { min-height: 42px; } }

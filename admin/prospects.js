@@ -661,7 +661,7 @@ function fillTemplate(t, p, o, ctx) {
     // « and many more » à la fin : « et bien d'autres » / « and many more »
     if (l.length > 1 && /^((and|et) )?(many more|bien d'autres|d'autres)\.?$/i.test(l.at(-1))) return `${l.slice(0, -1).join(", ")} ${fr ? "et bien d'autres" : "and many more"}`;
     return l.length < 2 ? l[0] || "" : `${l.slice(0, -1).join(", ")} ${fr ? "et" : "and"} ${l.at(-1)}`; };
-  const cred = (x) => { const L = list(x.labels), S = list(x.supported_by); if (!L && !S) return "";
+  const cred = (x) => { const L = list(x.labels), S = list(Floriqa.supports.text(x.supported_by, supFirst)); if (!L && !S) return "";
     const parts = fr ? [L && `signé chez ${L}`, S && `soutenu par ${S}`] : [L && `signed to ${L}`, S && `supported by ${S}`];
     const t = parts.filter(Boolean).join(fr ? ", " : ", "); return sel.length > 1 ? `${x.name} — ${t}.` : `${t.charAt(0).toUpperCase() + t.slice(1)}.`; };
   const credits = sel.map(cred).filter(Boolean).join("\n");

@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://jzzxetoejcgzajekceos.supabase.co" crossorigin />
   <link rel="preconnect" href="https://s3.gra.io.cloud.ovh.net" />
-  <link rel="stylesheet" href="assets/floriqa.css?v=1798167355" />
+  <link rel="stylesheet" href="assets/floriqa.css?v=1798314492" />
   <style>
     @property --k { syntax: "<number>"; inherits: true; initial-value: 0; }
     :root { --ease: cubic-bezier(.22,.8,.2,1); --night: #12110f; }
@@ -285,7 +285,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/qrcode.js"></script>
   <script src="assets/config.js?v=1798020206"></script>
-  <script src="assets/common.js?v=1798162506"></script>
+  <script src="assets/common.js?v=1798314492"></script>
   <script>
     const { sb, esc, media, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Artists" });
@@ -775,7 +775,7 @@
       const q = (x) => encodeURIComponent(x.replace(/\s+/g, "")), slow = setTimeout(() => { const m = $("#msg"); if (m) m.textContent = "Still loading, the connection is slow…"; }, 6000);
       // les copies légères sont un plus : une fois les artistes reçus, on ne les attend pas plus de 2 secondes
       const main = Floriqa.readPublic("artists", `floriqa_artists?select=${q(SEL)}&published=eq.true&order=sort.asc,name.asc`), late = main.then(() => new Promise((r) => setTimeout(r, 2000)));
-      const [data, lt, so] = await Promise.all([main, Promise.race([Floriqa.readPublic("light", "floriqa_light?select=key,url,w,h,rgb"), late]), Promise.race([Floriqa.readPublic("sound", "floriqa_sound?select=key,url"), late])]);
+      const [data, lt, so, first] = await Promise.all([main, Promise.race([Floriqa.readPublic("light", "floriqa_light?select=key,url,w,h,rgb"), late]), Promise.race([Floriqa.readPublic("sound", "floriqa_sound?select=key,url"), late]), Floriqa.supports.first()]);
       clearTimeout(slow);
       (so || []).forEach((x) => { if (x.url) SOUND[x.key] = x.url; });
       (lt || []).forEach((l) => { LIGHT[l.key] = l; });
@@ -788,6 +788,7 @@
       // page pas encore publiée (aperçu depuis l'admin) : on l'ajoute si on a le droit de la voir
       if (want && i < 0) { const { data: one } = await sb.from("floriqa_artists").select(SEL).eq("slug", want).maybeSingle(); if (one) { list.push(one); i = list.length - 1; } }
       if (!list.length) { $("#msg").textContent = "Artists coming soon."; return; }
+      list.forEach((a) => { a.supported_by = Floriqa.supports.text(a.supported_by, first, true); });
       list.forEach(sort); row.innerHTML = list.map(slotHtml).join(""); $$(".front", row).forEach(plexi); slots().forEach((s, k) => wireSlot(s, list[k], k)); measure();
       // personne ne s'ouvre tout seul : le visiteur choisit. Sauf avec un lien vers un artiste précis, ou s'il n'y en a qu'un
       if (i >= 0 && (want || list.length < 2)) { if (phone()) open(i, false); else first = setTimeout(() => open(i, false), calm || list.length < 2 ? 0 : 950); }
