@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Floriqa, le guide de l’artiste</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../images/favicon.ico">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<style>
+@font-face{font-family:"Benjamin Franklin";src:url("media/benjamin-franklin.woff") format("woff");font-display:swap}
+:root{color-scheme:light;--ink:#14130f;--pale:#e3e6e6;--fs:clamp(16px,min(1.42vw,2.3vh),25px);--pad:clamp(20px,6.6vw,128px);--ease:cubic-bezier(.2,.7,.2,1)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:#b9c4c1;color:var(--ink);font:400 var(--fs)/1.42 Inter,Arial,sans-serif;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:4px}
+h1,h2,h3,p,ul{margin:0;padding:0}
+h1,h2,.num,.brand{font-family:"Benjamin Franklin",Georgia,serif;font-weight:400}
+
+/* fond : la fleur, qui s'ouvre d'étape en étape */
+#flower,#veil{position:fixed;inset:0;width:100%;height:100%}
+#flower{object-fit:cover}
+#veil{background:rgba(243,241,245,.62);opacity:0;transition:opacity .7s}
+.veiled #veil{opacity:1}
+
+/* barre du haut */
+header{position:fixed;inset:0 0 auto;z-index:3;height:64px;padding:0 calc(var(--pad) - 10px) 0 var(--pad);display:flex;align-items:center;gap:6px}
+.brand{font-size:26px;line-height:1;margin-right:auto;min-height:44px}
+.lang{display:flex}
+.lang button,.icon{min-width:44px;height:44px;display:grid;place-items:center;font-size:15px;font-weight:600}
+.lang button{opacity:.5}.lang button[aria-pressed=true]{opacity:1;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
+
+/* une étape */
+#stage{position:fixed;inset:64px 0 76px;z-index:1}
+.step{position:absolute;inset:0;overflow:hidden auto;overscroll-behavior:contain;padding:12px var(--pad) 36px;display:flex;flex-direction:column;justify-content:safe center;scrollbar-width:none}
+.step::-webkit-scrollbar{display:none}
+.step.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 64px),transparent);mask-image:linear-gradient(#000 calc(100% - 64px),transparent)}
+.in{width:100%;max-width:1664px;margin:0 auto;display:flex;flex-direction:column;gap:1.6em}
+.step h1{font-size:clamp(76px,15vw,250px);line-height:.95}
+.step h1+p{font-size:clamp(20px,2.4vw,44px);font-weight:700;letter-spacing:-.02em}
+.step h2{font-size:clamp(29px,min(3.7vw,6.8vh),74px);line-height:1.1;text-wrap:balance}
+.step h3{font-size:1.2em;line-height:1.2;font-weight:700;letter-spacing:-.02em}
+.step p{max-width:72ch}
+.key{font-size:1.36em;line-height:1.24;font-weight:700;letter-spacing:-.03em}
+.in>.key{max-width:44em}
+.num{font-size:clamp(50px,6vw,110px);line-height:.95}
+.pct{font-size:clamp(46px,4.9vw,92px);line-height:1.1;font-weight:700;letter-spacing:-.05em}
+.pct small{font-size:max(17px,.38em);font-weight:400;letter-spacing:0}
+a{color:inherit}
+.cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.c2{--n:2}.c3{--n:3}.c4{--n:4}
+.cols>*{display:flex;flex-direction:column;gap:.62em;padding:.15em 1.4em .15em 1.4em;border-left:2px solid var(--ink)}
+.cols>:nth-child(1){padding-left:0;border-left:0}
+.c3>:nth-child(4){padding-left:0;border-left:0}
+.c3{row-gap:1.6em}
+.wide2{grid-template-columns:minmax(0,40fr) minmax(0,60fr)}
+.short p{font-size:1.24em;line-height:1.35}
+.nums p,.nums h3{font-size:1.15em;line-height:1.24;font-weight:700;letter-spacing:-.02em}
+.nums .num{font-size:clamp(50px,6vw,110px);line-height:.95;font-weight:400}
+.nums h3~p:not(.num){font-size:1em;font-weight:400;letter-spacing:0}
+.nums button{transition:transform .35s var(--ease)}
+@media(hover:hover){.nums button:hover{transform:translateY(-6px)}.shot:hover img{transform:scale(1.02)}}
+.names{list-style:none;columns:2;column-gap:1.2em;line-height:1.62}
+.cols>:nth-child(2) .names{columns:3}
+.names li{break-inside:avoid}
+
+/* captures */
+.shots{display:flex;gap:clamp(10px,2vw,36px);align-items:flex-start}
+.shot{flex:0 1 auto;border-radius:clamp(10px,1.3vw,22px);overflow:hidden;cursor:zoom-in;box-shadow:0 8px 30px rgba(20,19,15,.13)}
+.shot img{display:block;width:auto;max-width:100%;height:auto;max-height:calc(100vh - 64px - 76px - 18.6em);max-height:calc(100dvh - 64px - 76px - 18.6em);transition:transform .6s var(--ease)}
+.s1 .shot img{max-height:calc(100vh - 64px - 76px - 13em)}
+.sided .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,72px);align-items:center}
+.sided .text{display:flex;flex-direction:column;gap:1.5em}
+.side{justify-content:center}
+.side .shot img,.side.s1 .shot img{max-height:calc(100vh - 64px - 76px - 60px)}
+.side.stack{flex-direction:column}.side.stack .shot img{max-height:calc((100vh - 64px - 76px - 90px)/2)}
+
+/* entrée : chaque bloc arrive à son tour, dans le sens du déplacement */
+.step.on .a{animation:in .7s var(--ease) both;animation-delay:calc(var(--i)*75ms + 90ms)}
+@keyframes in{from{opacity:0;transform:translate(calc(var(--dir)*46px),14px)}}
+.step.out{animation:out .28s ease both;pointer-events:none}
+@keyframes out{to{opacity:0;transform:translateX(calc(var(--dir)*-46px))}}
+.step.swap .a{animation:fade .4s ease both}
+@keyframes fade{from{opacity:0}}
+
+/* barre du bas : les étapes */
+footer{position:fixed;inset:auto 0 0;z-index:3;height:76px;padding:0 calc(var(--pad) - 6px) 0 var(--pad);display:flex;align-items:center;gap:14px}
+#bar{flex:1;display:flex;gap:7px;height:44px;align-items:center}
+#bar button{position:relative;height:44px;flex:var(--w) 1 0}
+#bar button::before,#bar i{content:"";position:absolute;left:0;top:20px;height:4px;border-radius:4px;background:rgba(20,19,15,.2);width:100%}
+#bar i{background:var(--ink);width:calc(var(--p)*100%);transition:width .6s var(--ease)}
+#count{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:3.9em;text-align:right}
+.nav{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--ink);transition:opacity .3s,transform .2s}
+#next{background:var(--ink);color:#fff}
+.nav:active{transform:scale(.93)}.nav:disabled{opacity:.25;cursor:default}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* liste des étapes et image agrandie */
+dialog{border:0;padding:0;color:var(--ink);max-width:none;max-height:none}
+dialog::backdrop{background:rgba(20,19,15,.45)}
+#list{margin:0 0 0 auto;width:min(480px,100%);height:100%;background:#f3f1f5;overflow:auto;overscroll-behavior:contain}
+#list[open]{animation:slide .4s var(--ease)}@keyframes slide{from{transform:translateX(60px);opacity:0}}
+#list .icon{position:sticky;top:8px;margin:8px 8px 0 auto;z-index:1;background:#f3f1f5;border-radius:50%}
+#list ol{list-style:none;margin:-40px 0 0;padding:0 24px 40px}
+#list li button{display:flex;gap:14px;width:calc(100% - 0px);padding:9px 0;min-height:44px;font-size:16px;line-height:1.35}
+#list li span{flex:none;width:1.6em;opacity:.55;font-variant-numeric:tabular-nums}
+#list li.ch{margin-top:22px}#list li.ch button{font-weight:700}#list li:first-child button{padding-right:52px}
+#list [aria-current] b{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}#list b{font-weight:inherit}
+#zoom{position:fixed;inset:0;width:100%;height:100%;background:rgba(20,19,15,.93);overflow:auto;overscroll-behavior:contain;cursor:zoom-out}
+#zoom .icon{position:fixed;top:10px;right:10px;background:#fff;border-radius:50%;z-index:1}
+#zoom img{display:block;margin:auto;max-width:none}
+#zoom[open]{display:grid}
+
+@media(max-width:820px){
+  :root{--fs:17px;--pad:22px}
+  .step{justify-content:flex-start;padding-top:8px}.step.cover{justify-content:safe center;padding-bottom:42vh}
+  .in,.sided .in{display:flex;flex-direction:column;align-items:stretch;gap:24px}
+  .step h2{font-size:clamp(29px,8.6vw,42px)}
+  .step h2 br,.key br:not(.gap),.in>p br{display:none}
+  .cols,.wide2{grid-template-columns:minmax(0,1fr);row-gap:0}
+  .cols>*,.cols>:nth-child(n){padding:16px 0;border-left:0;border-top:2px solid var(--ink)}
+  .cols>:last-child{padding-bottom:0}
+  .short>*{padding:12px 0}
+  .nums>button{display:grid;grid-template-columns:50px 1fr;align-items:center;column-gap:12px;row-gap:2px}
+  .nums .num{font-size:52px;grid-row:span 1}.nums h3~p:not(.num){grid-column:2}
+  .key{font-size:1.24em}.in>.pct{font-size:min(48px,12vw)}
+  .cols>:nth-child(2) .names{columns:2}
+  .shots,.side.stack{flex-direction:column;gap:16px}
+  .shot img,.s1 .shot img,.side .shot img,.side.s1 .shot img,.side.stack .shot img{max-height:none;width:100%}
+  .shots.tall{flex-direction:row;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 calc(var(--pad)*-1);padding:0 var(--pad) 12px;scroll-padding:var(--pad);scrollbar-width:none}
+  .tall .shot{flex:0 0 72%;scroll-snap-align:start}
+  .side.tall .shot{flex-basis:46%}
+  footer{gap:10px}#bar{gap:4px}
+}
+@media(min-width:821px) and (max-height:620px){.step{justify-content:flex-start}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<video id="flower" muted playsinline preload="auto" disablepictureinpicture aria-hidden="true" tabindex="-1"></video>
+<div id="veil"></div>
+<header>
+  <button type="button" class="brand" id="home">Floriqa</button>
+  <div class="lang" role="group" aria-label="Langue / Language"><button type="button" data-lang="fr" lang="fr">FR</button><button type="button" data-lang="en" lang="en">EN</button></div>
+  <button type="button" class="icon" id="open"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h18"/></svg></button>
+</header>
+<main id="stage" aria-live="polite"></main>
+<footer>
+  <div id="bar"></div>
+  <span id="count"></span>
+  <button type="button" class="nav" id="prev"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button type="button" class="nav" id="next"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+</footer>
+<dialog id="list"><button type="button" class="icon" data-close><svg width="24" height="24" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button><ol></ol></dialog>
+<dialog id="zoom"><button type="button" class="icon" data-close><svg width="24" height="24" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></dialog>
+<script src="content.js"></script>
+<script>
+{
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const N = GUIDE.fr.length, CHAPTERS = [1, 4, 5, 25, 30, 44]; // débuts des parties
+  const UI = { fr: { prev: "Étape précédente", next: "Étape suivante", list: "Toutes les étapes", close: "Fermer", zoom: "Agrandir" }, en: { prev: "Previous step", next: "Next step", list: "All steps", close: "Close", zoom: "Enlarge" } };
+  const store = { get: () => { try { return localStorage.getItem("floriqa-guide-lang"); } catch { return null; } }, set: (v) => { try { localStorage.setItem("floriqa-guide-lang", v); } catch {} } };
+  const fromHash = () => { const m = location.hash.match(/^#(fr|en)(?:-(\d+))?$/); return m ? { lang: m[1], n: Math.min(N, Math.max(1, +m[2] || 1)) } : null; };
+  const h0 = fromHash(), saved = store.get();
+  let lang = h0?.lang || (GUIDE[saved] ? saved : /^fr/i.test(navigator.language) ? "fr" : "en"), n = h0?.n || 1;
+  const stage = $("#stage"), list = $("#list"), zoom = $("#zoom");
+
+  // ---- la fleur : fermée à la première étape, ouverte à la dernière
+  const film = $("#flower"), tall = matchMedia("(max-aspect-ratio: 4/5)"), calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const setFilm = () => { const f = tall.matches ? "tall" : "wide"; film.poster = `media/flower-${f}.jpg`; // le film est chargé en entier : on peut alors l'avancer et le reculer sur tous les hébergements
+    fetch(`media/flower-${f}.mp4`).then((x) => x.ok ? x.blob() : Promise.reject()).then((b) => { if (f === (tall.matches ? "tall" : "wide")) film.src = URL.createObjectURL(new Blob([b], { type: "video/mp4" })); }).catch(() => {}); };
+  let at = 0, raf = 0;
+  const goal = () => (film.duration || 0) * .985 * (n - 1) / (N - 1);
+  const bloom = (jump) => {
+    cancelAnimationFrame(raf); if (!film.duration) return;
+    const a = at, b = goal(), t0 = performance.now(), ms = jump || calm.matches ? 1 : Math.min(1600, 900 + Math.abs(b - a) * 90);
+    const tick = (t) => { const k = Math.min(1, Math.max(0, (t - t0) / ms)), e = 1 - (1 - k) ** 3; at = a + (b - a) * e;
+      if (!film.seeking || k === 1) film.currentTime = at; if (k < 1) raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+  };
+  film.addEventListener("loadeddata", () => bloom(true)); tall.addEventListener("change", setFilm); setFilm();
+  // iPhone n'affiche les images du film qu'après une première lecture
+  addEventListener("pointerdown", () => film.play().then(() => { film.pause(); bloom(); }).catch(() => {}), { once: true });
+
+  // ---- les étapes
+  $("#bar").innerHTML = CHAPTERS.map((c, i) => `<button type="button" data-go="${c}" style="--w:${(CHAPTERS[i + 1] || N + 1) - c}"><i></i></button>`).join("");
+  const more = () => { const s = $(".step.on"); s?.classList.toggle("more", s.scrollHeight - s.clientHeight - s.scrollTop > 8); };
+  function paint(dir) {
+    const d = GUIDE[lang][n - 1], u = UI[lang], old = $(".step.on"), el = document.createElement("section");
+    el.className = `step on${d.side ? " sided" : ""}${n === 1 ? " cover" : ""}${dir ? "" : " swap"}`; el.tabIndex = -1; stage.style.setProperty("--dir", dir || 0);
+    el.innerHTML = `<div class="in">${d.html.replace(/( <br>){2}/g, '<br class="gap"><br class="gap">')}</div>`; // contenu du guide, écrit par nous
+    let i = 0; $$(".in > :not(.cols):not(.shots):not(.text), .text > :not(.cols), .cols > *, .shot", el).forEach((x) => { x.classList.add("a"); x.style.setProperty("--i", i++); });
+    $$(".shot", el).forEach((b) => b.setAttribute("aria-label", `${u.zoom} : ${$("img", b).alt}`));
+    if (old) { old.classList.remove("on"); if (dir) { old.classList.add("out"); setTimeout(() => old.remove(), calm.matches ? 0 : 280); } else { el.dataset.top = old.scrollTop; old.remove(); } }
+    $$(".step.out", stage).slice(0, -1).forEach((x) => x.remove());
+    stage.append(el); if (el.dataset.top) el.scrollTop = +el.dataset.top;
+    el.addEventListener("scroll", more, { passive: true }); $$("img", el).forEach((m) => m.addEventListener("load", more)); more();
+    document.documentElement.lang = lang; document.body.classList.toggle("veiled", d.veil); document.title = lang === "fr" ? "Floriqa, le guide de l’artiste" : "Floriqa, the artist’s guide";
+    $("#count").textContent = `${n} / ${N}`; $("#prev").disabled = n === 1; $("#next").disabled = n === N;
+    $("#prev").setAttribute("aria-label", u.prev); $("#next").setAttribute("aria-label", u.next); $("#open").setAttribute("aria-label", u.list); $$("[data-close]").forEach((b) => b.setAttribute("aria-label", u.close));
+    $$("#bar button").forEach((b, k) => { const c = CHAPTERS[k], e = CHAPTERS[k + 1] || N + 1; $("i", b).style.setProperty("--p", Math.min(1, Math.max(0, (n - c + 1) / (e - c)))); b.setAttribute("aria-label", b.title = GUIDE[lang][c - 1].title); });
+    $$("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === lang));
+    try { history.replaceState(null, "", `#${lang}-${n}`); } catch {}
+    [n + 1, n + 2, n - 1].forEach((k) => (GUIDE[lang][k - 1]?.html.match(/src="[^"]+/g) || []).forEach((s) => { new Image().src = s.slice(5); }));
+  }
+  const go = (k) => { k = Math.min(N, Math.max(1, k)); if (k === n) return; const dir = k > n ? 1 : -1; n = k; paint(dir); bloom(); };
+  const setLang = (l) => { if (l === lang) return; lang = l; store.set(l); paint(0); };
+
+  // ---- commandes
+  $("#next").onclick = () => go(n + 1); $("#prev").onclick = () => go(n - 1); $("#home").onclick = () => go(1);
+  $$("[data-lang]").forEach((b) => b.onclick = () => setLang(b.dataset.lang));
+  document.addEventListener("click", (e) => {
+    const g = e.target.closest("[data-go]"), z = e.target.closest("[data-zoom]");
+    if (g) { if (list.open) list.close(); go(+g.dataset.go); } else if (z) enlarge($("img", z));
+  });
+  $("#open").onclick = () => { $("ol", list).innerHTML = GUIDE[lang].map((s, i) => `<li class="${CHAPTERS.includes(i + 1) ? "ch" : ""}"><button type="button" data-go="${i + 1}"${i + 1 === n ? ' aria-current="step"' : ""}><span>${i + 1}</span><b>${s.title}</b></button></li>`).join(""); list.showModal(); $("[aria-current]", list)?.scrollIntoView({ block: "center" }); };
+  function enlarge(img) {
+    const big = new Image(), r = img.naturalWidth / img.naturalHeight, W = innerWidth, H = innerHeight; big.src = img.src; big.alt = img.alt;
+    // sur téléphone l'image dépasse l'écran pour rester lisible : on la fait glisser
+    const w = W < 821 ? Math.max(W, Math.min(img.naturalWidth, r > 1 ? H * .72 * r : W * 1.7)) : r < .5 ? Math.min(620, W * .9) : Math.min(W * .94, H * .94 * r * (r < .9 ? 1.9 : 1), img.naturalWidth);
+    big.style.width = `${w}px`; $("img", zoom)?.remove(); zoom.append(big); zoom.showModal(); zoom.scrollTo((w - W) / 2, 0); if (r < 1) zoom.scrollLeft = 0;
+  }
+  [list, zoom].forEach((d) => d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-close]") || d === zoom) d.close(); }));
+  addEventListener("keydown", (e) => {
+    if (list.open || zoom.open || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "ArrowRight" || e.key === "PageDown") go(n + 1); else if (e.key === "ArrowLeft" || e.key === "PageUp") go(n - 1); else if (e.key === "Home") go(1); else if (e.key === "End") go(N);
+  });
+  let t = null;
+  stage.addEventListener("touchstart", (e) => { const row = e.target.closest(".shots.tall"); t = e.touches.length === 1 && !(row && row.scrollWidth > row.clientWidth + 4) ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+  stage.addEventListener("touchend", (e) => { if (!t) return; const dx = e.changedTouches[0].clientX - t[0], dy = e.changedTouches[0].clientY - t[1]; t = null; if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.6) go(n + (dx < 0 ? 1 : -1)); }, { passive: true });
+  addEventListener("hashchange", () => { const h = fromHash(); if (!h) return; if (h.lang !== lang) { lang = h.lang; store.set(lang); if (h.n === n) paint(0); } go(h.n); });
+  addEventListener("resize", more);
+  paint(0);
+}
+</script>
+</body>
+</html>
