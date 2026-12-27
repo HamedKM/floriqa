@@ -19,8 +19,9 @@
       return new Blob([output.target.buffer], { type: "video/mp4" });
     } finally { input.dispose?.(); }
   };
+  // une vidéo arrivée pendant le travail sera faite juste après
   F.filmAll = async (client) => {
-    if (F._filmBusy) return; F._filmBusy = true; let w = null, done = 0; const bad = F._filmBad ||= new Set();
+    if (F._filmBusy) return (F._filmAgain = true); F._filmBusy = true; F._filmAgain = false; let w = null, done = 0; const bad = F._filmBad ||= new Set();
     try {
       const [{ data: fs }, { data: vs }] = await Promise.all([client.from("floriqa_presskit_files").select("id, artist_id, name, storage_path, size_bytes").is("preview_path", null).like("storage_path", "ovh/%").or("name.ilike.%.mp4,name.ilike.%.mov,name.ilike.%.m4v"), client.from("floriqa_videos").select("id, video_url")]);
       const on = (f) => (vs || []).filter((v) => F.pkPathOf(v.video_url) === f.storage_path), todo = (fs || []).filter((f) => !bad.has(f.id) && !(f.size_bytes > 2e9)).sort((a, b) => !!on(b).length - !!on(a).length || a.size_bytes - b.size_bytes);
@@ -41,6 +42,7 @@
         } catch (e) { bad.add(f.id); console.warn("light video", f.name, e); }
       }
     } finally { w?.remove(); F._filmBusy = false; if (w) { const n = bad.size; F.toast(n ? `${done} light video${done === 1 ? "" : "s"} ready. ${n} could not be made on this browser.` : `✓ ${done} light video${done === 1 ? "" : "s"} ready.`, n ? "err" : "ok"); } }
+    if (F._filmAgain) return done + ((await F.filmAll(client)) || 0);
     return done;
   };
 })();
