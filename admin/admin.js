@@ -516,15 +516,15 @@ async function uploadPublic(file, slug, onProgress) {
 }
 // fichiers d'une page qui ne servent plus (ancienne photo remplacée, demande refusée…) : supprimés du stockage
 // seulement les copies de la page (stockage public, envois « requests » ou « page » chez OVH), jamais les fichiers du press kit
-const pageMediaOf = (p) => [p?.photo_url, p?.card_url, ...(p?.gallery || []), ...(p?.tracks || []).map((t) => t.audio_url), ...(p?.sets || []).map((t) => t.audio_url), ...(p?.videos || []).map((v) => v.video_url)].filter(Boolean);
+const pageMediaOf = (p) => [p?.photo_url, p?.card_url, ...(p?.gallery || []), ...(p?.tracks || []).map((t) => t.audio_url), ...(p?.sets || []).map((t) => t.audio_url), ...(p?.videos || []).flatMap((v) => [v.video_url, v.cover?.split("#")[0]])].filter(Boolean);
 async function cleanupPageFiles(oldUrls) {
   const cand = [...new Set(oldUrls)].filter((u) => u.includes(`/storage/v1/object/public/${PUB}/`) || /\/(requests|page)\/page-/.test(Floriqa.pkPathOf(u) || ""));
   if (!cand.length) return;
   const [{ data: ar }, { data: ph }, { data: tr }, { data: vi }, { data: lb }, { data: rq }] = await Promise.all([
     sb.from("floriqa_artists").select("photo_url, card_url"), sb.from("floriqa_artist_photos").select("url"), sb.from("floriqa_tracks").select("audio_url"),
-    sb.from("floriqa_videos").select("video_url"), sb.from("floriqa_artist_labels").select("logo_url"), sb.from("floriqa_profile_requests").select("proposed").in("status", ["pending_admin", "awaiting_artists"])]);
+    sb.from("floriqa_videos").select("video_url, cover_url"), sb.from("floriqa_artist_labels").select("logo_url"), sb.from("floriqa_profile_requests").select("proposed").in("status", ["pending_admin", "awaiting_artists"])]);
   if (!ar || !ph || !tr || !vi) return; // en cas de doute, on ne supprime rien
-  const used = new Set([...(ar || []).flatMap((x) => [x.photo_url, x.card_url]), ...(ph || []).map((x) => x.url), ...(tr || []).map((x) => x.audio_url), ...(vi || []).map((x) => x.video_url), ...(lb || []).map((x) => x.logo_url)]);
+  const used = new Set([...(ar || []).flatMap((x) => [x.photo_url, x.card_url]), ...(ph || []).map((x) => x.url), ...(tr || []).map((x) => x.audio_url), ...(vi || []).flatMap((x) => [x.video_url, x.cover_url?.split("#")[0]]), ...(lb || []).map((x) => x.logo_url)]);
   const pend = JSON.stringify((rq || []).map((x) => x.proposed));
   for (const u of cand) {
     if (used.has(u) || pend.includes(u)) continue;
@@ -1078,6 +1078,7 @@ function openPage(id, reqId) {
       file: pkFile,
     },
     about: async () => ({ supported_by: Floriqa.supports.text(a.supported_by, supFirst), labels: ((await sb.from("floriqa_artist_labels").select("name,logo_url,sort,shown").eq("artist_id", a.id).order("sort")).data || []).filter((l) => l.shown !== false) }),
+    covers: true, // choisir l'image de couverture dans la pellicule de chaque vidéo
     aboutNote: "Supporters and labels are set in the Artists tab.",
     title: `${esc(a.name)}'s page`, sendLabel: "Publish", idleText: "Edit anything below, then press Publish to put it online.",
     onSend: async (changed) => {
@@ -1127,7 +1128,7 @@ function comparePages(r) {
     gallery: (a.floriqa_artist_photos || []).sort(by).map((p) => p.url),
     tracks: (a.floriqa_tracks || []).filter((t) => !t.is_set).sort(by).map((t) => ({ ...(t.on_card ? { card: true } : {}), title: t.title, audio_url: t.audio_url })),
     sets: (a.floriqa_tracks || []).filter((t) => t.is_set).sort(by).map((t) => ({ title: t.title, audio_url: t.audio_url, note: t.note || "" })),
-    videos: (a.floriqa_videos || []).sort(by).map((v) => ({ title: v.title, video_url: v.video_url, vertical: v.vertical })),
+    videos: (a.floriqa_videos || []).sort(by).map((v) => ({ title: v.title, video_url: v.video_url, vertical: v.vertical, ...(v.cover_url ? { cover: v.cover_url } : {}) })),
   };
   const pending = r.status === "pending_admin" || r.status === "awaiting_artists";
   const before = pending ? live : { ...live, ...r.previous };

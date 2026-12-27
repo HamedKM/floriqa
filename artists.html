@@ -285,7 +285,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/qrcode.js"></script>
   <script src="assets/config.js?v=1798020206"></script>
-  <script src="assets/common.js?v=1798314492"></script>
+  <script src="assets/common.js?v=1798390511"></script>
   <script>
     const { sb, esc, media, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Artists" });
@@ -583,7 +583,7 @@
       }
       if (main) {
         let seen = false, held = false; // held : mis en pause à la main, on ne relance pas tout seul
-        const go = (i, play = true) => { k = (i + a.films.length) % a.films.length; held = false; main.src = hear(a.films[k].video_url); if (play) main.play().catch((e) => { if (e.name === "NotAllowedError" && loud) { tone(false); main.play().catch(() => {}); } }); fan();
+        const go = (i, play = true) => { k = (i + a.films.length) % a.films.length; held = false; if (!solo) main.poster = a.films[k].cover_url || ""; main.src = hear(a.films[k].video_url); if (play) main.play().catch((e) => { if (e.name === "NotAllowedError" && loud) { tone(false); main.play().catch(() => {}); } }); fan();
           $$(".fr", kit).forEach((b, x) => { b.classList.toggle("on", x === k);  }); };
         // toucher le film, ou l'enceinte, met ou coupe le son ; il suit quand on tourne
         const tone = (y) => { loud = y; main.muted = !y; snd.classList.toggle("son", y); snd.title = y ? "Mute" : "Play with sound"; snd.setAttribute("aria-label", snd.title); };
@@ -771,11 +771,11 @@
       if (phone() && e.intersectionRatio >= .6) { kit.classList.remove("night"); dock.classList.remove("night"); $$(".tabs button", kit).forEach((b) => b.classList.toggle("on", b.dataset.ch === "about")); $(".tabs", kit)?.scrollTo({ left: 0 }); } }, { threshold: [.12, .6] }).observe(row);
 
     (async () => {
-      const SEL = "id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links,supported_by,sort, floriqa_tracks(title,audio_url,sort,on_card,is_set,note), floriqa_videos(title,video_url,vertical,sort), floriqa_artist_photos(url,caption,sort), floriqa_artist_labels(name,logo_url,sort,shown)";
+      const SEL = "id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links,supported_by,sort, floriqa_tracks(title,audio_url,sort,on_card,is_set,note), floriqa_videos(title,video_url,vertical,sort,cover_url), floriqa_artist_photos(url,caption,sort), floriqa_artist_labels(name,logo_url,sort,shown)";
       const q = (x) => encodeURIComponent(x.replace(/\s+/g, "")), slow = setTimeout(() => { const m = $("#msg"); if (m) m.textContent = "Still loading, the connection is slow…"; }, 6000);
       // les copies légères sont un plus : une fois les artistes reçus, on ne les attend pas plus de 2 secondes
       const main = Floriqa.readPublic("artists", `floriqa_artists?select=${q(SEL)}&published=eq.true&order=sort.asc,name.asc`), late = main.then(() => new Promise((r) => setTimeout(r, 2000)));
-      const [data, lt, so, first] = await Promise.all([main, Promise.race([Floriqa.readPublic("light", "floriqa_light?select=key,url,w,h,rgb"), late]), Promise.race([Floriqa.readPublic("sound", "floriqa_sound?select=key,url"), late]), Floriqa.supports.first()]);
+      const [data, lt, so, circle] = await Promise.all([main, Promise.race([Floriqa.readPublic("light", "floriqa_light?select=key,url,w,h,rgb"), late]), Promise.race([Floriqa.readPublic("sound", "floriqa_sound?select=key,url"), late]), Floriqa.supports.first()]);
       clearTimeout(slow);
       (so || []).forEach((x) => { if (x.url) SOUND[x.key] = x.url; });
       (lt || []).forEach((l) => { LIGHT[l.key] = l; });
@@ -788,7 +788,9 @@
       // page pas encore publiée (aperçu depuis l'admin) : on l'ajoute si on a le droit de la voir
       if (want && i < 0) { const { data: one } = await sb.from("floriqa_artists").select(SEL).eq("slug", want).maybeSingle(); if (one) { list.push(one); i = list.length - 1; } }
       if (!list.length) { $("#msg").textContent = "Artists coming soon."; return; }
-      list.forEach((a) => { a.supported_by = Floriqa.supports.text(a.supported_by, first, true); });
+      list.forEach((a) => { a.supported_by = Floriqa.supports.text(a.supported_by, circle, true); });
+      // couverture choisie dans l'admin : elle remplace l'image automatique de la vidéo
+      list.forEach((a) => (a.floriqa_videos || []).forEach((v) => { if (v.cover_url) { const k = Floriqa.lightKey(v.video_url); LIGHT[k] = { ...LIGHT[k], url: v.cover_url }; } }));
       list.forEach(sort); row.innerHTML = list.map(slotHtml).join(""); $$(".front", row).forEach(plexi); slots().forEach((s, k) => wireSlot(s, list[k], k)); measure();
       // personne ne s'ouvre tout seul : le visiteur choisit. Sauf avec un lien vers un artiste précis, ou s'il n'y en a qu'un
       if (i >= 0 && (want || list.length < 2)) { if (phone()) open(i, false); else first = setTimeout(() => open(i, false), calm || list.length < 2 ? 0 : 950); }

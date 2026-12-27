@@ -296,7 +296,7 @@ const show = (k, v) => {
 async function loadPage() {
   const pane = $("#pagePane"), pj = artist.id;
   const [{ data: a }, { data: reqs }] = await Promise.all([
-    sb.from("floriqa_artists").select("*, floriqa_artist_photos(url,sort), floriqa_tracks(title,audio_url,sort,on_card,is_set,note), floriqa_videos(title,video_url,vertical,sort)").eq("id", artist.id).single(),
+    sb.from("floriqa_artists").select("*, floriqa_artist_photos(url,sort), floriqa_tracks(title,audio_url,sort,on_card,is_set,note), floriqa_videos(title,video_url,vertical,sort,cover_url)").eq("id", artist.id).single(),
     sb.from("floriqa_profile_requests").select("*").eq("artist_id", artist.id).order("created_at", { ascending: false }).limit(20),
   ]);
   if (artist?.id !== pj) return;

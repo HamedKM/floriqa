@@ -40,6 +40,10 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
 .pe-stage .main { position: absolute; left: 50%; top: 0; height: 100%; aspect-ratio: 16/9; transform: translateX(-50%); border-radius: 22px; background: #000; object-fit: contain; box-shadow: 0 16px 50px rgba(0,0,0,.5); }
 .pe-films { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 12px; } .pe-reels { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(170px, 46%), 1fr)); gap: 14px; }
 .pe-v { position: relative; border-radius: 14px; overflow: hidden; background: #26241f; } .pe-films .pe-v { aspect-ratio: 16/9; } .pe-films .pe-v video { pointer-events: none; } .pe-reels .pe-v { aspect-ratio: 9/16; border-radius: 20px; } .pe-v video { width: 100%; height: 100%; object-fit: cover; display: block; } .pe-v.on::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 4px var(--lit); pointer-events: none; }
+.pe-cov { position: absolute; left: .6rem; bottom: .6rem; min-height: 34px; padding: 0 .9rem; border: 0; border-radius: 99px; background: rgba(0,0,0,.66); color: #fff !important; font-size: .82rem !important; font-weight: 700 !important; cursor: pointer; } .pe-cov:hover { background: #fff; color: #14130f !important; } .pe-reels .pe-cov { bottom: 4.6rem; }
+.pc-box { display: flex; flex-direction: column; gap: .9rem; } .pc-big { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; border-radius: 12px; background: #14130f; overflow: hidden; } .pc-big video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; } .pc-wait { position: relative; color: #fff; padding: 1rem; text-align: center; }
+.pc-strip { position: relative; height: 72px; flex: none; border-radius: 10px; background: #26241f; touch-action: none; } .pc-frames { display: flex; height: 100%; overflow: hidden; border-radius: inherit; } .pc-frames canvas { flex: 1 1 0; min-width: 0; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; } .pc-frames canvas.in { opacity: 1; }
+.pc-cur { position: absolute; top: -6px; bottom: -6px; width: 6px; margin-left: -3px; border-radius: 6px; background: #fff; box-shadow: 0 0 0 2px #14130f, 0 2px 10px rgba(0,0,0,.4); pointer-events: none; } .pc-strip input { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); margin: 0; opacity: 0; cursor: ew-resize; touch-action: none; } .pc-strip:focus-within { outline: 2px solid currentColor; outline-offset: 8px; }
 .pe-n { position: absolute; left: 2.9rem; top: .72rem; padding: .1rem .55rem; border-radius: 99px; background: rgba(0,0,0,.6); color: #fff; font-size: .78rem; font-weight: 700; pointer-events: none; }
 .pe-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; padding: .6rem; border: 2px dashed currentColor; border-radius: 14px; background: none; cursor: pointer; font-weight: 700 !important; font-size: .92rem !important; line-height: 1.2; } .pe-add b { font-size: 1.9rem; line-height: 1; font-weight: 500; } .pe-add:hover { background: var(--fg); color: var(--bg) !important; } .pe-films .pe-add { aspect-ratio: 16/9; } .pe-reels .pe-add { aspect-ratio: 9/16; border-radius: 20px; } .pe-wide { flex-direction: row; width: 100%; min-height: 62px; margin-top: 1rem; gap: .7rem; }
 .pe-src { display: flex; gap: .5rem; flex-wrap: wrap; } .pe-src > * { display: inline-flex; align-items: center; min-height: 42px; padding: 0 1.1rem; border: 0; border-radius: 999px; background: none; box-shadow: inset 0 0 0 2px var(--fg); font-weight: 700 !important; font-size: .93rem; } .pe-src button { cursor: pointer; } .pe-src button:hover, .pe-src .on { background: var(--fg); color: var(--bg) !important; } .pe-src .plus { box-shadow: none; border: 2px dashed currentColor; }
@@ -228,8 +232,48 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
       gallery: (a.floriqa_artist_photos || []).sort(by).map((p) => p.url),
       tracks: (a.floriqa_tracks || []).filter((t) => !t.is_set).sort(by).map((t) => ({ ...(t.on_card ? { card: true } : {}), title: t.title, audio_url: t.audio_url })),
       sets: (a.floriqa_tracks || []).filter((t) => t.is_set).sort(by).map((t) => ({ title: t.title, audio_url: t.audio_url, note: t.note || "" })),
-      videos: (a.floriqa_videos || []).sort(by).map((v) => ({ title: v.title, video_url: v.video_url, vertical: v.vertical })),
+      videos: (a.floriqa_videos || []).sort(by).map((v) => ({ title: v.title, video_url: v.video_url, vertical: v.vertical, ...(v.cover_url ? { cover: v.cover_url } : {}) })),
     };
+  }
+
+  // la pellicule d'une vidéo : on glisse dessus, l'image choisie s'affiche en grand -> { file, t }, { reset } ou null
+  function pickCover(url, { from = NaN, has = false } = {}) {
+    return new Promise((resolve) => {
+      const box = document.createElement("div"); box.className = "card modal pc-box"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Choose the cover");
+      const vid = (c) => `<video class="${c}" crossorigin="anonymous" muted playsinline preload="auto"></video>`;
+      box.innerHTML = `<h3 style="margin:0">Choose the cover</h3><div class="pc-big">${vid("pc-main")}<span class="pc-wait">Loading…</span></div>
+        <div class="pc-strip"><div class="pc-frames"></div><i class="pc-cur"></i><input type="range" min="0" max="1" step="0.04" value="0" disabled aria-label="Moment in the video"></div>
+        <div class="toolbar" style="margin:0"><span class="muted pc-t"></span><span class="grow"></span>${has ? `<button type="button" class="btn" data-reset>Automatic cover</button>` : ""}<button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn primary" data-ok disabled>Use this image</button></div>`;
+      document.body.appendChild(box);
+      const main = $(".pc-main", box), rng = $("input", box), cur = $(".pc-cur", box), wait = $(".pc-wait", box), ok = $("[data-ok]", box), row = $(".pc-frames", box); let open = true, want = 0;
+      const tiny = Object.assign(document.createElement("video"), { crossOrigin: "anonymous", muted: true, playsInline: true, preload: "auto" });
+      const done = (x) => { if (!open) return; open = false; removeEventListener("keydown", esc_, true); [main, tiny].forEach((v) => { v.pause(); v.removeAttribute("src"); v.load(); }); box.remove(); resolve(x); };
+      const esc_ = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(null); } }; addEventListener("keydown", esc_, true);
+      const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+      const paint = () => { cur.style.left = `${want / (main.duration || 1) * 100}%`; $(".pc-t", box).textContent = `${clock(want)} / ${clock(main.duration || 0)}`; };
+      const seek = () => { if (!main.seeking && Math.abs(main.currentTime - want) > .02) { ok.disabled = true; main.currentTime = want; } };
+      const snap = (v, w, h, q) => new Promise((r, no) => { try { const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(v, 0, 0, w, h); c.toBlob((b) => b ? r(b) : no(new Error("no image")), "image/jpeg", q); } catch (e) { no(e); } });
+      main.onloadeddata = () => {
+        const d = main.duration; if (!isFinite(d) || !main.videoWidth) return main.onerror(); wait.hidden = true; rng.max = Math.max(.04, d - .05); rng.disabled = false;
+        want = Math.min(isFinite(from) ? from : Math.min(1, d / 2), +rng.max); rng.value = want; paint(); if (Math.abs(main.currentTime - want) < .02) ok.disabled = false; else seek(); rng.focus({ preventScroll: true });
+      };
+      main.onseeked = () => { if (Math.abs(main.currentTime - want) > .06) seek(); else ok.disabled = false; };
+      main.onerror = () => { if (!open) return; wait.hidden = false; wait.textContent = "This browser cannot open this video."; };
+      rng.oninput = () => { want = +rng.value; paint(); seek(); };
+      // les images de la pellicule arrivent une par une
+      tiny.onloadeddata = async () => {
+        const r = tiny.videoWidth / tiny.videoHeight, H = 72, n = Math.max(4, Math.min(24, Math.ceil(row.clientWidth / (H * r)))), d = tiny.duration; if (!isFinite(d)) return;
+        row.innerHTML = "<canvas></canvas>".repeat(n);
+        for (const [i, c] of [...row.children].entries()) {
+          if (!open) return; await new Promise((k) => { const t = setTimeout(k, 12000); tiny.onseeked = () => { clearTimeout(t); k(); }; tiny.currentTime = Math.min(d - .05, d * (i + .5) / n); });
+          if (!open) return; c.height = H * 2; c.width = Math.round(H * 2 * r); c.getContext("2d").drawImage(tiny, 0, 0, c.width, c.height); c.className = "in";
+        }
+      };
+      main.src = url; tiny.src = url;
+      $("[data-cancel]", box).onclick = () => done(null); $("[data-reset]", box)?.addEventListener("click", () => done({ reset: true }));
+      ok.onclick = async () => { ok.disabled = true; const k = Math.min(1, 1280 / Math.max(main.videoWidth, main.videoHeight)), t = main.currentTime;
+        try { done({ file: new File([await snap(main, Math.round(main.videoWidth * k), Math.round(main.videoHeight * k), .84)], "cover.jpg", { type: "image/jpeg" }), t }); } catch { ok.disabled = false; toast("The image could not be saved. Try again.", "err"); } };
+    });
   }
 
   function pageEditor(root, o) {
@@ -292,12 +336,13 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
     const paintCard = () => { const k = cardAt(), t = draft.tracks[k]; const b = $(".pe-tt b", pv); if (b && t) b.textContent = t.title;
       $$("[data-sort=tracks] .pe-tr", pv).forEach((x) => { $("[data-tcard]", x).checked = +x.dataset.card === k; }); paintPlay(); };
     const at = (u, t) => u && !u.includes("#") ? `${u}#t=${t}` : u; // montre une image de la vidéo au lieu d'un cadre noir
-    const videoCard = (v, n) => `<div class="pe-v ${film === v.video_url ? "on" : ""}" data-card="${v.i}">${GRIP}<video ${v.vertical ? "controls" : "muted"} preload="metadata" playsinline src="${esc(at(disp(v.video_url), .5))}"></video><span class="pe-n">${n + 1}</span>
+    const videoCard = (v, n) => `<div class="pe-v ${film === v.video_url ? "on" : ""}" data-card="${v.i}">${GRIP}<video ${v.vertical ? "controls" : "muted"} ${v.cover ? `preload="none" poster="${esc(v.cover)}" src="${esc(disp(v.video_url))}"` : `preload="metadata" src="${esc(at(disp(v.video_url), .5))}"`} playsinline></video><span class="pe-n">${n + 1}</span>
+        ${o.covers ? `<button type="button" class="pe-cov" data-vcov="${v.i}">Cover</button>` : ""}
         <button type="button" class="pg-x" data-vdel="${v.i}" title="Remove this video">Remove</button></div>`;
     // le film choisi en grand, ses voisins de chaque côté, comme sur la page
     const paintStage = () => { const st = $(".pe-stage", pv), F = draft.videos.filter((v) => !v.vertical); if (!st || !F.length) return; let k = F.findIndex((v) => v.video_url === film); if (k < 0) k = 0; film = F[k].video_url;
-      const u = (d) => esc(at(disp(F[(k + d + F.length) % F.length].video_url), d ? .5 : .1));
-      st.innerHTML = `${F.length > 1 ? `<video class="side l" muted preload="metadata" src="${u(-1)}"></video><video class="side r" muted preload="metadata" src="${u(1)}"></video>` : ""}<video class="main" controls playsinline preload="metadata" src="${u(0)}"></video>`;
+      const u = (d) => esc(at(disp(F[(k + d + F.length) % F.length].video_url), d ? .5 : .1)), po = (d) => { const c = F[(k + d + F.length) % F.length].cover; return c ? `poster="${esc(c)}" preload="none"` : `preload="metadata"`; };
+      st.innerHTML = `${F.length > 1 ? `<video class="side l" muted ${po(-1)} src="${u(-1)}"></video><video class="side r" muted ${po(1)} src="${u(1)}"></video>` : ""}<video class="main" controls playsinline ${po(0)} src="${u(0)}"></video>`;
       $$(".pe-films [data-card]", pv).forEach((c) => c.classList.toggle("on", draft.videos[+c.dataset.card].video_url === film)); };
     const paintWho = () => { const w = $(".pe-who", pv); if (!w || !about) return; const L = about.labels || [];
       w.innerHTML = `${about.supported_by ? `<b>Supported by</b><p class="n">${esc(about.supported_by)}</p>` : ""}${L.length ? `<b>Released on</b><div class="pe-logos">${L.map((l) => l.logo_url ? `<i role="img" aria-label="${esc(l.name)}" data-src="${esc(new URL(media(l.logo_url), location.href).href)}"></i>` : `<span>${esc(l.name)}</span>`).join("")}</div>` : ""}${o.aboutNote ? `<p class="pe-note">${o.aboutNote}</p>` : ""}`;
@@ -361,7 +406,7 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
           <section style="padding-top:0"><div class="pe-src">${links().map((l) => `<button type="button" ${l.key ? `data-lk="${l.key}"` : `data-lx="${l.extra}"`} title="Edit or remove">✎ ${esc(l.label)}</button>`).join("")}<button type="button" class="plus" data-addlink>+ Add a link</button></div></section>
         </div>`;
       if (typed && $("[data-ed=bio]", pv)) { $("[data-ed=tag]", pv).value = typed[0]; $("[data-ed=bio]", pv).value = typed[1]; }
-      $$(".pe-v video, .pe-ph img", pv).forEach((m) => { const c = m.parentElement, off = () => c.classList.remove("busy"); if (m.tagName === "IMG" ? m.complete && m.naturalWidth : m.readyState > 0) return; c.classList.add("busy"); m.addEventListener(m.tagName === "IMG" ? "load" : "loadedmetadata", off); if (m.getAttribute("src")) m.addEventListener("error", off); });
+      $$(".pe-v video, .pe-ph img", pv).forEach((m) => { const c = m.parentElement, off = () => c.classList.remove("busy"); if (m.tagName === "IMG" ? m.complete && m.naturalWidth : m.readyState > 0 || m.poster) return; c.classList.add("busy"); m.addEventListener(m.tagName === "IMG" ? "load" : "loadedmetadata", off); if (m.getAttribute("src")) m.addEventListener("error", off); });
       $$(".pe-ph img", pv).forEach((im) => { const f = () => im.naturalWidth && im.parentElement.style.setProperty("--r", (im.naturalWidth / im.naturalHeight).toFixed(3)); im.complete ? f() : im.onload = f; });
       [...d.tracks, ...d.sets].forEach((x) => disp(x.audio_url)); // liens d'écoute préparés d'avance
       paintStage(); paintWho(); paintColour(); paintPlay(); requestAnimationFrame(() => { pv.style.minHeight = ""; });
@@ -412,7 +457,7 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
       $$("[data-sort]", pv).forEach((box) => sortCards(box, (order) => {
         const key = box.dataset.sort, slots = [...order].sort((a, b) => a - b), old = [...draft[key]];
         order.forEach((from, k) => { draft[key][slots[k]] = old[from]; });
-        $$(":scope > [data-card]", box).forEach((c, k) => { c.dataset.card = slots[k]; for (const n of ["gdel", "vdel", "tdel", "tren", "tplay", "tcard", "splay", "sren", "snote", "sdel"]) { const b = $(`[data-${n}]`, c); if (b) b.dataset[n] = slots[k]; } });
+        $$(":scope > [data-card]", box).forEach((c, k) => { c.dataset.card = slots[k]; for (const n of ["gdel", "vdel", "vcov", "tdel", "tren", "tplay", "tcard", "splay", "sren", "snote", "sdel"]) { const b = $(`[data-${n}]`, c); if (b) b.dataset[n] = slots[k]; } });
         paintBar(); if (key === "tracks") paintCard(); if (key === "videos") { $$("[data-sort=videos]", pv).forEach((b) => $$(":scope > [data-card] .pe-n", b).forEach((x, k) => { x.textContent = k + 1; })); paintStage(); }
       }));
       on("[data-to]", (b) => $(`[data-sec=${b.dataset.to}]`, pv).scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -442,6 +487,16 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
       on("[data-tdel]", (b) => { if (confirm(`Remove "${draft.tracks[+b.dataset.tdel].title}" from the page?`)) { draft.tracks.splice(+b.dataset.tdel, 1); render(); } });
       on("[data-tren]", async (b) => { const t = draft.tracks[+b.dataset.tren], n = await Floriqa.promptBox({ title: "Rename the track", label: "Track title", value: t.title, ok: "Rename", required: true }); if (n && n.trim()) { t.title = n.trim().slice(0, 120); render(); } });
       on("[data-vdel]", (b) => { event?.stopPropagation(); if (confirm("Remove this video from the page?")) { draft.videos.splice(+b.dataset.vdel, 1); render(); } });
+      on("[data-vcov]", async (b) => {
+        event?.stopPropagation(); const v = draft.videos[+b.dataset.vcov], pth = Floriqa.pkPathOf(v.video_url); b.disabled = true;
+        const url = pth ? (await o.pressKit.sign([pth]).catch(() => []))[0] : media(v.video_url); b.disabled = false; if (!url) return toast("This video could not be opened. Try again.", "err");
+        const got = await pickCover(url, { from: +(v.cover?.match(/#t=([\d.]+)/)?.[1] ?? NaN), has: !!v.cover }); if (!got) return;
+        const was = cur.videos?.find((x) => x.video_url === v.video_url)?.cover;
+        if (got.reset) { if (was) v.cover = null; else delete v.cover; return render(); }
+        sending++; paintBar();
+        try { const u = await o.upload(got.file); if (u) v.cover = `${u}#t=${got.t.toFixed(2)}`; } catch (e) { toast("Error: " + (e?.message || "not saved"), "err"); } finally { sending--; }
+        render();
+      });
       on("[data-gdel]", (b) => { draft.gallery.splice(+b.dataset.gdel, 1); render(); });
       on("[data-addtrack]", async (b) => {
         const files = await getFiles(b, "audio", "audio/*", true, true); if (!files.length) return;

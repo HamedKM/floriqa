@@ -90,7 +90,7 @@
     const c = (k) => (Array.isArray(k) ? k : [k]).some((x) => changed.has(x)) ? " pv-changed" : "";
     const links = [["Instagram", d.instagram], ["Spotify", d.spotify], ["SoundCloud", d.soundcloud], ["YouTube", d.youtube], ["Website", d.website], ...(d.extra_links || []).map((x) => [x.label, x.url])].filter((l) => l[1]);
     const vids = d.videos || [], tracks = d.tracks || [], sets = d.sets || [], gallery = d.gallery || [];
-    const video = (v, cls) => `<div class="${cls}"><video controls preload="metadata" playsinline src="${esc(media(v.video_url))}"></video></div>`;
+    const video = (v, cls) => `<div class="${cls}"><video controls ${v.cover ? `preload="none" poster="${esc(media(v.cover))}"` : `preload="metadata"`} playsinline src="${esc(media(v.video_url))}"></video></div>`;
     const photo = d.photo_url || d.card_url;
     return `<div class="artist-layout">
       <aside class="artist-side">
