@@ -152,6 +152,13 @@
     .fan.open .snd { animation: late .3s .62s backwards; } @keyframes late { from { opacity: 0; } }
     @keyframes wake { from { -webkit-mask-size: 0px 0px; mask-size: 0px 0px; } }
     .turn2 { display: none; } .fan .turn2 { display: grid; place-items: center; position: absolute; z-index: 12; top: 50%; left: calc(50% + var(--fW) / 2 * var(--d)); width: 58px; height: 58px; margin: -29px 0 0 -29px; border: 0; border-radius: 50%; background: rgba(255,255,255,.14); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); color: #fff; cursor: pointer; transition: transform .25s var(--ease), background .25s, color .25s; } @media (hover: hover) { .fan .turn2:hover { transform: scale(1.12); background: var(--lit, #fff); color: #12110f; } } .fan .turn2:focus-visible { outline-color: #fff; } .turn2 svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+    /* après 5 secondes sur un film, il grandit doucement pendant 5 secondes (--g, moins si l'écran est étroit) ; il reprend sa taille dès qu'on change */
+    .fan .screen { transform-origin: 50% 15%; } .fan.back .screen { transition: scale .7s var(--ease), --k .5s var(--ease); } .fan.grow .screen { scale: var(--g); transition: scale 5s cubic-bezier(.4,0,.3,1), --k 1.4s cubic-bezier(.4,0,.2,1); }
+    /* l'écran avance vers nous : son ombre s'étend, les autres films reculent dans le flou, la lumière et la fleur s'éloignent */
+    .fan .deep { position: absolute; z-index: 9; top: 0; left: calc(50% - var(--fW) / 2); width: var(--fW); height: 100%; border-radius: 22px; transform-origin: 50% 15%; pointer-events: none; box-shadow: 0 calc(var(--fH) * .13) calc(var(--fH) * .3) calc(var(--fH) * .02) #000, 0 0 calc(var(--fH) * .12) rgba(0,0,0,.75); opacity: 0; transition: opacity .5s, scale .7s var(--ease); } .fan.grow .deep { opacity: .95; scale: var(--g); transition: opacity 5s cubic-bezier(.4,0,.3,1), scale 5s cubic-bezier(.4,0,.3,1); }
+    .fan .fr:not(.jump):not(.out):not(.on) { transition: transform .7s var(--ease), opacity .45s, scale .7s var(--ease), filter .7s; } .fan.grow .fr:not(.on):not(.out) { scale: .8; filter: brightness(.5) blur(3px); transition: scale 5s cubic-bezier(.4,0,.3,1), filter 5s cubic-bezier(.4,0,.3,1); }
+    .halo { transition: opacity .7s; } .fan.grow .halo { opacity: .4; transition: opacity 5s; } .bloomb { transition: transform 1.3s var(--ease), scale .9s var(--ease); } .fan.grow .bloomb { scale: .84; transition: transform 1.3s var(--ease), scale 5s cubic-bezier(.4,0,.3,1); }
+    .fan .turn2 { transition: transform .25s var(--ease), background .25s, color .25s, translate .7s var(--ease); } .fan.grow .turn2 { translate: calc(var(--gx) * var(--d)) var(--gy); transition: transform .25s var(--ease), background .25s, color .25s, translate 5s cubic-bezier(.4,0,.3,1); }
     .fr::after { content: ""; position: absolute; inset: 0; border-radius: 12px; background: rgba(0,0,0,.42); transition: background .25s, box-shadow .25s; } .fr:hover::after { background: rgba(0,0,0,.12); } .fr.on::after { background: none; box-shadow: inset 0 0 0 4px var(--lit, #fff); }
 
     /* reels : une bande de téléphones */
@@ -549,7 +556,9 @@
       const main = $("#main"), solo = main && a.films.length < 2 && light(a.films[0].video_url); if (solo) main.poster = media(solo.url); const snd = $(".snd", kit), cine = $(".cine", kit); let k = 0, fanT = 0, fanK = -1, rot = 0, glide = null, fullT = 0, loud = false; const TX = [0, .525, .735, .84], RY = [0, 34, 40, 42], SC = [1, .62, .46, .36];
       // place chaque film selon sa distance au film du centre ; la file est une boucle
       let onIt = false; // le film est-il sous les yeux ? les 2 secondes ne comptent que dans ce cas
-      const settle = (ms, force) => { clearTimeout(fullT); if (!onIt && !force) return; $(".screen", cine)?.classList.remove("leave"); fullT = setTimeout(() => $(".screen", cine)?.classList.add("full"), ms); }; // l'image se complète
+      const settle = (ms, force) => { clearTimeout(fullT); if (!onIt && !force) return; $(".screen", cine)?.classList.remove("leave"); fullT = setTimeout(() => $(".screen", cine)?.classList.add("full"), ms); // l'image se complète
+        if (!calm && !growT) growT = setTimeout(() => { cine?.classList.remove("back"); cine?.classList.add("grow"); }, 5000); };
+      let growT = 0; const small = (soft) => { clearTimeout(growT); growT = 0; if (cine?.classList.contains("grow")) { cine.classList.toggle("back", !!soft); cine.classList.remove("grow"); } }; // taille normale
       // attend que la vidéo ait vraiment une image à montrer avant de retirer la vignette ; les 2 secondes comptent à partir de là
       const shown = (i, fn) => { const go = () => { if (i !== k || !cine.isConnected) return; if (main.readyState < 2) return setTimeout(go, 60); fn(); settle(2000); }; go(); };
       const near = () => main.readyState < 3 ? main.addEventListener("canplay", near, { once: true }) : $$(".fr", cine).forEach((b) => { if (Math.abs(b._d) === 1) { const v = $("video", b); if (!v) return; load(v); if (!phone()) v.preload = "auto"; } }); // voisins prêts à partir, une fois que le film du centre est servi
@@ -557,15 +566,16 @@
       const fan = () => {
         if (!cine) return; const scr = $(".screen", cine), n = a.films.length; cine.classList.add("fan"); clearTimeout(fanT);
         const w = phone() ? Math.min(innerWidth * (n > 1 ? .86 : .92), 680) : Math.min(Math.max(340, innerHeight - 312) * 16 / 9, innerWidth * (n > 1 ? .56 : .8)); cine.style.setProperty("--fW", w + "px"); cine.style.setProperty("--fH", w * 9 / 16 + "px");
+        const g = Math.max(1, Math.min(1.3, (innerWidth - 16) / w, (innerHeight - 110) / (w * 9 / 16))), gx = Math.max(0, Math.min(w / 2 * (g - 1), innerWidth / 2 - w / 2 - (phone() ? 26 : 40))); cine.style.setProperty("--g", g); cine.style.setProperty("--gx", gx + "px"); cine.style.setProperty("--gy", w * 9 / 16 * .35 * (g - 1) + "px");
         const was = $$(".fr", cine)[fanK], from = was && fanK !== k && getComputedStyle(was).transform; // où se trouve le film qu'on quitte
         $$(".fr", cine).forEach((b, i) => { let d = ((i - k) % n + n) % n; if (d > n / 2) d -= n; const ad = Math.abs(d), sg = Math.sign(d), far = ad > 2, jump = b._d !== undefined && Math.abs(b._d - d) > n / 2; b._d = d; b.classList.toggle("jump", jump); b.classList.toggle("far", far); b.tabIndex = far ? -1 : 0;
           for (const [p, v] of [["--ad", Math.min(ad, 3)], ["--tx", sg * TX[Math.min(ad, 3)]], ["--ry", -sg * RY[Math.min(ad, 3)] + "deg"], ["--sc", SC[Math.min(ad, 3)]], ["--op", far ? 0 : 1]]) b.style.setProperty(p, v); });
         if (fanK !== k) {
-          const old = fanK, k0 = +getComputedStyle(scr).getPropertyValue("--k") || 0; scr.classList.remove("full", "leave"); clearTimeout(fullT);
+          const old = fanK, k0 = +getComputedStyle(scr).getPropertyValue("--k") || 0; g0 = +getComputedStyle(scr).scale || 1; scr.classList.remove("full", "leave"); clearTimeout(fullT); small();
           // le film quitté part de son état complet et retrouve son fondu en chemin
           const ob = $$(".fr", cine)[old]; 
           $$(".fr", cine).forEach((b, i) => { b.classList.remove("lit"); b.classList.toggle("out", i === old); }); cine.classList.remove("open"); glide?.cancel(); // un seul mouvement pour la place et le fondu : ils avancent toujours ensemble
-          if (ob && !calm) ob.animate([{ transform: from, "--k": k0 }, { transform: spot(ob._d), "--k": 0 }], { duration: 700, easing: "cubic-bezier(.22,.8,.2,1)", fill: "backwards" });
+          if (ob && !calm) ob.animate([{ transform: from, "--k": k0, scale: g0, translate: `0 ${w * 9 / 16 * .35 * (g0 - 1)}px` }, { transform: spot(ob._d), "--k": 0, scale: 1, translate: "0 0" }], { duration: 700, easing: "cubic-bezier(.22,.8,.2,1)", fill: "backwards" });
           const land = () => shown(k, () => { $$(".fr", cine)[k]?.classList.add("lit"); near(); });
           if (old < 0) setTimeout(near, 1500); else { let d = ((k - old) % n + n) % n; if (d > n / 2) d -= n; rot -= d * 32; cine.style.setProperty("--rot", rot + "deg");
             if (calm) land(); else {
@@ -577,7 +587,7 @@
         } else if (!calm && cine.classList.contains("open")) fanT = setTimeout(() => shown(k, () => $$(".fr", cine)[k]?.classList.add("lit")), 720); fanK = k;
       };
       if (cine) {
-        const halo = Object.assign(document.createElement("canvas"), { className: "halo", width: 32, height: 18 }), hx = halo.getContext("2d"), room = Object.assign(document.createElement("div"), { className: "room" }); room.append(halo, Object.assign(document.createElement("i"), { className: "bloomb" })); cine.prepend(room); 
+        const halo = Object.assign(document.createElement("canvas"), { className: "halo", width: 32, height: 18 }), hx = halo.getContext("2d"), room = Object.assign(document.createElement("div"), { className: "room" }); room.append(halo, Object.assign(document.createElement("i"), { className: "bloomb" })); cine.prepend(room, Object.assign(document.createElement("div"), { className: "deep" })); 
         if (hover && !calm) cine.addEventListener("pointermove", (e) => { cine.style.setProperty("--mx", (e.clientX / innerWidth - .5) * 2); cine.style.setProperty("--my", (e.clientY / innerHeight - .5) * 2); }, { passive: true });
         const lit = setInterval(() => { if (!halo.isConnected) return clearInterval(lit); if (main.readyState >= 2 && !main.paused) { hx.globalAlpha = .14; hx.drawImage(main, 0, 0, 32, 18); } }, phone() ? 140 : 90);
         const ro = new ResizeObserver(() => fan()); ro.observe(kit); watch.push(ro);
@@ -613,7 +623,7 @@
         }
         fan(); main.onended = () => a.films.length > 1 ? go(k + 1) : main.play();
         main.onplay = () => { pp.classList.add("on"); if (loud) { lend("film"); hush(); } };
-        eye([$(".screen", kit)], (_, i) => { if (i && !seen) { seen = true; go(0, !calm); if (cine) shown(k, () => $(".fr.on", kit)?.classList.add("lit")); } else if (i && !calm && !held) main.play().catch(() => {}); else if (!i) { dim(); main.pause(); giveBack("film"); clearTimeout(fullT); onIt = false; const c = $(".screen", kit).classList; if (c.contains("full")) { c.add("leave"); c.remove("full"); } } }, { threshold: .4 });
+        eye([$(".screen", kit)], (_, i) => { if (i && !seen) { seen = true; go(0, !calm); if (cine) shown(k, () => $(".fr.on", kit)?.classList.add("lit")); } else if (i && !calm && !held) main.play().catch(() => {}); else if (!i) { dim(); main.pause(); giveBack("film"); clearTimeout(fullT); small(true); onIt = false; const c = $(".screen", kit).classList; if (c.contains("full")) { c.add("leave"); c.remove("full"); } } }, { threshold: .4 });
         // on arrive sur le film : le compteur part ; en le quittant (juste au-dessus), le flou revient
         eye([$(".screen", kit)], (_, i) => { if (i && !onIt) { onIt = true; if (main.readyState >= 2) settle(2000); } }, { threshold: .7 });
       }
