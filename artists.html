@@ -158,6 +158,7 @@
     .strip { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; margin-inline: calc(var(--side) * -1); padding-inline: var(--side); scroll-padding-inline: var(--side); }
     .rl { position: relative; flex: none; height: min(60vh, 520px); aspect-ratio: 9/16; border: 0; padding: 0; border-radius: 22px; overflow: hidden; background: #26241f; cursor: pointer; scroll-snap-align: start; }
     /* le reel se lit sur place, et une enceinte met ou coupe le son */
+    .rl:not(.live) .ps + video { opacity: 0; } /* la cover revient dès que le reel ne joue plus */
     .hp { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.14); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); color: #fff; transition: background .25s, color .25s, scale .25s var(--ease); } .rl .hp svg { position: static; width: 33px; height: 33px; fill: none; filter: none; }
     .rl.son .hp, .snd.son { background: var(--lit, #fff); color: #12110f; } .son .cut { display: none; } .son svg g { mask: none; }
     @media (hover: none) { .rl { scroll-snap-align: center; } #reels .strip { scroll-snap-type: x mandatory; } } @media (hover: hover) { .rl:hover .hp { scale: 1.12; } }
@@ -518,7 +519,7 @@
       wireKit(a);
     }
     const steps = `<div class="step"><button type="button" class="rd" data-st="-1" aria-label="Previous">${ARR.l}</button><button type="button" class="rd" data-st="1" aria-label="Next">${ARR.r}</button></div>`;
-    const load = (v) => { if (v && !v.src && v.dataset.src) { v.preload = "metadata"; v.src = v.dataset.src + "#t=1"; } };
+    const load = (v) => { if (v && !v.src && v.dataset.src) { v.preload = "metadata"; v.src = v.dataset.src + (v.previousElementSibling?.matches(".ps") ? "" : "#t=1"); } };
     const eye = (els, fn, o) => { const io = new IntersectionObserver((es) => es.forEach((e) => fn(e.target, e.isIntersecting)), o); els.forEach((x) => io.observe(x)); watch.push(io); };
 
     function wireKit(a) {
@@ -617,7 +618,7 @@
         eye([$(".screen", kit)], (_, i) => { if (i && !onIt) { onIt = true; if (main.readyState >= 2) settle(2000); } }, { threshold: .7 });
       }
       // reels : un clic met ou coupe le son, sans plein écran. Sur ordinateur ils s'animent au passage de la souris ; sur téléphone, celui du milieu
-      const live = (b, y) => { const v = $("video", b); b.classList.toggle("live", y); if (y) { load(v); v.play().catch(() => {}); } else v.pause(); };
+      const live = (b, y) => { const v = $("video", b); b.classList.toggle("live", y); if (y) { load(v); v.play().catch(() => {}); } else { v.pause(); if ($(".ps", b) && v.currentTime) v.currentTime = 0; } }; // sans la souris : la cover revient, et le prochain passage repart du début
       if (a.reels.length) {
         // un seul reel a le son. Au doigt, il suit quand on passe au suivant, et se coupe quand on quitte la bande
         const all = $$(".rl", kit); let now = null, son = false;

@@ -341,13 +341,26 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
         <button type="button" class="pg-x" data-vdel="${v.i}" title="Remove this video">Remove</button></div>`;
     // le film choisi en grand, ses voisins de chaque côté, comme sur la page
     const paintStage = () => { const st = $(".pe-stage", pv), F = draft.videos.filter((v) => !v.vertical); if (!st || !F.length) return; let k = F.findIndex((v) => v.video_url === film); if (k < 0) k = 0; film = F[k].video_url;
-      const u = (d) => esc(at(disp(F[(k + d + F.length) % F.length].video_url), d ? .5 : .1)), po = (d) => { const c = F[(k + d + F.length) % F.length].cover; return c ? `poster="${esc(c)}" preload="none"` : `preload="metadata"`; };
+      const u = (d) => { const f = F[(k + d + F.length) % F.length], x = disp(f.video_url); return esc(f.cover ? x : at(x, d ? .5 : .1)); }, po = (d) => { const c = F[(k + d + F.length) % F.length].cover; return c ? `poster="${esc(c)}" preload="none"` : `preload="metadata"`; };
       st.innerHTML = `${F.length > 1 ? `<video class="side l" muted ${po(-1)} src="${u(-1)}"></video><video class="side r" muted ${po(1)} src="${u(1)}"></video>` : ""}<video class="main" controls playsinline ${po(0)} src="${u(0)}"></video>`;
-      $$(".pe-films [data-card]", pv).forEach((c) => c.classList.toggle("on", draft.videos[+c.dataset.card].video_url === film)); };
+      $$(".pe-films [data-card]", pv).forEach((c) => c.classList.toggle("on", draft.videos[+c.dataset.card].video_url === film));
+      peek($(".main", st), $(".main", st)); };
     const paintWho = () => { const w = $(".pe-who", pv); if (!w || !about) return; const L = about.labels || [];
       w.innerHTML = `${about.supported_by ? `<b>Supported by</b><p class="n">${esc(about.supported_by)}</p>` : ""}${L.length ? `<b>Released on</b><div class="pe-logos">${L.map((l) => l.logo_url ? `<i role="img" aria-label="${esc(l.name)}" data-src="${esc(new URL(media(l.logo_url), location.href).href)}"></i>` : `<span>${esc(l.name)}</span>`).join("")}</div>` : ""}${o.aboutNote ? `<p class="pe-note">${o.aboutNote}</p>` : ""}`;
       $$("i[data-src]", w).forEach((x) => { const im = new Image(); im.onload = () => x.style.setProperty("--r", Math.min(2.8, im.naturalWidth / im.naturalHeight)); im.src = x.dataset.src; x.style.setProperty("--src", `url("${x.dataset.src}")`); });
       if (L.length) $(".pe-lb", pv).textContent = L.map((l) => l.name).join(", "); };
+    // souris sur une vidéo qui a une cover : le début de la vidéo ; souris partie et vidéo arrêtée : la cover revient
+    // une seule vidéo joue à la fois : la précédente s'arrête et reprend sa cover
+    const peek = (v, zone) => {
+      if (!v) return; const cover = () => { v.preload = "none"; v.load(); };
+      v.addEventListener("play", () => $$(".pe-v video, .pe-stage video", pv).forEach((x) => x !== v && x.rest?.()));
+      v.rest = () => { if (v.paused && !v.currentTime) return; v.pause(); if (v.poster) cover(); };
+      if (!v.poster) return; let on = false, mouse = false; const start = () => { if (on && v.paused && !v.currentTime) v.currentTime = .01; };
+      const back = () => { if (on || !mouse || !v.paused || document.fullscreenElement === v || !v.isConnected) return; if (v.currentTime || v.readyState) cover(); };
+      zone.addEventListener("pointerenter", (e) => { if (e.pointerType !== "mouse") return; on = mouse = true; if (!v.paused) return; if (v.readyState) start(); else { v.preload = "auto"; v.load(); } });
+      zone.addEventListener("pointerleave", (e) => { if (e.pointerType !== "mouse") return; on = false; back(); });
+      v.addEventListener("loadeddata", start); v.addEventListener("pause", () => setTimeout(back, 150));
+    };
     let dressed = null;
     const paintColour = () => { const u = draft.photo_url && disp(draft.photo_url); if (u && u !== dressed) { dressed = u; dress(pv, u).then((x) => x === null && dress(pv, media(draft.photo_url))); } };
 
@@ -407,6 +420,7 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
         </div>`;
       if (typed && $("[data-ed=bio]", pv)) { $("[data-ed=tag]", pv).value = typed[0]; $("[data-ed=bio]", pv).value = typed[1]; }
       $$(".pe-v video, .pe-ph img", pv).forEach((m) => { const c = m.parentElement, off = () => c.classList.remove("busy"); if (m.tagName === "IMG" ? m.complete && m.naturalWidth : m.readyState > 0 || m.poster) return; c.classList.add("busy"); m.addEventListener(m.tagName === "IMG" ? "load" : "loadedmetadata", off); if (m.getAttribute("src")) m.addEventListener("error", off); });
+      $$(".pe-v video", pv).forEach((v) => peek(v, v.parentElement));
       $$(".pe-ph img", pv).forEach((im) => { const f = () => im.naturalWidth && im.parentElement.style.setProperty("--r", (im.naturalWidth / im.naturalHeight).toFixed(3)); im.complete ? f() : im.onload = f; });
       [...d.tracks, ...d.sets].forEach((x) => disp(x.audio_url)); // liens d'écoute préparés d'avance
       paintStage(); paintWho(); paintColour(); paintPlay(); requestAnimationFrame(() => { pv.style.minHeight = ""; });
