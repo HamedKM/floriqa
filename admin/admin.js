@@ -23,11 +23,15 @@ const managersOf = (artistId) => links.filter((l) => l.artist_id === artistId).m
 $$("[data-logout]").forEach((b) => b.addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); }));
 
 // ---------- page d'invitation d'un artiste (prospection) : un lien personnel par artiste, gardé dans une liste ----------
-// guide de l'artiste (français / anglais) : lien à ouvrir ou à copier
+// guide de l'artiste et presskit (français / anglais) : liens à ouvrir ou à copier
 function mountGuideLink(box) {
-  const url = `${SITE}guide/`, card = document.createElement("div"); card.className = "card"; box.prepend(card);
-  card.innerHTML = `<h3 style="margin-bottom:.6rem">📖 Artist guide</h3><div class="toolbar" style="margin:0;flex-wrap:wrap"><a href="${url}" target="_blank" rel="noopener" style="font-weight:600;text-decoration:underline">floriqa.xyz/guide</a><button class="btn small" type="button">Copy link</button></div>`;
-  const b = card.querySelector("button"); b.onclick = async () => { try { await navigator.clipboard.writeText(url); b.textContent = "✓ Copied"; } catch { prompt("Copy the link:", url); } setTimeout(() => { b.textContent = "Copy link"; }, 1800); };
+  const LINKS = [["📖 Artist guide", "guide"], ["📁 Presskit", "guide/presskit"]];
+  box.prepend(...LINKS.map(([title, path]) => {
+    const url = `${SITE}${path}/`, card = document.createElement("div"); card.className = "card";
+    card.innerHTML = `<h3 style="margin-bottom:.6rem">${title}</h3><div class="toolbar" style="margin:0;flex-wrap:wrap"><a href="${url}" target="_blank" rel="noopener" style="font-weight:600;text-decoration:underline">floriqa.xyz/${path}</a><button class="btn small" type="button">Copy link</button></div>`;
+    const b = card.querySelector("button"); b.onclick = async () => { try { await navigator.clipboard.writeText(url); b.textContent = "✓ Copied"; } catch { prompt("Copy the link:", url); } setTimeout(() => { b.textContent = "Copy link"; }, 1800); };
+    return card;
+  }));
 }
 function mountInviteLink(box) {
   const card = document.createElement("div"); card.className = "card"; box.prepend(card);
