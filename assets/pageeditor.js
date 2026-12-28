@@ -346,7 +346,7 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
       $$(".pe-films [data-card]", pv).forEach((c) => c.classList.toggle("on", draft.videos[+c.dataset.card].video_url === film));
       peek($(".main", st), $(".main", st)); };
     const paintWho = () => { const w = $(".pe-who", pv); if (!w || !about) return; const L = about.labels || [];
-      w.innerHTML = `${about.supported_by ? `<b>Supported by</b><p class="n">${esc(about.supported_by)}</p>` : ""}${L.length ? `<b>Released on</b><div class="pe-logos">${L.map((l) => l.logo_url ? `<i role="img" aria-label="${esc(l.name)}" data-src="${esc(new URL(media(l.logo_url), location.href).href)}"></i>` : `<span>${esc(l.name)}</span>`).join("")}</div>` : ""}${o.aboutNote ? `<p class="pe-note">${o.aboutNote}</p>` : ""}`;
+      w.innerHTML = `${about.supported_by ? `<b>Supported or collaborated with</b><p class="n">${esc(about.supported_by)}</p>` : ""}${L.length ? `<b>Released on</b><div class="pe-logos">${L.map((l) => l.logo_url ? `<i role="img" aria-label="${esc(l.name)}" data-src="${esc(new URL(media(l.logo_url), location.href).href)}"></i>` : `<span>${esc(l.name)}</span>`).join("")}</div>` : ""}${o.aboutNote ? `<p class="pe-note">${o.aboutNote}</p>` : ""}`;
       $$("i[data-src]", w).forEach((x) => { const im = new Image(); im.onload = () => x.style.setProperty("--r", Math.min(2.8, im.naturalWidth / im.naturalHeight)); im.src = x.dataset.src; x.style.setProperty("--src", `url("${x.dataset.src}")`); });
       if (L.length) $(".pe-lb", pv).textContent = L.map((l) => l.name).join(", "); };
     // souris sur une vidéo qui a une cover : le début de la vidéo ; souris partie et vidéo arrêtée : la cover revient

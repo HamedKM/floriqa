@@ -304,7 +304,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/qrcode.js"></script>
   <script src="assets/config.js?v=1798020206"></script>
-  <script src="assets/common.js?v=1798390511"></script>
+  <script src="assets/common.js?v=1798495487"></script>
   <script>
     const { sb, esc, media, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Artists" });
@@ -517,7 +517,7 @@
         ${a.chapters.length > 1 ? `<nav class="tabs" aria-label="${n}">${a.chapters.map((c) => `<button type="button" data-ch="${c[0]}">${count(c)}</button>`).join("")}</nav>` : ""}
         ${a.chapters.some((c) => c[0] === "about") ? `<section id="about">${lead ? `<p class="lead">${esc(lead)}</p>` : ""}
           <div class="about">${lead ? `<div class="rest">${rest ? `<div class="txt">${rest.split(/\n\s*\n/).map((p) => `<p>${esc(p)}</p>`).join("")}</div>` : ""}<div class="acts">${rest ? `<button type="button" class="btn" data-bio>Read all</button>` : ""}<button type="button" class="btn line" data-copy>Copy bio</button></div></div>` : ""}
-          <div class="who">${a.supported_by ? `<b class="k">Supported by</b><p class="names">${esc(a.supported_by)}</p>` : ""}
+          <div class="who">${a.supported_by ? `<b class="k">Supported or collaborated with</b><p class="names">${esc(a.supported_by)}</p>` : ""}
           ${a.labels.length ? `<b class="k">Released on</b><div class="logos">${a.labels.map((l) => l.logo_url ? `<span class="lg" role="img" aria-label="${esc(l.name)}" data-src="${esc(new URL(media(l.logo_url), location.href).href)}"></span>` : `<span class="lt">${esc(l.name)}</span>`).join("")}</div>` : ""}</div></div></section>` : ""}
         ${a.films.length ? `<section id="films" data-night><div class="head"><h2>Films</h2></div>
           <div class="cine ${a.films.length > 1 ? "" : "solo"}"><div class="screen"><video id="main" muted playsinline preload="none"></video><div class="ctl"><button type="button" class="pp" aria-label="Play or pause"><svg class="a" viewBox="0 0 20 20"><path d="M5 2l13 8-13 8z"/></svg><svg class="b" viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></button><div class="sk" role="slider" tabindex="0" aria-label="Position in the film" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><time></time></div><button type="button" class="snd" aria-label="Play with sound" title="Play with sound">${monitor("mon")}</button></div>
@@ -813,7 +813,7 @@
       if (phone() && e.intersectionRatio >= .6) { kit.classList.remove("night"); dock.classList.remove("night"); $$(".tabs button", kit).forEach((b) => b.classList.toggle("on", b.dataset.ch === "about")); $(".tabs", kit)?.scrollTo({ left: 0 }); } }, { threshold: [.12, .6] }).observe(row);
 
     (async () => {
-      const SEL = "id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links,supported_by,sort, floriqa_tracks(title,audio_url,sort,on_card,is_set,note), floriqa_videos(title,video_url,vertical,sort,cover_url), floriqa_artist_photos(url,caption,sort), floriqa_artist_labels(name,logo_url,sort,shown)";
+      const SEL = "id,slug,name,tagline,bio,photo_url,card_url,instagram,spotify,soundcloud,youtube,website,extra_links,supported_by,collab_with,sort, floriqa_tracks(title,audio_url,sort,on_card,is_set,note), floriqa_videos(title,video_url,vertical,sort,cover_url), floriqa_artist_photos(url,caption,sort), floriqa_artist_labels(name,logo_url,sort,shown)";
       const q = (x) => encodeURIComponent(x.replace(/\s+/g, "")), slow = setTimeout(() => { const m = $("#msg"); if (m) m.textContent = "Still loading, the connection is slow…"; }, 6000);
       // les copies légères sont un plus : une fois les artistes reçus, on ne les attend pas plus de 2 secondes
       const main = Floriqa.readPublic("artists", `floriqa_artists?select=${q(SEL)}&published=eq.true&order=sort.asc,name.asc`), late = main.then(() => new Promise((r) => setTimeout(r, 2000)));
@@ -830,7 +830,7 @@
       // page pas encore publiée (aperçu depuis l'admin) : on l'ajoute si on a le droit de la voir
       if (want && i < 0) { const { data: one } = await sb.from("floriqa_artists").select(SEL).eq("slug", want).maybeSingle(); if (one) { list.push(one); i = list.length - 1; } }
       if (!list.length) { $("#msg").textContent = "Artists coming soon."; return; }
-      list.forEach((a) => { a.supported_by = Floriqa.supports.text(a.supported_by, circle, true); });
+      list.forEach((a) => { a.supported_by = Floriqa.supports.withCollab(Floriqa.supports.text(a.supported_by, circle, true), a.collab_with, true); });
       // couverture choisie dans l'admin : elle remplace l'image automatique de la vidéo
       list.forEach((a) => (a.floriqa_videos || []).forEach((v) => { if (v.cover_url) { const k = Floriqa.lightKey(v.video_url); LIGHT[k] = { ...LIGHT[k], url: v.cover_url }; } }));
       list.forEach(sort); row.innerHTML = list.map(slotHtml).join(""); $$(".front", row).forEach(plexi); slots().forEach((s, k) => wireSlot(s, list[k], k)); measure();

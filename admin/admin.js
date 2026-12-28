@@ -599,6 +599,7 @@ function artistForm(a) {
         <input type="hidden" name="published" value="${a.published ? "1" : "0"}">
       </div>
       <label class="field"><span>Supported by (well-known artists)</span><input type="text" name="supported_by" value="${esc(a.supported_by || "")}" placeholder="e.g. Solomun, Âme, Tale Of Us"></label>
+      <label class="field"><span>Collaborated with (co-releases and remixes)</span><input type="text" name="collab_with" value="${esc(a.collab_with || "")}" placeholder="Names separated by commas"></label>
       <div class="field"><span>Types of performance the artist offers</span>
         <div class="pt-chk">${PERF_TYPES.map((t) => `<label class="pt-opt"><input type="checkbox" name="perf_types" value="${esc(t)}" ${(a.perf_types?.length ? a.perf_types : ["DJ Set"]).includes(t) ? "checked" : ""}> ${esc(t)}</label>`).join("")}</div>
 </div>
@@ -652,7 +653,7 @@ function artistForm(a) {
     e.preventDefault();
     const fd = new FormData(form);
     const g = (k) => (fd.get(k) || "").toString().trim() || null;
-    const row = { name: g("name"), slug: slugify(g("slug") || ""), ...(isNew ? { sort: a.sort } : {}), published: fd.get("published") === "1", residence_code: fd.get("residence_code") || "TN", residence_city: g("residence_city") || null, supported_by: g("supported_by"), perf_types: PERF_TYPES.filter((t) => fd.getAll("perf_types").includes(t)) };
+    const row = { name: g("name"), slug: slugify(g("slug") || ""), ...(isNew ? { sort: a.sort } : {}), published: fd.get("published") === "1", residence_code: fd.get("residence_code") || "TN", residence_city: g("residence_city") || null, supported_by: g("supported_by"), collab_with: g("collab_with"), perf_types: PERF_TYPES.filter((t) => fd.getAll("perf_types").includes(t)) };
     if (!row.perf_types.length) return toast("Choose at least one type of performance.", "err");
     const q = isNew ? sb.from("floriqa_artists").insert(row).select().single() : sb.from("floriqa_artists").update(row).eq("id", a.id).select().single();
     const { data, error } = await q;
@@ -1081,7 +1082,7 @@ function openPage(id, reqId) {
       sign: async (paths) => ((await PKS.createSignedUrls(paths, 3600)).data || []).map((d) => d.signedUrl),
       file: pkFile,
     },
-    about: async () => ({ supported_by: Floriqa.supports.text(a.supported_by, supFirst), labels: ((await sb.from("floriqa_artist_labels").select("name,logo_url,sort,shown").eq("artist_id", a.id).order("sort")).data || []).filter((l) => l.shown !== false) }),
+    about: async () => ({ supported_by: Floriqa.supports.withCollab(Floriqa.supports.text(a.supported_by, supFirst), a.collab_with), labels: ((await sb.from("floriqa_artist_labels").select("name,logo_url,sort,shown").eq("artist_id", a.id).order("sort")).data || []).filter((l) => l.shown !== false) }),
     covers: true, // choisir l'image de couverture dans la pellicule de chaque vidéo
     aboutNote: "Supporters and labels are set in the Artists tab.",
     title: `${esc(a.name)}'s page`, sendLabel: "Publish", idleText: "Edit anything below, then press Publish to put it online.",

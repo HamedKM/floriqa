@@ -1775,5 +1775,9 @@ window.Floriqa.dock = (w, key) => {
   const text = (v, first, random) => { const n = names(v); if (!n.length) return v || ""; const more = /(?:,|\band\b|\n)\s*((?:and\s+)?(?:many|lots|more|others?)\b[^,]*)$/i.exec(String(v).trim()); return order(n, first, random).join(", ") + (more ? ", and " + more[1].replace(/^and\s+/i, "") : ""); };
   // la page n'attend jamais plus de 2 secondes cette liste
   const first = async () => { const d = await Promise.race([F.readPublic("supfirst", "floriqa_support_first?select=key"), new Promise((r) => setTimeout(r, 2000))]).catch(() => null); return new Set((d || []).map((x) => x.key)); };
-  F.supports = { key, names, order, text, first };
+  // withCollab : soutiens puis artistes avec qui il a collaboré (séparés par des virgules seulement), sans doublon, « and many more » à la fin
+  const withCollab = (sup, collab, random) => { const c = String(collab || "").split(/,|\n/).map((t) => t.trim()).filter(Boolean); if (!c.length) return sup || "";
+    const m = /,?\s*(and\s+(?:many|lots|more|others?)\b[^,]*)$/i.exec(sup || ""), base = m ? sup.slice(0, m.index) : sup || "", seen = new Set(base.split(",").map(key));
+    const add = c.filter((t) => !seen.has(key(t)) && seen.add(key(t))); return [base, ...(random ? mix(add) : add), m && m[1]].filter(Boolean).join(", "); };
+  F.supports = { key, names, order, text, first, withCollab };
 })();
