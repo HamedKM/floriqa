@@ -54,11 +54,11 @@ async function boot() {
   Floriqa.uploads.start(user.id, { req: { batch: pkRequested } }); // reprend les envois qui n'étaient pas finis
 }
 
-// fichiers arrivés : une seule demande pour tout le lot, envoyée à Floriqa (ou aux autres membres) pour validation
+// fichiers arrivés : tout le lot entre directement dans le press kit, sans validation
 async function pkRequested(js) {
   const { error } = await sb.rpc("floriqa_pk_submit", { p_artist: js[0].artist_id, p_add: js.map((j) => ({ name: j.name, storage_path: j.path, size_bytes: j.size, category: j.meta.category, folder_id: j.meta.folder_id })), p_remove: [], p_note: null });
   if (error) throw new Error(error.message);
-  toast("Sent for approval.");
+  toast(js.length > 1 ? `${js.length} files added to the press kit.` : "Added to the press kit.");
 }
 addEventListener("floriqa-uploaded", (e) => { if (artist?.id === e.detail.artist_id && $("#mainTabs .tab.active")?.dataset.tab === "presskit") loadPresskit(); });
 function selectArtist() {
@@ -403,7 +403,7 @@ const pkCat = (f) => f.type.startsWith("image/") ? "photo" : f.type.startsWith("
   : /\.(pdf|pptx?|key|docx?)$/i.test(f.name) ? "presentation" : "other";
 const pkIcon = (c) => c === "video" ? "🎬" : c === "audio" ? "🎵" : c === "presentation" ? "📄" : "📎";
 let pkArtist = null, pkOpen = null;
-// chaque ajout / retrait part tout de suite chez Floriqa pour validation (plus de bouton « Send for approval »)
+// un ajout entre directement dans le press kit ; un retrait ou un nouveau nom passe par Floriqa
 async function loadPresskit() {
   const pane = $("#pkPane"), pj = artist.id;
   if (pkArtist !== artist.id) { pkArtist = artist.id; pkOpen = null; }
@@ -439,7 +439,7 @@ async function loadPresskit() {
   pane.innerHTML = `
     <div class="pg-bar card">
       <div class="grow"><b>Your press kit</b>
-        <div class="muted">What promoters receive with the private press-kit link. Each file you add, rename (✎) or remove is sent to Floriqa for approval right away.</div></div>
+        <div class="muted">What promoters receive with the private press-kit link. The files you add are in your press kit right away. Renaming (✎) or removing a file is approved by Floriqa first.</div></div>
     </div>
     ${(() => {
       if (pkOpen === null) return Floriqa.pkCrumbs("") + `<div class="pks-grid">${groups.map((g) => { const w = wG(g).length, rm = inG(g).filter((f) => waitRemove.has(f.id)).length;
@@ -452,10 +452,10 @@ async function loadPresskit() {
     })()}
     <p class="muted" style="margin:.4rem 0 0">Photos, videos (any size, up to 5 GB), music, PDFs.</p>
     <div class="card pg-reqs">
-      <h3>Press kit requests</h3>
-      <p class="muted" style="margin-bottom:.8rem">Every change is reviewed by Floriqa before promoters see it.${!isMember && artist.edit_approval !== "none" ? " As a team member, the artist(s) chosen in their settings approve it first." : ""}</p>
+      <h3>Press kit history</h3>
+      <p class="muted" style="margin-bottom:.8rem">New files go straight in. Floriqa reviews new names and removals first.${!isMember && artist.edit_approval !== "none" ? " As a team member, the artist(s) chosen in their settings approve those first." : ""}</p>
       <div class="pg-req-grid">${(reqs || []).map((r) => `<div class="pg-req ${["approved", "rejected", "cancelled"].includes(r.status) ? "done" : ""}" data-pkr="${r.id}">
-          <div class="pg-req-top"><span>${fmtDate(r.created_at)}</span><span class="badge ${RCLASS[r.status]}">${RSTATUS[r.status]}</span></div>
+          <div class="pg-req-top"><span>${fmtDate(r.created_at)}</span><span class="badge ${RCLASS[r.status]}">${r.status === "approved" && r.add_files.length ? "Added" : RSTATUS[r.status]}</span></div>
           <div class="pg-req-what">${esc(sumReq(r))}</div>${r.requested_email && r.requested_email !== me.email ? `<div class="muted pg-req-by">by ${esc(r.requested_email)}</div>` : ""}</div>`).join("") || `<p class="muted">No requests yet.</p>`}</div>
     </div>`;
   // vignettes privées (fichiers du press kit et fichiers en attente)
