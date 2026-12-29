@@ -304,7 +304,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/qrcode.js"></script>
   <script src="assets/config.js?v=1798020206"></script>
-  <script src="assets/common.js?v=1798495487"></script>
+  <script src="assets/common.js?v=1798503966"></script>
   <script>
     const { sb, esc, media, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Artists" });
@@ -830,7 +830,7 @@
       // page pas encore publiée (aperçu depuis l'admin) : on l'ajoute si on a le droit de la voir
       if (want && i < 0) { const { data: one } = await sb.from("floriqa_artists").select(SEL).eq("slug", want).maybeSingle(); if (one) { list.push(one); i = list.length - 1; } }
       if (!list.length) { $("#msg").textContent = "Artists coming soon."; return; }
-      list.forEach((a) => { a.supported_by = Floriqa.supports.withCollab(Floriqa.supports.text(a.supported_by, circle, true), a.collab_with, true); });
+      list.forEach((a) => { a.supported_by = Floriqa.supports.withCollab(Floriqa.supports.text(a.supported_by, circle, true), a.collab_with, true, circle); });
       // couverture choisie dans l'admin : elle remplace l'image automatique de la vidéo
       list.forEach((a) => (a.floriqa_videos || []).forEach((v) => { if (v.cover_url) { const k = Floriqa.lightKey(v.video_url); LIGHT[k] = { ...LIGHT[k], url: v.cover_url }; } }));
       list.forEach(sort); row.innerHTML = list.map(slotHtml).join(""); $$(".front", row).forEach(plexi); slots().forEach((s, k) => wireSlot(s, list[k], k)); measure();

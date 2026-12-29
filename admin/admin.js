@@ -1082,7 +1082,7 @@ function openPage(id, reqId) {
       sign: async (paths) => ((await PKS.createSignedUrls(paths, 3600)).data || []).map((d) => d.signedUrl),
       file: pkFile,
     },
-    about: async () => ({ supported_by: Floriqa.supports.withCollab(Floriqa.supports.text(a.supported_by, supFirst), a.collab_with), labels: ((await sb.from("floriqa_artist_labels").select("name,logo_url,sort,shown").eq("artist_id", a.id).order("sort")).data || []).filter((l) => l.shown !== false) }),
+    about: async () => ({ supported_by: Floriqa.supports.withCollab(Floriqa.supports.text(a.supported_by, supFirst), a.collab_with, false, supFirst), labels: ((await sb.from("floriqa_artist_labels").select("name,logo_url,sort,shown").eq("artist_id", a.id).order("sort")).data || []).filter((l) => l.shown !== false) }),
     covers: true, // choisir l'image de couverture dans la pellicule de chaque vidéo
     aboutNote: "Supporters and labels are set in the Artists tab.",
     title: `${esc(a.name)}'s page`, sendLabel: "Publish", idleText: "Edit anything below, then press Publish to put it online.",

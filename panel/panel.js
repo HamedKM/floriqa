@@ -337,7 +337,7 @@ async function loadPage() {
       sign: async (paths) => ((await PKS.createSignedUrls(paths, 3600)).data || []).map((d) => d.signedUrl),
       file: (x) => Floriqa.pkGet(PKS, x),
     },
-    about: async () => ({ supported_by: Floriqa.supports.withCollab(Floriqa.supports.text(a.supported_by, await Floriqa.supports.first()), a.collab_with), labels: ((await sb.from("floriqa_artist_labels").select("name,logo_url,sort,shown").eq("artist_id", artist.id).order("sort")).data || []).filter((l) => l.shown !== false) }),
+    about: async () => ({ supported_by: await Floriqa.supports.first().then((c) => Floriqa.supports.withCollab(Floriqa.supports.text(a.supported_by, c), a.collab_with, false, c)), labels: ((await sb.from("floriqa_artist_labels").select("name,logo_url,sort,shown").eq("artist_id", artist.id).order("sort")).data || []).filter((l) => l.shown !== false) }),
     aboutNote: "To change your supporters and labels, write to your Floriqa Agent.",
     publicUrl: `../artist.html?a=${a.slug}`,
     nameNote: "To change your artist name, write to your Floriqa Agent.",
