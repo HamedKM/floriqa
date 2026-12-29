@@ -95,7 +95,7 @@
     /* ================= la salle de presse ================= */
     .kit { --bg: var(--c); --fg: var(--ink); --hair: var(--soft); --side: max(1.2rem, calc((100vw - 1240px) / 2)); position: relative; background: var(--bg); color: var(--fg); border-radius: 36px 36px 0 0; padding-bottom: 8rem; transition: background .7s, color .5s; }
     /* films et reels : la lumière s'éteint */
-    .kit.night { --bg: var(--night); --fg: var(--lit, #fff); --hair: rgba(255,255,255,.2); }
+    .kit.night { --bg: var(--night); --fg: var(--lit, #fff); --hair: var(--hn, rgba(255,255,255,.2)); }
     .tabs { flex-wrap: nowrap; position: sticky; top: 0; z-index: 20; display: flex; gap: 1.7rem; padding: 1.15rem var(--side) .95rem; overflow-x: auto; scrollbar-width: none; background-color: inherit; border-radius: 36px 36px 0 0; }
     .tabs button { flex: none; border: 0; background: none; padding: .35rem 0 .45rem; cursor: pointer; font-weight: 700; font-size: 1.05rem; letter-spacing: -.02em; border-bottom: 3px solid transparent; transition: border-color .3s; }
     .tabs button.on { border-color: currentColor; } .tabs sup { font-size: .68em; font-weight: 600; margin-left: .22em; line-height: 0; }
@@ -304,7 +304,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/qrcode.js"></script>
   <script src="assets/config.js?v=1798020206"></script>
-  <script src="assets/common.js?v=1798503966"></script>
+  <script src="assets/common.js?v=1798548746"></script>
   <script>
     const { sb, esc, media, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Artists" });
@@ -325,9 +325,12 @@
     let first = 0, list = [], cur = -1, player = null, watch = [], hush = () => {}, dim = () => {}, laid = false; // laid : le téléphone a déjà été couché pendant un film ; hush : coupe le son des reels ; dim : celui des films
 
     /* ---------- couleur de chaque artiste : le fond de sa photo, et l'encre la plus lisible dessus ---------- */
-    function dress(el, rgb) {
-      if (!rgb) { ["--c", "--ink", "--soft", "--lit"].forEach((k) => el.style.removeProperty(k)); return; } // sans photo : couleurs de base
-      const L = rgb.map((v) => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0), light = L > .19;
+    function dress(el, rgb, slug) {
+      if (!rgb) { ["--c", "--ink", "--soft", "--lit", "--night", "--hn"].forEach((k) => el.style.removeProperty(k)); return; } // sans photo : couleurs de base
+      const L = rgb.map((v) => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0), light = L > .19, ink = !light && Floriqa.inks[slug];
+      ["--night", "--hn"].forEach((k) => el.style.removeProperty(k));
+      if (ink) { const soft = `color-mix(in srgb, ${ink} 38%, transparent)`, box = "#1a0c0b"; // écriture dans la couleur choisie ; la carte « Better with music » reste sombre
+        for (const [k, v] of el === lis ? [["--c", ink], ["--ink", box], ["--soft", soft], ["--lit", box], ["--night", ink]] : [["--c", `rgb(${rgb})`], ["--ink", ink], ["--soft", soft], ["--lit", ink], ["--hn", soft]]) el.style.setProperty(k, v); return; }
       for (const [k, v] of [["--c", `rgb(${rgb})`], ["--ink", light ? "#14130f" : "#fff"], ["--soft", light ? "rgba(20,19,15,.2)" : "rgba(255,255,255,.28)"], ["--lit", L > .3 ? `rgb(${rgb})` : "#fff"]]) el.style.setProperty(k, v);
     }
 
@@ -437,9 +440,9 @@
       const card = $(".bcard", s), img = $(".shot img", s);
       s.addEventListener("animationend", (e) => e.target === s && s.classList.remove("in"));
       if (img) {
-        dress(s, a.rgb);
+        dress(s, a.rgb, a.slug);
         // photo toute récente, pas encore mesurée : on la lit ici, avec quelques essais car un téléphone peut rendre une image vide
-        const ok = async (_, k = 0) => { if (a.rgb) return; await img.decode?.().catch(() => {}); const t = Floriqa.photoTone(img); if (t) { a.rgb = t; dress(s, t); if (cur === i) wear(a); } else if (k < 5) setTimeout(() => ok(null, k + 1), 400 * (k + 1)); };
+        const ok = async (_, k = 0) => { if (a.rgb) return; await img.decode?.().catch(() => {}); const t = Floriqa.photoTone(img); if (t) { a.rgb = t; dress(s, t, a.slug); if (cur === i) wear(a); } else if (k < 5) setTimeout(() => ok(null, k + 1), 400 * (k + 1)); };
         img.complete && img.naturalWidth ? ok() : (img.onload = ok);
         img.onerror = () => { img.onerror = null; img.removeAttribute("crossorigin"); img.src = a.pic; };
       }
@@ -459,7 +462,7 @@
         card.onpointerleave = off;
       }
     }
-    const wear = (a) => { dress(kit, a.rgb); dress(dock, a.rgb); dress(lis, a.rgb); };
+    const wear = (a) => { dress(kit, a.rgb, a.slug); dress(dock, a.rgb, a.slug); dress(lis, a.rgb, a.slug); };
 
     function open(i, user) {
       if (i === cur) return; clearTimeout(first); plexi.still = performance.now() + 950;
