@@ -362,7 +362,7 @@ button.pe-b { cursor: pointer; } .pe span.pe-b { cursor: default; }
       v.addEventListener("loadeddata", start); v.addEventListener("pause", () => setTimeout(back, 150));
     };
     let dressed = null;
-    const paintColour = () => { const own = Floriqa.look(draft.name); if (own) { for (const [k, v] of [["--c", own.bg], ["--ink", own.ink], ["--soft", `color-mix(in srgb, ${own.ink} 38%, transparent)`], ["--lit", own.ink], ["--night", own.bg]]) pv.style.setProperty(k, v); return; }
+    const paintColour = () => { const own = Floriqa.look(draft.name); if (own) { for (const [k, v] of [["--c", own.bg], ["--ink", own.ink], ["--soft", `color-mix(in srgb, ${own.ink} 30%, transparent)`], ["--lit", own.bg]]) pv.style.setProperty(k, v); return; }
       const u = draft.photo_url && disp(draft.photo_url); if (u && u !== dressed) { dressed = u; dress(pv, u).then((x) => x === null && dress(pv, media(draft.photo_url))); } };
 
     // état de la barre du haut : ce qui a changé, et le bouton d'envoi

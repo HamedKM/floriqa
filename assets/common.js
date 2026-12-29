@@ -1779,7 +1779,7 @@ window.Floriqa.dock = (w, key) => {
   const withCollab = (sup, collab, random, first) => { const c = String(collab || "").split(/,|\n/).map((t) => t.trim()).filter(Boolean); if (!c.length) return sup || "";
     const m = /,?\s*(and\s+(?:many|lots|more|others?)\b[^,]*)$/i.exec(sup || ""), base = m ? sup.slice(0, m.index) : sup || "", seen = new Set(base.split(",").map(key));
     const add = c.filter((t) => !seen.has(key(t)) && seen.add(key(t))); const all = [...base.split(",").map((t) => t.trim()).filter(Boolean), ...add]; return [...(first ? order(all, first, random) : all), m && m[1]].filter(Boolean).join(", "); };
-  // couleurs choisies pour un artiste (fond, écriture), quelle que soit sa photo ; les autres prennent la couleur de leur photo
-  const LOOKS = { lerm: { bg: "#080808", ink: "#ff0505" } }; F.look = (who) => LOOKS[String(who || "").trim().toLowerCase()];
+  // couleurs choisies pour un artiste (fond de son profil, écriture dessus), quelle que soit sa photo ; les parties noires restent noires, écrites dans sa couleur
+  const LOOKS = { lerm: { bg: "#ff0505", ink: "#0a0a0a" } }; F.look = (who) => LOOKS[String(who || "").trim().toLowerCase()];
   F.supports = { key, names, order, text, first, withCollab };
 })();

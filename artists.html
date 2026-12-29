@@ -304,7 +304,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/qrcode.js"></script>
   <script src="assets/config.js?v=1798020206"></script>
-  <script src="assets/common.js?v=1798549451"></script>
+  <script src="assets/common.js?v=1798549738"></script>
   <script>
     const { sb, esc, media, buildChrome, toast } = Floriqa;
     buildChrome({ active: "Artists" });
@@ -327,8 +327,7 @@
     /* ---------- couleur de chaque artiste : le fond de sa photo, et l'encre la plus lisible dessus ---------- */
     function dress(el, rgb, slug) {
       ["--c", "--ink", "--soft", "--lit", "--night", "--hn"].forEach((k) => el.style.removeProperty(k)); const set = (o) => { for (const k in o) el.style.setProperty(k, o[k]); }, own = Floriqa.look(slug);
-      if (own) { const { bg, ink } = own, soft = `color-mix(in srgb, ${ink} 38%, transparent)`, box = "#1a0c0b"; // couleurs choisies ; la carte « Better with music » reste sombre
-        set(el === lis ? { "--c": ink, "--ink": box, "--soft": soft, "--lit": box, "--night": ink } : { "--c": bg, "--ink": ink, "--soft": soft, "--lit": ink, "--night": bg, "--hn": soft }); return; }
+      if (own) { set({ "--c": own.bg, "--ink": own.ink, "--soft": `color-mix(in srgb, ${own.ink} 30%, transparent)`, "--lit": own.bg, "--hn": `color-mix(in srgb, ${own.bg} 40%, transparent)` }); return; } // couleurs choisies
       if (!rgb) return; // sans photo : couleurs de base
       const L = rgb.map((v) => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0), light = L > .19;
       set({ "--c": `rgb(${rgb})`, "--ink": light ? "#14130f" : "#fff", "--soft": light ? "rgba(20,19,15,.2)" : "rgba(255,255,255,.28)", "--lit": L > .3 ? `rgb(${rgb})` : "#fff" });
