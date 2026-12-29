@@ -1779,6 +1779,7 @@ window.Floriqa.dock = (w, key) => {
   const withCollab = (sup, collab, random, first) => { const c = String(collab || "").split(/,|\n/).map((t) => t.trim()).filter(Boolean); if (!c.length) return sup || "";
     const m = /,?\s*(and\s+(?:many|lots|more|others?)\b[^,]*)$/i.exec(sup || ""), base = m ? sup.slice(0, m.index) : sup || "", seen = new Set(base.split(",").map(key));
     const add = c.filter((t) => !seen.has(key(t)) && seen.add(key(t))); const all = [...base.split(",").map((t) => t.trim()).filter(Boolean), ...add]; return [...(first ? order(all, first, random) : all), m && m[1]].filter(Boolean).join(", "); };
-  F.inks = { lerm: "#ff2d20" }; // couleur d'écriture choisie pour un artiste, seulement quand son fond est sombre
+  // couleurs choisies pour un artiste (fond, écriture), quelle que soit sa photo ; les autres prennent la couleur de leur photo
+  const LOOKS = { lerm: { bg: "#080808", ink: "#ff2d20" } }; F.look = (who) => LOOKS[String(who || "").trim().toLowerCase()];
   F.supports = { key, names, order, text, first, withCollab };
 })();
